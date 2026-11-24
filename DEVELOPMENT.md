@@ -7,6 +7,12 @@ SDL resources and abstractions over SDL's C API.
 
 - **Surface** (`Surface.h`): a reference-counted owner of an `SDL_Surface`, with member functions that wrap SDL's
   surface functions. Copies share the surface. `Surface::Lock` is an RAII lock on its pixels.
+- **Renderer** (`Renderer.h`): a move-only owner of an `SDL_Renderer`, with member functions that wrap SDL's 2D
+  rendering functions and create `Texture`s. An `SDL_Renderer` has no reference count, so a `Renderer` can't be
+  copied. A renderer and its window can be destroyed in either order.
+- **Texture** (`Texture.h`): a reference-counted owner of an `SDL_Texture`, like `Surface`: copies share the texture.
+  `Texture::Lock` is an RAII lock on a streaming texture's pixels. SDL destroys a renderer's textures along with it,
+  whatever their reference counts, so destroy or release every `Texture` before its renderer.
 - **Window** (`Window.h`): a move-only owner of an `SDL_Window`, with member functions that wrap SDL's window
   functions. An `SDL_Window` has no reference count, so a `Window` can't be copied. SDL destroys a window's child
   windows along with it, so destroy or release a `Window` that owns a child before the one that owns its parent.
@@ -80,8 +86,10 @@ ctest --test-dir build -C Release --output-on-failure
 
 Every `*.cpp` file in `test/` is built as its own executable named `Sdlx_<filename>`, and its tests are discovered
 automatically. The tests run headless, using in-memory surfaces and the SDL event queue, so keep real windows out of
-them. The tests that need a window (`WindowTest.cpp`) use SDL's `dummy` video driver, which creates windows without a
-display. It doesn't support icons, parents or popups, so those can't be tested this way.
+them. The texture and renderer tests (`TextureTest.cpp`, `RendererTest.cpp`) use a software renderer that draws to
+an in-memory surface. The tests that need a window (`WindowTest.cpp`, and the window tests in `RendererTest.cpp`) use
+SDL's `dummy` video driver, which creates windows without a display. It doesn't support icons, parents or popups, so
+those can't be tested this way.
 
 Run a single test, by name or by GoogleTest filter:
 

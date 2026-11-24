@@ -7,6 +7,8 @@ SDL resources and abstractions over SDL's C API.
 
 - **Surface** (`Surface.h`): a reference-counted owner of an `SDL_Surface`, with member functions that wrap SDL's
   surface functions. Copies share the surface. `Surface::Lock` is an RAII lock on its pixels.
+- **Cursor** (`Cursor.h`): a move-only owner of an `SDL_Cursor`, with static functions for the current cursor. SDL
+  destroys every cursor when the video subsystem quits, so destroy or release every `Cursor` first.
 - **Palette** (`Palette.h`): a reference-counted owner of an `SDL_Palette`, like `Surface`: copies share the
   palette. Surfaces and textures add their own reference to a palette they are given.
 - **Renderer** (`Renderer.h`): a move-only owner of an `SDL_Renderer`, with member functions that wrap SDL's 2D
@@ -89,8 +91,9 @@ ctest --test-dir build -C Release --output-on-failure
 Every `*.cpp` file in `test/` is built as its own executable named `Sdlx_<filename>`, and its tests are discovered
 automatically. The tests run headless, using in-memory surfaces and the SDL event queue, so keep real windows out of
 them. The texture and renderer tests (`TextureTest.cpp`, `RendererTest.cpp`) use a software renderer that draws to
-an in-memory surface. The tests that need a window (`WindowTest.cpp`, and the window tests in `RendererTest.cpp`) use
-SDL's `dummy` video driver, which creates windows without a display. It doesn't support icons, parents or popups, so
+an in-memory surface. The tests that need a window or the mouse (`WindowTest.cpp`, `CursorTest.cpp`, and the window
+tests in `RendererTest.cpp`) use SDL's `dummy` video driver, which creates windows without a display. It doesn't
+support icons, parents, popups or system cursors, so
 those can't be tested this way.
 
 Run a single test, by name or by GoogleTest filter:

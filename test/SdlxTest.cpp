@@ -468,14 +468,14 @@ void pushEvent(Uint32 type)
     ASSERT_TRUE(SDL_PushEvent(&e)) << SDL_GetError();
 }
 
-bool countingHandler(SDL_Event const &event)
+bool countingHandler(Sdlx::Event const &event)
 {
     ++g_events;
     if (g_stopAfter > 0 && g_events >= g_stopAfter)
     {
         return false;
     }
-    return event.type != SDL_EVENT_QUIT;
+    return event.type() != SDL_EVENT_QUIT;
 }
 
 bool idleThenQuit()

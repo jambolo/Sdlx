@@ -9,6 +9,8 @@ SDL resources and abstractions over SDL's C API.
   surface functions. Copies share the surface. `Surface::Lock` is an RAII lock on its pixels.
 - **Cursor** (`Cursor.h`): a move-only owner of an `SDL_Cursor`, with static functions for the current cursor. SDL
   destroys every cursor when the video subsystem quits, so destroy or release every `Cursor` first.
+- **Event** (`Event.h`): an `SDL_Event` held by value. It owns nothing, so copies are independent, but the strings in
+  some events belong to SDL and are freed the next time it pumps events. Static functions wrap the event queue.
 - **Palette** (`Palette.h`): a reference-counted owner of an `SDL_Palette`, like `Surface`: copies share the
   palette. Surfaces and textures add their own reference to a palette they are given.
 - **Renderer** (`Renderer.h`): a move-only owner of an `SDL_Renderer`, with member functions that wrap SDL's 2D

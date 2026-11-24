@@ -18,6 +18,7 @@ Sdlx is early in its SDL3 port. What exists today:
 - A simple event loop with idle processing (`eventLoop`).
 - RAII wrappers for `SDL_Surface` (`Surface`), `SDL_Palette` (`Palette`), `SDL_Window` (`Window`), `SDL_Renderer`
   (`Renderer`), `SDL_Texture` (`Texture`) and `SDL_Cursor` (`Cursor`).
+- A value wrapper for `SDL_Event` (`Event`), with the event queue functions.
 - 2D sprites and time-based sprite animation (`Sprite`, `AnimatedSprite`) that blit from a sheet surface.
 
 The load functions still return a plain `SDL_Surface *`. Wrap it in a `Surface` to have it freed for you:

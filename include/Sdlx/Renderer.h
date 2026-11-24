@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Event.h"
 #include "Surface.h"
 #include "Texture.h"
 #include "Window.h"
@@ -231,6 +232,14 @@ class Renderer
     bool convertEventToRenderCoordinates(SDL_Event &event) const
     {
         return SDL_ConvertEventToRenderCoordinates(renderer_, &event);
+    }
+
+    //! Converts the coordinates in a mouse, touch or pen event to drawing coordinates.
+    //!
+    //! @param	event	The event to convert
+    bool convertEventToRenderCoordinates(Event &event) const
+    {
+        return SDL_ConvertEventToRenderCoordinates(renderer_, event.get());
     }
 
     //! Sets the area of the target to draw to.

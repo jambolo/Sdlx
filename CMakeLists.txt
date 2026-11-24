@@ -124,6 +124,7 @@ add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
 set(PUBLIC_HEADERS
     include/Sdlx/Cursor.h
+    include/Sdlx/Event.h
     include/Sdlx/Palette.h
     include/Sdlx/Renderer.h
     include/Sdlx/Sdlx.h
@@ -135,6 +136,7 @@ set(PUBLIC_HEADERS
 
 set(SOURCES
     src/Cursor.cpp
+    src/Event.cpp
     src/Palette.cpp
     src/Renderer.cpp
     src/Sdlx.cpp

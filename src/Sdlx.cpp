@@ -5,9 +5,9 @@
 namespace
 {
 
-bool defaultEventLoopEventHandler(SDL_Event const &event)
+bool defaultEventLoopEventHandler(Sdlx::Event const &event)
 {
-    return (event.type != SDL_EVENT_QUIT);
+    return (event.type() != SDL_EVENT_QUIT);
 }
 
 } // anonymous namespace
@@ -115,14 +115,14 @@ bool eventLoop(EventLoopEventHandler pEH /* = 0*/, EventLoopIdleCallback pIdle /
 
     for (;;)
     {
-        SDL_Event event;
+        Event event;
 
         // Get an event. If there is no idle function to call (or it no longer needs
         // to be called), then block until an event arrives, otherwise just check
         // for one.
 
         bool const waiting = (skipIdle || pIdle == 0);
-        bool const haveEvent = waiting ? SDL_WaitEvent(&event) : SDL_PollEvent(&event);
+        bool const haveEvent = waiting ? event.wait() : event.poll();
 
         if (haveEvent)
         {

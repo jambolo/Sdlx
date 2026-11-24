@@ -123,6 +123,7 @@ add_library(${PROJECT_NAME})
 add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
 set(PUBLIC_HEADERS
+    include/Sdlx/Palette.h
     include/Sdlx/Renderer.h
     include/Sdlx/Sdlx.h
     include/Sdlx/Sprite.h
@@ -132,6 +133,7 @@ set(PUBLIC_HEADERS
 )
 
 set(SOURCES
+    src/Palette.cpp
     src/Renderer.cpp
     src/Sdlx.cpp
     src/Sprite.cpp

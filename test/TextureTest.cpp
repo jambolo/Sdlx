@@ -53,7 +53,7 @@ TEST(TextureTest, AccessorsFailWithoutATexture)
     EXPECT_FALSE(t.setAlphaMod(0));
     EXPECT_FALSE(t.getAlphaMod(alpha));
     EXPECT_FALSE(t.getBlendMode(blendMode));
-    EXPECT_EQ(t.getPalette(), nullptr);
+    EXPECT_FALSE(t.getPalette());
     EXPECT_FALSE(t.update(nullptr, &pixel, 4));
     auto lock = t.lock();
     EXPECT_FALSE(lock);

@@ -7,6 +7,8 @@ SDL resources and abstractions over SDL's C API.
 
 - **Surface** (`Surface.h`): a reference-counted owner of an `SDL_Surface`, with member functions that wrap SDL's
   surface functions. Copies share the surface. `Surface::Lock` is an RAII lock on its pixels.
+- **Palette** (`Palette.h`): a reference-counted owner of an `SDL_Palette`, like `Surface`: copies share the
+  palette. Surfaces and textures add their own reference to a palette they are given.
 - **Renderer** (`Renderer.h`): a move-only owner of an `SDL_Renderer`, with member functions that wrap SDL's 2D
   rendering functions and create `Texture`s. An `SDL_Renderer` has no reference count, so a `Renderer` can't be
   copied. A renderer and its window can be destroyed in either order.

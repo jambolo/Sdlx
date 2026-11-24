@@ -273,16 +273,50 @@ TEST(SurfaceTest, Palette)
 {
     Surface s(SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_INDEX8));
     ASSERT_TRUE(s);
-    SDL_Palette *created = s.createPalette();
-    ASSERT_NE(created, nullptr);
-    EXPECT_EQ(s.getPalette(), created);
+    Sdlx::Palette created = s.createPalette();
+    ASSERT_TRUE(created);
+    EXPECT_EQ(created->refcount, 2); // the surface's and the returned Palette's
+    EXPECT_EQ(s.getPalette().get(), created.get());
 
     SDL_Palette *palette = SDL_CreatePalette(256);
     ASSERT_NE(palette, nullptr);
     EXPECT_TRUE(s.setPalette(palette));
-    EXPECT_EQ(s.getPalette(), palette);
-    SDL_DestroyPalette(palette); // the surface keeps its own reference
-    EXPECT_EQ(s.getPalette(), palette);
+    EXPECT_EQ(s.getPalette().get(), palette);
+    EXPECT_EQ(created->refcount, 1); // the surface released its reference to the replaced palette
+    SDL_DestroyPalette(palette);     // the surface keeps its own reference
+    EXPECT_EQ(s.getPalette().get(), palette);
+    EXPECT_EQ(palette->refcount, 1);
+}
+
+TEST(SurfaceTest, PaletteSharesItsColors)
+{
+    Surface s(4, 4, SDL_PIXELFORMAT_INDEX8);
+    ASSERT_TRUE(s);
+    Sdlx::Palette palette = s.createPalette();
+    ASSERT_TRUE(palette);
+    ASSERT_TRUE(palette.setColor(1, SDL_Color{0, 255, 0, 255}));
+    ASSERT_TRUE(s.fillRect(nullptr, 1));
+    Uint8 r = 0;
+    Uint8 g = 0;
+    Uint8 b = 0;
+    Uint8 a = 0;
+    EXPECT_TRUE(s.readPixel(0, 0, r, g, b, a));
+    EXPECT_EQ(r, 0);
+    EXPECT_EQ(g, 255);
+    EXPECT_EQ(b, 0);
+}
+
+TEST(SurfaceTest, PaletteOutlivesItsSurface)
+{
+    Sdlx::Palette palette;
+    {
+        Surface s(4, 4, SDL_PIXELFORMAT_INDEX8);
+        ASSERT_TRUE(s);
+        palette = s.createPalette();
+        ASSERT_TRUE(palette);
+    }
+    EXPECT_EQ(palette->refcount, 1);
+    EXPECT_GT(palette.size(), 0);
 }
 
 TEST(SurfaceTest, AlternateImages)
@@ -326,7 +360,7 @@ TEST(SurfaceTest, AccessorsFailWithoutASurface)
     EXPECT_FALSE(s.getAlphaMod(alpha));
     EXPECT_FALSE(s.hasRLE());
     EXPECT_EQ(s.getColorspace(), SDL_COLORSPACE_UNKNOWN);
-    EXPECT_EQ(s.getPalette(), nullptr);
+    EXPECT_FALSE(s.getPalette());
     EXPECT_TRUE(s.getImages().empty());
     EXPECT_EQ(s.getProperties(), 0u);
 }

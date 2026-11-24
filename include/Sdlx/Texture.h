@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Palette.h"
 #include "Surface.h"
 
 #include <SDL3/SDL.h>
@@ -219,10 +220,17 @@ class Texture
     //! @note   The texture adds a reference to the palette.
     bool setPalette(SDL_Palette *palette) { return SDL_SetTexturePalette(texture_, palette); }
 
-    //! Returns the palette, or nullptr if there is none.
+    //! Sets the palette of a texture with an indexed format.
     //!
-    //! @warning The returned palette is borrowed from the texture. Do not call SDL_DestroyPalette on it.
-    SDL_Palette *getPalette() const { return SDL_GetTexturePalette(texture_); }
+    //! @param	palette		The palette
+    //! @note   The texture adds its own reference to the palette, so the Palette may be destroyed afterward.
+    bool setPalette(Palette const &palette) { return SDL_SetTexturePalette(texture_, palette.get()); }
+
+    //! Returns the palette, or a Palette that owns nothing if there is none.
+    //!
+    //! @note   The returned Palette shares the texture's palette, so changes to its colors are seen by the texture.
+    //!         It holds its own reference, so it stays valid if the texture is destroyed or its palette replaced.
+    Palette getPalette() const { return Palette::share(SDL_GetTexturePalette(texture_)); }
 
     //! @}
 

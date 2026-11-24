@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Palette.h"
+
 #include <SDL3/SDL.h>
 
 #include <vector>
@@ -238,13 +240,12 @@ class Surface
         return SDL_GetSurfaceColorspace(surface_);
     }
 
-    //! Creates a palette for an indexed surface and returns it, or nullptr on failure.
+    //! Creates a palette for an indexed surface, replacing any palette it has, and returns it, or a Palette that
+    //! owns nothing on failure.
     //!
-    //! @warning The returned palette is borrowed from the surface. Do not call SDL_DestroyPalette on it.
-    SDL_Palette *createPalette()
-    {
-        return SDL_CreateSurfacePalette(surface_);
-    }
+    //! @note   The returned Palette shares the surface's palette, so changes to its colors are seen by the surface.
+    //!         It holds its own reference, so it stays valid if the surface is destroyed or its palette replaced.
+    Palette createPalette() { return Palette::share(SDL_CreateSurfacePalette(surface_)); }
 
     //! Sets the palette of an indexed surface.
     //!
@@ -255,13 +256,17 @@ class Surface
         return SDL_SetSurfacePalette(surface_, palette);
     }
 
-    //! Returns the palette, or nullptr if there is none.
+    //! Sets the palette of an indexed surface.
     //!
-    //!@warning The returned palette is borrowed from the surface. Do not call SDL_DestroyPalette on it.
-    SDL_Palette *getPalette() const
-    {
-        return SDL_GetSurfacePalette(surface_);
-    }
+    //! @param	palette		The palette, or a Palette that owns nothing to remove the current palette
+    //! @note   The surface adds its own reference to the palette, so the Palette may be destroyed afterward.
+    bool setPalette(Palette const &palette) { return SDL_SetSurfacePalette(surface_, palette.get()); }
+
+    //! Returns the palette, or a Palette that owns nothing if there is none.
+    //!
+    //! @note   The returned Palette shares the surface's palette, so changes to its colors are seen by the surface.
+    //!         It holds its own reference, so it stays valid if the surface is destroyed or its palette replaced.
+    Palette getPalette() const { return Palette::share(SDL_GetSurfacePalette(surface_)); }
 
     //! Adds an alternate version of the image.
     //!

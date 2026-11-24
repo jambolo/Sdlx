@@ -124,7 +124,22 @@ add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
 set(PUBLIC_HEADERS
     include/Sdlx/Cursor.h
+    include/Sdlx/GLContext.h
     include/Sdlx/Event.h
+    include/Sdlx/GPUBuffer.h
+    include/Sdlx/GPUCommandBuffer.h
+    include/Sdlx/GPUComputePass.h
+    include/Sdlx/GPUComputePipeline.h
+    include/Sdlx/GPUCopyPass.h
+    include/Sdlx/GPUDevice.h
+    include/Sdlx/GPUFence.h
+    include/Sdlx/GPUGraphicsPipeline.h
+    include/Sdlx/GPURenderPass.h
+    include/Sdlx/GPURenderState.h
+    include/Sdlx/GPUSampler.h
+    include/Sdlx/GPUShader.h
+    include/Sdlx/GPUTexture.h
+    include/Sdlx/GPUTransferBuffer.h
     include/Sdlx/Palette.h
     include/Sdlx/Renderer.h
     include/Sdlx/Sdlx.h
@@ -136,7 +151,22 @@ set(PUBLIC_HEADERS
 
 set(SOURCES
     src/Cursor.cpp
+    src/GLContext.cpp
     src/Event.cpp
+    src/GPUBuffer.cpp
+    src/GPUCommandBuffer.cpp
+    src/GPUComputePass.cpp
+    src/GPUComputePipeline.cpp
+    src/GPUCopyPass.cpp
+    src/GPUDevice.cpp
+    src/GPUFence.cpp
+    src/GPUGraphicsPipeline.cpp
+    src/GPURenderPass.cpp
+    src/GPURenderState.cpp
+    src/GPUSampler.cpp
+    src/GPUShader.cpp
+    src/GPUTexture.cpp
+    src/GPUTransferBuffer.cpp
     src/Palette.cpp
     src/Renderer.cpp
     src/Sdlx.cpp

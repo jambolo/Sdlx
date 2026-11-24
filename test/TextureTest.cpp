@@ -26,6 +26,38 @@ static_assert(!std::is_copy_constructible_v<Texture::Lock>, "Lock must not be co
 static_assert(!std::is_move_constructible_v<Texture::Lock>, "Lock must not be movable");
 static_assert(!std::is_constructible_v<Texture::Lock, Texture &>, "Locking must go through lock or lockToSurface");
 
+namespace
+{
+
+// True if lock can be called on a T: Texture & for a named Texture, Texture for a temporary
+template <typename T, typename = void>
+struct CanLock : std::false_type
+{
+};
+
+template <typename T>
+struct CanLock<T, std::void_t<decltype(std::declval<T>().lock())>> : std::true_type
+{
+};
+
+// True if lockToSurface can be called on a T
+template <typename T, typename = void>
+struct CanLockToSurface : std::false_type
+{
+};
+
+template <typename T>
+struct CanLockToSurface<T, std::void_t<decltype(std::declval<T>().lockToSurface())>> : std::true_type
+{
+};
+
+} // anonymous namespace
+
+static_assert(CanLock<Texture &>::value, "A named Texture must be lockable");
+static_assert(!CanLock<Texture>::value, "Locking a temporary Texture would leave the Lock dangling");
+static_assert(CanLockToSurface<Texture &>::value, "A named Texture must be lockable to a surface");
+static_assert(!CanLockToSurface<Texture>::value, "Locking a temporary Texture would leave the Lock dangling");
+
 // These need no renderer.
 
 TEST(TextureTest, DefaultOwnsNothing)

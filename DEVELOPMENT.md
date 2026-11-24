@@ -9,8 +9,36 @@ SDL resources and abstractions over SDL's C API.
   surface functions. Copies share the surface. `Surface::Lock` is an RAII lock on its pixels.
 - **Cursor** (`Cursor.h`): a move-only owner of an `SDL_Cursor`, with static functions for the current cursor. SDL
   destroys every cursor when the video subsystem quits, so destroy or release every `Cursor` first.
+- **GLContext** (`GLContext.h`): a move-only owner of an OpenGL context (`SDL_GLContext`, a pointer to
+  `SDL_GLContextState`), with static functions for SDL's OpenGL attributes, swap interval, buffer swaps and library.
+  Destroy every `GLContext` before the video subsystem quits.
 - **Event** (`Event.h`): an `SDL_Event` held by value. It owns nothing, so copies are independent, but the strings in
   some events belong to SDL and are freed the next time it pumps events. Static functions wrap the event queue.
+- **GPUDevice** (`GPUDevice.h`): a move-only owner of an `SDL_GPUDevice`, with its device-level functions (drivers,
+  windows and swapchains, command buffers, fences, format support). `createTexture`, `createBuffer`,
+  `createTransferBuffer`, `createSampler`, `createShader`, `createGraphicsPipeline` and `createComputePipeline`
+  return the matching wrappers.
+- **GPUTexture**, **GPUBuffer**, **GPUTransferBuffer**, **GPUSampler**, **GPUShader**, **GPUGraphicsPipeline** and
+  **GPUComputePipeline** (each in its own header): move-only owners of a GPU resource and the device that created
+  it, which they need to release it. Each keeps a copy of its description, since SDL can't report it; the shader's
+  and pipelines' copies have their pointers cleared. `GPUTransferBuffer::Map` is an RAII mapping of a transfer
+  buffer's memory.
+- **GPURenderPass**, **GPUCopyPass** and **GPUComputePass** (each in its own header): RAII passes. The constructor
+  begins the pass on a command buffer and the destructor (or `end`) ends it; it frees nothing, since the pass belongs
+  to the command buffer. They are move-only. `GPURenderPass` wraps the functions that set state, bind resources and
+  draw within the pass, `GPUCopyPass` the uploads, copies and downloads, and `GPUComputePass` the bindings and
+  dispatches.
+- **GPUCommandBuffer** (`GPUCommandBuffer.h`): a move-only owner of an acquired `SDL_GPUCommandBuffer`, which must be
+  submitted or cancelled exactly once (`GPUDevice::acquireCommandBuffer` returns one). If still pending when
+  destroyed, it is cancelled, or submitted if it acquired a swapchain texture, which SDL doesn't allow cancelling. It
+  begins the three kinds of pass and wraps the commands recorded outside them. It keeps its device, because SDL
+  can't report a command buffer's device, and `submitAndAcquireFence` needs it for the fence.
+- **GPUFence** (`GPUFence.h`): a move-only owner of an `SDL_GPUFence` and its device, which it needs to release the
+  fence. `query` and `wait` tell when the command buffer's work has finished.
+- **GPURenderState** (`GPURenderState.h`): a move-only owner of an `SDL_GPURenderState`, a custom fragment shader
+  for a GPU renderer (an `SDL_Renderer` using the "gpu" driver; `Renderer` has a constructor for one, and
+  `createGPURenderState` and `setGPURenderState`). SDL doesn't clear a state from its renderer when it is destroyed,
+  so clear it first.
 - **Palette** (`Palette.h`): a reference-counted owner of an `SDL_Palette`, like `Surface`: copies share the
   palette. Surfaces and textures add their own reference to a palette they are given.
 - **Renderer** (`Renderer.h`): a move-only owner of an `SDL_Renderer`, with member functions that wrap SDL's 2D
@@ -96,7 +124,24 @@ them. The texture and renderer tests (`TextureTest.cpp`, `RendererTest.cpp`) use
 an in-memory surface. The tests that need a window or the mouse (`WindowTest.cpp`, `CursorTest.cpp`, and the window
 tests in `RendererTest.cpp`) use SDL's `dummy` video driver, which creates windows without a display. It doesn't
 support icons, parents, popups or system cursors, so
-those can't be tested this way.
+those can't be tested this way. The GPU tests (`GPU*Test.cpp`) also initialize the dummy video driver, because SDL
+needs video for any GPU device, and they are skipped on a machine with no usable GPU driver, which may include CI
+runners. The shader and pipeline tests embed small shaders as DXBC (compiled with the Windows SDK's `fxc`; the HLSL
+and commands are in the files) and as MSL source, so their tests that create shaders also skip on a device that
+accepts neither, such as a Vulkan device. `GPUGraphicsPipelineTest.cpp` draws a full-screen triangle into a texture
+and checks the pixels, and `GPUComputePipelineTest.cpp` fills a storage buffer and checks its contents. The
+full-screen, red and fill shaders are shared through `test/GPUTestShaders.h`, which the pass tests also use.
+`GPURenderStateTest.cpp` draws with an offscreen GPU renderer and a custom shader, which must link with the
+renderer's own DXIL shaders, so it carries its own shader as DXIL (compiled with the Windows SDK's `dxc`) and skips on
+other devices.
+
+`GLContextTest.cpp` makes its OpenGL contexts with SDL's `offscreen` video driver, through EGL. Where no EGL library is
+installed (as on Windows, usually), those tests are skipped. To run them anyway, override the driver with the
+environment variable, which takes precedence over the tests' hint; this creates hidden real windows:
+
+```sh
+SDL_VIDEO_DRIVER=windows build/test/Release/Sdlx_GLContextTest.exe
+```
 
 Run a single test, by name or by GoogleTest filter:
 

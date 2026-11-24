@@ -372,6 +372,25 @@ static_assert(!std::is_convertible_v<Surface &, Surface::Lock>, "Locking must be
 namespace
 {
 
+// True if lock can be called on a T: Surface & for a named Surface, Surface for a temporary
+template <typename T, typename = void>
+struct CanLock : std::false_type
+{
+};
+
+template <typename T>
+struct CanLock<T, std::void_t<decltype(std::declval<T>().lock())>> : std::true_type
+{
+};
+
+} // anonymous namespace
+
+static_assert(CanLock<Surface &>::value, "A named Surface must be lockable");
+static_assert(!CanLock<Surface>::value, "Locking a temporary Surface would leave the Lock dangling");
+
+namespace
+{
+
 // Returns a surface that must be locked to access its pixels. An RLE surface is encoded the first time it is
 // blitted, and an encoded surface must be locked.
 SDL_Surface *newSurfaceThatMustBeLocked()

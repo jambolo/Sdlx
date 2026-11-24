@@ -17,7 +17,15 @@ Sdlx is early in its SDL3 port. What exists today:
 - Image loading, with optional color keying (`loadSurface`, `loadColorKeyedSurface`), via SDL3_image.
 - A simple event loop with idle processing (`eventLoop`).
 - RAII wrappers for `SDL_Surface` (`Surface`), `SDL_Palette` (`Palette`), `SDL_Window` (`Window`), `SDL_Renderer`
-  (`Renderer`), `SDL_Texture` (`Texture`) and `SDL_Cursor` (`Cursor`).
+  (`Renderer`), `SDL_Texture` (`Texture`), `SDL_Cursor` (`Cursor`), `SDL_GPUDevice` (`GPUDevice`),
+  `SDL_GPUTexture` (`GPUTexture`), `SDL_GPUBuffer` (`GPUBuffer`), `SDL_GPUTransferBuffer` (`GPUTransferBuffer`),
+  `SDL_GPUSampler` (`GPUSampler`), `SDL_GPUShader` (`GPUShader`), `SDL_GPUGraphicsPipeline`
+  (`GPUGraphicsPipeline`) and `SDL_GPUComputePipeline` (`GPUComputePipeline`).
+- RAII scopes for GPU render, copy and compute passes (`GPURenderPass`, `GPUCopyPass`, `GPUComputePass`), which begin
+  the pass and end it, and for GPU command buffers (`GPUCommandBuffer`), which submit or cancel them.
+- An RAII wrapper for `SDL_GPUFence` (`GPUFence`), which a submitted command buffer returns.
+- An RAII wrapper for `SDL_GPURenderState` (`GPURenderState`), for custom fragment shaders with a GPU `Renderer`.
+- An RAII wrapper for OpenGL contexts (`SDL_GLContext`, `GLContext`), with SDL's OpenGL functions.
 - A value wrapper for `SDL_Event` (`Event`), with the event queue functions.
 - 2D sprites and time-based sprite animation (`Sprite`, `AnimatedSprite`) that blit from a sheet surface.
 

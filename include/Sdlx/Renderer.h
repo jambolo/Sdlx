@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Event.h"
+#include "GPUDevice.h"
+#include "GPURenderState.h"
 #include "Surface.h"
 #include "Texture.h"
 #include "Window.h"
@@ -55,6 +57,19 @@ class Renderer
     //!
     //! @param	props	The properties of the renderer
     explicit Renderer(SDL_PropertiesID props) : renderer_(SDL_CreateRendererWithProperties(props)) {}
+
+    //! Creates a GPU renderer (one that uses the "gpu" render driver), which can use custom fragment shaders through
+    //! GPURenderState. On failure, the Renderer owns nothing; call SDL_GetError for the reason.
+    //!
+    //! @param	device	The GPU device to draw with, or a GPUDevice that owns nothing to let SDL create one (see
+    //!					getGPUDevice)
+    //! @param	window	The window to draw to, or a Window that owns nothing for an offscreen renderer, which draws only
+    //!					to render targets (see setTarget)
+    //! @warning    A device given here must outlive the renderer.
+    Renderer(GPUDevice const &device, Window const &window)
+        : renderer_(SDL_CreateGPURenderer(device.get(), window.get()))
+    {
+    }
 
     //! Takes ownership of a renderer.
     //!
@@ -138,6 +153,34 @@ class Renderer
     //!
     //! @param	props	The properties of the texture
     [[nodiscard]] Texture createTexture(SDL_PropertiesID props) const { return Texture(renderer_, props); }
+
+    //! @}
+
+    //! @name Custom shaders
+    //! These work only with a GPU renderer (see the GPUDevice constructor). A function that returns bool returns
+    //! false on failure (for example, when no renderer is owned); call SDL_GetError for the reason.
+    //! @{
+
+    //! Returns the GPU device the renderer draws with, or nullptr if it isn't a GPU renderer. Create the shaders of
+    //! a GPURenderState on this device.
+    //!
+    //! @note   The returned pointer is borrowed. Do not call SDL_DestroyGPUDevice on it.
+    SDL_GPUDevice *getGPUDevice() const { return SDL_GetGPURendererDevice(renderer_); }
+
+    //! Creates a GPU render state for this renderer (see the matching GPURenderState constructor).
+    //!
+    //! @param	info	The description of the state
+    //! @warning    The state must be destroyed or released before this renderer.
+    [[nodiscard]] GPURenderState createGPURenderState(SDL_GPURenderStateCreateInfo const &info) const
+    {
+        return GPURenderState(renderer_, info);
+    }
+
+    //! Sets the custom GPU render state used by the drawing that follows, or clears it.
+    //!
+    //! @param	state	The state, created for this renderer, or a GPURenderState that owns nothing to clear it
+    //! @warning    Clear the state before destroying it. SDL doesn't clear it when it is destroyed.
+    bool setGPURenderState(GPURenderState const &state) { return SDL_SetGPURenderState(renderer_, state.get()); }
 
     //! @}
 

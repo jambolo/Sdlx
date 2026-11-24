@@ -650,7 +650,10 @@ class Surface
     //!
     //! @return A Lock on this Surface: `auto lock = surface.lock();`
     //! @warning    Keep the result. A discarded Lock unlocks the surface at the end of the statement.
-    [[nodiscard]] Lock lock() { return Lock(*this); }
+    [[nodiscard]] Lock lock() & { return Lock(*this); }
+
+    //! Deleted: a temporary Surface would be destroyed at the end of the statement, leaving the Lock dangling.
+    Lock lock() && = delete;
 
   private:
     SDL_Surface *surface_ = nullptr; // The owned surface

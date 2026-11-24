@@ -328,7 +328,12 @@ class Texture
     //! @param	rect	The rectangle to lock, or nullptr for the whole texture
     //! @return A Lock on this Texture: `auto lock = texture.lock();`
     //! @warning    Keep the result. A discarded Lock unlocks the texture at the end of the statement.
-    [[nodiscard]] Lock lock(SDL_Rect const *rect = nullptr) { return Lock(texture_, rect, false); }
+    [[nodiscard]] Lock lock(SDL_Rect const *rect = nullptr) & { return Lock(texture_, rect, false); }
+
+    //! Deleted: a temporary Texture would be destroyed at the end of the statement, leaving the Lock dangling.
+    //!
+    //! @param	rect	The rectangle to lock
+    Lock lock(SDL_Rect const *rect = nullptr) && = delete;
 
     //! Locks a rectangle of a streaming texture for access to its pixels through a surface, for the lifetime of the
     //! returned Lock. On failure, the Lock is not valid; call SDL_GetError for the reason.
@@ -336,7 +341,12 @@ class Texture
     //! @param	rect	The rectangle to lock, or nullptr for the whole texture
     //! @return A Lock on this Texture, whose surface is the locked rectangle: `auto lock = texture.lockToSurface();`
     //! @warning    Keep the result. A discarded Lock unlocks the texture at the end of the statement.
-    [[nodiscard]] Lock lockToSurface(SDL_Rect const *rect = nullptr) { return Lock(texture_, rect, true); }
+    [[nodiscard]] Lock lockToSurface(SDL_Rect const *rect = nullptr) & { return Lock(texture_, rect, true); }
+
+    //! Deleted: a temporary Texture would be destroyed at the end of the statement, leaving the Lock dangling.
+    //!
+    //! @param	rect	The rectangle to lock
+    Lock lockToSurface(SDL_Rect const *rect = nullptr) && = delete;
 
   private:
     // Releases a reference to a texture, if there is one. SDL_DestroyTexture(nullptr) would set SDL's error message.

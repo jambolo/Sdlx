@@ -76,7 +76,7 @@ TEST(TextureTest, AccessorsFailWithoutATexture)
     Uint8 alpha = 0;
     SDL_BlendMode blendMode = SDL_BLENDMODE_NONE;
     Uint32 pixel = 0;
-    EXPECT_EQ(t.getProperties(), 0u);
+    EXPECT_FALSE(t.getProperties());
     EXPECT_EQ(t.getRenderer(), nullptr);
     EXPECT_FALSE(t.getSize(width, height));
     EXPECT_EQ(width, 0.0f);
@@ -210,13 +210,12 @@ TEST_F(TextureWithRendererTest, CreatingFromAnEmptySurfaceFails)
 
 TEST_F(TextureWithRendererTest, CreatesATextureWithProperties)
 {
-    SDL_PropertiesID props = SDL_CreateProperties();
-    ASSERT_NE(props, 0u);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, 5);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, 6);
+    Sdlx::Properties props = Sdlx::Properties::create();
+    ASSERT_TRUE(props);
+    props.setNumber(SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
+    props.setNumber(SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, 5);
+    props.setNumber(SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, 6);
     Texture t(renderer_, props);
-    SDL_DestroyProperties(props);
     ASSERT_TRUE(t);
     EXPECT_EQ(t->w, 5);
     EXPECT_EQ(t->h, 6);
@@ -467,7 +466,22 @@ TEST_F(TextureWithRendererTest, Properties)
 {
     Texture t(newTexture());
     ASSERT_TRUE(t);
-    EXPECT_NE(t.getProperties(), 0u);
+    EXPECT_TRUE(t.getProperties());
+    EXPECT_FALSE(t.getProperties().owns());
+    EXPECT_EQ(t.getProperties().get(), SDL_GetTextureProperties(t.get()));
+}
+
+TEST_F(TextureWithRendererTest, PropertiesOutliveABorrowedHandle)
+{
+    Texture t(newTexture());
+    ASSERT_TRUE(t);
+    {
+        Sdlx::Properties a = t.getProperties();
+        EXPECT_TRUE(a.setNumber("sdlx.test", 42));
+    }
+    Sdlx::Properties b = t.getProperties();
+    EXPECT_EQ(b.getNumber("sdlx.test"), 42);
+    EXPECT_FALSE(b.owns());
 }
 
 TEST_F(TextureWithRendererTest, ChangesAreSharedByCopies)

@@ -19,7 +19,8 @@ static_assert(std::is_nothrow_move_constructible_v<GPUDevice>, "GPUDevice must b
 static_assert(std::is_nothrow_move_assignable_v<GPUDevice>, "GPUDevice must be nothrow movable");
 static_assert(std::is_nothrow_swappable_v<GPUDevice>, "GPUDevice must be nothrow swappable");
 static_assert(!std::is_convertible_v<SDL_GPUDevice *, GPUDevice>, "Taking ownership must be explicit");
-static_assert(!std::is_convertible_v<SDL_PropertiesID, GPUDevice>, "Creating a device must be explicit");
+static_assert(!std::is_constructible_v<GPUDevice, SDL_PropertiesID>, "Raw property IDs must not create a device");
+static_assert(!std::is_convertible_v<Sdlx::Properties const &, GPUDevice>, "Creating a device must be explicit");
 static_assert(!std::is_convertible_v<GPUDevice, bool>, "operator bool must be explicit");
 
 namespace
@@ -47,7 +48,7 @@ TEST(GPUDeviceTest, AccessorsFailWithoutADevice)
     GPUDevice d;
     EXPECT_EQ(d.getDriver(), nullptr);
     EXPECT_EQ(d.getShaderFormats(), SDL_GPU_SHADERFORMAT_INVALID);
-    EXPECT_EQ(d.getProperties(), 0u);
+    EXPECT_FALSE(d.getProperties());
     EXPECT_FALSE(d.textureSupportsFormat(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTURETYPE_2D,
                                          SDL_GPU_TEXTUREUSAGE_SAMPLER));
     EXPECT_FALSE(d.acquireCommandBuffer());
@@ -143,7 +144,37 @@ TEST_F(GPUDeviceWithDeviceTest, DescribesTheDevice)
     EXPECT_TRUE(known) << driver;
     EXPECT_TRUE(GPUDevice::supportsShaderFormats(ALL_FORMATS, driver));
     EXPECT_NE(device_.getShaderFormats() & ALL_FORMATS, 0u);
-    EXPECT_NE(device_.getProperties(), 0u);
+    EXPECT_TRUE(device_.getProperties());
+    EXPECT_FALSE(device_.getProperties().owns());
+    EXPECT_EQ(device_.getProperties().get(), SDL_GetGPUDeviceProperties(device_.get()));
+}
+
+TEST_F(GPUDeviceWithDeviceTest, PropertiesOutliveABorrowedHandle)
+{
+    {
+        Sdlx::Properties a = device_.getProperties();
+        EXPECT_TRUE(a.setNumber("sdlx.test", 42));
+    }
+    Sdlx::Properties b = device_.getProperties();
+    EXPECT_EQ(b.getNumber("sdlx.test"), 42);
+    EXPECT_FALSE(b.owns());
+}
+
+TEST_F(GPUDeviceWithDeviceTest, CreatesADeviceWithProperties)
+{
+    Sdlx::Properties props = Sdlx::Properties::create();
+    ASSERT_TRUE(props);
+    props.setBoolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_PRIVATE_BOOLEAN, true);
+    props.setBoolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+    props.setBoolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXBC_BOOLEAN, true);
+    props.setBoolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, true);
+    props.setBoolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
+    props.setBoolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_METALLIB_BOOLEAN, true);
+    props.setBoolean(SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, false);
+    EXPECT_EQ(GPUDevice::supportsProperties(props), SDL_GPUSupportsProperties(props.get()));
+    EXPECT_TRUE(GPUDevice::supportsProperties(props));
+    GPUDevice fromProps(props);
+    EXPECT_TRUE(fromProps);
 }
 
 TEST_F(GPUDeviceWithDeviceTest, TextureSupport)

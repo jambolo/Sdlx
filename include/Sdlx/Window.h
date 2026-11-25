@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Properties.h"
 #include "Surface.h"
 
 #include <SDL3/SDL.h>
@@ -44,7 +45,7 @@ class Window
     //!
     //! @param	props	The properties of the window
     //! @note   The SDL video subsystem must be initialized.
-    explicit Window(SDL_PropertiesID props) : window_(SDL_CreateWindowWithProperties(props)) {}
+    explicit Window(Properties const &props) : window_(SDL_CreateWindowWithProperties(props.get())) {}
 
     //! Takes ownership of a window.
     //!
@@ -119,8 +120,9 @@ class Window
     //! Returns the window's SDL_WINDOW_* flags, or 0 if no window is owned.
     SDL_WindowFlags getFlags() const { return SDL_GetWindowFlags(window_); }
 
-    //! Returns the window's properties, or 0 on failure.
-    SDL_PropertiesID getProperties() const { return SDL_GetWindowProperties(window_); }
+    //! Returns the window's properties as a borrowed Properties (it never destroys them; they are destroyed with
+    //! the window), or an empty Properties if no window is owned.
+    Properties getProperties() const { return Properties::borrow(SDL_GetWindowProperties(window_)); }
 
     //! Returns the parent window, or nullptr if there is none.
     //!

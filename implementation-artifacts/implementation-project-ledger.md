@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 6
+- current-milestone: 7
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -14,7 +14,7 @@
 | 3 | Memory and callback helpers | done | milestone/3-memory-callback-helpers | 1142c8e | archive/implementation-m3; no retries; phase DoD (PASS 20/20) outlived a low-memory kill of its background shell, accepted by the user |
 | 4 | Housekeeping and design documentation | done | milestone/4-housekeeping | 60ae1e1 | archive/implementation-m4; no retries; README.md requirements do not yet mention SDL 3.4 (out of scope) |
 | 5 | Library and Subsystem | done | milestone/5-library-subsystem | c680fb1 | archive/implementation-m5; adds Sdlx::detail::runPendingPreDestroySteps to the kernel |
-| 6 | Properties | pending |  |  |  |
+| 6 | Properties | done | milestone/6-properties | 7c655f9 | archive/implementation-m6; works around SDL 3.4.20 SDL_CopyProperties double free (cached string_storage), not reported upstream |
 | 7 | Retrofit Surface and Palette | pending |  |  |  |
 | 8 | Retrofit Window and Event | pending |  |  |  |
 | 9 | Retrofit Renderer and Texture | pending |  |  |  |
@@ -62,3 +62,8 @@
 | 5 | phase 2 done | decomposer: 96732 tokens, 22 tool uses, 351.2 s; supervisor: 45928 tokens, 12 tool uses, 524.5 s |
 | 5 | evaluated | milestone DoD PASS 6/6; roadmap complete |
 | 5 | merged | squash c680fb1 on develop; tag archive/implementation-m5 |
+| 6 | planned | planner: 233204 tokens, 46 tool uses, 812.5 s |
+| 6 | phase 1 done | decomposer: 102694 tokens, 16 tool uses, 262.9 s; supervisor: 66226 tokens, 22 tool uses, 1171.3 s |
+| 6 | phase 2 done | decomposer: 121401 tokens, 25 tool uses, 287.9 s; supervisor: 59668 tokens, 24 tool uses, 1067.8 s |
+| 6 | evaluated | milestone DoD PASS 6/6; roadmap complete |
+| 6 | merged | squash 7c655f9 on develop; tag archive/implementation-m6 |

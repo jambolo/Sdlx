@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Palette.h"
+#include "Properties.h"
 
 #include <SDL3/SDL.h>
 
@@ -296,10 +297,11 @@ class Surface
     //!@warning   The returned images are borrowed. Do not call SDL_DestroySurface.
     std::vector<SDL_Surface *> getImages() const;
 
-    //! Returns the surface's properties, or 0 on failure.
-    SDL_PropertiesID getProperties() const
+    //! Returns the surface's properties as a borrowed `Properties` (it never destroys them; they are destroyed with the
+    //! surface), or an empty `Properties` if there is no surface.
+    Properties getProperties() const
     {
-        return SDL_GetSurfaceProperties(surface_);
+        return Properties::borrow(SDL_GetSurfaceProperties(surface_));
     }
 
     //! @}
@@ -554,12 +556,12 @@ class Surface
     //! @param	format		The pixel format of the copy
     //! @param	palette		The palette to map colors to for an indexed format, or nullptr
     //! @param	colorspace	The colorspace of the copy
-    //! @param	props		Additional color properties, or 0
+    //! @param	props		Additional color properties, or an empty `Properties` for none.
     //! @note   The copy shares this surface's alternate images.
     [[nodiscard]] Surface converted(SDL_PixelFormat format, SDL_Palette *palette, SDL_Colorspace colorspace,
-                                    SDL_PropertiesID props) const
+                                    Properties const &props) const
     {
-        return Surface(SDL_ConvertSurfaceAndColorspace(surface_, format, palette, colorspace, props));
+        return Surface(SDL_ConvertSurfaceAndColorspace(surface_, format, palette, colorspace, props.get()));
     }
 
     //! Returns a copy of this surface scaled to a new size.

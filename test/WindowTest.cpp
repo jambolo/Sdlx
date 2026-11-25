@@ -20,7 +20,8 @@ static_assert(std::is_nothrow_move_constructible_v<Window>, "Window must be noth
 static_assert(std::is_nothrow_move_assignable_v<Window>, "Window must be nothrow movable");
 static_assert(std::is_nothrow_swappable_v<Window>, "Window must be nothrow swappable");
 static_assert(!std::is_convertible_v<SDL_Window *, Window>, "Taking ownership must be explicit");
-static_assert(!std::is_convertible_v<SDL_PropertiesID, Window>, "Creating from properties must be explicit");
+static_assert(!std::is_constructible_v<Window, SDL_PropertiesID>, "Raw property IDs must not create a window");
+static_assert(!std::is_convertible_v<Sdlx::Properties const &, Window>, "Creating from properties must be explicit");
 static_assert(!std::is_convertible_v<Window, bool>, "operator bool must be explicit");
 
 // These need no video subsystem.
@@ -40,7 +41,7 @@ TEST(WindowTest, AccessorsFailWithoutAWindow)
     int height = 0;
     EXPECT_EQ(w.getID(), 0u);
     EXPECT_EQ(w.getFlags(), 0u);
-    EXPECT_EQ(w.getProperties(), 0u);
+    EXPECT_FALSE(w.getProperties());
     EXPECT_EQ(w.getParent(), nullptr);
     EXPECT_FALSE(w.setTitle("title"));
     EXPECT_FALSE(w.setSize(10, 10));
@@ -117,14 +118,13 @@ TEST_F(WindowWithVideoTest, CreatesAWindow)
 
 TEST_F(WindowWithVideoTest, CreatesAWindowWithProperties)
 {
-    SDL_PropertiesID props = SDL_CreateProperties();
-    ASSERT_NE(props, 0u);
-    SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "props");
-    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 32);
-    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 16);
-    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+    Sdlx::Properties props = Sdlx::Properties::create();
+    ASSERT_TRUE(props);
+    props.setString(SDL_PROP_WINDOW_CREATE_TITLE_STRING, "props");
+    props.setNumber(SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 32);
+    props.setNumber(SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 16);
+    props.setBoolean(SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
     Window w(props);
-    SDL_DestroyProperties(props);
     ASSERT_TRUE(w);
     EXPECT_STREQ(w.getTitle(), "props");
     int width = 0;
@@ -318,7 +318,22 @@ TEST_F(WindowWithVideoTest, Properties)
 {
     Window w(newWindow());
     ASSERT_TRUE(w);
-    EXPECT_NE(w.getProperties(), 0u);
+    EXPECT_TRUE(w.getProperties());
+    EXPECT_FALSE(w.getProperties().owns());
+    EXPECT_EQ(w.getProperties().get(), SDL_GetWindowProperties(w.get()));
+}
+
+TEST_F(WindowWithVideoTest, PropertiesOutliveABorrowedHandle)
+{
+    Window w(newWindow());
+    ASSERT_TRUE(w);
+    {
+        Sdlx::Properties a = w.getProperties();
+        EXPECT_TRUE(a.setNumber("sdlx.test", 42));
+    }
+    Sdlx::Properties b = w.getProperties();
+    EXPECT_EQ(b.getNumber("sdlx.test"), 42);
+    EXPECT_FALSE(b.owns());
 }
 
 TEST_F(WindowWithVideoTest, Surface)

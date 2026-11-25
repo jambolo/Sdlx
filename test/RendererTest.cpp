@@ -25,7 +25,8 @@ static_assert(std::is_nothrow_swappable_v<Renderer>, "Renderer must be nothrow s
 static_assert(!std::is_convertible_v<SDL_Renderer *, Renderer>, "Taking ownership must be explicit");
 static_assert(!std::is_convertible_v<Window const &, Renderer>, "Creating a renderer must be explicit");
 static_assert(!std::is_convertible_v<Surface const &, Renderer>, "Creating a renderer must be explicit");
-static_assert(!std::is_convertible_v<SDL_PropertiesID, Renderer>, "Creating a renderer must be explicit");
+static_assert(!std::is_constructible_v<Renderer, SDL_PropertiesID>, "Creating a renderer must take Properties");
+static_assert(!std::is_convertible_v<Sdlx::Properties const &, Renderer>, "Creating a renderer must be explicit");
 static_assert(!std::is_convertible_v<Renderer, bool>, "operator bool must be explicit");
 
 // These need no renderer.
@@ -48,7 +49,7 @@ TEST(RendererTest, AccessorsFailWithoutARenderer)
     Uint8 blue = 0;
     Uint8 alpha = 0;
     EXPECT_EQ(r.getName(), nullptr);
-    EXPECT_EQ(r.getProperties(), 0u);
+    EXPECT_FALSE(r.getProperties());
     EXPECT_EQ(r.getWindow(), nullptr);
     EXPECT_FALSE(r.getOutputSize(width, height));
     EXPECT_FALSE(r.setDrawColor(1, 2, 3, 4));
@@ -118,13 +119,28 @@ TEST_F(RendererWithSurfaceTest, CreatesASoftwareRenderer)
     Renderer r(target_);
     ASSERT_TRUE(r);
     EXPECT_STREQ(r.getName(), SDL_SOFTWARE_RENDERER);
-    EXPECT_NE(r.getProperties(), 0u);
+    EXPECT_TRUE(r.getProperties());
+    EXPECT_FALSE(r.getProperties().owns());
+    EXPECT_EQ(r.getProperties().get(), SDL_GetRendererProperties(r.get()));
     EXPECT_EQ(r.getWindow(), nullptr);
     int width = 0;
     int height = 0;
     EXPECT_TRUE(r.getOutputSize(width, height));
     EXPECT_EQ(width, SIZE);
     EXPECT_EQ(height, SIZE);
+}
+
+TEST_F(RendererWithSurfaceTest, PropertiesOutliveABorrowedHandle)
+{
+    Renderer r(target_);
+    ASSERT_TRUE(r);
+    {
+        Sdlx::Properties a = r.getProperties();
+        EXPECT_TRUE(a.setNumber("sdlx.test", 42));
+    }
+    Sdlx::Properties b = r.getProperties();
+    EXPECT_EQ(b.getNumber("sdlx.test"), 42);
+    EXPECT_FALSE(b.owns());
 }
 
 TEST_F(RendererWithSurfaceTest, CreatingFromAnEmptySurfaceFails)
@@ -411,12 +427,11 @@ TEST_F(RendererWithSurfaceTest, CreatesAndDrawsTextures)
     EXPECT_TRUE(r.flush());
     expectColor(pixel(4, 4), 255, 0, 255);
 
-    SDL_PropertiesID props = SDL_CreateProperties();
-    ASSERT_NE(props, 0u);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, 5);
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, 6);
+    Sdlx::Properties props = Sdlx::Properties::create();
+    ASSERT_TRUE(props);
+    props.setNumber(SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, 5);
+    props.setNumber(SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, 6);
     Texture withProps = r.createTexture(props);
-    SDL_DestroyProperties(props);
     ASSERT_TRUE(withProps);
     EXPECT_EQ(withProps->w, 5);
 }

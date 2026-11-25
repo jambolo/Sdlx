@@ -8,6 +8,7 @@
 #include "GPUShader.h"
 #include "GPUTexture.h"
 #include "GPUTransferBuffer.h"
+#include "Properties.h"
 #include "Window.h"
 
 #include <SDL3/SDL.h>
@@ -52,7 +53,7 @@ class GPUDevice
     //!
     //! @param	props	The properties of the device
     //! @note   The SDL video subsystem must be initialized, even for a device that draws to no window.
-    explicit GPUDevice(SDL_PropertiesID props) : device_(SDL_CreateGPUDeviceWithProperties(props)) {}
+    explicit GPUDevice(Properties const &props) : device_(SDL_CreateGPUDeviceWithProperties(props.get())) {}
 
     //! Takes ownership of a GPU device.
     //!
@@ -128,7 +129,7 @@ class GPUDevice
     //! Returns true if a device could be created with the properties (see SDL_CreateGPUDeviceWithProperties).
     //!
     //! @param	props	The properties
-    static bool supportsProperties(SDL_PropertiesID props) { return SDL_GPUSupportsProperties(props); }
+    static bool supportsProperties(Properties const &props) { return SDL_GPUSupportsProperties(props.get()); }
 
     //! @}
 
@@ -143,8 +144,9 @@ class GPUDevice
     //! Returns the shader formats the device accepts (SDL_GPU_SHADERFORMAT_* flags), or 0 on failure.
     SDL_GPUShaderFormat getShaderFormats() const { return SDL_GetGPUShaderFormats(device_); }
 
-    //! Returns the device's properties, such as its name and driver version, or 0 on failure.
-    SDL_PropertiesID getProperties() const { return SDL_GetGPUDeviceProperties(device_); }
+    //! Returns the device's properties, such as its name and driver version, as a borrowed Properties (it never
+    //! destroys them; they are destroyed with the device), or an empty Properties if no device is owned.
+    Properties getProperties() const { return Properties::borrow(SDL_GetGPUDeviceProperties(device_)); }
 
     //! Returns true if the device can create textures of a format, type and usage.
     //!

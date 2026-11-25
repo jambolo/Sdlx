@@ -346,7 +346,22 @@ TEST(SurfaceTest, Properties)
 {
     Surface s(newSurface());
     ASSERT_TRUE(s);
-    EXPECT_NE(s.getProperties(), 0u);
+    EXPECT_TRUE(s.getProperties());
+    EXPECT_FALSE(s.getProperties().owns());
+    EXPECT_EQ(s.getProperties().get(), SDL_GetSurfaceProperties(s.get()));
+}
+
+TEST(SurfaceTest, PropertiesOutliveABorrowedHandle)
+{
+    Surface s(newSurface());
+    ASSERT_TRUE(s);
+    {
+        Sdlx::Properties a = s.getProperties();
+        EXPECT_TRUE(a.setNumber("sdlx.test", 42));
+    }
+    Sdlx::Properties b = s.getProperties();
+    EXPECT_EQ(b.getNumber("sdlx.test"), 42);
+    EXPECT_FALSE(b.owns());
 }
 
 TEST(SurfaceTest, AccessorsFailWithoutASurface)
@@ -362,7 +377,7 @@ TEST(SurfaceTest, AccessorsFailWithoutASurface)
     EXPECT_EQ(s.getColorspace(), SDL_COLORSPACE_UNKNOWN);
     EXPECT_FALSE(s.getPalette());
     EXPECT_TRUE(s.getImages().empty());
-    EXPECT_EQ(s.getProperties(), 0u);
+    EXPECT_FALSE(s.getProperties());
 }
 
 static_assert(!std::is_copy_constructible_v<Surface::Lock>, "Lock must not be copyable");
@@ -922,7 +937,8 @@ TEST(SurfaceTest, ConvertedWithAPaletteMapsToIt)
     SDL_Color const colors[] = {{255, 0, 0, 255}, {0, 255, 0, 255}};
     SDL_SetPaletteColors(palette, colors, 0, 2);
 
-    Surface converted = original.converted(SDL_PIXELFORMAT_INDEX8, palette, SDL_COLORSPACE_SRGB, 0);
+    Sdlx::Properties noProps;
+    Surface converted = original.converted(SDL_PIXELFORMAT_INDEX8, palette, SDL_COLORSPACE_SRGB, noProps);
     SDL_DestroyPalette(palette); // the converted surface keeps its own reference
     ASSERT_TRUE(converted);
     EXPECT_EQ(converted->format, SDL_PIXELFORMAT_INDEX8);
@@ -973,7 +989,8 @@ TEST(SurfaceTest, NewSurfacesAreEmptyWithoutASurface)
     Surface s;
     EXPECT_FALSE(s.clone());
     EXPECT_FALSE(s.converted(SDL_PIXELFORMAT_RGBA32));
-    EXPECT_FALSE(s.converted(SDL_PIXELFORMAT_RGBA32, nullptr, SDL_COLORSPACE_SRGB, 0));
+    Sdlx::Properties noProps;
+    EXPECT_FALSE(s.converted(SDL_PIXELFORMAT_RGBA32, nullptr, SDL_COLORSPACE_SRGB, noProps));
     EXPECT_FALSE(s.scaled(2, 2, SDL_SCALEMODE_NEAREST));
     EXPECT_FALSE(s.rotated(90.0f));
 }

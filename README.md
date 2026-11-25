@@ -17,6 +17,8 @@ Sdlx is early in its SDL3 port. What exists today:
 - SDL initialization and shutdown: `Library`, a scope that calls `SDL_Init` and then `SDL_Quit`, with static functions
   for app metadata and the main thread, and `Subsystem`, a copyable hold that keeps SDL subsystems up until its last
   copy goes.
+- Property sets: `Properties`, a move-only owner of an `SDL_PropertiesID` with typed getters and setters, which the
+  wrappers take to create objects from properties and return, borrowed, from `getProperties()`.
 - Image loading, with optional color keying (`loadSurface`, `loadColorKeyedSurface`), via SDL3_image.
 - A simple event loop with idle processing (`eventLoop`).
 - RAII wrappers for `SDL_Surface` (`Surface`), `SDL_Palette` (`Palette`), `SDL_Window` (`Window`), `SDL_Renderer`

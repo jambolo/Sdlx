@@ -3,6 +3,7 @@
 #include "Event.h"
 #include "GPUDevice.h"
 #include "GPURenderState.h"
+#include "Properties.h"
 #include "Surface.h"
 #include "Texture.h"
 #include "Window.h"
@@ -56,7 +57,7 @@ class Renderer
     //! nothing; call SDL_GetError for the reason.
     //!
     //! @param	props	The properties of the renderer
-    explicit Renderer(SDL_PropertiesID props) : renderer_(SDL_CreateRendererWithProperties(props)) {}
+    explicit Renderer(Properties const &props) : renderer_(SDL_CreateRendererWithProperties(props.get())) {}
 
     //! Creates a GPU renderer (one that uses the "gpu" render driver), which can use custom fragment shaders through
     //! GPURenderState. On failure, the Renderer owns nothing; call SDL_GetError for the reason.
@@ -152,7 +153,7 @@ class Renderer
     //! Creates a texture with properties (see SDL_CreateTextureWithProperties).
     //!
     //! @param	props	The properties of the texture
-    [[nodiscard]] Texture createTexture(SDL_PropertiesID props) const { return Texture(renderer_, props); }
+    [[nodiscard]] Texture createTexture(Properties const &props) const { return Texture(renderer_, props); }
 
     //! @}
 
@@ -192,8 +193,9 @@ class Renderer
     //! Returns the name of the rendering driver, or nullptr on failure.
     char const *getName() const { return SDL_GetRendererName(renderer_); }
 
-    //! Returns the renderer's properties, or 0 on failure.
-    SDL_PropertiesID getProperties() const { return SDL_GetRendererProperties(renderer_); }
+    //! Returns the renderer's properties as a borrowed `Properties` (it never destroys them; they are destroyed with the
+    //! renderer), or an empty `Properties` if there is no renderer.
+    Properties getProperties() const { return Properties::borrow(SDL_GetRendererProperties(renderer_)); }
 
     //! Returns the window the renderer draws to, or nullptr if there is none.
     //!

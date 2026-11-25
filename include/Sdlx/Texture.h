@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Palette.h"
+#include "Properties.h"
 #include "Surface.h"
 
 #include <SDL3/SDL.h>
@@ -59,8 +60,8 @@ class Texture
     //!
     //! @param	renderer	The renderer that will draw the texture
     //! @param	props		The properties of the texture
-    Texture(SDL_Renderer *renderer, SDL_PropertiesID props)
-        : texture_(SDL_CreateTextureWithProperties(renderer, props))
+    Texture(SDL_Renderer *renderer, Properties const &props)
+        : texture_(SDL_CreateTextureWithProperties(renderer, props.get()))
     {
     }
 
@@ -138,8 +139,9 @@ class Texture
     //! blend and scale modes apply when the texture is rendered.
     //! @{
 
-    //! Returns the texture's properties, or 0 on failure.
-    SDL_PropertiesID getProperties() const { return SDL_GetTextureProperties(texture_); }
+    //! Returns the texture's properties as a borrowed `Properties` (it never destroys them; they are destroyed with the
+    //! texture), or an empty `Properties` if there is no texture.
+    Properties getProperties() const { return Properties::borrow(SDL_GetTextureProperties(texture_)); }
 
     //! Returns the renderer that created the texture, or nullptr on failure.
     //!

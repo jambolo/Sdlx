@@ -163,6 +163,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Lifetime.h
     include/Sdlx/Memory.h
     include/Sdlx/Palette.h
+    include/Sdlx/Properties.h
     include/Sdlx/Renderer.h
     include/Sdlx/Sdlx.h
     include/Sdlx/Sprite.h
@@ -194,6 +195,7 @@ set(SOURCES
     src/Lifetime.cpp
     src/Memory.cpp
     src/Palette.cpp
+    src/Properties.cpp
     src/Renderer.cpp
     src/Sdlx.cpp
     src/Sprite.cpp

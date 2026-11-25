@@ -57,6 +57,11 @@ SDL resources and abstractions over SDL's C API.
 - **Subsystem** (`Subsystem.h`): a copyable share of the lifetime kernel's hold on SDL subsystems. A subsystem quits
   when the last hold on it goes, so an application keeps a `Library` or a `Subsystem` at application scope, which
   keeps video, for example, from quitting with its last window.
+- **Properties** (`Properties.h`): a move-only owner of an SDL property set (`SDL_PropertiesID`), with typed getters
+  and setters, pointer properties with a cleanup function, and `Properties::Lock`, an RAII lock on the set.
+  `Properties::borrow` and `Properties::global` return handles that never destroy their set; every `getProperties()`
+  returns one, because a set that belongs to an SDL object, or SDL's global set, must not be destroyed by the
+  application.
 - **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner

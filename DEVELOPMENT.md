@@ -50,6 +50,10 @@ SDL resources and abstractions over SDL's C API.
 - **Window** (`Window.h`): a move-only owner of an `SDL_Window`, with member functions that wrap SDL's window
   functions. An `SDL_Window` has no reference count, so a `Window` can't be copied. SDL destroys a window's child
   windows along with it, so destroy or release a `Window` that owns a child before the one that owns its parent.
+- **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
+  number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
+  object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner
+  (`Shared<T>`). They are not for application use.
 - **Helpers** (`Sdlx.h`): image loading through SDL3_image, and a simple event loop.
 - **Sprites** (`Sprite.h`): sprites drawn from a sheet surface, and time-based sprite animation.
 
@@ -152,9 +156,10 @@ Every `*.cpp` file in `test/` is built as its own executable named `Sdlx_<filena
 automatically. The tests run headless, using in-memory surfaces and the SDL event queue, so keep real windows out of
 them. The texture and renderer tests (`TextureTest.cpp`, `RendererTest.cpp`) use a software renderer that draws to
 an in-memory surface. The tests that need a window or the mouse (`WindowTest.cpp`, `CursorTest.cpp`, and the window
-tests in `RendererTest.cpp`) use SDL's `dummy` video driver, which creates windows without a display. It doesn't
-support icons, parents, popups or system cursors, so
-those can't be tested this way. The GPU tests (`GPU*Test.cpp`) also initialize the dummy video driver, because SDL
+tests in `RendererTest.cpp`) use SDL's `dummy` video driver, which creates windows without a display. It accepts a
+parent at creation (`SDL_PROP_WINDOW_CREATE_PARENT_POINTER`; the child is destroyed with its parent), but
+`SDL_SetWindowParent` fails on it, and it doesn't support icons, popups or system cursors, so those can't be tested
+this way. The GPU tests (`GPU*Test.cpp`) also initialize the dummy video driver, because SDL
 needs video for any GPU device, and they are skipped on a machine with no usable GPU driver, which may include CI
 runners. The shader and pipeline tests embed small shaders as DXBC (compiled with the Windows SDK's `fxc`; the HLSL
 and commands are in the files) and as MSL source, so their tests that create shaders also skip on a device that
@@ -164,6 +169,9 @@ full-screen, red and fill shaders are shared through `test/GPUTestShaders.h`, wh
 `GPURenderStateTest.cpp` draws with an offscreen GPU renderer and a custom shader, which must link with the
 renderer's own DXIL shaders, so it carries its own shader as DXIL (compiled with the Windows SDK's `dxc`) and skips on
 other devices.
+
+`LifetimeTest.cpp` asserts the SDL behavior that the lifetime kernel (`Lifetime.h`) relies on, so run it after
+moving the SDL pin.
 
 `GLContextTest.cpp` makes its OpenGL contexts with SDL's `offscreen` video driver, through EGL. Where no EGL library is
 installed (as on Windows, usually), those tests are skipped. To run them anyway, override the driver with the

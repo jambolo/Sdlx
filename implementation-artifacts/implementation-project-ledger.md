@@ -4,13 +4,13 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 2
+- current-milestone: 3
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
 |--:|------|---------|--------|--------------|-------|
 | 1 | Verification tooling | done | milestone/1-verification-tooling | 2d914c5 | archive/implementation-m1; p2-1 1 retry; phase 2 DoD first killed for low memory, re-run after memory freed |
-| 2 | Lifetime kernel | pending |  |  |  |
+| 2 | Lifetime kernel | done | milestone/2-lifetime-kernel | 586d16f | archive/implementation-m2; no retries; deferred: failed session-property install advances the session without SDL_Quit (GitHub issue #1) |
 | 3 | Memory and callback helpers | pending |  |  |  |
 | 4 | Housekeeping and design documentation | pending |  |  |  |
 | 5 | Library and Subsystem | pending |  |  |  |
@@ -42,3 +42,9 @@
 | 1 | phase 2 done | decomposer: 113077 tokens, 30 tool uses, 463.7 s; supervisor: 54464 tokens, 24 tool uses, 259.9 s; supervisor (resume to completion): 32687 tokens, 3 tool uses, 16.2 s |
 | 1 | evaluated | milestone DoD PASS 11/11; roadmap complete |
 | 1 | merged | squash 2d914c5 on develop; tag archive/implementation-m1 |
+| 2 | planned | planner: 218605 tokens, 49 tool uses, 946.9 s |
+| 2 | phase 1 done | decomposer: 81531 tokens, 12 tool uses, 213.9 s; supervisor: 45651 tokens, 12 tool uses, 461.8 s |
+| 2 | phase 2 done | decomposer: 98818 tokens, 16 tool uses, 320.2 s; supervisor: 44887 tokens, 18 tool uses, 690.4 s |
+| 2 | phase 3 done | decomposer: 79821 tokens, 20 tool uses, 155.9 s; supervisor: 44254 tokens, 11 tool uses, 156.7 s |
+| 2 | evaluated | milestone DoD PASS 8/8; roadmap complete |
+| 2 | merged | squash 586d16f on develop; tag archive/implementation-m2 |

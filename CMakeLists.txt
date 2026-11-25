@@ -158,6 +158,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/GPUShader.h
     include/Sdlx/GPUTexture.h
     include/Sdlx/GPUTransferBuffer.h
+    include/Sdlx/Lifetime.h
     include/Sdlx/Palette.h
     include/Sdlx/Renderer.h
     include/Sdlx/Sdlx.h
@@ -185,6 +186,7 @@ set(SOURCES
     src/GPUShader.cpp
     src/GPUTexture.cpp
     src/GPUTransferBuffer.cpp
+    src/Lifetime.cpp
     src/Palette.cpp
     src/Renderer.cpp
     src/Sdlx.cpp

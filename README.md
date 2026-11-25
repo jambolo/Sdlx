@@ -19,6 +19,9 @@ Sdlx is early in its SDL3 port. What exists today:
   copy goes.
 - Property sets: `Properties`, a move-only owner of an `SDL_PropertiesID` with typed getters and setters, which the
   wrappers take to create objects from properties and return, borrowed, from `getProperties()`.
+- Surfaces (`Surface`) that share SDL's reference count, with `Surface::share` for a surface that something else
+  holds a reference to, `Surface::borrow` for one that SDL owns (a borrowed `Surface` reads as empty once SDL frees
+  the surface), and a constructor that copies caller pixels. Every `Surface` reads as empty after `SDL_Quit`.
 - Image loading, with optional color keying (`loadSurface`, `loadColorKeyedSurface`), via SDL3_image.
 - A simple event loop with idle processing (`eventLoop`).
 - RAII wrappers for `SDL_Surface` (`Surface`), `SDL_Palette` (`Palette`), `SDL_Window` (`Window`), `SDL_Renderer`

@@ -448,3 +448,74 @@ TEST(PaletteTest, TexturePaletteOutlivesItsTexture)
     EXPECT_EQ(fromTexture.size(), 3);
     SDL_DestroyRenderer(renderer);
 }
+
+class PaletteLifetime : public ::testing::Test
+{
+  protected:
+    void TearDown() override { SDL_Quit(); }
+};
+
+TEST_F(PaletteLifetime, UsableAfterQuit)
+{
+    SDL_Color const colors[2] = {{10, 20, 30, 255}, {40, 50, 60, 255}};
+    Palette p(colors, 2);
+    ASSERT_TRUE(p);
+    SDL_Quit();
+    EXPECT_TRUE(p);
+    EXPECT_EQ(p.size(), 2);
+    SDL_Color c{};
+    ASSERT_TRUE(p.getColor(0, c));
+    EXPECT_EQ(c.r, 10);
+    EXPECT_EQ(c.g, 20);
+    EXPECT_EQ(c.b, 30);
+    ASSERT_TRUE(p.getColor(1, c));
+    EXPECT_EQ(c.r, 40);
+    EXPECT_EQ(c.g, 50);
+    EXPECT_EQ(c.b, 60);
+    EXPECT_TRUE(p.setColor(1, SDL_Color{1, 2, 3, 255}));
+    ASSERT_TRUE(p.getColor(1, c));
+    EXPECT_EQ(c.r, 1);
+    EXPECT_EQ(c.g, 2);
+    EXPECT_EQ(c.b, 3);
+    Palette cl = p.clone();
+    ASSERT_TRUE(cl);
+    EXPECT_EQ(cl.size(), 2);
+    EXPECT_TRUE(cl.setColor(0, SDL_Color{7, 8, 9, 255}));
+    ASSERT_TRUE(p.getColor(0, c));
+    EXPECT_EQ(c.r, 10);
+}
+
+TEST_F(PaletteLifetime, DestroyedAfterQuitDropsItsReference)
+{
+    SDL_Palette *raw = SDL_CreatePalette(4);
+    ASSERT_NE(raw, nullptr) << SDL_GetError();
+    ++raw->refcount;
+    {
+        Palette p(raw);
+        SDL_Quit();
+    }
+    EXPECT_EQ(raw->refcount, 1);
+    SDL_DestroyPalette(raw);
+}
+
+TEST_F(PaletteLifetime, ShareSurvivesQuit)
+{
+    SDL_Palette *raw = SDL_CreatePalette(2);
+    ASSERT_NE(raw, nullptr) << SDL_GetError();
+    SDL_Color const colors[2] = {{11, 12, 13, 255}, {21, 22, 23, 255}};
+    ASSERT_TRUE(SDL_SetPaletteColors(raw, colors, 0, 2));
+    {
+        Palette s = Palette::share(raw);
+        EXPECT_EQ(raw->refcount, 2);
+        SDL_Quit();
+        EXPECT_TRUE(s);
+        EXPECT_EQ(s.size(), 2);
+        SDL_Color c{};
+        ASSERT_TRUE(s.getColor(0, c));
+        EXPECT_EQ(c.r, 11);
+        ASSERT_TRUE(s.getColor(1, c));
+        EXPECT_EQ(c.r, 21);
+    }
+    EXPECT_EQ(raw->refcount, 1);
+    SDL_DestroyPalette(raw);
+}

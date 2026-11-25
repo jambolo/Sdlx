@@ -6,7 +6,9 @@ Sdlx is a small C++17 library in the `Sdlx` namespace, built on SDL3 and SDL3_im
 SDL resources and abstractions over SDL's C API.
 
 - **Surface** (`Surface.h`): a reference-counted owner of an `SDL_Surface`, with member functions that wrap SDL's
-  surface functions. Copies share the surface. `Surface::Lock` is an RAII lock on its pixels.
+  surface functions. Copies share the surface. `Surface::borrow` makes a handle that never touches the count and
+  reads as empty once SDL frees the surface; use it for a surface SDL keeps, such as a window's. `Surface::Lock` is
+  an RAII lock on its pixels that holds a copy of its `Surface`.
 - **Cursor** (`Cursor.h`): a move-only owner of an `SDL_Cursor`, with static functions for the current cursor. SDL
   destroys every cursor when the video subsystem quits, so destroy or release every `Cursor` first.
 - **GLContext** (`GLContext.h`): a move-only owner of an OpenGL context (`SDL_GLContext`, a pointer to
@@ -155,7 +157,8 @@ Each mechanism is used only where a relationship between objects calls for it:
   and a wrapper that sees it cleared is empty.
 - **Session check** (`SDL_Quit` destroys or invalidates the object): the wrapper records `currentSession()` when it
   takes the object. Once `isCurrentSession` returns false for that number, the wrapper is empty and makes no destroy
-  call.
+  call, unless SDL left the object allocated and its destroy function is safe after `SDL_Quit`: a `Surface` still
+  frees its surface.
 - **Subsystem hold** (the object needs a subsystem to stay up): the wrapper keeps a `SubsystemHold`, so only
   `SDL_Quit` can take the subsystem down.
 - **Guard** (paired calls): a scoped object made only from an lvalue. It holds a share of a counted subject, or is

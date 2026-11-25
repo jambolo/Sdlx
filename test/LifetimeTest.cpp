@@ -1254,3 +1254,144 @@ TEST_F(LifetimePendingPreDestroy, StepAddingToAnotherBlockDoesNotDeadlock)
     }
     EXPECT_EQ(bRan, 1);
 }
+
+class LifetimeSdlBehaviorSurface : public ::testing::Test
+{
+  protected:
+    void TearDown() override { SDL_Quit(); }
+};
+
+TEST_F(LifetimeSdlBehaviorSurface, StateBlockSurvivesDecrementAndDiesWithLastReference)
+{
+    SDL_Surface *s = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(s, nullptr);
+    ++s->refcount;
+    auto block = kernel::getObjectState(SDL_GetSurfaceProperties(s));
+    ASSERT_NE(block, nullptr);
+    EXPECT_TRUE(block->alive());
+    SDL_DestroySurface(s);
+    EXPECT_EQ(s->refcount, 1);
+    EXPECT_TRUE(block->alive());
+    SDL_DestroySurface(s);
+    EXPECT_FALSE(block->alive());
+}
+
+TEST_F(LifetimeSdlBehaviorSurface, QuitKillsStateBlockButLeavesSurfaceAllocated)
+{
+    SDL_Surface *s = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(s, nullptr);
+    auto block = kernel::getObjectState(SDL_GetSurfaceProperties(s));
+    ASSERT_NE(block, nullptr);
+    EXPECT_TRUE(block->alive());
+    SDL_Quit();
+    EXPECT_FALSE(block->alive());
+    EXPECT_EQ(s->refcount, 1);
+    EXPECT_EQ(s->w, 4);
+    SDL_DestroySurface(s);
+}
+
+TEST_F(LifetimeSdlBehaviorSurface, PropertiesIdIsStaleAfterQuit)
+{
+    SDL_Surface *s = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(s, nullptr);
+    SDL_PropertiesID id = SDL_GetSurfaceProperties(s);
+    EXPECT_NE(id, 0u);
+    SDL_Quit();
+    EXPECT_EQ(SDL_GetSurfaceProperties(s), id);
+    EXPECT_EQ(kernel::getObjectState(id), nullptr);
+    SDL_DestroySurface(s);
+}
+
+TEST_F(LifetimeSdlBehaviorSurface, RleSurfaceDestroyedAfterQuit)
+{
+    SDL_Surface *s = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(s, nullptr);
+    SDL_Surface *other = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(other, nullptr);
+    SDL_SetSurfaceRLE(s, true);
+    SDL_BlitSurface(s, nullptr, other, nullptr);
+    SDL_DestroySurface(other);
+    if (!SDL_MUSTLOCK(s))
+    {
+        SDL_DestroySurface(s);
+        GTEST_SKIP();
+    }
+    SDL_Quit();
+    SDL_DestroySurface(s);
+    SUCCEED();
+}
+
+TEST_F(LifetimeSdlBehaviorSurface, AlternateImageAddsReference)
+{
+    SDL_Surface *surface = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(surface, nullptr);
+    SDL_Surface *image = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(image, nullptr);
+    EXPECT_TRUE(SDL_AddSurfaceAlternateImage(surface, image));
+    EXPECT_EQ(image->refcount, 2);
+    SDL_DestroySurface(surface);
+    EXPECT_EQ(image->refcount, 1);
+    SDL_DestroySurface(image);
+}
+
+class LifetimeSdlBehaviorSurfaceWindow : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+        {
+            GTEST_SKIP() << SDL_GetError();
+        }
+    }
+    void TearDown() override { SDL_Quit(); }
+};
+
+TEST_F(LifetimeSdlBehaviorSurfaceWindow, DestroySurfaceDoesNotDecrementWindowSurface)
+{
+    SDL_Window *w = SDL_CreateWindow("", 8, 8, 0);
+    ASSERT_NE(w, nullptr) << SDL_GetError();
+    SDL_Surface *raw = SDL_GetWindowSurface(w);
+    if (raw == nullptr)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    int before = raw->refcount;
+    SDL_DestroySurface(raw);
+    EXPECT_EQ(raw->refcount, before);
+    SDL_DestroyWindow(w);
+}
+
+TEST_F(LifetimeSdlBehaviorSurfaceWindow, AddedReferenceIsNeverDropped)
+{
+    SDL_Window *w = SDL_CreateWindow("", 8, 8, 0);
+    ASSERT_NE(w, nullptr) << SDL_GetError();
+    SDL_Surface *raw = SDL_GetWindowSurface(w);
+    if (raw == nullptr)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    int before = raw->refcount;
+    ++raw->refcount;
+    SDL_DestroySurface(raw);
+    EXPECT_EQ(raw->refcount, before + 1);
+    --raw->refcount;
+    SDL_DestroyWindow(w);
+}
+
+TEST_F(LifetimeSdlBehaviorSurfaceWindow, WindowSurfaceStateDiesWithWindow)
+{
+    SDL_Window *w = SDL_CreateWindow("", 8, 8, 0);
+    ASSERT_NE(w, nullptr) << SDL_GetError();
+    SDL_Surface *raw = SDL_GetWindowSurface(w);
+    if (raw == nullptr)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    auto block = kernel::getObjectState(SDL_GetSurfaceProperties(raw));
+    ASSERT_NE(block, nullptr);
+    EXPECT_TRUE(block->alive());
+    SDL_DestroyWindow(w);
+    EXPECT_FALSE(block->alive());
+}

@@ -67,21 +67,21 @@ void Palette::swap(Palette &other) noexcept
 
 SDL_Palette *Palette::operator->() const noexcept
 {
-    assert(palette_ != nullptr);
-    return palette_;
+    assert(get() != nullptr);
+    return get();
 }
 
 bool Palette::getColor(int index, SDL_Color &color) const
 {
-    if (palette_ == nullptr)
+    if (get() == nullptr)
     {
         return SDL_InvalidParamError("palette");
     }
-    if (index < 0 || index >= palette_->ncolors)
+    if (index < 0 || index >= get()->ncolors)
     {
         return SDL_InvalidParamError("index");
     }
-    color = palette_->colors[index];
+    color = get()->colors[index];
     return true;
 }
 
@@ -89,7 +89,7 @@ bool Palette::getColor(int index, SDL_Color &color) const
 // the end. A negative first or count, a first past the end, or missing colors would make it copy out of bounds.
 bool Palette::setColors(SDL_Color const *colors, int first, int count)
 {
-    if (palette_ == nullptr)
+    if (get() == nullptr)
     {
         return SDL_InvalidParamError("palette");
     }
@@ -97,7 +97,7 @@ bool Palette::setColors(SDL_Color const *colors, int first, int count)
     {
         return SDL_InvalidParamError("colors");
     }
-    if (first < 0 || first > palette_->ncolors)
+    if (first < 0 || first > get()->ncolors)
     {
         return SDL_InvalidParamError("first");
     }
@@ -105,7 +105,7 @@ bool Palette::setColors(SDL_Color const *colors, int first, int count)
     {
         return SDL_InvalidParamError("count");
     }
-    if (!SDL_SetPaletteColors(palette_, colors, first, count))
+    if (!SDL_SetPaletteColors(get(), colors, first, count))
     {
         return SDL_SetError("The range of colors runs past the end of the palette");
     }
@@ -114,12 +114,12 @@ bool Palette::setColors(SDL_Color const *colors, int first, int count)
 
 Palette Palette::clone() const
 {
-    if (palette_ == nullptr)
+    if (get() == nullptr)
     {
         SDL_InvalidParamError("palette");
         return Palette();
     }
-    return Palette(palette_->colors, palette_->ncolors);
+    return Palette(get()->colors, get()->ncolors);
 }
 
 } // namespace Sdlx

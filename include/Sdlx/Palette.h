@@ -19,6 +19,9 @@ namespace Sdlx
 //! SDL_SetSurfacePalette, or release to give up ownership of it. Surfaces and textures add their own reference to a
 //! palette they are given, so the Palette may be destroyed while they still use it.
 //!
+//! A Palette stays valid after SDL_Quit, because SDL neither frees nor invalidates palettes. There is no borrow: SDL
+//! holds every palette it uses by reference, so use share for a palette that something else holds.
+//!
 //! @warning    SDL's reference count is not atomic. Don't copy or destroy Palettes that share an SDL_Palette on
 //!             different threads at the same time.
 
@@ -124,12 +127,12 @@ class Palette
     //! @{
 
     //! Returns the number of colors, or 0 if no palette is owned.
-    int size() const noexcept { return palette_ != nullptr ? palette_->ncolors : 0; }
+    int size() const noexcept { return get() != nullptr ? get()->ncolors : 0; }
 
     //! Returns the colors, or nullptr if no palette is owned.
     //!
     //! @note   The returned array belongs to the palette, and has size() colors.
-    SDL_Color const *colors() const noexcept { return palette_ != nullptr ? palette_->colors : nullptr; }
+    SDL_Color const *colors() const noexcept { return get() != nullptr ? get()->colors : nullptr; }
 
     //! Gets a color.
     //!

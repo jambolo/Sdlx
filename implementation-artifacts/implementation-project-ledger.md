@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 4
+- current-milestone: 5
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -12,7 +12,7 @@
 | 1 | Verification tooling | done | milestone/1-verification-tooling | 2d914c5 | archive/implementation-m1; p2-1 1 retry; phase 2 DoD first killed for low memory, re-run after memory freed |
 | 2 | Lifetime kernel | done | milestone/2-lifetime-kernel | 586d16f | archive/implementation-m2; no retries; deferred: failed session-property install advances the session without SDL_Quit (GitHub issue #1) |
 | 3 | Memory and callback helpers | done | milestone/3-memory-callback-helpers | 1142c8e | archive/implementation-m3; no retries; phase DoD (PASS 20/20) outlived a low-memory kill of its background shell, accepted by the user |
-| 4 | Housekeeping and design documentation | pending |  |  |  |
+| 4 | Housekeeping and design documentation | done | milestone/4-housekeeping | 60ae1e1 | archive/implementation-m4; no retries; README.md requirements do not yet mention SDL 3.4 (out of scope) |
 | 5 | Library and Subsystem | pending |  |  |  |
 | 6 | Properties | pending |  |  |  |
 | 7 | Retrofit Surface and Palette | pending |  |  |  |
@@ -53,3 +53,7 @@
 | 3 | phase 1 done | decomposer: 110311 tokens, 20 tool uses, 343.7 s; supervisor: 58849 tokens, 24 tool uses, 826.4 s |
 | 3 | evaluated | milestone DoD PASS 4/4; roadmap complete |
 | 3 | merged | squash 1142c8e on develop; tag archive/implementation-m3 |
+| 4 | planned | planner: 192024 tokens, 64 tool uses, 912.6 s |
+| 4 | phase 1 done | decomposer: 73622 tokens, 18 tool uses, 221.4 s; supervisor: 40004 tokens, 9 tool uses, 156.4 s |
+| 4 | evaluated | milestone DoD PASS 8/8; roadmap complete |
+| 4 | merged | squash 60ae1e1 on develop; tag archive/implementation-m4 |

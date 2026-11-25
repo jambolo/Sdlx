@@ -78,3 +78,6 @@ CMakeUserPresets.json
 
 # Araxis Merge artifacts
 *.orig
+
+# Doxygen output (cmake -DSdlx_DOXYGEN_OUTPUT_DIRECTORY=docs writes docs/html)
+docs/html/

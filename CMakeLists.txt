@@ -84,13 +84,14 @@ endif()
 # instead of adding the library a second time.
 
 if(NOT TARGET SDL3::SDL3)
+    # Sdlx calls SDL 3.4 functions (SDL_CreateAnimatedCursor), so an installed SDL3 must be 3.4 or newer
     FetchContent_Declare(
         SDL3
         GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
         GIT_TAG        release-3.4.20
         GIT_SHALLOW    TRUE
         ${FETCH_SYSTEM}     # Not EXCLUDE_FROM_ALL, because Sdlx's install rules may install it
-        FIND_PACKAGE_ARGS 3 CONFIG  # Must come last, since it takes every argument after it
+        FIND_PACKAGE_ARGS 3.4 CONFIG  # Must come last, since it takes every argument after it
     )
     if(${PROJECT_NAME}_INSTALL)
         # Put a fetched SDL3 in an export set so Sdlx can be exported and installed

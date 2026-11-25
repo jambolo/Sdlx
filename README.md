@@ -25,6 +25,10 @@ Sdlx is early in its SDL3 port. What exists today:
 - Windows (`Window`) that hold the video subsystem and read as empty once SDL destroys their window, with its
   parent or at `SDL_Quit`, with `Window::borrow` for a window that something else owns. `getParent`, `getSurface`
   and `Event::getWindow` return borrowed handles.
+- Renderers (`Renderer`) and textures (`Texture`) that can be destroyed in any order: a `Texture` reads as empty
+  once its renderer, or the renderer's window, is destroyed, and a `Renderer` reads as empty once its window is. A
+  renderer for a window holds the video subsystem; a software `Renderer` keeps its `Surface` alive. `Renderer::borrow`
+  observes a renderer that something else owns; `getWindow`, `getTarget` and `Texture::getRenderer` return wrappers.
 - Image loading, with optional color keying (`loadSurface`, `loadColorKeyedSurface`), via SDL3_image.
 - A simple event loop with idle processing (`eventLoop`).
 - RAII wrappers for `SDL_Surface` (`Surface`), `SDL_Palette` (`Palette`), `SDL_Window` (`Window`), `SDL_Renderer`

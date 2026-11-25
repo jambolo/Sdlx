@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 9
+- current-milestone: 10
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -17,7 +17,7 @@
 | 6 | Properties | done | milestone/6-properties | 7c655f9 | archive/implementation-m6; works around SDL 3.4.20 SDL_CopyProperties double free (cached string_storage), not reported upstream |
 | 7 | Retrofit Surface and Palette | done | milestone/7-retrofit-surface | eb3df78 | archive/implementation-m7; also removed raw setPalette overload, converted takes Palette, getImages returns vector<Surface>; Palette has no borrow (by design) |
 | 8 | Retrofit Window and Event | done | milestone/8-retrofit-window | 5d23698 | archive/implementation-m8; Window holds video and takes it before create; release() drops the hold (may let video quit); pre-destroy steps registered via kernel getObjectState, no Window API |
-| 9 | Retrofit Renderer and Texture | pending |  |  |  |
+| 9 | Retrofit Renderer and Texture | done | milestone/9-retrofit-renderer-texture | 8e0e52d | archive/implementation-m9; also Texture::Lock::surface returns borrowed Surface, raw Texture::setPalette removed; open finding: SDL_Quit with a live software renderer and video never initialized leaves it in SDL's renderer list and a later video quit hangs in SDL_QuitRender (undocumented) |
 | 10 | Retrofit Cursor and GLContext | pending |  |  |  |
 | 11 | Retrofit helpers and sprites | pending |  |  |  |
 | 12 | Retrofit GPUDevice and GPU resources | pending |  |  |  |
@@ -77,3 +77,8 @@
 | 8 | phase 2 done | decomposer: 98206 tokens, 23 tool uses, 242.5 s; supervisor: 59029 tokens, 18 tool uses, 506.4 s |
 | 8 | evaluated | milestone DoD PASS 5/5; roadmap complete |
 | 8 | merged | squash 5d23698 on develop; tag archive/implementation-m8 |
+| 9 | planned | planner: 324707 tokens, 68 tool uses, 987.8 s |
+| 9 | phase 1 done | decomposer: 144120 tokens, 25 tool uses, 348.1 s; supervisor: 85368 tokens, 25 tool uses, 1265.0 s |
+| 9 | phase 2 done | decomposer: 168705 tokens, 27 tool uses, 418.8 s; supervisor: 105713 tokens, 41 tool uses, 1612.8 s; revisions: 2.1 acceptance regex, 2.2 SDL_Quit hang |
+| 9 | evaluated | milestone DoD PASS 6/6; roadmap complete |
+| 9 | merged | squash 8e0e52d on develop; tag archive/implementation-m9 |

@@ -1554,3 +1554,112 @@ TEST_F(LifetimeSdlBehaviorWindowInit, CreateWindowInitializesVideoUnbalanced)
     SDL_DestroyWindow(w);
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
+
+// Answer: SDL_CreateSoftwareRenderer adds no reference to its surface, records it in the renderer properties, and needs
+// no video.
+TEST_F(LifetimeSdlBehaviorRender, SoftwareRendererAddsNoSurfaceReference)
+{
+    SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(surface, nullptr) << SDL_GetError();
+    SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(surface);
+    ASSERT_NE(renderer, nullptr) << SDL_GetError();
+    EXPECT_EQ(surface->refcount, 1);
+    EXPECT_EQ(SDL_GetRenderWindow(renderer), nullptr);
+    EXPECT_EQ(SDL_GetPointerProperty(SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_SURFACE_POINTER, nullptr),
+              surface);
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    SDL_DestroyRenderer(renderer);
+    EXPECT_EQ(surface->refcount, 1);
+    SDL_DestroySurface(surface);
+}
+
+// Answer: SDL_GetRenderTarget and SDL_GetRendererFromTexture add no reference to the texture.
+TEST_F(LifetimeSdlBehaviorRender, RenderTargetAndTextureRendererAddNoReference)
+{
+    SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(surface, nullptr) << SDL_GetError();
+    SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(surface);
+    ASSERT_NE(renderer, nullptr) << SDL_GetError();
+    SDL_Texture *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 2, 2);
+    ASSERT_NE(texture, nullptr) << SDL_GetError();
+    EXPECT_TRUE(SDL_SetRenderTarget(renderer, texture)) << SDL_GetError();
+    EXPECT_EQ(SDL_GetRenderTarget(renderer), texture);
+    EXPECT_EQ(texture->refcount, 1);
+    EXPECT_EQ(SDL_GetRendererFromTexture(texture), renderer);
+    EXPECT_EQ(texture->refcount, 1);
+    EXPECT_TRUE(SDL_SetRenderTarget(renderer, nullptr)) << SDL_GetError();
+    EXPECT_EQ(SDL_GetRenderTarget(renderer), nullptr);
+    SDL_DestroyTexture(texture);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroySurface(surface);
+}
+
+// Answer: a renderer whose window was destroyed fails every function with a fixed error, SDL_DestroyRenderer still
+// frees it, and a freed renderer pointer is rejected by the object-table lookup.
+TEST_F(LifetimeSdlBehaviorWindow, HalfDestroyedRendererFailsUntilDestroyFreesIt)
+{
+    SDL_Window *window = SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN);
+    ASSERT_NE(window, nullptr) << SDL_GetError();
+    SDL_Renderer *renderer = SDL_CreateRenderer(window, "software");
+    ASSERT_NE(renderer, nullptr) << SDL_GetError();
+    SDL_DestroyWindow(window);
+    SDL_ClearError();
+    EXPECT_EQ(SDL_GetRendererProperties(renderer), 0u);
+    EXPECT_STREQ(SDL_GetError(), "Renderer's window has been destroyed, can't use further");
+    EXPECT_EQ(SDL_GetRenderWindow(renderer), nullptr);
+    SDL_DestroyRenderer(renderer);
+    SDL_ClearError();
+    EXPECT_EQ(SDL_GetRendererName(renderer), nullptr);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'renderer' is invalid");
+}
+
+// Answer: when the last video count goes, SDL_QuitRender destroys every renderer, software ones included.
+TEST_F(LifetimeSdlBehaviorWindow, VideoQuitDestroysSoftwareRenderer)
+{
+    SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(surface, nullptr) << SDL_GetError();
+    SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(surface);
+    ASSERT_NE(renderer, nullptr) << SDL_GetError();
+    SDL_Texture *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 2);
+    ASSERT_NE(texture, nullptr) << SDL_GetError();
+    ASSERT_TRUE(observe(SDL_GetRendererProperties(renderer), &rendererRecord));
+    ASSERT_TRUE(observe(SDL_GetTextureProperties(texture), &textureRecord));
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    EXPECT_EQ(rendererRecord.count, 1);
+    EXPECT_EQ(textureRecord.count, 1);
+    SDL_ClearError();
+    EXPECT_EQ(SDL_GetRendererName(renderer), nullptr);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'renderer' is invalid");
+    SDL_DestroySurface(surface);
+}
+
+// Answer: SDL_CreateWindowAndRenderer with video uninitialized initializes it itself, a count nothing balances.
+TEST_F(LifetimeSdlBehaviorWindowInit, CreateWindowAndRendererInitializesVideoUnbalanced)
+{
+    SDL_Window *window = nullptr;
+    SDL_Renderer *renderer = nullptr;
+    if (!SDL_CreateWindowAndRenderer("w", 16, 16, SDL_WINDOW_HIDDEN, &window, &renderer))
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}
+
+// Answer: a software renderer can be created, cleared and flushed without video ever being initialized.
+TEST_F(LifetimeSdlBehaviorWindowInit, SoftwareRendererNeedsNoVideo)
+{
+    SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(surface, nullptr) << SDL_GetError();
+    SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(surface);
+    ASSERT_NE(renderer, nullptr) << SDL_GetError();
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    EXPECT_TRUE(SDL_RenderClear(renderer)) << SDL_GetError();
+    EXPECT_TRUE(SDL_FlushRenderer(renderer)) << SDL_GetError();
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroySurface(surface);
+}

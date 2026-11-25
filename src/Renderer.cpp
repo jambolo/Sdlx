@@ -5,49 +5,186 @@
 namespace Sdlx
 {
 
-// Self-move leaves the renderer alone: release returns the owned renderer, and reset does nothing when given the
-// renderer it already holds.
+namespace
+{
+
+// A window renderer whose state died while its video hold (and so the session) is current: only the destruction of its
+// window can do that, and SDL left the SDL_Renderer allocated.
+bool isLeftover(bool owner, SDL_Renderer *renderer, std::shared_ptr<detail::ObjectState> const &state,
+                detail::SubsystemHold const &hold) noexcept
+{
+    return owner && renderer != nullptr && state != nullptr && !state->alive() && static_cast<bool>(hold);
+}
+
+} // namespace
+
+Renderer::Renderer(Window const &window, char const *name)
+{
+    adopt(SDL_CreateRenderer(window.get(), name), Surface());
+}
+
+Renderer::Renderer(Surface const &surface)
+{
+    adopt(SDL_CreateSoftwareRenderer(surface.get()), surface);
+}
+
+Renderer::Renderer(Properties const &props)
+{
+    adopt(SDL_CreateRendererWithProperties(props.get()), Surface());
+}
+
+Renderer::Renderer(GPUDevice const &device, Window const &window)
+{
+    adopt(SDL_CreateGPURenderer(device.get(), window.get()), Surface());
+}
+
+Renderer::Renderer(SDL_Renderer *renderer) noexcept
+{
+    adopt(renderer, Surface());
+}
+
+Renderer::Renderer(SDL_Renderer *renderer, std::shared_ptr<detail::ObjectState> state, detail::SubsystemHold hold,
+                   Surface surface, bool owner) noexcept
+    : renderer_(renderer), state_(std::move(state)), hold_(std::move(hold)), surface_(std::move(surface)), owner_(owner)
+{
+}
+
+// Becomes the owner of a renderer, or destroys it (ownership was transferred) if its state block can't be found or
+// the video hold can't be taken. A renderer with a window holds video; one without a window keeps its surface.
+void Renderer::adopt(SDL_Renderer *renderer, Surface const &surface) noexcept
+{
+    if (renderer == nullptr)
+    {
+        return;
+    }
+    SDL_PropertiesID props = SDL_GetRendererProperties(renderer);
+    std::shared_ptr<detail::ObjectState> state = props != 0 ? detail::getObjectState(props) : nullptr;
+    if (state == nullptr)
+    {
+        SDL_DestroyRenderer(renderer);
+        return;
+    }
+    if (SDL_GetRenderWindow(renderer) != nullptr)
+    {
+        detail::SubsystemHold hold(SDL_INIT_VIDEO);
+        if (!hold)
+        {
+            SDL_DestroyRenderer(renderer);
+            return;
+        }
+        *this = Renderer(renderer, std::move(state), std::move(hold), Surface(), true);
+        return;
+    }
+    Surface kept = surface.get() != nullptr ? surface
+                                            : Surface::share(static_cast<SDL_Surface *>(SDL_GetPointerProperty(
+                                                  props, SDL_PROP_RENDERER_SURFACE_POINTER, nullptr)));
+    *this = Renderer(renderer, std::move(state), detail::SubsystemHold(), std::move(kept), true);
+}
+
+Renderer Renderer::borrow(SDL_Renderer *renderer) noexcept
+{
+    if (renderer == nullptr)
+    {
+        return Renderer();
+    }
+    SDL_PropertiesID props = SDL_GetRendererProperties(renderer);
+    if (props == 0)
+    {
+        return Renderer();
+    }
+    std::shared_ptr<detail::ObjectState> state = detail::getObjectState(props);
+    if (state == nullptr)
+    {
+        return Renderer();
+    }
+    return Renderer(renderer, std::move(state), detail::SubsystemHold(), Surface(), false);
+}
+
+Renderer::~Renderer()
+{
+    destroy();
+}
+
+Renderer::Renderer(Renderer &&other) noexcept
+    : renderer_(std::exchange(other.renderer_, nullptr)), state_(std::move(other.state_)),
+      hold_(std::move(other.hold_)), surface_(std::move(other.surface_)), owner_(std::exchange(other.owner_, false))
+{
+}
+
+// Self-move leaves the renderer alone.
 Renderer &Renderer::operator=(Renderer &&other) noexcept
 {
-    reset(other.release());
+    if (this != &other)
+    {
+        Renderer moved(std::move(other));
+        swap(moved);
+    }
     return *this;
 }
 
 SDL_Renderer *Renderer::release() noexcept
 {
-    SDL_Renderer *renderer = renderer_;
+    SDL_Renderer *result = get();
+    if (result == nullptr && isLeftover(owner_, renderer_, state_, hold_))
+    {
+        // SDL half-destroyed the renderer with its window and left it allocated
+        SDL_DestroyRenderer(renderer_);
+    }
     renderer_ = nullptr;
-    return renderer;
+    state_.reset();
+    owner_ = false;
+    surface_.reset();
+    hold_.reset();
+    return result;
 }
 
 void Renderer::reset(SDL_Renderer *renderer /* = nullptr */) noexcept
 {
-    if (renderer != renderer_)
+    if (owns() && renderer == renderer_)
     {
-        SDL_Renderer *old = renderer_;
-        renderer_ = renderer;
-        destroy(old);
+        return;
     }
+    // The new renderer is adopted, with its hold, before the old one is destroyed
+    Renderer adopted(renderer);
+    swap(adopted);
 }
 
 void Renderer::swap(Renderer &other) noexcept
 {
     std::swap(renderer_, other.renderer_);
+    state_.swap(other.state_);
+    hold_.swap(other.hold_);
+    surface_.swap(other.surface_);
+    std::swap(owner_, other.owner_);
 }
 
-// The old objects are destroyed first, the renderer before the window it may draw to. SDL allows either order, but
-// this one leaves no renderer whose window is gone. On failure, SDL destroys whatever it created.
+// Starts the video subsystem first: SDL_CreateWindowAndRenderer initializes it itself, with a count nothing balances.
+// On failure, SDL destroys whatever it created.
 bool Renderer::createWithWindow(char const *title, int width, int height, SDL_WindowFlags flags, Window &window,
                                 Renderer &renderer)
 {
+    detail::SubsystemHold hold(SDL_INIT_VIDEO);
+    if (!hold)
+    {
+        renderer.reset();
+        window.reset();
+        return false;
+    }
+    // The old objects are destroyed first, the renderer before the window it may draw to.
     renderer.reset();
     window.reset();
     SDL_Window *newWindow = nullptr;
     SDL_Renderer *newRenderer = nullptr;
     if (!SDL_CreateWindowAndRenderer(title, width, height, flags, &newWindow, &newRenderer))
     {
+        // Letting go of the hold may call SDL_QuitSubSystem, which can change SDL's error
+        char buffer[512];
+        SDL_strlcpy(buffer, SDL_GetError(), sizeof(buffer));
+        hold.reset();
+        SDL_SetError("%s", buffer);
         return false;
     }
+    // Each takes its own hold; the local one goes after
     window.reset(newWindow);
     renderer.reset(newRenderer);
     return true;
@@ -56,19 +193,33 @@ bool Renderer::createWithWindow(char const *title, int width, int height, SDL_Wi
 // SDL_FlushRenderer doesn't check the renderer, so it crashes on nullptr.
 bool Renderer::flush()
 {
-    if (renderer_ == nullptr)
+    if (get() == nullptr)
     {
         return SDL_InvalidParamError("renderer");
     }
-    return SDL_FlushRenderer(renderer_);
+    return SDL_FlushRenderer(get());
 }
 
-void Renderer::destroy(SDL_Renderer *renderer) noexcept
+// Only an owner of a live renderer destroys it, plus the leftover of a destroyed window; an empty, borrowed, dead or
+// stale Renderer makes no other SDL call. The surface goes after the renderer (a software renderer flushes into it
+// while destroyed), and the hold last.
+void Renderer::destroy() noexcept
 {
-    if (renderer != nullptr)
+    if (owns())
     {
-        SDL_DestroyRenderer(renderer);
+        SDL_DestroyRenderer(get());
     }
+    else if (isLeftover(owner_, renderer_, state_, hold_))
+    {
+        // SDL half-destroyed the renderer with its window and left it allocated; the hold rules out video quit, so only
+        // the window's destruction can have killed the state.
+        SDL_DestroyRenderer(renderer_);
+    }
+    renderer_ = nullptr;
+    state_.reset();
+    owner_ = false;
+    surface_.reset();
+    hold_.reset();
 }
 
 } // namespace Sdlx

@@ -3,6 +3,7 @@
 #include "Event.h"
 #include "GPUDevice.h"
 #include "GPURenderState.h"
+#include "Lifetime.h"
 #include "Properties.h"
 #include "Surface.h"
 #include "Texture.h"
@@ -10,13 +11,25 @@
 
 #include <SDL3/SDL.h>
 
+#include <memory>
+
 namespace Sdlx
 {
 
-//! An owning wrapper for an SDL_Renderer.
-//
-//! A Renderer owns at most one SDL_Renderer, and destroys it with SDL_DestroyRenderer when the Renderer is destroyed
-//! or given a different renderer. A default-constructed or moved-from Renderer owns nothing.
+//! A wrapper for an SDL_Renderer, in one of three kinds: empty (it refers to no renderer), owner (it destroys its
+//! renderer with SDL_DestroyRenderer when it is destroyed or given a different renderer) or borrowed (see borrow; it
+//! observes a renderer it never destroys and holds nothing). A default-constructed or moved-from Renderer is empty.
+//!
+//! Every Renderer observes its renderer, and reads as empty (get returns nullptr) once SDL destroys the renderer by
+//! any path: with its window (directly or through a parent window), when the video subsystem quits, or at SDL_Quit.
+//! The window and its renderer may be destroyed in either order. Once the window is destroyed the Renderer is empty,
+//! and its destructor (or reset or release) still frees what SDL left allocated.
+//!
+//! A renderer for a window holds the video subsystem; keep a Subsystem or Library at application scope. A renderer
+//! without a window (a software renderer, or an offscreen GPU renderer) takes no video hold and works with video
+//! uninitialized. A software renderer keeps its Surface alive.
+//!
+//! Destroying a renderer destroys all of its textures, after which every Texture of it reads as empty.
 //!
 //! An SDL_Renderer has no reference count, so a Renderer can be moved but not copied.
 //!
@@ -26,101 +39,123 @@ namespace Sdlx
 //! Drawing is queued, and the queue is carried out when the renderer needs it to be, at the latest by present. Call
 //! flush to carry it out sooner, for example before using the graphics API directly.
 //!
-//! @warning    Destroying a renderer destroys all of its textures, whatever their reference counts. Destroy or release
-//!             every Texture created by a renderer before the Renderer.
-//! @note       A window and its renderer can be destroyed in either order. Once the window is destroyed, the renderer
-//!             can only be destroyed.
+//! @warning    Destruction that bypasses Sdlx (a raw SDL_DestroyRenderer on get of an owned renderer) is not
+//!             detected.
 //! @warning    Create, use and destroy Renderers only on the main thread, as SDL requires.
 
 class Renderer
 {
   public:
-    //! Creates a renderer that draws to a window. On failure, the Renderer owns nothing; call SDL_GetError for the
+    //! Creates a renderer that draws to a window. On failure, the Renderer is empty; call SDL_GetError for the
     //! reason.
     //!
     //! @param	window	The window to draw to. It can have only one renderer.
     //! @param	name	The name of the rendering driver to use (see SDL_GetRenderDriver), or nullptr to let SDL
     //!					choose
-    explicit Renderer(Window const &window, char const *name = nullptr)
-        : renderer_(SDL_CreateRenderer(window.get(), name))
-    {
-    }
+    explicit Renderer(Window const &window, char const *name = nullptr);
 
-    //! Creates a software renderer that draws to a surface. On failure, the Renderer owns nothing; call SDL_GetError
-    //! for the reason.
+    //! Creates a software renderer that draws to a surface, and keeps a copy of the Surface. On failure, the Renderer
+    //! is empty; call SDL_GetError for the reason.
     //!
     //! @param	surface		The surface to draw to
-    //! @warning    The renderer doesn't add a reference to the surface. The surface must outlive the renderer.
-    explicit Renderer(Surface const &surface) : renderer_(SDL_CreateSoftwareRenderer(surface.get())) {}
+    //! @warning    A borrowed Surface, such as a window's surface, is not kept alive.
+    explicit Renderer(Surface const &surface);
 
-    //! Creates a renderer with properties (see SDL_CreateRendererWithProperties). On failure, the Renderer owns
-    //! nothing; call SDL_GetError for the reason.
+    //! Creates a renderer with properties (see SDL_CreateRendererWithProperties). On failure, the Renderer is empty;
+    //! call SDL_GetError for the reason.
     //!
     //! @param	props	The properties of the renderer
-    explicit Renderer(Properties const &props) : renderer_(SDL_CreateRendererWithProperties(props.get())) {}
+    //! @warning    A renderer given in the properties must be live (not destroyed, not created before an SDL_Quit).
+    //!             Never use a software renderer that draws to a window's surface.
+    explicit Renderer(Properties const &props);
 
     //! Creates a GPU renderer (one that uses the "gpu" render driver), which can use custom fragment shaders through
-    //! GPURenderState. On failure, the Renderer owns nothing; call SDL_GetError for the reason.
+    //! GPURenderState. On failure, the Renderer is empty; call SDL_GetError for the reason.
     //!
     //! @param	device	The GPU device to draw with, or a GPUDevice that owns nothing to let SDL create one (see
     //!					getGPUDevice)
     //! @param	window	The window to draw to, or a Window that owns nothing for an offscreen renderer, which draws only
     //!					to render targets (see setTarget)
     //! @warning    A device given here must outlive the renderer.
-    Renderer(GPUDevice const &device, Window const &window)
-        : renderer_(SDL_CreateGPURenderer(device.get(), window.get()))
-    {
-    }
+    Renderer(GPUDevice const &device, Window const &window);
 
-    //! Takes ownership of a renderer.
+    //! Takes ownership of a renderer. If it has a window, the Renderer holds the video subsystem; if it draws to a
+    //! surface, the Renderer keeps a reference to the surface.
     //!
     //! @param	renderer	The renderer to own. It may be nullptr.
-    //! @warning   Ownership is transferred. Do not call SDL_DestroyRenderer.
-    explicit Renderer(SDL_Renderer *renderer = nullptr) noexcept : renderer_(renderer) {}
+    //! @warning   Ownership is transferred. Do not call SDL_DestroyRenderer. The renderer must be live (not destroyed,
+    //!            not created before an SDL_Quit). Never adopt a software renderer that draws to a window's surface.
+    explicit Renderer(SDL_Renderer *renderer = nullptr) noexcept;
 
-    // Destructor.
-    ~Renderer() { destroy(renderer_); }
+    //! Returns a Renderer that observes a renderer without owning it. It never destroys the renderer and holds
+    //! nothing.
+    //!
+    //! @param	renderer	The renderer to observe. It may be nullptr, which gives an empty Renderer.
+    //! @warning   The renderer must be live (not destroyed, not created before an SDL_Quit).
+    [[nodiscard]] static Renderer borrow(SDL_Renderer *renderer) noexcept;
+
+    //! Destructor.
+    ~Renderer();
 
     Renderer(Renderer const &) = delete;
     Renderer &operator=(Renderer const &) = delete;
 
-    //! Move constructor.
-    Renderer(Renderer &&other) noexcept : renderer_(other.release()) {}
+    //! Move constructor. The source becomes empty.
+    Renderer(Renderer &&other) noexcept;
 
     //! Move-assignment operator.
     Renderer &operator=(Renderer &&other) noexcept;
 
-    //! Returns the owned renderer, or nullptr if there is none.
+    //! Returns the renderer, or nullptr if the Renderer is empty or SDL destroyed the renderer.
     //!
     //! @note   The returned pointer is borrowed. Do not call SDL_DestroyRenderer on it.
-    SDL_Renderer *get() const noexcept { return renderer_; }
+    SDL_Renderer *get() const noexcept
+    {
+        return state_ != nullptr && state_->alive() ? renderer_ : nullptr;
+    }
 
-    //! Releases ownership of the owned SDL_Renderer and returns it, or nullptr if there is none.
+    //! Returns true if this Renderer is an owner of a live renderer. It is false for an empty, borrowed, dead or stale
+    //! Renderer.
+    bool owns() const noexcept
+    {
+        return owner_ && get() != nullptr;
+    }
+
+    //! Releases ownership of the SDL_Renderer and returns it, or nullptr if there is none.
     //!
     //! @note   Ownership is transferred. The caller must call SDL_DestroyRenderer on the returned pointer.
+    //! @warning    Letting go of the video hold may quit video, which destroys the released renderer; keep a Subsystem
+    //!             or Library. A released software renderer draws into a surface the Renderer no longer keeps alive.
     SDL_Renderer *release() noexcept;
 
     //! Gains ownership of a new SDL_Renderer, destroying the old one if there is one.
     //!
     //! @param	renderer	The SDL_Renderer to own. It may be nullptr.
-    //! @warning   Ownership is transferred. Do not call SDL_DestroyRenderer.
+    //! @warning   Ownership is transferred. Do not call SDL_DestroyRenderer. The renderer must be live.
     void reset(SDL_Renderer *renderer = nullptr) noexcept;
 
-    //! Exchanges the SDL_Renderers of two Renderers.
+    //! Exchanges the renderers of two Renderers.
     //!
     //! @param	other	The Renderer to exchange with
     void swap(Renderer &other) noexcept;
 
-    //! Exchanges the SDL_Renderers of two Renderers. Found by argument-dependent lookup, so call it unqualified:
+    //! Exchanges the renderers of two Renderers. Found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The Renderers to exchange
-    friend void swap(Renderer &a, Renderer &b) noexcept { a.swap(b); }
+    friend void swap(Renderer &a, Renderer &b) noexcept
+    {
+        a.swap(b);
+    }
 
-    //! Returns true if a renderer is owned.
-    explicit operator bool() const noexcept { return renderer_ != nullptr; }
+    //! Returns true if the Renderer refers to a live renderer.
+    explicit operator bool() const noexcept
+    {
+        return get() != nullptr;
+    }
 
-    //! Creates a window and a renderer for it. On failure, both own nothing; call SDL_GetError for the reason.
+    //! Creates a window and a renderer for it. On failure, both are empty; call SDL_GetError for the reason. It
+    //! initializes video if needed; video stays up while the Window or Renderer lives.
     //!
     //! @param	title			The title of the window, in UTF-8
     //! @param	width,height	The size of the window, in screen coordinates
@@ -142,18 +177,24 @@ class Renderer
     //! @param	width,height	The size of the texture, in pixels
     [[nodiscard]] Texture createTexture(SDL_PixelFormat format, SDL_TextureAccess access, int width, int height) const
     {
-        return Texture(renderer_, format, access, width, height);
+        return Texture(*this, format, access, width, height);
     }
 
     //! Creates a static texture with a copy of a surface's pixels (see the matching Texture constructor).
     //!
     //! @param	surface		The surface to copy
-    [[nodiscard]] Texture createTexture(Surface const &surface) const { return Texture(renderer_, surface); }
+    [[nodiscard]] Texture createTexture(Surface const &surface) const
+    {
+        return Texture(*this, surface);
+    }
 
     //! Creates a texture with properties (see SDL_CreateTextureWithProperties).
     //!
     //! @param	props	The properties of the texture
-    [[nodiscard]] Texture createTexture(Properties const &props) const { return Texture(renderer_, props); }
+    [[nodiscard]] Texture createTexture(Properties const &props) const
+    {
+        return Texture(*this, props);
+    }
 
     //! @}
 
@@ -166,7 +207,10 @@ class Renderer
     //! a GPURenderState on this device.
     //!
     //! @note   The returned pointer is borrowed. Do not call SDL_DestroyGPUDevice on it.
-    SDL_GPUDevice *getGPUDevice() const { return SDL_GetGPURendererDevice(renderer_); }
+    SDL_GPUDevice *getGPUDevice() const
+    {
+        return SDL_GetGPURendererDevice(get());
+    }
 
     //! Creates a GPU render state for this renderer (see the matching GPURenderState constructor).
     //!
@@ -174,14 +218,17 @@ class Renderer
     //! @warning    The state must be destroyed or released before this renderer.
     [[nodiscard]] GPURenderState createGPURenderState(SDL_GPURenderStateCreateInfo const &info) const
     {
-        return GPURenderState(renderer_, info);
+        return GPURenderState(get(), info);
     }
 
     //! Sets the custom GPU render state used by the drawing that follows, or clears it.
     //!
     //! @param	state	The state, created for this renderer, or a GPURenderState that owns nothing to clear it
     //! @warning    Clear the state before destroying it. SDL doesn't clear it when it is destroyed.
-    bool setGPURenderState(GPURenderState const &state) { return SDL_SetGPURenderState(renderer_, state.get()); }
+    bool setGPURenderState(GPURenderState const &state)
+    {
+        return SDL_SetGPURenderState(get(), state.get());
+    }
 
     //! @}
 
@@ -191,41 +238,58 @@ class Renderer
     //! @{
 
     //! Returns the name of the rendering driver, or nullptr on failure.
-    char const *getName() const { return SDL_GetRendererName(renderer_); }
+    char const *getName() const
+    {
+        return SDL_GetRendererName(get());
+    }
 
-    //! Returns the renderer's properties as a borrowed `Properties` (it never destroys them; they are destroyed with the
-    //! renderer), or an empty `Properties` if there is no renderer.
-    Properties getProperties() const { return Properties::borrow(SDL_GetRendererProperties(renderer_)); }
+    //! Returns the renderer's properties as a borrowed `Properties` (it never destroys them; they are destroyed with
+    //! the renderer), or an empty `Properties` if there is no renderer.
+    Properties getProperties() const
+    {
+        return Properties::borrow(SDL_GetRendererProperties(get()));
+    }
 
-    //! Returns the window the renderer draws to, or nullptr if there is none.
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_DestroyWindow on it.
-    SDL_Window *getWindow() const { return SDL_GetRenderWindow(renderer_); }
+    //! Returns the window the renderer draws to as a borrowed Window, which never destroys the window. It is empty for
+    //! a renderer without a window, and once SDL destroys the window.
+    Window getWindow() const
+    {
+        return Window::borrow(SDL_GetRenderWindow(get()));
+    }
 
     //! Gets the size of the output (the window or surface), in pixels.
     //!
     //! @param	width,height	Receive the size
-    bool getOutputSize(int &width, int &height) const { return SDL_GetRenderOutputSize(renderer_, &width, &height); }
+    bool getOutputSize(int &width, int &height) const
+    {
+        return SDL_GetRenderOutputSize(get(), &width, &height);
+    }
 
     //! Gets the size of the current output (the render target, if one is set), in pixels.
     //!
     //! @param	width,height	Receive the size
     bool getCurrentOutputSize(int &width, int &height) const
     {
-        return SDL_GetCurrentRenderOutputSize(renderer_, &width, &height);
+        return SDL_GetCurrentRenderOutputSize(get(), &width, &height);
     }
 
     //! Sets the texture to draw to.
     //!
     //! @param	target	A texture created with SDL_TEXTUREACCESS_TARGET, or a Texture that owns nothing to draw to the
     //!					output again
-    //! @warning    The texture must stay alive while it is the target.
-    bool setTarget(Texture const &target) { return SDL_SetRenderTarget(renderer_, target.get()); }
+    //! @note   SDL resets the target if the texture is destroyed. The texture should stay alive while it is the target.
+    bool setTarget(Texture const &target)
+    {
+        return SDL_SetRenderTarget(get(), target.get());
+    }
 
-    //! Returns the texture being drawn to, or nullptr if it is the output.
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_DestroyTexture on it.
-    SDL_Texture *getTarget() const { return SDL_GetRenderTarget(renderer_); }
+    //! Returns the texture being drawn to. The result shares the target texture (it holds its own reference). It is
+    //! empty when drawing to the output, or for an empty or dead Renderer, and reads as empty once the renderer is
+    //! destroyed.
+    Texture getTarget() const
+    {
+        return Texture::share(SDL_GetRenderTarget(get()));
+    }
 
     //! Sets a resolution to draw at that doesn't depend on the output's size, and how to fit it to the output.
     //!
@@ -233,7 +297,7 @@ class Renderer
     //! @param	mode			How to fit the logical size to the output, or SDL_LOGICAL_PRESENTATION_DISABLED
     bool setLogicalPresentation(int width, int height, SDL_RendererLogicalPresentation mode)
     {
-        return SDL_SetRenderLogicalPresentation(renderer_, width, height, mode);
+        return SDL_SetRenderLogicalPresentation(get(), width, height, mode);
     }
 
     //! Gets the logical size and how it is fitted to the output.
@@ -242,7 +306,7 @@ class Renderer
     //! @param	mode			Receives how the logical size is fitted to the output
     bool getLogicalPresentation(int &width, int &height, SDL_RendererLogicalPresentation &mode) const
     {
-        return SDL_GetRenderLogicalPresentation(renderer_, &width, &height, &mode);
+        return SDL_GetRenderLogicalPresentation(get(), &width, &height, &mode);
     }
 
     //! Gets the rectangle of the output that the logical size is fitted to.
@@ -250,7 +314,7 @@ class Renderer
     //! @param	rect	Receives the rectangle, in pixels
     bool getLogicalPresentationRect(SDL_FRect &rect) const
     {
-        return SDL_GetRenderLogicalPresentationRect(renderer_, &rect);
+        return SDL_GetRenderLogicalPresentationRect(get(), &rect);
     }
 
     //! Converts a point in the window to a point in drawing coordinates.
@@ -259,7 +323,7 @@ class Renderer
     //! @param	x,y					Receive the point in drawing coordinates
     bool coordinatesFromWindow(float windowX, float windowY, float &x, float &y) const
     {
-        return SDL_RenderCoordinatesFromWindow(renderer_, windowX, windowY, &x, &y);
+        return SDL_RenderCoordinatesFromWindow(get(), windowX, windowY, &x, &y);
     }
 
     //! Converts a point in drawing coordinates to a point in the window.
@@ -268,7 +332,7 @@ class Renderer
     //! @param	windowX,windowY		Receive the point in the window
     bool coordinatesToWindow(float x, float y, float &windowX, float &windowY) const
     {
-        return SDL_RenderCoordinatesToWindow(renderer_, x, y, &windowX, &windowY);
+        return SDL_RenderCoordinatesToWindow(get(), x, y, &windowX, &windowY);
     }
 
     //! Converts the coordinates in a mouse, touch or pen event to drawing coordinates.
@@ -276,7 +340,7 @@ class Renderer
     //! @param	event	The event to convert
     bool convertEventToRenderCoordinates(SDL_Event &event) const
     {
-        return SDL_ConvertEventToRenderCoordinates(renderer_, &event);
+        return SDL_ConvertEventToRenderCoordinates(get(), &event);
     }
 
     //! Converts the coordinates in a mouse, touch or pen event to drawing coordinates.
@@ -284,61 +348,91 @@ class Renderer
     //! @param	event	The event to convert
     bool convertEventToRenderCoordinates(Event &event) const
     {
-        return SDL_ConvertEventToRenderCoordinates(renderer_, event.get());
+        return SDL_ConvertEventToRenderCoordinates(get(), event.get());
     }
 
     //! Sets the area of the target to draw to.
     //!
     //! @param	rect	The area, or nullptr for the whole target
-    bool setViewport(SDL_Rect const *rect) { return SDL_SetRenderViewport(renderer_, rect); }
+    bool setViewport(SDL_Rect const *rect)
+    {
+        return SDL_SetRenderViewport(get(), rect);
+    }
 
     //! Gets the area of the target to draw to.
     //!
     //! @param	rect	Receives the area
-    bool getViewport(SDL_Rect &rect) const { return SDL_GetRenderViewport(renderer_, &rect); }
+    bool getViewport(SDL_Rect &rect) const
+    {
+        return SDL_GetRenderViewport(get(), &rect);
+    }
 
     //! Returns true if a viewport was set, rather than being the whole target.
-    bool isViewportSet() const { return SDL_RenderViewportSet(renderer_); }
+    bool isViewportSet() const
+    {
+        return SDL_RenderViewportSet(get());
+    }
 
     //! Gets the area of the output that is safe for interactive content, away from notches and rounded corners.
     //!
     //! @param	rect	Receives the safe area
-    bool getSafeArea(SDL_Rect &rect) const { return SDL_GetRenderSafeArea(renderer_, &rect); }
+    bool getSafeArea(SDL_Rect &rect) const
+    {
+        return SDL_GetRenderSafeArea(get(), &rect);
+    }
 
     //! Sets the clip rectangle, relative to the viewport.
     //!
     //! @param	rect	The clip rectangle, or nullptr to disable clipping
-    bool setClipRect(SDL_Rect const *rect) { return SDL_SetRenderClipRect(renderer_, rect); }
+    bool setClipRect(SDL_Rect const *rect)
+    {
+        return SDL_SetRenderClipRect(get(), rect);
+    }
 
     //! Gets the clip rectangle.
     //!
     //! @param	rect	Receives the clip rectangle, or an empty rectangle if clipping is disabled
-    bool getClipRect(SDL_Rect &rect) const { return SDL_GetRenderClipRect(renderer_, &rect); }
+    bool getClipRect(SDL_Rect &rect) const
+    {
+        return SDL_GetRenderClipRect(get(), &rect);
+    }
 
     //! Returns true if clipping is enabled.
-    bool isClipEnabled() const { return SDL_RenderClipEnabled(renderer_); }
+    bool isClipEnabled() const
+    {
+        return SDL_RenderClipEnabled(get());
+    }
 
     //! Sets the scale applied to drawing coordinates.
     //!
     //! @param	scaleX,scaleY	The horizontal and vertical scales
-    bool setScale(float scaleX, float scaleY) { return SDL_SetRenderScale(renderer_, scaleX, scaleY); }
+    bool setScale(float scaleX, float scaleY)
+    {
+        return SDL_SetRenderScale(get(), scaleX, scaleY);
+    }
 
     //! Gets the scale applied to drawing coordinates.
     //!
     //! @param	scaleX,scaleY	Receive the horizontal and vertical scales
-    bool getScale(float &scaleX, float &scaleY) const { return SDL_GetRenderScale(renderer_, &scaleX, &scaleY); }
+    bool getScale(float &scaleX, float &scaleY) const
+    {
+        return SDL_GetRenderScale(get(), &scaleX, &scaleY);
+    }
 
     //! Sets the color used to clear and to draw points, lines and rectangles.
     //!
     //! @param	r,g,b,a		The color components
-    bool setDrawColor(Uint8 r, Uint8 g, Uint8 b, Uint8 a) { return SDL_SetRenderDrawColor(renderer_, r, g, b, a); }
+    bool setDrawColor(Uint8 r, Uint8 g, Uint8 b, Uint8 a)
+    {
+        return SDL_SetRenderDrawColor(get(), r, g, b, a);
+    }
 
     //! Sets the color used to clear and to draw points, lines and rectangles, as components from 0 to 1.
     //!
     //! @param	r,g,b,a		The color components
     bool setDrawColorFloat(float r, float g, float b, float a)
     {
-        return SDL_SetRenderDrawColorFloat(renderer_, r, g, b, a);
+        return SDL_SetRenderDrawColorFloat(get(), r, g, b, a);
     }
 
     //! Gets the color used to clear and to draw points, lines and rectangles.
@@ -346,7 +440,7 @@ class Renderer
     //! @param	r,g,b,a		Receive the color components
     bool getDrawColor(Uint8 &r, Uint8 &g, Uint8 &b, Uint8 &a) const
     {
-        return SDL_GetRenderDrawColor(renderer_, &r, &g, &b, &a);
+        return SDL_GetRenderDrawColor(get(), &r, &g, &b, &a);
     }
 
     //! Gets the color used to clear and to draw points, lines and rectangles, as components from 0 to 1.
@@ -354,30 +448,39 @@ class Renderer
     //! @param	r,g,b,a		Receive the color components
     bool getDrawColorFloat(float &r, float &g, float &b, float &a) const
     {
-        return SDL_GetRenderDrawColorFloat(renderer_, &r, &g, &b, &a);
+        return SDL_GetRenderDrawColorFloat(get(), &r, &g, &b, &a);
     }
 
     //! Sets the scale applied to every color drawn, for HDR.
     //!
     //! @param	scale	The color scale
-    bool setColorScale(float scale) { return SDL_SetRenderColorScale(renderer_, scale); }
+    bool setColorScale(float scale)
+    {
+        return SDL_SetRenderColorScale(get(), scale);
+    }
 
     //! Gets the scale applied to every color drawn.
     //!
     //! @param	scale	Receives the color scale
-    bool getColorScale(float &scale) const { return SDL_GetRenderColorScale(renderer_, &scale); }
+    bool getColorScale(float &scale) const
+    {
+        return SDL_GetRenderColorScale(get(), &scale);
+    }
 
     //! Sets the blend mode used to draw points, lines and rectangles.
     //!
     //! @param	blendMode	The blend mode
-    bool setDrawBlendMode(SDL_BlendMode blendMode) { return SDL_SetRenderDrawBlendMode(renderer_, blendMode); }
+    bool setDrawBlendMode(SDL_BlendMode blendMode)
+    {
+        return SDL_SetRenderDrawBlendMode(get(), blendMode);
+    }
 
     //! Gets the blend mode used to draw points, lines and rectangles.
     //!
     //! @param	blendMode	Receives the blend mode
     bool getDrawBlendMode(SDL_BlendMode &blendMode) const
     {
-        return SDL_GetRenderDrawBlendMode(renderer_, &blendMode);
+        return SDL_GetRenderDrawBlendMode(get(), &blendMode);
     }
 
     //! Sets how texture coordinates outside 0 to 1 are handled in drawGeometry.
@@ -385,7 +488,7 @@ class Renderer
     //! @param	uMode,vMode		The horizontal and vertical address modes
     bool setTextureAddressMode(SDL_TextureAddressMode uMode, SDL_TextureAddressMode vMode)
     {
-        return SDL_SetRenderTextureAddressMode(renderer_, uMode, vMode);
+        return SDL_SetRenderTextureAddressMode(get(), uMode, vMode);
     }
 
     //! Gets how texture coordinates outside 0 to 1 are handled in drawGeometry.
@@ -393,7 +496,7 @@ class Renderer
     //! @param	uMode,vMode		Receive the horizontal and vertical address modes
     bool getTextureAddressMode(SDL_TextureAddressMode &uMode, SDL_TextureAddressMode &vMode) const
     {
-        return SDL_GetRenderTextureAddressMode(renderer_, &uMode, &vMode);
+        return SDL_GetRenderTextureAddressMode(get(), &uMode, &vMode);
     }
 
     //! Sets the scale mode of textures created after this call.
@@ -401,7 +504,7 @@ class Renderer
     //! @param	scaleMode	The scale mode
     bool setDefaultTextureScaleMode(SDL_ScaleMode scaleMode)
     {
-        return SDL_SetDefaultTextureScaleMode(renderer_, scaleMode);
+        return SDL_SetDefaultTextureScaleMode(get(), scaleMode);
     }
 
     //! Gets the scale mode of new textures.
@@ -409,19 +512,25 @@ class Renderer
     //! @param	scaleMode	Receives the scale mode
     bool getDefaultTextureScaleMode(SDL_ScaleMode &scaleMode) const
     {
-        return SDL_GetDefaultTextureScaleMode(renderer_, &scaleMode);
+        return SDL_GetDefaultTextureScaleMode(get(), &scaleMode);
     }
 
     //! Sets the vertical sync of present.
     //!
     //! @param	vsync	The number of vertical refreshes per present (1 to sync with every refresh),
     //!					SDL_RENDERER_VSYNC_DISABLED, or SDL_RENDERER_VSYNC_ADAPTIVE
-    bool setVSync(int vsync) { return SDL_SetRenderVSync(renderer_, vsync); }
+    bool setVSync(int vsync)
+    {
+        return SDL_SetRenderVSync(get(), vsync);
+    }
 
     //! Gets the vertical sync of present.
     //!
     //! @param	vsync	Receives the vertical sync (see setVSync)
-    bool getVSync(int &vsync) const { return SDL_GetRenderVSync(renderer_, &vsync); }
+    bool getVSync(int &vsync) const
+    {
+        return SDL_GetRenderVSync(get(), &vsync);
+    }
 
     //! @}
 
@@ -433,52 +542,79 @@ class Renderer
     //! @{
 
     //! Fills the whole target with the draw color, ignoring the viewport and clip rectangle.
-    bool clear() { return SDL_RenderClear(renderer_); }
+    bool clear()
+    {
+        return SDL_RenderClear(get());
+    }
 
     //! Draws a point.
     //!
     //! @param	x,y		The location of the point
-    bool drawPoint(float x, float y) { return SDL_RenderPoint(renderer_, x, y); }
+    bool drawPoint(float x, float y)
+    {
+        return SDL_RenderPoint(get(), x, y);
+    }
 
     //! Draws points.
     //!
     //! @param	points	The points
     //! @param	count	The number of points
-    bool drawPoints(SDL_FPoint const *points, int count) { return SDL_RenderPoints(renderer_, points, count); }
+    bool drawPoints(SDL_FPoint const *points, int count)
+    {
+        return SDL_RenderPoints(get(), points, count);
+    }
 
     //! Draws a line, including both end points.
     //!
     //! @param	x1,y1	The start of the line
     //! @param	x2,y2	The end of the line
-    bool drawLine(float x1, float y1, float x2, float y2) { return SDL_RenderLine(renderer_, x1, y1, x2, y2); }
+    bool drawLine(float x1, float y1, float x2, float y2)
+    {
+        return SDL_RenderLine(get(), x1, y1, x2, y2);
+    }
 
     //! Draws connected lines.
     //!
     //! @param	points	The points along the lines
     //! @param	count	The number of points
-    bool drawLines(SDL_FPoint const *points, int count) { return SDL_RenderLines(renderer_, points, count); }
+    bool drawLines(SDL_FPoint const *points, int count)
+    {
+        return SDL_RenderLines(get(), points, count);
+    }
 
     //! Draws the outline of a rectangle.
     //!
     //! @param	rect	The rectangle, or nullptr for the whole target
-    bool drawRect(SDL_FRect const *rect) { return SDL_RenderRect(renderer_, rect); }
+    bool drawRect(SDL_FRect const *rect)
+    {
+        return SDL_RenderRect(get(), rect);
+    }
 
     //! Draws the outlines of rectangles.
     //!
     //! @param	rects	The rectangles
     //! @param	count	The number of rectangles
-    bool drawRects(SDL_FRect const *rects, int count) { return SDL_RenderRects(renderer_, rects, count); }
+    bool drawRects(SDL_FRect const *rects, int count)
+    {
+        return SDL_RenderRects(get(), rects, count);
+    }
 
     //! Fills a rectangle.
     //!
     //! @param	rect	The rectangle, or nullptr for the whole target
-    bool fillRect(SDL_FRect const *rect) { return SDL_RenderFillRect(renderer_, rect); }
+    bool fillRect(SDL_FRect const *rect)
+    {
+        return SDL_RenderFillRect(get(), rect);
+    }
 
     //! Fills rectangles.
     //!
     //! @param	rects	The rectangles
     //! @param	count	The number of rectangles
-    bool fillRects(SDL_FRect const *rects, int count) { return SDL_RenderFillRects(renderer_, rects, count); }
+    bool fillRects(SDL_FRect const *rects, int count)
+    {
+        return SDL_RenderFillRects(get(), rects, count);
+    }
 
     //! Draws a rectangle of a texture, scaled to fit a rectangle of the target.
     //!
@@ -487,7 +623,7 @@ class Renderer
     //! @param	dstRect		The rectangle of the target, or nullptr for the whole target
     bool drawTexture(Texture const &texture, SDL_FRect const *srcRect, SDL_FRect const *dstRect)
     {
-        return SDL_RenderTexture(renderer_, texture.get(), srcRect, dstRect);
+        return SDL_RenderTexture(get(), texture.get(), srcRect, dstRect);
     }
 
     //! Draws a rectangle of a texture, scaled to fit a rectangle of the target, rotated and flipped.
@@ -501,7 +637,7 @@ class Renderer
     bool drawTextureRotated(Texture const &texture, SDL_FRect const *srcRect, SDL_FRect const *dstRect, double angle,
                             SDL_FPoint const *center, SDL_FlipMode flip)
     {
-        return SDL_RenderTextureRotated(renderer_, texture.get(), srcRect, dstRect, angle, center, flip);
+        return SDL_RenderTextureRotated(get(), texture.get(), srcRect, dstRect, angle, center, flip);
     }
 
     //! Draws a rectangle of a texture to a parallelogram of the target.
@@ -514,7 +650,7 @@ class Renderer
     bool drawTextureAffine(Texture const &texture, SDL_FRect const *srcRect, SDL_FPoint const *origin,
                            SDL_FPoint const *right, SDL_FPoint const *down)
     {
-        return SDL_RenderTextureAffine(renderer_, texture.get(), srcRect, origin, right, down);
+        return SDL_RenderTextureAffine(get(), texture.get(), srcRect, origin, right, down);
     }
 
     //! Fills a rectangle of the target by repeating a rectangle of a texture.
@@ -525,7 +661,7 @@ class Renderer
     //! @param	dstRect		The rectangle to fill, or nullptr for the whole target
     bool drawTextureTiled(Texture const &texture, SDL_FRect const *srcRect, float scale, SDL_FRect const *dstRect)
     {
-        return SDL_RenderTextureTiled(renderer_, texture.get(), srcRect, scale, dstRect);
+        return SDL_RenderTextureTiled(get(), texture.get(), srcRect, scale, dstRect);
     }
 
     //! Draws a rectangle of a texture as a 9-grid into a rectangle of the target. The corners keep their size
@@ -542,8 +678,8 @@ class Renderer
     bool drawTexture9Grid(Texture const &texture, SDL_FRect const *srcRect, float leftWidth, float rightWidth,
                           float topHeight, float bottomHeight, float scale, SDL_FRect const *dstRect)
     {
-        return SDL_RenderTexture9Grid(renderer_, texture.get(), srcRect, leftWidth, rightWidth, topHeight,
-                                      bottomHeight, scale, dstRect);
+        return SDL_RenderTexture9Grid(get(), texture.get(), srcRect, leftWidth, rightWidth, topHeight, bottomHeight,
+                                      scale, dstRect);
     }
 
     //! Draws a rectangle of a texture as a 9-grid into a rectangle of the target, like drawTexture9Grid, but repeats
@@ -562,7 +698,7 @@ class Renderer
                                float topHeight, float bottomHeight, float scale, SDL_FRect const *dstRect,
                                float tileScale)
     {
-        return SDL_RenderTexture9GridTiled(renderer_, texture.get(), srcRect, leftWidth, rightWidth, topHeight,
+        return SDL_RenderTexture9GridTiled(get(), texture.get(), srcRect, leftWidth, rightWidth, topHeight,
                                            bottomHeight, scale, dstRect, tileScale);
     }
 
@@ -576,7 +712,7 @@ class Renderer
     bool drawGeometry(Texture const &texture, SDL_Vertex const *vertices, int vertexCount, int const *indices,
                       int indexCount)
     {
-        return SDL_RenderGeometry(renderer_, texture.get(), vertices, vertexCount, indices, indexCount);
+        return SDL_RenderGeometry(get(), texture.get(), vertices, vertexCount, indices, indexCount);
     }
 
     //! Draws triangles, optionally textured, from separate arrays of positions, colors and texture coordinates.
@@ -593,15 +729,18 @@ class Renderer
                          int colorStride, float const *uv, int uvStride, int vertexCount, void const *indices,
                          int indexCount, int indexSize)
     {
-        return SDL_RenderGeometryRaw(renderer_, texture.get(), xy, xyStride, color, colorStride, uv, uvStride,
-                                     vertexCount, indices, indexCount, indexSize);
+        return SDL_RenderGeometryRaw(get(), texture.get(), xy, xyStride, color, colorStride, uv, uvStride, vertexCount,
+                                     indices, indexCount, indexSize);
     }
 
     //! Draws ASCII text with SDL's built-in 8x8 pixel font, in the draw color. It is meant for debugging.
     //!
     //! @param	x,y		The location of the top-left corner of the text
     //! @param	text	The text, in UTF-8. Characters outside ASCII are drawn as a box.
-    bool drawDebugText(float x, float y, char const *text) { return SDL_RenderDebugText(renderer_, x, y, text); }
+    bool drawDebugText(float x, float y, char const *text)
+    {
+        return SDL_RenderDebugText(get(), x, y, text);
+    }
 
     //! @}
 
@@ -612,7 +751,10 @@ class Renderer
     //! Shows what was drawn since the last present.
     //!
     //! @note   The contents of the output are undefined after this. Clear before drawing the next frame.
-    bool present() { return SDL_RenderPresent(renderer_); }
+    bool present()
+    {
+        return SDL_RenderPresent(get());
+    }
 
     //! Carries out the queued drawing now.
     bool flush();
@@ -623,16 +765,23 @@ class Renderer
     //! @note   This is slow. Call it before present, which leaves the output undefined.
     [[nodiscard]] Surface readPixels(SDL_Rect const *rect = nullptr) const
     {
-        return Surface(SDL_RenderReadPixels(renderer_, rect));
+        return Surface(SDL_RenderReadPixels(get(), rect));
     }
 
     //! @}
 
   private:
-    // Destroys a renderer, if there is one. SDL_DestroyRenderer(nullptr) would set SDL's error message.
-    static void destroy(SDL_Renderer *renderer) noexcept;
+    Renderer(SDL_Renderer *renderer, std::shared_ptr<detail::ObjectState> state, detail::SubsystemHold hold,
+             Surface surface, bool owner) noexcept;
 
-    SDL_Renderer *renderer_ = nullptr; // The owned renderer
+    void adopt(SDL_Renderer *renderer, Surface const &surface) noexcept;
+    void destroy() noexcept;
+
+    SDL_Renderer *renderer_ = nullptr;           //!< The renderer; nullptr if empty.
+    std::shared_ptr<detail::ObjectState> state_; //!< The renderer's state block; nullptr if empty.
+    detail::SubsystemHold hold_;                 //!< Owner of a renderer with a window only: the video hold.
+    Surface surface_;    //!< Owner of a renderer without a window only: the surface it draws to.
+    bool owner_ = false; //!< True for an owner; false if empty or borrowed.
 };
 
 } // namespace Sdlx

@@ -6,6 +6,7 @@
 
 #include <Sdlx/Palette.h>
 #include <Sdlx/Surface.h>
+#include <Sdlx/Renderer.h>
 #include <Sdlx/Texture.h>
 
 #include <gtest/gtest.h>
@@ -393,13 +394,12 @@ TEST(PaletteTest, TextureKeepsItsOwnReference)
 {
     Surface target(2, 2, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(target);
-    SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(target.get());
-    ASSERT_NE(renderer, nullptr) << SDL_GetError();
+    Sdlx::Renderer renderer(target);
+    ASSERT_TRUE(renderer) << SDL_GetError();
     {
         Texture t(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STATIC, 2, 2);
         if (!t)
         {
-            SDL_DestroyRenderer(renderer);
             GTEST_SKIP() << "The software renderer doesn't support indexed textures: " << SDL_GetError();
         }
         Palette p(2);
@@ -408,7 +408,6 @@ TEST(PaletteTest, TextureKeepsItsOwnReference)
         EXPECT_EQ(t.getPalette().get(), p.get());
         EXPECT_GE(p->refcount, 2);
     }
-    SDL_DestroyRenderer(renderer);
 }
 
 TEST(PaletteTest, ShareAddsAReference)
@@ -434,8 +433,8 @@ TEST(PaletteTest, TexturePaletteOutlivesItsTexture)
 {
     Surface target(2, 2, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(target);
-    SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(target.get());
-    ASSERT_NE(renderer, nullptr) << SDL_GetError();
+    Sdlx::Renderer renderer(target);
+    ASSERT_TRUE(renderer) << SDL_GetError();
     Palette fromTexture;
     {
         Texture t(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STATIC, 2, 2);
@@ -446,7 +445,6 @@ TEST(PaletteTest, TexturePaletteOutlivesItsTexture)
     }
     EXPECT_EQ(fromTexture->refcount, 1);
     EXPECT_EQ(fromTexture.size(), 3);
-    SDL_DestroyRenderer(renderer);
 }
 
 class PaletteLifetime : public ::testing::Test

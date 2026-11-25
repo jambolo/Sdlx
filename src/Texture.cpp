@@ -1,25 +1,97 @@
 #include "Texture.h"
 
+#include "Renderer.h"
+
 #include <cassert>
 #include <utility>
 
 namespace Sdlx
 {
 
-// If both Textures already share the SDL_Texture, each already holds a reference, so nothing changes.
+std::shared_ptr<detail::ObjectState> Texture::rendererStateOf(SDL_Texture *texture) noexcept
+{
+    SDL_Renderer *renderer = SDL_GetRendererFromTexture(texture);
+    SDL_PropertiesID props = renderer != nullptr ? SDL_GetRendererProperties(renderer) : 0;
+    return props != 0 ? detail::getObjectState(props) : nullptr;
+}
+
+Texture::Texture(Renderer const &renderer, SDL_PixelFormat format, SDL_TextureAccess access, int width, int height)
+    : Texture(SDL_CreateTexture(renderer.get(), format, access, width, height))
+{
+}
+
+Texture::Texture(Renderer const &renderer, Surface const &surface)
+    : Texture(SDL_CreateTextureFromSurface(renderer.get(), surface.get()))
+{
+}
+
+Texture::Texture(Renderer const &renderer, Properties const &props)
+    : Texture(SDL_CreateTextureWithProperties(renderer.get(), props.get()))
+{
+}
+
+Texture::Texture(SDL_Texture *texture) noexcept
+{
+    if (texture != nullptr)
+    {
+        std::shared_ptr<detail::ObjectState> state = rendererStateOf(texture);
+        if (state != nullptr)
+        {
+            texture_ = texture;
+            rendererState_ = std::move(state);
+        }
+        else
+        {
+            SDL_DestroyTexture(texture);
+        }
+    }
+}
+
+Texture Texture::share(SDL_Texture *texture) noexcept
+{
+    Texture result;
+    if (texture != nullptr)
+    {
+        std::shared_ptr<detail::ObjectState> state = rendererStateOf(texture);
+        if (state != nullptr)
+        {
+            ++texture->refcount;
+            result.texture_ = texture;
+            result.rendererState_ = std::move(state);
+        }
+    }
+    return result;
+}
+
+Texture::~Texture()
+{
+    if (SDL_Texture *texture = get())
+    {
+        SDL_DestroyTexture(texture);
+    }
+}
+
+Texture::Texture(Texture const &other) noexcept
+{
+    if (SDL_Texture *texture = other.get())
+    {
+        ++texture->refcount;
+        texture_ = texture;
+        rendererState_ = other.rendererState_;
+    }
+}
+
 Texture &Texture::operator=(Texture const &other) noexcept
 {
-    if (other.texture_ != texture_)
-    {
-        if (other.texture_ != nullptr)
-        {
-            ++other.texture_->refcount;
-        }
-        SDL_Texture *old = texture_;
-        texture_ = other.texture_;
-        destroy(old);
-    }
+    Texture copy(other);
+    swap(copy);
     return *this;
+}
+
+Texture::Texture(Texture &&other) noexcept : texture_(other.texture_), rendererState_(std::move(other.rendererState_))
+{
+    other.texture_ = nullptr;
+    other.rendererState_.reset();
 }
 
 // This doesn't use reset, because reset does nothing when given the texture it already holds. If both Textures
@@ -28,76 +100,103 @@ Texture &Texture::operator=(Texture &&other) noexcept
 {
     if (this != &other)
     {
-        SDL_Texture *old = texture_;
-        texture_ = other.release();
-        destroy(old);
+        Texture moved(std::move(other));
+        swap(moved);
     }
     return *this;
 }
 
 SDL_Texture *Texture::release() noexcept
 {
-    SDL_Texture *texture = texture_;
+    SDL_Texture *result = get();
     texture_ = nullptr;
-    return texture;
+    rendererState_.reset();
+    return result;
 }
 
 void Texture::reset(SDL_Texture *texture /* = nullptr */) noexcept
 {
-    if (texture != texture_)
+    if (texture != nullptr && texture == get())
     {
-        SDL_Texture *old = texture_;
-        texture_ = texture;
-        destroy(old);
+        return;
     }
+    Texture adopted(texture);
+    swap(adopted);
 }
 
 void Texture::swap(Texture &other) noexcept
 {
     std::swap(texture_, other.texture_);
+    rendererState_.swap(other.rendererState_);
 }
 
 SDL_Texture *Texture::operator->() const noexcept
 {
-    assert(texture_ != nullptr);
-    return texture_;
+    assert(get() != nullptr);
+    return get();
 }
 
-void Texture::destroy(SDL_Texture *texture) noexcept
+Renderer Texture::getRenderer() const
 {
-    if (texture != nullptr)
+    return Renderer::borrow(SDL_GetRendererFromTexture(get()));
+}
+
+Texture::Lock::Lock(Texture const &texture, SDL_Rect const *rect, bool toSurface) noexcept
+{
+    SDL_Texture *t = texture.get();
+    bool locked = false;
+    SDL_Surface *lockedSurface = nullptr;
+    if (toSurface)
     {
-        SDL_DestroyTexture(texture);
+        locked = SDL_LockTextureToSurface(t, rect, &lockedSurface);
     }
-}
-
-Texture::Lock::Lock(SDL_Texture *texture, SDL_Rect const *rect, bool toSurface)
-{
-    bool locked = toSurface ? SDL_LockTextureToSurface(texture, rect, &surface_)
-                            : SDL_LockTexture(texture, rect, &pixels_, &pitch_);
+    else
+    {
+        locked = SDL_LockTexture(t, rect, &pixels_, &pitch_);
+    }
     if (locked)
     {
         texture_ = texture;
-        if (surface_ != nullptr)
+        if (lockedSurface != nullptr)
         {
-            pixels_ = surface_->pixels;
-            pitch_ = surface_->pitch;
+            surface_ = Surface::borrow(lockedSurface);
+            pixels_ = lockedSurface->pixels;
+            pitch_ = lockedSurface->pitch;
         }
     }
     else
     {
         pixels_ = nullptr;
         pitch_ = 0;
-        surface_ = nullptr;
     }
 }
 
 Texture::Lock::~Lock()
 {
-    if (texture_ != nullptr)
+    if (SDL_Texture *t = texture_.get())
     {
-        SDL_UnlockTexture(texture_);
+        SDL_UnlockTexture(t);
     }
+}
+
+Texture::Lock::operator bool() const noexcept
+{
+    return static_cast<bool>(texture_);
+}
+
+void *Texture::Lock::pixels() const noexcept
+{
+    return texture_ ? pixels_ : nullptr;
+}
+
+int Texture::Lock::pitch() const noexcept
+{
+    return texture_ ? pitch_ : 0;
+}
+
+Surface Texture::Lock::surface() const noexcept
+{
+    return surface_;
 }
 
 } // namespace Sdlx

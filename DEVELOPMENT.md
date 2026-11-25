@@ -45,10 +45,12 @@ SDL resources and abstractions over SDL's C API.
   palette. Surfaces and textures add their own reference to a palette they are given.
 - **Renderer** (`Renderer.h`): a move-only owner of an `SDL_Renderer`, with member functions that wrap SDL's 2D
   rendering functions and create `Texture`s. An `SDL_Renderer` has no reference count, so a `Renderer` can't be
-  copied. A renderer and its window can be destroyed in either order.
+  copied. A `Renderer` observes its renderer and reads as empty once its window is destroyed, after which it still
+  frees what SDL left allocated. A renderer for a window holds video; a software renderer holds its `Surface`.
+  `Renderer::borrow` makes a handle that observes a renderer without owning it.
 - **Texture** (`Texture.h`): a reference-counted owner of an `SDL_Texture`, like `Surface`: copies share the texture.
-  `Texture::Lock` is an RAII lock on a streaming texture's pixels. SDL destroys a renderer's textures along with it,
-  whatever their reference counts, so destroy or release every `Texture` before its renderer.
+  A `Texture` is created from a `Renderer` and reads as empty once the renderer, or the renderer's window, is
+  destroyed. `Texture::Lock` is an RAII lock on a streaming texture's pixels that holds a share of the texture.
 - **Window** (`Window.h`): a move-only owner of an `SDL_Window`, with member functions that wrap SDL's window
   functions. An `SDL_Window` has no reference count, so a `Window` can't be copied. A `Window` holds video and
   observes its window, so it reads as empty once SDL destroys the window (with its parent, or at `SDL_Quit`), and it

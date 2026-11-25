@@ -3,7 +3,9 @@
 
 #include <Sdlx/Event.h>
 #include <Sdlx/Renderer.h>
+#include <Sdlx/Subsystem.h>
 #include <Sdlx/Surface.h>
+#include <Sdlx/Window.h>
 
 #include <gtest/gtest.h>
 
@@ -67,7 +69,8 @@ TEST(EventTest, Description)
 TEST(EventTest, NoWindow)
 {
     Event e(SDL_EVENT_QUIT);
-    EXPECT_EQ(e.getWindow(), nullptr);
+    EXPECT_FALSE(e.getWindow());
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
 TEST(EventWithoutEventsTest, WaitFails)
@@ -275,4 +278,75 @@ TEST_F(EventWithQueueTest, RendererConvertsAnEvent)
     Event e(SDL_EVENT_QUIT);
     EXPECT_TRUE(renderer.convertEventToRenderCoordinates(e));
     EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_QUIT));
+}
+
+namespace
+{
+
+// Initializes video with the dummy driver for each test, and quits SDL afterwards
+class EventWindow : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        if (!video_)
+        {
+            GTEST_SKIP() << SDL_GetError();
+        }
+    }
+
+    void TearDown() override
+    {
+        video_.reset();
+        SDL_Quit();
+    }
+
+    Sdlx::Subsystem video_;
+};
+
+} // namespace
+
+TEST_F(EventWindow, WindowEventGivesBorrowedWindow)
+{
+    Sdlx::Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    ASSERT_TRUE(w) << SDL_GetError();
+    Event e(SDL_EVENT_WINDOW_SHOWN);
+    e->window.windowID = w.getID();
+    Sdlx::Window b = e.getWindow();
+    EXPECT_EQ(b.get(), w.get());
+    EXPECT_TRUE(b);
+    EXPECT_FALSE(b.owns());
+    EXPECT_TRUE(w.owns());
+    {
+        Sdlx::Window c = e.getWindow();
+        EXPECT_EQ(c.get(), w.get());
+    }
+    EXPECT_TRUE(w);
+    w.reset();
+    EXPECT_FALSE(b);
+    EXPECT_EQ(b.get(), nullptr);
+    EXPECT_FALSE(e.getWindow());
+}
+
+TEST_F(EventWindow, KeyEventGivesItsWindow)
+{
+    Sdlx::Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    ASSERT_TRUE(w) << SDL_GetError();
+    Event e(SDL_EVENT_KEY_DOWN);
+    e->key.windowID = w.getID();
+    Sdlx::Window b = e.getWindow();
+    EXPECT_EQ(b.get(), w.get());
+    EXPECT_FALSE(b.owns());
+}
+
+TEST_F(EventWindow, ZeroWindowIdGivesEmptyWindow)
+{
+    Sdlx::Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    ASSERT_TRUE(w) << SDL_GetError();
+    Event e(SDL_EVENT_WINDOW_SHOWN);
+    e->window.windowID = 0;
+    EXPECT_FALSE(e.getWindow());
+    EXPECT_TRUE(w);
 }

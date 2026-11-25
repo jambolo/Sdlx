@@ -1395,3 +1395,162 @@ TEST_F(LifetimeSdlBehaviorSurfaceWindow, WindowSurfaceStateDiesWithWindow)
     SDL_DestroyWindow(w);
     EXPECT_FALSE(block->alive());
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Window facts: surface replacement, grandchildren, event lookup and unbalanced video init.
+
+// Answer: a resize only invalidates the window surface; the next SDL_GetWindowSurface destroys the old surface and
+// creates a new one at the new pixel size.
+TEST_F(LifetimeSdlBehaviorWindow, WindowSurfaceReplacedAtNextGetAfterResize)
+{
+    SDL_Window *w = SDL_CreateWindow("w", 64, 48, SDL_WINDOW_HIDDEN);
+    ASSERT_NE(w, nullptr) << SDL_GetError();
+    SDL_Surface *s1 = SDL_GetWindowSurface(w);
+    if (s1 == nullptr)
+    {
+        std::string error = SDL_GetError();
+        SDL_DestroyWindow(w);
+        GTEST_SKIP() << error;
+    }
+    auto b1 = kernel::getObjectState(SDL_GetSurfaceProperties(s1));
+    ASSERT_NE(b1, nullptr);
+    EXPECT_TRUE(b1->alive());
+    EXPECT_TRUE(SDL_SetWindowSize(w, 80, 60));
+    EXPECT_TRUE(b1->alive());
+    SDL_Surface *s2 = SDL_GetWindowSurface(w);
+    ASSERT_NE(s2, nullptr) << SDL_GetError();
+    EXPECT_FALSE(b1->alive());
+    int pw = 0;
+    int ph = 0;
+    EXPECT_TRUE(SDL_GetWindowSizeInPixels(w, &pw, &ph));
+    EXPECT_EQ(s2->w, pw);
+    EXPECT_EQ(s2->h, ph);
+    EXPECT_NE(pw, 64);
+    SDL_DestroyWindow(w);
+}
+
+// Answer: SDL_DestroyWindowSurface frees the window surface and its properties die.
+TEST_F(LifetimeSdlBehaviorWindow, DestroyWindowSurfaceKillsSurfaceBlock)
+{
+    SDL_Window *w = SDL_CreateWindow("w", 64, 48, SDL_WINDOW_HIDDEN);
+    ASSERT_NE(w, nullptr) << SDL_GetError();
+    SDL_Surface *s = SDL_GetWindowSurface(w);
+    if (s == nullptr)
+    {
+        std::string error = SDL_GetError();
+        SDL_DestroyWindow(w);
+        GTEST_SKIP() << error;
+    }
+    auto block = kernel::getObjectState(SDL_GetSurfaceProperties(s));
+    ASSERT_NE(block, nullptr);
+    EXPECT_TRUE(block->alive());
+    EXPECT_TRUE(SDL_DestroyWindowSurface(w));
+    EXPECT_FALSE(block->alive());
+    EXPECT_FALSE(SDL_WindowHasSurface(w));
+    SDL_DestroyWindow(w);
+}
+
+// Answer: grandchildren work on the dummy driver, every window is in SDL_GetWindows, and SDL_DestroyWindow destroys
+// descendants deepest first.
+TEST_F(LifetimeSdlBehaviorWindow, GrandchildrenDestroyedDeepestFirst)
+{
+    SDL_Window *p = SDL_CreateWindow("p", 32, 32, SDL_WINDOW_HIDDEN);
+    ASSERT_NE(p, nullptr) << SDL_GetError();
+    SDL_PropertiesID props = SDL_CreateProperties();
+    ASSERT_NE(props, 0u);
+    SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_PARENT_POINTER, p);
+    SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 16);
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 16);
+    SDL_Window *c = SDL_CreateWindowWithProperties(props);
+    ASSERT_NE(c, nullptr) << SDL_GetError();
+    SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_PARENT_POINTER, c);
+    SDL_Window *g = SDL_CreateWindowWithProperties(props);
+    SDL_DestroyProperties(props);
+    ASSERT_NE(g, nullptr) << SDL_GetError();
+    EXPECT_EQ(SDL_GetWindowParent(g), c);
+    EXPECT_EQ(SDL_GetWindowParent(c), p);
+    EXPECT_EQ(SDL_GetWindowParent(p), nullptr);
+    int count = 0;
+    SDL_Window **all = SDL_GetWindows(&count);
+    ASSERT_NE(all, nullptr) << SDL_GetError();
+    bool foundP = false;
+    bool foundC = false;
+    bool foundG = false;
+    for (int i = 0; i < count; ++i)
+    {
+        foundP = foundP || all[i] == p;
+        foundC = foundC || all[i] == c;
+        foundG = foundG || all[i] == g;
+    }
+    SDL_free(all);
+    EXPECT_TRUE(foundP);
+    EXPECT_TRUE(foundC);
+    EXPECT_TRUE(foundG);
+    windowRecord.name = "P";
+    windowRecord.order = &order;
+    childRecord.name = "C";
+    childRecord.order = &order;
+    rendererRecord.name = "G";
+    rendererRecord.order = &order;
+    ASSERT_TRUE(observe(SDL_GetWindowProperties(p), &windowRecord));
+    ASSERT_TRUE(observe(SDL_GetWindowProperties(c), &childRecord));
+    ASSERT_TRUE(observe(SDL_GetWindowProperties(g), &rendererRecord));
+    SDL_WindowID pid = SDL_GetWindowID(p);
+    SDL_WindowID cid = SDL_GetWindowID(c);
+    SDL_WindowID gid = SDL_GetWindowID(g);
+    SDL_DestroyWindow(p);
+    EXPECT_EQ(order, (std::vector<std::string>{"G", "C", "P"}));
+    EXPECT_EQ(SDL_GetWindowFromID(pid), nullptr);
+    EXPECT_EQ(SDL_GetWindowFromID(cid), nullptr);
+    EXPECT_EQ(SDL_GetWindowFromID(gid), nullptr);
+}
+
+// Answer: SDL_GetWindowFromEvent reads the window id by event category and yields nullptr for events without a window
+// and for a destroyed window.
+TEST_F(LifetimeSdlBehaviorWindow, GetWindowFromEvent)
+{
+    SDL_Window *w = SDL_CreateWindow("w", 32, 32, SDL_WINDOW_HIDDEN);
+    ASSERT_NE(w, nullptr) << SDL_GetError();
+    SDL_Event e{};
+    e.type = SDL_EVENT_WINDOW_SHOWN;
+    e.window.windowID = SDL_GetWindowID(w);
+    EXPECT_EQ(SDL_GetWindowFromEvent(&e), w);
+    SDL_Event k{};
+    k.type = SDL_EVENT_KEY_DOWN;
+    k.key.windowID = SDL_GetWindowID(w);
+    EXPECT_EQ(SDL_GetWindowFromEvent(&k), w);
+    SDL_Event q{};
+    q.type = SDL_EVENT_QUIT;
+    EXPECT_EQ(SDL_GetWindowFromEvent(&q), nullptr);
+    SDL_DestroyWindow(w);
+    EXPECT_EQ(SDL_GetWindowFromEvent(&e), nullptr);
+}
+
+class LifetimeSdlBehaviorWindowInit : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    }
+
+    void TearDown() override
+    {
+        SDL_Quit();
+    }
+};
+
+// Answer: SDL_CreateWindow with video uninitialized initializes it itself, a count nothing balances.
+TEST_F(LifetimeSdlBehaviorWindowInit, CreateWindowInitializesVideoUnbalanced)
+{
+    SDL_Window *w = SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN);
+    if (w == nullptr)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    SDL_DestroyWindow(w);
+    EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}

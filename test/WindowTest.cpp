@@ -4,13 +4,21 @@
 // A test can tell whether a window was destroyed by looking up its ID: SDL_GetWindowFromID returns nullptr for a
 // destroyed window.
 
+#include <Sdlx/Library.h>
+#include <Sdlx/Lifetime.h>
+#include <Sdlx/Subsystem.h>
+#include <Sdlx/Surface.h>
 #include <Sdlx/Window.h>
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstring>
+#include <functional>
+#include <string>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 using Sdlx::Window;
 
@@ -23,6 +31,7 @@ static_assert(!std::is_convertible_v<SDL_Window *, Window>, "Taking ownership mu
 static_assert(!std::is_constructible_v<Window, SDL_PropertiesID>, "Raw property IDs must not create a window");
 static_assert(!std::is_convertible_v<Sdlx::Properties const &, Window>, "Creating from properties must be explicit");
 static_assert(!std::is_convertible_v<Window, bool>, "operator bool must be explicit");
+static_assert(noexcept(Window::borrow(nullptr)));
 
 // These need no video subsystem.
 
@@ -42,12 +51,12 @@ TEST(WindowTest, AccessorsFailWithoutAWindow)
     EXPECT_EQ(w.getID(), 0u);
     EXPECT_EQ(w.getFlags(), 0u);
     EXPECT_FALSE(w.getProperties());
-    EXPECT_EQ(w.getParent(), nullptr);
+    EXPECT_FALSE(w.getParent());
     EXPECT_FALSE(w.setTitle("title"));
     EXPECT_FALSE(w.setSize(10, 10));
     EXPECT_FALSE(w.getSize(width, height));
     EXPECT_FALSE(w.show());
-    EXPECT_EQ(w.getSurface(), nullptr);
+    EXPECT_FALSE(w.getSurface());
     EXPECT_FALSE(w.hasSurface());
     EXPECT_TRUE(w.getICCProfile().empty());
     EXPECT_FALSE(w.createPopup(0, 0, 10, 10, SDL_WINDOW_TOOLTIP));
@@ -341,12 +350,13 @@ TEST_F(WindowWithVideoTest, Surface)
     Window w(newWindow());
     ASSERT_TRUE(w);
     EXPECT_FALSE(w.hasSurface());
-    SDL_Surface *surface = w.getSurface();
-    ASSERT_NE(surface, nullptr);
+    Sdlx::Surface surface = w.getSurface();
+    ASSERT_TRUE(surface);
+    EXPECT_FALSE(surface.owns());
     EXPECT_TRUE(w.hasSurface());
     EXPECT_EQ(surface->w, 64);
     EXPECT_EQ(surface->h, 48);
-    EXPECT_TRUE(SDL_FillSurfaceRect(surface, nullptr, SDL_MapSurfaceRGB(surface, 255, 0, 0)));
+    EXPECT_TRUE(SDL_FillSurfaceRect(surface.get(), nullptr, SDL_MapSurfaceRGB(surface.get(), 255, 0, 0)));
     EXPECT_TRUE(w.updateSurface());
     SDL_Rect rect{0, 0, 8, 8};
     EXPECT_TRUE(w.updateSurfaceRects(&rect, 1));
@@ -354,3 +364,604 @@ TEST_F(WindowWithVideoTest, Surface)
     EXPECT_FALSE(w.hasSurface());
 }
 
+
+namespace
+{
+
+// Brings video up with the dummy driver, held by a Subsystem, for each test
+class WindowLifetime : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        if (!video_)
+        {
+            GTEST_SKIP() << SDL_GetError();
+        }
+    }
+
+    void TearDown() override
+    {
+        video_.reset();
+        SDL_Quit();
+    }
+
+    // Returns a hidden 16x16 child of the parent
+    static Window newChild(Window const &parent)
+    {
+        Sdlx::Properties p = Sdlx::Properties::create();
+        p.setPointer(SDL_PROP_WINDOW_CREATE_PARENT_POINTER, parent.get());
+        p.setBoolean(SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+        p.setNumber(SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 16);
+        p.setNumber(SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 16);
+        return Window(p);
+    }
+
+    static Window newTopLevel() { return Window("test", 64, 48, SDL_WINDOW_HIDDEN); }
+
+    Sdlx::Subsystem video_;
+};
+
+} // namespace
+
+TEST_F(WindowLifetime, ChildCascade)
+{
+    Window p = newTopLevel();
+    ASSERT_TRUE(p);
+    Window c = newChild(p);
+    ASSERT_TRUE(c);
+    Window g = newChild(c);
+    ASSERT_TRUE(g);
+    EXPECT_EQ(c.getParent().get(), p.get());
+    p.reset();
+    EXPECT_EQ(c.get(), nullptr);
+    EXPECT_EQ(g.get(), nullptr);
+    EXPECT_FALSE(c);
+    EXPECT_FALSE(c.owns());
+    EXPECT_EQ(c.getID(), 0u);
+    SDL_SetError("unchanged");
+    c.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+    g.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(WindowLifetime, DeadOwnerFailsLikeEmpty)
+{
+    Window p = newTopLevel();
+    ASSERT_TRUE(p);
+    Window c = newChild(p);
+    ASSERT_TRUE(c);
+    p.reset();
+    EXPECT_FALSE(c.setTitle("x"));
+    EXPECT_FALSE(c.getParent());
+    EXPECT_FALSE(c.getSurface());
+    EXPECT_TRUE(c.getICCProfile().empty());
+    Window popup = c.createPopup(0, 0, 8, 8, SDL_WINDOW_TOOLTIP);
+    EXPECT_FALSE(popup);
+}
+
+TEST_F(WindowLifetime, BorrowObservesWithoutOwning)
+{
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    SDL_Window *raw = w.get();
+    SDL_WindowID id = w.getID();
+    Window b = Window::borrow(raw);
+    EXPECT_EQ(b.get(), raw);
+    EXPECT_TRUE(b);
+    EXPECT_FALSE(b.owns());
+    EXPECT_TRUE(w.owns());
+
+    Window m(std::move(b));
+    EXPECT_TRUE(m);
+    EXPECT_FALSE(m.owns());
+
+    swap(w, m);
+    EXPECT_FALSE(w.owns());
+    EXPECT_TRUE(m.owns());
+    swap(w, m);
+    EXPECT_TRUE(w.owns());
+    EXPECT_FALSE(m.owns());
+
+    {
+        Window other = Window::borrow(raw);
+        EXPECT_TRUE(other);
+    }
+    EXPECT_EQ(SDL_GetWindowFromID(id), raw);
+
+    Window r = Window::borrow(raw);
+    EXPECT_EQ(r.release(), raw);
+    EXPECT_FALSE(r);
+    EXPECT_EQ(SDL_GetWindowFromID(id), raw);
+
+    Window none = Window::borrow(nullptr);
+    EXPECT_FALSE(none);
+}
+
+TEST_F(WindowLifetime, BorrowedHandleEmptiesWhenOwnerDestroys)
+{
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    Window b = Window::borrow(w.get());
+    ASSERT_TRUE(b);
+    w.reset();
+    EXPECT_FALSE(b);
+    SDL_SetError("unchanged");
+    b.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+    Window b2 = Window::borrow(nullptr);
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(WindowLifetime, BorrowedHandleEmptiesAfterQuit)
+{
+    SDL_Window *raw = SDL_CreateWindow("test", 64, 48, SDL_WINDOW_HIDDEN);
+    ASSERT_NE(raw, nullptr);
+    Window b = Window::borrow(raw);
+    ASSERT_TRUE(b);
+    SDL_Quit();
+    EXPECT_FALSE(b);
+    EXPECT_EQ(b.get(), nullptr);
+}
+
+TEST_F(WindowLifetime, GetParentIsBorrowed)
+{
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    EXPECT_FALSE(w.getParent());
+
+    Window p = newTopLevel();
+    ASSERT_TRUE(p);
+    Window c = newChild(p);
+    ASSERT_TRUE(c);
+    Window parent = c.getParent();
+    EXPECT_EQ(parent.get(), p.get());
+    EXPECT_FALSE(parent.owns());
+    p.reset();
+    EXPECT_FALSE(parent);
+}
+
+TEST_F(WindowLifetime, OwnerAfterQuitIsEmpty)
+{
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    Window w2 = newTopLevel();
+    ASSERT_TRUE(w2);
+    SDL_Quit();
+    EXPECT_FALSE(w);
+    EXPECT_FALSE(w.owns());
+    EXPECT_EQ(w.get(), nullptr);
+    w.reset();
+}
+
+namespace
+{
+
+// Adds a pre-destroy step to a raw window
+void addStep(SDL_Window *raw, std::function<void()> step)
+{
+    auto state = Sdlx::detail::getObjectState(SDL_GetWindowProperties(raw));
+    ASSERT_NE(state, nullptr);
+    state->addPreDestroyStep(std::move(step));
+}
+
+// What a step saw while it ran
+struct StepProbe
+{
+    int counter = 0;
+    bool idResolved = false;
+    bool borrowNonEmpty = false;
+};
+
+void addProbe(SDL_Window *raw, StepProbe &probe)
+{
+    SDL_WindowID id = SDL_GetWindowID(raw);
+    addStep(raw,
+            [&probe, raw, id]
+            {
+                ++probe.counter;
+                probe.idResolved = SDL_GetWindowFromID(id) != nullptr;
+                Window b = Window::borrow(raw);
+                probe.borrowNonEmpty = static_cast<bool>(b);
+            });
+}
+
+int indexOf(std::vector<std::string> const &order, std::string const &name)
+{
+    for (std::size_t i = 0; i < order.size(); ++i)
+    {
+        if (order[i] == name)
+        {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+} // namespace
+
+TEST_F(WindowLifetime, PreDestroyStepRunsOnDestructor)
+{
+    StepProbe probe;
+    SDL_WindowID id = 0;
+    {
+        Window w = newTopLevel();
+        ASSERT_TRUE(w);
+        id = SDL_GetWindowID(w.get());
+        addProbe(w.get(), probe);
+    }
+    EXPECT_EQ(probe.counter, 1);
+    EXPECT_TRUE(probe.idResolved);
+    EXPECT_TRUE(probe.borrowNonEmpty);
+    EXPECT_EQ(SDL_GetWindowFromID(id), nullptr);
+}
+
+TEST_F(WindowLifetime, PreDestroyStepRunsOnReset)
+{
+    StepProbe probe;
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    SDL_WindowID id = SDL_GetWindowID(w.get());
+    addProbe(w.get(), probe);
+    w.reset();
+    EXPECT_EQ(probe.counter, 1);
+    EXPECT_TRUE(probe.idResolved);
+    EXPECT_TRUE(probe.borrowNonEmpty);
+    EXPECT_EQ(SDL_GetWindowFromID(id), nullptr);
+}
+
+TEST_F(WindowLifetime, PreDestroyStepRunsOnResetToOther)
+{
+    StepProbe probe;
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    SDL_WindowID id = SDL_GetWindowID(w.get());
+    addProbe(w.get(), probe);
+    w.reset(SDL_CreateWindow("other", 16, 16, SDL_WINDOW_HIDDEN));
+    EXPECT_EQ(probe.counter, 1);
+    EXPECT_TRUE(probe.idResolved);
+    EXPECT_TRUE(probe.borrowNonEmpty);
+    EXPECT_EQ(SDL_GetWindowFromID(id), nullptr);
+}
+
+TEST_F(WindowLifetime, PreDestroyStepRunsOnMoveAssignment)
+{
+    StepProbe probe;
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    SDL_WindowID id = SDL_GetWindowID(w.get());
+    addProbe(w.get(), probe);
+    w = Window("o", 16, 16, SDL_WINDOW_HIDDEN);
+    EXPECT_EQ(probe.counter, 1);
+    EXPECT_TRUE(probe.idResolved);
+    EXPECT_TRUE(probe.borrowNonEmpty);
+    EXPECT_EQ(SDL_GetWindowFromID(id), nullptr);
+}
+
+TEST_F(WindowLifetime, DescendantStepsRunFirst)
+{
+    std::vector<std::string> order;
+    Window p = newTopLevel();
+    ASSERT_TRUE(p);
+    Window c = newChild(p);
+    ASSERT_TRUE(c);
+    Window g = newChild(c);
+    ASSERT_TRUE(g);
+
+    Sdlx::Properties props = Sdlx::Properties::create();
+    props.setPointer(SDL_PROP_WINDOW_CREATE_PARENT_POINTER, p.get());
+    props.setBoolean(SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+    props.setNumber(SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 16);
+    props.setNumber(SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 16);
+    SDL_Window *d = SDL_CreateWindowWithProperties(props.get());
+    ASSERT_NE(d, nullptr);
+
+    addStep(p.get(), [&order] { order.push_back("P"); });
+    addStep(c.get(), [&order] { order.push_back("C"); });
+    addStep(g.get(), [&order] { order.push_back("G"); });
+    addStep(d, [&order] { order.push_back("D"); });
+
+    p.reset();
+    ASSERT_EQ(order.size(), 4u);
+    EXPECT_EQ(std::count(order.begin(), order.end(), "P"), 1);
+    EXPECT_EQ(std::count(order.begin(), order.end(), "C"), 1);
+    EXPECT_EQ(std::count(order.begin(), order.end(), "G"), 1);
+    EXPECT_EQ(std::count(order.begin(), order.end(), "D"), 1);
+    EXPECT_LT(indexOf(order, "G"), indexOf(order, "C"));
+    EXPECT_LT(indexOf(order, "C"), indexOf(order, "P"));
+    EXPECT_LT(indexOf(order, "D"), indexOf(order, "P"));
+    EXPECT_EQ(order.back(), "P");
+    EXPECT_FALSE(c);
+    EXPECT_FALSE(g);
+    c.reset();
+    g.reset();
+    EXPECT_EQ(order.size(), 4u);
+}
+
+TEST_F(WindowLifetime, DestroyingAChildRunsItsSubtreeOnly)
+{
+    std::vector<std::string> order;
+    Window p = newTopLevel();
+    ASSERT_TRUE(p);
+    Window c = newChild(p);
+    ASSERT_TRUE(c);
+    Window g = newChild(c);
+    ASSERT_TRUE(g);
+    addStep(p.get(), [&order] { order.push_back("P"); });
+    addStep(c.get(), [&order] { order.push_back("C"); });
+    addStep(g.get(), [&order] { order.push_back("G"); });
+
+    c.reset();
+    EXPECT_EQ(order, (std::vector<std::string>{"G", "C"}));
+    EXPECT_TRUE(p);
+    p.reset();
+    EXPECT_EQ(order, (std::vector<std::string>{"G", "C", "P"}));
+}
+
+TEST_F(WindowLifetime, ReleaseKeepsStepsUnrun)
+{
+    int counter = 0;
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    addStep(w.get(), [&counter] { ++counter; });
+    SDL_Window *raw = w.release();
+    ASSERT_NE(raw, nullptr);
+    EXPECT_EQ(counter, 0);
+    SDL_DestroyWindow(raw);
+    EXPECT_EQ(counter, 0);
+}
+
+TEST_F(WindowLifetime, SurfaceIsBorrowed)
+{
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    int rc = 0;
+    {
+        Sdlx::Surface s = w.getSurface();
+        if (!s)
+        {
+            GTEST_SKIP() << SDL_GetError();
+        }
+        EXPECT_FALSE(s.owns());
+        EXPECT_EQ(s.get(), SDL_GetWindowSurface(w.get()));
+        rc = s.get()->refcount;
+        {
+            Sdlx::Surface c = s;
+            EXPECT_EQ(s.get()->refcount, rc);
+        }
+    }
+    EXPECT_EQ(SDL_GetWindowSurface(w.get())->refcount, rc);
+}
+
+TEST_F(WindowLifetime, SurfaceEmptiesWhenReplacedAfterResize)
+{
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    Sdlx::Surface s = w.getSurface();
+    if (!s)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    EXPECT_TRUE(w.setSize(80, 60));
+    EXPECT_TRUE(s);
+    Sdlx::Surface t = w.getSurface();
+    EXPECT_FALSE(s);
+    ASSERT_TRUE(t);
+    int pw = 0;
+    int ph = 0;
+    ASSERT_TRUE(SDL_GetWindowSizeInPixels(w.get(), &pw, &ph));
+    EXPECT_EQ(t.get()->w, pw);
+}
+
+TEST_F(WindowLifetime, SurfaceEmptiesOnDestroySurface)
+{
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    Sdlx::Surface s = w.getSurface();
+    if (!s)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    EXPECT_TRUE(w.destroySurface());
+    EXPECT_FALSE(s);
+}
+
+TEST_F(WindowLifetime, SurfaceEmptiesWithWindow)
+{
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    Sdlx::Surface s = w.getSurface();
+    if (!s)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    w.reset();
+    EXPECT_FALSE(s);
+}
+
+TEST_F(WindowLifetime, ChildSurfaceEmptiesWithParent)
+{
+    Window p = newTopLevel();
+    ASSERT_TRUE(p);
+    Window c = newChild(p);
+    ASSERT_TRUE(c);
+    Sdlx::Surface s = c.getSurface();
+    if (!s)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    p.reset();
+    EXPECT_FALSE(s);
+    EXPECT_FALSE(c);
+}
+
+TEST_F(WindowLifetime, SurfaceEmptiesAfterQuit)
+{
+    Window w = newTopLevel();
+    ASSERT_TRUE(w);
+    Sdlx::Surface s = w.getSurface();
+    if (!s)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    SDL_Quit();
+    EXPECT_FALSE(s);
+}
+
+namespace
+{
+
+class WindowLifetimeHold : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    }
+
+    void TearDown() override { SDL_Quit(); }
+};
+
+} // namespace
+
+TEST_F(WindowLifetimeHold, CreatingConstructorHoldsVideo)
+{
+    Window a("a", 16, 16, SDL_WINDOW_HIDDEN);
+    if (!a)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    Window b("b", 16, 16, SDL_WINDOW_HIDDEN);
+    ASSERT_TRUE(b);
+    a.reset();
+    EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    b.reset();
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}
+
+TEST_F(WindowLifetimeHold, PropertiesConstructorHoldsVideo)
+{
+    Sdlx::Properties props = Sdlx::Properties::create();
+    props.setString(SDL_PROP_WINDOW_CREATE_TITLE_STRING, "p");
+    props.setBoolean(SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+    props.setNumber(SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 16);
+    props.setNumber(SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 16);
+    Window w(props);
+    if (!w)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    w.reset();
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}
+
+TEST_F(WindowLifetimeHold, AdoptingConstructorHoldsVideo)
+{
+    Sdlx::Subsystem video(SDL_INIT_VIDEO);
+    if (!video)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    Window w(SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN));
+    ASSERT_TRUE(w);
+    video.reset();
+    EXPECT_TRUE(w);
+    EXPECT_TRUE(w.owns());
+    EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    w.reset();
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}
+
+TEST_F(WindowLifetimeHold, RawInitQuitPairKeepsWindow)
+{
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_VIDEO));
+    Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    EXPECT_TRUE(w);
+    EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    w.reset();
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}
+
+TEST_F(WindowLifetimeHold, BorrowTakesNoHold)
+{
+    Sdlx::Subsystem video(SDL_INIT_VIDEO);
+    if (!video)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    SDL_Window *raw = SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN);
+    ASSERT_NE(raw, nullptr);
+    Window b = Window::borrow(raw);
+    EXPECT_TRUE(b);
+    EXPECT_FALSE(b.owns());
+    video.reset();
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    EXPECT_FALSE(b);
+}
+
+TEST_F(WindowLifetimeHold, FailedHoldCreatesNothing)
+{
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
+    Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    EXPECT_FALSE(w);
+    EXPECT_NE(SDL_GetError()[0], '\0');
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}
+
+TEST_F(WindowLifetimeHold, FailedCreationKeepsError)
+{
+    Window w("w", 16, 16, SDL_WINDOW_HIDDEN | SDL_WINDOW_MODAL);
+    EXPECT_FALSE(w);
+    EXPECT_NE(std::string(SDL_GetError()).find("Modal"), std::string::npos);
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}
+
+TEST_F(WindowLifetimeHold, StaleHoldQuitsNothing)
+{
+    Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    if (!w)
+    {
+        GTEST_SKIP() << SDL_GetError();
+    }
+    SDL_Quit();
+    EXPECT_FALSE(w);
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_VIDEO));
+    w.reset();
+    EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}
+
+TEST_F(WindowLifetimeHold, LibraryRunsStepsBeforeQuit)
+{
+    int runs = 0;
+    bool aliveInStep = false;
+    Window w;
+    {
+        Sdlx::Library lib(SDL_INIT_VIDEO);
+        if (!lib)
+        {
+            GTEST_SKIP() << SDL_GetError();
+        }
+        w = Window("w", 16, 16, SDL_WINDOW_HIDDEN);
+        ASSERT_TRUE(w);
+        SDL_WindowID id = w.getID();
+        auto state = Sdlx::detail::getObjectState(SDL_GetWindowProperties(w.get()));
+        ASSERT_NE(state, nullptr);
+        state->addPreDestroyStep([&] {
+            ++runs;
+            aliveInStep = SDL_GetWindowFromID(id) != nullptr;
+        });
+    }
+    EXPECT_EQ(runs, 1);
+    EXPECT_TRUE(aliveInStep);
+    EXPECT_FALSE(w);
+    w.reset();
+    EXPECT_EQ(runs, 1);
+}

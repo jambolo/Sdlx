@@ -22,6 +22,9 @@ Sdlx is early in its SDL3 port. What exists today:
 - Surfaces (`Surface`) that share SDL's reference count, with `Surface::share` for a surface that something else
   holds a reference to, `Surface::borrow` for one that SDL owns (a borrowed `Surface` reads as empty once SDL frees
   the surface), and a constructor that copies caller pixels. Every `Surface` reads as empty after `SDL_Quit`.
+- Windows (`Window`) that hold the video subsystem and read as empty once SDL destroys their window, with its
+  parent or at `SDL_Quit`, with `Window::borrow` for a window that something else owns. `getParent`, `getSurface`
+  and `Event::getWindow` return borrowed handles.
 - Image loading, with optional color keying (`loadSurface`, `loadColorKeyedSurface`), via SDL3_image.
 - A simple event loop with idle processing (`eventLoop`).
 - RAII wrappers for `SDL_Surface` (`Surface`), `SDL_Palette` (`Palette`), `SDL_Window` (`Window`), `SDL_Renderer`

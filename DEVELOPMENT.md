@@ -50,8 +50,10 @@ SDL resources and abstractions over SDL's C API.
   `Texture::Lock` is an RAII lock on a streaming texture's pixels. SDL destroys a renderer's textures along with it,
   whatever their reference counts, so destroy or release every `Texture` before its renderer.
 - **Window** (`Window.h`): a move-only owner of an `SDL_Window`, with member functions that wrap SDL's window
-  functions. An `SDL_Window` has no reference count, so a `Window` can't be copied. SDL destroys a window's child
-  windows along with it, so destroy or release a `Window` that owns a child before the one that owns its parent.
+  functions. An `SDL_Window` has no reference count, so a `Window` can't be copied. A `Window` holds video and
+  observes its window, so it reads as empty once SDL destroys the window (with its parent, or at `SDL_Quit`), and it
+  runs the pre-destroy steps of the window and its descendants before it destroys the window. `Window::borrow` makes
+  a handle that observes a window without owning it.
 - **Library** (`Library.h`): a scope over SDL's initialization, neither copyable nor movable. The constructor calls
   `SDL_Init`; the destructor runs every pending pre-destroy step, then `SDL_Quit`, after which every `Subsystem` and
   kernel object of that session reads as empty. Static functions wrap the app metadata, `SDL_IsMainThread` and

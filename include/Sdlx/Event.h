@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Window.h"
+
 #include <SDL3/SDL.h>
 
 #include <string>
@@ -94,10 +96,11 @@ class Event
     //! @name Information
     //! @{
 
-    //! Returns the window the event is about, or nullptr if there is none.
+    //! Returns the window the event is about, as a borrowed Window.
     //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_DestroyWindow on it.
-    SDL_Window *getWindow() const { return SDL_GetWindowFromEvent(&event_); }
+    //! The Window never destroys the window, and reads as empty once SDL destroys it. It is empty if the event has no
+    //! window or the window was destroyed. This never initializes video.
+    Window getWindow() const { return Window::borrow(SDL_GetWindowFromEvent(&event_)); }
 
     //! Returns a description of the event, for logging, such as `SDL_EVENT_QUIT (timestamp=...)`.
     std::string getDescription() const;

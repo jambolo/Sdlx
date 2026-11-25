@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 8
+- current-milestone: 9
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -16,7 +16,7 @@
 | 5 | Library and Subsystem | done | milestone/5-library-subsystem | c680fb1 | archive/implementation-m5; adds Sdlx::detail::runPendingPreDestroySteps to the kernel |
 | 6 | Properties | done | milestone/6-properties | 7c655f9 | archive/implementation-m6; works around SDL 3.4.20 SDL_CopyProperties double free (cached string_storage), not reported upstream |
 | 7 | Retrofit Surface and Palette | done | milestone/7-retrofit-surface | eb3df78 | archive/implementation-m7; also removed raw setPalette overload, converted takes Palette, getImages returns vector<Surface>; Palette has no borrow (by design) |
-| 8 | Retrofit Window and Event | pending |  |  |  |
+| 8 | Retrofit Window and Event | done | milestone/8-retrofit-window | 5d23698 | archive/implementation-m8; Window holds video and takes it before create; release() drops the hold (may let video quit); pre-destroy steps registered via kernel getObjectState, no Window API |
 | 9 | Retrofit Renderer and Texture | pending |  |  |  |
 | 10 | Retrofit Cursor and GLContext | pending |  |  |  |
 | 11 | Retrofit helpers and sprites | pending |  |  |  |
@@ -72,3 +72,8 @@
 | 7 | phase 2 done | decomposer: 141603 tokens, 31 tool uses, 405.5 s; supervisor: 64118 tokens, 28 tool uses, 1234.4 s |
 | 7 | evaluated | milestone DoD PASS 5/5; roadmap complete |
 | 7 | merged | squash eb3df78 on develop; tag archive/implementation-m7 |
+| 8 | planned | planner: 265935 tokens, 74 tool uses, 908.7 s |
+| 8 | phase 1 done | decomposer: 123452 tokens, 21 tool uses, 363.3 s; supervisor: 73835 tokens, 23 tool uses, 1255.8 s |
+| 8 | phase 2 done | decomposer: 98206 tokens, 23 tool uses, 242.5 s; supervisor: 59029 tokens, 18 tool uses, 506.4 s |
+| 8 | evaluated | milestone DoD PASS 5/5; roadmap complete |
+| 8 | merged | squash 5d23698 on develop; tag archive/implementation-m8 |

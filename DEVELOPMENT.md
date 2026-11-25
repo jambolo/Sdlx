@@ -72,7 +72,11 @@ fetch:
   parent project provides the SDL targets and turns `Sdlx_INSTALL` on, its SDL must have install rules too.
 - On Linux, SDL3's own configure step fails unless the X11 or Wayland development packages are installed. For a
   build that needs no windows, such as the tests, pass
-  `-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF`. CI does this.
+  `-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF`. The `*-linux` presets do this.
+- With CMake 3.25 or later, the fetched dependencies are added as `SYSTEM`, so Sdlx's warning flags don't report
+  problems in their headers. With CMake 3.28 or later, GoogleTest is also `EXCLUDE_FROM_ALL`, so only the parts the
+  tests use are built, and its install rules are turned off (`INSTALL_GTEST`). SDL3 and SDL3_image are not excluded,
+  because Sdlx's install rules may install them.
 
 ## File structure
 
@@ -97,9 +101,33 @@ cmake -S . -B build
 cmake --build build --config Release
 ```
 
-CMake 3.24 or later is required. The first configure downloads SDL3 and SDL3_image if they aren't installed. On
+CMake 3.24 or later is required. `cmake_minimum_required` gives a range (`3.24...4.5`), so a newer CMake uses its
+newer policies, such as fetching dependencies without a sub-build (CMP0168, 3.30). Features that need more than 3.24
+are guarded with `CMAKE_VERSION` checks. The first configure downloads SDL3 and SDL3_image if they aren't installed. On
 Windows, keep the build directory path short, since a long path can break the SDL3_image clone. On Linux, see the
 note about X11 and Wayland under [Dependencies](#dependencies).
+
+The option `Sdlx_WARNINGS_AS_ERRORS` (off by default) treats compiler warnings in the library and the tests as errors.
+It sets the `COMPILE_WARNING_AS_ERROR` property on those targets only, rather than using
+`CMAKE_COMPILE_WARNING_AS_ERROR`, which would also apply to the dependencies built from source.
+
+### Presets
+
+`CMakePresets.json` (CMake 3.25 or later) holds the configurations CI uses, so the workflows don't repeat their
+arguments. Each preset builds in `build/<preset>`. Run a whole configuration with a workflow preset:
+
+```sh
+cmake --workflow --preset ci          # Windows or macOS: configure, build, verify the headers, test
+cmake --workflow --preset ci-linux    # the same, with SDL3 built without X11 or Wayland
+cmake --workflow --preset coverage-linux
+cmake --workflow --preset docs-linux  # HTML in build/docs-linux/doxygen/html
+```
+
+The `ci` presets turn on the tests, `Sdlx_WARNINGS_AS_ERRORS`, `CMAKE_EXPORT_COMPILE_COMMANDS` and
+`CMAKE_VERIFY_INTERFACE_HEADER_SETS`. The last creates the target `Sdlx_verify_interface_header_sets`, which compiles
+each public header on its own, so a header that depends on another being included first fails to build.
+`FetchContent_MakeAvailable` turns verification off while it adds a dependency, so only Sdlx's headers are checked.
+Put personal presets in `CMakeUserPresets.json`, which is ignored by git.
 
 The library is static unless you pass `-DBUILD_SHARED_LIBS=ON`. The API has no export annotations, so on Windows the
 DLL exports every symbol (`WINDOWS_EXPORT_ALL_SYMBOLS`). Debug builds use the postfix `d`.
@@ -172,7 +200,7 @@ Branches are `master`, `develop` and `release/**`.
 
 | Job | Runs | What it does |
 |---|---|---|
-| Build & test | every push and pull request | Configure, build and `ctest` on Ubuntu and Windows |
+| Build & test | every push and pull request | The `ci-linux` and `ci` workflow presets on Ubuntu and Windows |
 | Lint and format | pull requests only | `clang-format --dry-run --Werror` and `clang-tidy` |
 | Docs | `master` only, after build and test | Builds Doxygen and deploys to GitHub Pages |
 | Coverage | `develop` only, after build and test | Builds with `--coverage`, uploads to Codecov |
@@ -180,8 +208,9 @@ Branches are `master`, `develop` and `release/**`.
 Formatting uses `clang-format` with the Microsoft style (4-space indent, no tabs, 120 columns, braces on their own
 line), which is set in `.clang-format` at the repository root. Run `clang-format -i` on the files you change before
 opening a pull request. The lint checks are set in `.clang-tidy`: the compiler's diagnostics and the Clang static
-analyzer, with every finding treated as an error. The test steps fail if no tests are found. Coverage upload needs
-a `CODECOV_TOKEN` repository secret.
+analyzer, with every finding treated as an error. The workflows run the [presets](#presets) in `CMakePresets.json`,
+so change a CI build's settings there. The test steps fail if no tests are found, and compiler warnings in Sdlx or
+its tests fail the build and test job. Coverage upload needs a `CODECOV_TOKEN` repository secret.
 
 ### Releases
 

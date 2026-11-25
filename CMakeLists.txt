@@ -1,7 +1,8 @@
 # Sdlx Library
 
-# 3.24 is needed for FIND_PACKAGE_ARGS in FetchContent_Declare
-cmake_minimum_required(VERSION 3.24)
+# 3.24 is needed for FIND_PACKAGE_ARGS in FetchContent_Declare. The upper end of the range turns on the newer policies
+# when a newer CMake runs, such as CMP0168 (3.30), which fetches content without a sub-build.
+cmake_minimum_required(VERSION 3.24...4.5)
 project(Sdlx
     VERSION 0.1.0
     DESCRIPTION "SDL extension library"
@@ -19,14 +20,10 @@ include(CMakePackageConfigHelpers)
 
 option(BUILD_SHARED_LIBS "Build libraries as DLLs" OFF)
 
-# Only enable certain features when this is the main project
-set(IS_TOP_LEVEL_PROJECT OFF)
-if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
-    set(IS_TOP_LEVEL_PROJECT ON)
-endif()
+# Certain features are enabled only when this is the main project (PROJECT_IS_TOP_LEVEL).
 
 # Set default build type if not specified. A project that uses Sdlx chooses its own build type.
-if(IS_TOP_LEVEL_PROJECT AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+if(PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build." FORCE)
     set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
 endif()
@@ -34,15 +31,19 @@ endif()
 cmake_dependent_option(${PROJECT_NAME}_BUILD_TESTS
     "Enable building tests for ${PROJECT_NAME}"
     OFF
-    "IS_TOP_LEVEL_PROJECT"
+    "PROJECT_IS_TOP_LEVEL"
     OFF
 )
 
 # Install and export rules are generated only when asked for. They require SDL3 and SDL3_image to be installable
 # too, which a project that uses Sdlx may not want.
-option(${PROJECT_NAME}_INSTALL "Generate the install and export rules for ${PROJECT_NAME}" ${IS_TOP_LEVEL_PROJECT})
+option(${PROJECT_NAME}_INSTALL "Generate the install and export rules for ${PROJECT_NAME}" ${PROJECT_IS_TOP_LEVEL})
 
-if(IS_TOP_LEVEL_PROJECT)
+# Treat compiler warnings in Sdlx and its tests as errors. This is not done with CMAKE_COMPILE_WARNING_AS_ERROR, which
+# would also apply to the dependencies that are built from source.
+option(${PROJECT_NAME}_WARNINGS_AS_ERRORS "Treat compiler warnings in ${PROJECT_NAME} and its tests as errors" OFF)
+
+if(PROJECT_IS_TOP_LEVEL)
     set(${PROJECT_NAME}_DOXYGEN_OUTPUT_DIRECTORY "" CACHE PATH "Doxygen output directory (empty to disable)")
 else()
     set(${PROJECT_NAME}_DOXYGEN_OUTPUT_DIRECTORY "")
@@ -52,17 +53,32 @@ endif()
 # Dependencies                                                          #
 #########################################################################
 
+include(FetchContent)
+
+# Newer versions of CMake can treat the headers of fetched dependencies as system headers (3.25), so that Sdlx's
+# warning flags don't report problems in them, and can leave their targets out of the default build (3.28), so that
+# only what is used gets built.
+set(FETCH_SYSTEM "")
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.25)
+    set(FETCH_SYSTEM SYSTEM)
+endif()
+set(FETCH_EXCLUDE_FROM_ALL "")
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.28)
+    set(FETCH_EXCLUDE_FROM_ALL EXCLUDE_FROM_ALL)
+endif()
+
 if (${PROJECT_NAME}_BUILD_TESTS)
-    include(FetchContent)
     FetchContent_Declare(
         GoogleTest
         GIT_REPOSITORY https://github.com/google/googletest.git
         GIT_TAG        v1.18.0
+        ${FETCH_SYSTEM}
+        ${FETCH_EXCLUDE_FROM_ALL}
     )
+    # Installing GoogleTest is never wanted, and its install rules would fail for targets left out of the build
+    set(INSTALL_GTEST OFF CACHE BOOL "Enable installation of googletest" FORCE)
     FetchContent_MakeAvailable(GoogleTest)
 endif()
-
-include(FetchContent)
 
 # A parent project may already provide SDL3 or SDL3_image (with add_subdirectory, for example). Use its targets
 # instead of adding the library a second time.
@@ -73,7 +89,8 @@ if(NOT TARGET SDL3::SDL3)
         GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
         GIT_TAG        release-3.4.20
         GIT_SHALLOW    TRUE
-        FIND_PACKAGE_ARGS 3 CONFIG
+        ${FETCH_SYSTEM}     # Not EXCLUDE_FROM_ALL, because Sdlx's install rules may install it
+        FIND_PACKAGE_ARGS 3 CONFIG  # Must come last, since it takes every argument after it
     )
     if(${PROJECT_NAME}_INSTALL)
         # Put a fetched SDL3 in an export set so Sdlx can be exported and installed
@@ -89,7 +106,8 @@ if(NOT TARGET SDL3_image::SDL3_image)
         GIT_TAG        release-3.4.8
         GIT_SHALLOW    TRUE
         GIT_SUBMODULES ""   # Skip the vendored codec libraries; use the built-in decoders
-        FIND_PACKAGE_ARGS 3 CONFIG
+        ${FETCH_SYSTEM}     # Not EXCLUDE_FROM_ALL, because Sdlx's install rules may install it
+        FIND_PACKAGE_ARGS 3 CONFIG  # Must come last, since it takes every argument after it
     )
     if(${PROJECT_NAME}_INSTALL)
         set(SDLIMAGE_INSTALL ON CACHE BOOL "Enable SDL3_image installation" FORCE)
@@ -227,6 +245,10 @@ target_link_libraries(${PROJECT_NAME}
     PRIVATE SDL3_image::SDL3_image
 )
 
+if(${PROJECT_NAME}_WARNINGS_AS_ERRORS)
+    set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_WARNING_AS_ERROR ON)
+endif()
+
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)
 set_target_properties(${PROJECT_NAME} PROPERTIES
     CXX_STANDARD 17
@@ -252,7 +274,7 @@ endif()
 
 if(${PROJECT_NAME}_DOXYGEN_OUTPUT_DIRECTORY)
     find_package(Doxygen OPTIONAL_COMPONENTS dot)
-    if(DOXYGEN_FOUND)
+    if(Doxygen_FOUND)
         set(DOXYGEN_OUTPUT_DIRECTORY ${${PROJECT_NAME}_DOXYGEN_OUTPUT_DIRECTORY})
         # Pass dot's location to Doxygen so the graphs don't depend on PATH. Without Graphviz,
         # Doxygen skips the graphs instead of failing on each one.
@@ -281,7 +303,7 @@ if(${PROJECT_NAME}_DOXYGEN_OUTPUT_DIRECTORY)
         message(WARNING "Doxygen not found. Documentation will not be generated.")
     endif()
 else()
-    if(IS_TOP_LEVEL_PROJECT)
+    if(PROJECT_IS_TOP_LEVEL)
         message(STATUS "${PROJECT_NAME}: Documentation generation is disabled. Set ${PROJECT_NAME}_DOXYGEN_OUTPUT_DIRECTORY to enable.")
     endif()
 endif()
@@ -302,7 +324,7 @@ if(${PROJECT_NAME}_BUILD_TESTS)
         message(WARNING "${PROJECT_NAME}: test directory not found")
     endif()
 else()
-    if(IS_TOP_LEVEL_PROJECT)
+    if(PROJECT_IS_TOP_LEVEL)
         message(STATUS "${PROJECT_NAME}: Testing is disabled. Set ${PROJECT_NAME}_BUILD_TESTS to ON to enable.")
     endif()
 endif()
@@ -332,11 +354,16 @@ if(${PROJECT_NAME}_INSTALL)
         DESTINATION ${INSTALL_CONFIGDIR}
     )
 
-    # Create and install package configuration files
+    # Create and install package configuration files. Before 1.0, SameMajorVersion accepts any 0.y.z, so
+    # SemanticVersion (4.4), which treats each 0.y as incompatible with the others, is used when it is available.
+    set(PACKAGE_COMPATIBILITY SameMajorVersion)
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.4)
+        set(PACKAGE_COMPATIBILITY SemanticVersion)
+    endif()
     write_basic_package_version_file(
         ${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}ConfigVersion.cmake
         VERSION ${PROJECT_VERSION}
-        COMPATIBILITY SameMajorVersion
+        COMPATIBILITY ${PACKAGE_COMPATIBILITY}
     )
 
     # Check if config template exists
@@ -368,18 +395,18 @@ include(\${CMAKE_CURRENT_LIST_DIR}/${PROJECT_NAME}Targets.cmake)
     )
 
     # Register package in user's package registry (only if top-level)
-    if(IS_TOP_LEVEL_PROJECT)
+    if(PROJECT_IS_TOP_LEVEL)
         export(PACKAGE ${PROJECT_NAME})
     endif()
 
     # Install documentation if built. A relative output directory is relative to the source directory, which is where
     # Doxygen runs.
-    if(${PROJECT_NAME}_DOXYGEN_OUTPUT_DIRECTORY AND DOXYGEN_FOUND)
+    if(${PROJECT_NAME}_DOXYGEN_OUTPUT_DIRECTORY AND Doxygen_FOUND)
         install(DIRECTORY ${${PROJECT_NAME}_DOXYGEN_OUTPUT_DIRECTORY}/html
                 DESTINATION ${CMAKE_INSTALL_DOCDIR}
                 OPTIONAL)
     endif()
 
-elseif(IS_TOP_LEVEL_PROJECT)
+elseif(PROJECT_IS_TOP_LEVEL)
     message(STATUS "${PROJECT_NAME}: Install rules are disabled. Set ${PROJECT_NAME}_INSTALL to ON to enable.")
 endif()

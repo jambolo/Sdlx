@@ -8,11 +8,6 @@ on:
       - 'release/**'
   pull_request:
 
-env:
-  # The tests are headless, so on Linux a fetched SDL3 is built without window support. Otherwise SDL's configure
-  # step fails unless the X11 or Wayland development packages (and their dependencies) are installed.
-  SDL_LINUX_ARGS: -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -24,15 +19,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          # The presets are in CMakePresets.json. ci-linux builds SDL3 without X11 or Wayland, which the headless
+          # tests don't need.
+          - os: ubuntu-latest
+            preset: ci-linux
+          - os: windows-latest
+            preset: ci
     steps:
       - uses: actions/checkout@v7
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSdlx_BUILD_TESTS=ON ${{ runner.os == 'Linux' && env.SDL_LINUX_ARGS || '' }}
-      - name: Build
-        run: cmake --build build --config Release
-      - name: Test
-        run: ctest --test-dir build --build-config Release --output-on-failure --no-tests=error
+      # Configure, build, verify that each public header compiles on its own, and test
+      - name: Build and test
+        run: cmake --workflow --preset ${{ matrix.preset }}
 
   lint-and-format:
     if: github.event_name == 'pull_request'
@@ -42,9 +40,9 @@ jobs:
       - name: Format check
         run: git ls-files '*.cpp' '*.h' | xargs -r clang-format --dry-run --Werror
       - name: Configure (compile database)
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DSdlx_BUILD_TESTS=ON ${{ env.SDL_LINUX_ARGS }}
+        run: cmake --preset ci-linux
       - name: Lint
-        run: git ls-files '*.cpp' | xargs -r clang-tidy -p build
+        run: git ls-files '*.cpp' | xargs -r clang-tidy -p build/ci-linux
 
   docs:
     name: Build and deploy docs
@@ -62,16 +60,14 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install Doxygen
         run: sudo apt-get update && sudo apt-get install -y doxygen graphviz
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSdlx_DOXYGEN_OUTPUT_DIRECTORY=${{ github.workspace }}/build/docs ${{ env.SDL_LINUX_ARGS }}
       - name: Build documentation
-        run: cmake --build build --target docs
+        run: cmake --workflow --preset docs-linux
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: build/docs/html
+          path: build/docs-linux/doxygen/html
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
@@ -85,12 +81,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install gcovr
         run: pipx install gcovr
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DSdlx_BUILD_TESTS=ON -DCMAKE_CXX_FLAGS=--coverage ${{ env.SDL_LINUX_ARGS }}
-      - name: Build
-        run: cmake --build build
-      - name: Test
-        run: ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Build and test
+        run: cmake --workflow --preset coverage-linux
       - name: Generate coverage report
         run: gcovr -r . --xml -o coverage.xml --exclude 'build/' --exclude 'test/'
       - name: Upload to Codecov

@@ -13,10 +13,13 @@ cmake -S . -B build -DSdlx_BUILD_TESTS=ON             # enable tests (top-level 
 ctest --test-dir build -C Release --output-on-failure
 ctest --test-dir build -C Release -R Suite.TestName   # single test
 cmake -S . -B build -DSdlx_DOXYGEN_OUTPUT_DIRECTORY=docs && cmake --build build --target docs
+cmake --workflow --preset ci                          # what CI runs on Windows (ci-linux on Linux); builds in build/ci
 ```
 
 - Keep the build directory path short on Windows. A long path breaks the SDL3_image clone ("Filename too long").
-- On Linux, a fetched SDL3 fails to configure without the X11 or Wayland development packages. For a headless build, add `-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF`, as the workflows do (`SDL_LINUX_ARGS`).
+- On Linux, a fetched SDL3 fails to configure without the X11 or Wayland development packages. For a headless build, add `-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF`, as the `*-linux` presets do.
+- **CI settings live in `CMakePresets.json`:** the workflows only run `cmake --workflow --preset <name>`, so change a CI build there, not in the YAML. The `ci` presets turn on `Sdlx_WARNINGS_AS_ERRORS` (set per target, so it doesn't reach the dependencies) and `CMAKE_VERIFY_INTERFACE_HEADER_SETS`, which builds `Sdlx_verify_interface_header_sets`: every public header must compile on its own.
+- **`cmake_minimum_required(VERSION 3.24...4.5)`:** the minimum stays 3.24, so a feature from a newer CMake needs a `CMAKE_VERSION` guard (as `SYSTEM`, `EXCLUDE_FROM_ALL` and the `SemanticVersion` package compatibility have). In `FetchContent_Declare`, `FIND_PACKAGE_ARGS` must be last, because it takes every argument after it.
 - Tests: each `*.cpp` in `test/` becomes its own executable `Sdlx_<filename>`. The tests run headless, so keep them free of real windows. A test that needs a renderer uses `SDL_CreateSoftwareRenderer` on an in-memory surface, as `TextureTest.cpp` does. A test that needs a window or the mouse initializes video with the `dummy` driver (`SDL_HINT_VIDEO_DRIVER`), as `WindowTest.cpp` and `CursorTest.cpp` do; that driver doesn't support icons, parents, popups or system cursors.
 - Doxygen must build with zero warnings. It reads `README.md`, `DEVELOPMENT.md`, `src/` and `include/Sdlx/`.
 

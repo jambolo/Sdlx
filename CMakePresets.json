@@ -1,0 +1,176 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 25,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "headless",
+            "hidden": true,
+            "description": "Builds a fetched SDL3 without window support, so that SDL's configure step doesn't need the X11 or Wayland development packages",
+            "cacheVariables": {
+                "SDL_UNIX_CONSOLE_BUILD": "ON",
+                "SDL_X11": "OFF",
+                "SDL_WAYLAND": "OFF"
+            }
+        },
+        {
+            "name": "checks",
+            "hidden": true,
+            "cacheVariables": {
+                "Sdlx_BUILD_TESTS": "ON",
+                "Sdlx_WARNINGS_AS_ERRORS": "ON",
+                "CMAKE_VERIFY_INTERFACE_HEADER_SETS": "ON",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+            }
+        },
+        {
+            "name": "ci",
+            "displayName": "CI",
+            "description": "Release build with tests, warnings as errors and header verification",
+            "inherits": ["base", "checks"]
+        },
+        {
+            "name": "ci-linux",
+            "displayName": "CI (headless Linux)",
+            "description": "Release build with tests, warnings as errors and header verification, without X11 or Wayland",
+            "inherits": ["base", "checks", "headless"]
+        },
+        {
+            "name": "coverage-linux",
+            "displayName": "Coverage (headless Linux)",
+            "description": "Debug build with tests and gcov instrumentation, without X11 or Wayland",
+            "inherits": ["base", "headless"],
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "Sdlx_BUILD_TESTS": "ON",
+                "CMAKE_CXX_FLAGS": "--coverage"
+            }
+        },
+        {
+            "name": "docs-linux",
+            "displayName": "Documentation (headless Linux)",
+            "description": "Doxygen documentation, written to build/docs-linux/doxygen/html",
+            "inherits": ["base", "headless"],
+            "cacheVariables": {
+                "Sdlx_DOXYGEN_OUTPUT_DIRECTORY": "${sourceDir}/build/${presetName}/doxygen"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "ci",
+            "configurePreset": "ci",
+            "configuration": "Release"
+        },
+        {
+            "name": "ci-verify",
+            "displayName": "Verify the public headers",
+            "configurePreset": "ci",
+            "configuration": "Release",
+            "targets": ["Sdlx_verify_interface_header_sets"]
+        },
+        {
+            "name": "ci-linux",
+            "configurePreset": "ci-linux",
+            "configuration": "Release"
+        },
+        {
+            "name": "ci-linux-verify",
+            "displayName": "Verify the public headers",
+            "configurePreset": "ci-linux",
+            "configuration": "Release",
+            "targets": ["Sdlx_verify_interface_header_sets"]
+        },
+        {
+            "name": "coverage-linux",
+            "configurePreset": "coverage-linux",
+            "configuration": "Debug"
+        },
+        {
+            "name": "docs-linux",
+            "configurePreset": "docs-linux",
+            "configuration": "Release",
+            "targets": ["docs"]
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "test-base",
+            "hidden": true,
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            }
+        },
+        {
+            "name": "ci",
+            "inherits": ["test-base"],
+            "configurePreset": "ci",
+            "configuration": "Release"
+        },
+        {
+            "name": "ci-linux",
+            "inherits": ["test-base"],
+            "configurePreset": "ci-linux",
+            "configuration": "Release"
+        },
+        {
+            "name": "coverage-linux",
+            "inherits": ["test-base"],
+            "configurePreset": "coverage-linux",
+            "configuration": "Debug"
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "ci",
+            "displayName": "CI",
+            "steps": [
+                { "type": "configure", "name": "ci" },
+                { "type": "build", "name": "ci" },
+                { "type": "build", "name": "ci-verify" },
+                { "type": "test", "name": "ci" }
+            ]
+        },
+        {
+            "name": "ci-linux",
+            "displayName": "CI (headless Linux)",
+            "steps": [
+                { "type": "configure", "name": "ci-linux" },
+                { "type": "build", "name": "ci-linux" },
+                { "type": "build", "name": "ci-linux-verify" },
+                { "type": "test", "name": "ci-linux" }
+            ]
+        },
+        {
+            "name": "coverage-linux",
+            "displayName": "Coverage (headless Linux)",
+            "steps": [
+                { "type": "configure", "name": "coverage-linux" },
+                { "type": "build", "name": "coverage-linux" },
+                { "type": "test", "name": "coverage-linux" }
+            ]
+        },
+        {
+            "name": "docs-linux",
+            "displayName": "Documentation (headless Linux)",
+            "steps": [
+                { "type": "configure", "name": "docs-linux" },
+                { "type": "build", "name": "docs-linux" }
+            ]
+        }
+    ]
+}

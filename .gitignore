@@ -71,7 +71,7 @@ Testing/
 out/
 .vs/
 CMakeSettings.json
-CMakePresets.json
+CMakeUserPresets.json
 
 # VS Code
 .vscode/

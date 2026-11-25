@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.24...4.5)
 
 # GTest may already be provided by the parent via FetchContent
 if(NOT TARGET GTest::gtest)
@@ -13,6 +13,7 @@ function(sdlx_add_test test_name source_file)
         CXX_STANDARD 17
         CXX_STANDARD_REQUIRED ON
         CXX_EXTENSIONS OFF
+        COMPILE_WARNING_AS_ERROR ${${PROJECT_NAME}_WARNINGS_AS_ERRORS}
     )
     if(WIN32)
         target_compile_definitions(${test_name}

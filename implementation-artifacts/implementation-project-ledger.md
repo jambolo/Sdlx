@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 10
+- current-milestone: 11
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -18,7 +18,7 @@
 | 7 | Retrofit Surface and Palette | done | milestone/7-retrofit-surface | eb3df78 | archive/implementation-m7; also removed raw setPalette overload, converted takes Palette, getImages returns vector<Surface>; Palette has no borrow (by design) |
 | 8 | Retrofit Window and Event | done | milestone/8-retrofit-window | 5d23698 | archive/implementation-m8; Window holds video and takes it before create; release() drops the hold (may let video quit); pre-destroy steps registered via kernel getObjectState, no Window API |
 | 9 | Retrofit Renderer and Texture | done | milestone/9-retrofit-renderer-texture | 8e0e52d | archive/implementation-m9; also Texture::Lock::surface returns borrowed Surface, raw Texture::setPalette removed; open finding: SDL_Quit with a live software renderer and video never initialized leaves it in SDL's renderer list and a later video quit hangs in SDL_QuitRender (undocumented) |
-| 10 | Retrofit Cursor and GLContext | pending |  |  |  |
+| 10 | Retrofit Cursor and GLContext | done | milestone/10-retrofit-cursor-glcontext | f2fe94d | archive/implementation-m10; GLContext also got borrow/owns/borrowed getCurrent; borrowed Cursor/GLContext not notified of owner destroy; GLContext outliving its last GL window is never freed (no milestone covers it) |
 | 11 | Retrofit helpers and sprites | pending |  |  |  |
 | 12 | Retrofit GPUDevice and GPU resources | pending |  |  |  |
 | 13 | Retrofit GPU command buffer, passes and mapping | pending |  |  |  |
@@ -82,3 +82,8 @@
 | 9 | phase 2 done | decomposer: 168705 tokens, 27 tool uses, 418.8 s; supervisor: 105713 tokens, 41 tool uses, 1612.8 s; revisions: 2.1 acceptance regex, 2.2 SDL_Quit hang |
 | 9 | evaluated | milestone DoD PASS 6/6; roadmap complete |
 | 9 | merged | squash 8e0e52d on develop; tag archive/implementation-m9 |
+| 10 | planned | planner: 282430 tokens, 58 tool uses, 1039.7 s |
+| 10 | phase 1 done | decomposer: 146921 tokens, 26 tool uses, 349.6 s; supervisor: 93262 tokens, 29 tool uses, 951.0 s |
+| 10 | phase 2 done | decomposer: 141559 tokens, 27 tool uses, 363.4 s; supervisor: 78182 tokens, 29 tool uses, 1030.1 s |
+| 10 | evaluated | milestone DoD PASS 6/6; roadmap complete |
+| 10 | merged | squash f2fe94d on develop; tag archive/implementation-m10 |

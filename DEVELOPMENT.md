@@ -9,11 +9,13 @@ SDL resources and abstractions over SDL's C API.
   surface functions. Copies share the surface. `Surface::borrow` makes a handle that never touches the count and
   reads as empty once SDL frees the surface; use it for a surface SDL keeps, such as a window's. `Surface::Lock` is
   an RAII lock on its pixels that holds a copy of its `Surface`.
-- **Cursor** (`Cursor.h`): a move-only owner of an `SDL_Cursor`, with static functions for the current cursor. SDL
-  destroys every cursor when the video subsystem quits, so destroy or release every `Cursor` first.
+- **Cursor** (`Cursor.h`): a move-only owner of an `SDL_Cursor`, with static functions for the current cursor. A
+  `Cursor` holds the video subsystem, so only `SDL_Quit` can free its cursor, after which it reads as empty.
+  `Cursor::borrow` makes a handle for a cursor that something else owns, such as the default cursor.
 - **GLContext** (`GLContext.h`): a move-only owner of an OpenGL context (`SDL_GLContext`, a pointer to
   `SDL_GLContextState`), with static functions for SDL's OpenGL attributes, swap interval, buffer swaps and library.
-  Destroy every `GLContext` before the video subsystem quits.
+  A `GLContext` holds the video subsystem and reads as empty after `SDL_Quit`, after which SDL can't destroy it.
+  `GLContext::borrow` makes a handle for a context that something else owns, such as the current one.
 - **Event** (`Event.h`): an `SDL_Event` held by value. It owns nothing, so copies are independent, but the strings in
   some events belong to SDL and are freed the next time it pumps events. Static functions wrap the event queue.
 - **GPUDevice** (`GPUDevice.h`): a move-only owner of an `SDL_GPUDevice`, with its device-level functions (drivers,

@@ -1663,3 +1663,62 @@ TEST_F(LifetimeSdlBehaviorWindowInit, SoftwareRendererNeedsNoVideo)
     SDL_DestroyRenderer(renderer);
     SDL_DestroySurface(surface);
 }
+
+// Answer: when video quits, SDL frees every cursor and the default one; afterwards SDL_SetCursor rejects an old
+// cursor even with video down.
+TEST_F(LifetimeSdlBehaviorWindow, VideoQuitFreesCursors)
+{
+    SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(surface, nullptr) << SDL_GetError();
+    SDL_Cursor *c = SDL_CreateColorCursor(surface, 0, 0);
+    ASSERT_NE(c, nullptr) << SDL_GetError();
+    ASSERT_TRUE(SDL_SetCursor(c)) << SDL_GetError();
+    EXPECT_EQ(SDL_GetCursor(), c);
+    EXPECT_NE(SDL_GetDefaultCursor(), nullptr);
+
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    EXPECT_EQ(SDL_GetCursor(), nullptr);
+    EXPECT_EQ(SDL_GetDefaultCursor(), nullptr);
+    // c was freed by SDL, so it must never be destroyed here.
+    EXPECT_FALSE(SDL_SetCursor(c));
+    EXPECT_STREQ(SDL_GetError(), "Cursor not associated with the current mouse");
+    SDL_DestroySurface(surface);
+}
+
+// Answer: a cursor created with video down is dropped from SDL's list when video initializes; it can then be
+// neither set nor freed.
+TEST_F(LifetimeSdlBehaviorWindowInit, CursorCreatedWithoutVideoIsOrphanedByVideoInit)
+{
+    SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
+    ASSERT_NE(surface, nullptr) << SDL_GetError();
+    SDL_Cursor *c = SDL_CreateColorCursor(surface, 0, 0);
+    ASSERT_NE(c, nullptr) << SDL_GetError();
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_VIDEO)) << SDL_GetError();
+    EXPECT_FALSE(SDL_SetCursor(c));
+    EXPECT_STREQ(SDL_GetError(), "Cursor not associated with the current mouse");
+    // SDL can no longer free c (SDL_DestroyCursor ignores it), so the test leaves it.
+    SDL_DestroySurface(surface);
+}
+
+// Answer: without video, SDL's GL current-state functions fail, and SDL_GL_DestroyContext fails before it looks
+// at the context.
+TEST_F(LifetimeSdlBehaviorWindowInit, GLFunctionsNeedVideo)
+{
+    EXPECT_EQ(SDL_GL_GetCurrentContext(), nullptr);
+    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
+    EXPECT_EQ(SDL_GL_GetCurrentWindow(), nullptr);
+    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
+    EXPECT_FALSE(SDL_GL_MakeCurrent(nullptr, nullptr));
+    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
+
+    // SDL checks for video before it looks at the context, so fake is never touched; this is why a context
+    // can't be destroyed once video has quit.
+    int marker = 0;
+    SDL_GLContext fake = reinterpret_cast<SDL_GLContext>(&marker);
+    EXPECT_FALSE(SDL_GL_DestroyContext(fake));
+    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+}

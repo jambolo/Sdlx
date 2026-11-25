@@ -3,20 +3,22 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <utility>
 
 namespace Sdlx
 {
 
-Sprite::Sprite() : x_(0), y_(0), rect_(SDL_Rect{0, 0, 0, 0}), offsetX_(0), offsetY_(0), sheet_(0)
+Sprite::Sprite() : x_(0), y_(0), rect_(SDL_Rect{0, 0, 0, 0}), offsetX_(0), offsetY_(0), sheet_()
 {
 }
 
-//! @param	sheet				SDL_Surface containing the sprite's image
+//! @param	sheet				The sheet containing the sprite's image. The sprite keeps a copy, so an owned sheet stays alive
+//!							as long as the sprite.
 //! @param	rect				The location and size of the sprite's image on the sheet
 //! @param	offsetX,offsetY		Offset to the origin of the sprite
 //! @param	x,y					Initial location of the sprite
 
-Sprite::Sprite(SDL_Surface *sheet, SDL_Rect const &rect /* = SDL_Rect{0, 0, 0, 0}*/, int offsetX /* = 0*/,
+Sprite::Sprite(Surface const &sheet, SDL_Rect const &rect /* = SDL_Rect{0, 0, 0, 0}*/, int offsetX /* = 0*/,
                int offsetY /* = 0*/, float x /* = 0*/, float y /* = 0*/)
     : x_(x), y_(y), rect_(rect), offsetX_(offsetX), offsetY_(offsetY), sheet_(sheet)
 {
@@ -24,42 +26,40 @@ Sprite::Sprite(SDL_Surface *sheet, SDL_Rect const &rect /* = SDL_Rect{0, 0, 0, 0
 
 //! The position is rounded to the nearest pixel.
 //!
-//! @param	dst		destination surface
+//! @param	dst		The surface to draw on
+//! @return	true on success, or false on failure (for example, when the sheet or dst is empty, as every Surface made
+//!			before an SDL_Quit is afterwards); call SDL_GetError for the reason
 
-void Sprite::draw(SDL_Surface *dst) const
+bool Sprite::draw(Surface &dst) const
 {
-    bool ok;
-
     // Use floor, not a cast, so that negative positions also round to the nearest pixel.
     SDL_Rect position = {int(std::floor(x_ - offsetX_ + 0.5f)), int(std::floor(y_ - offsetY_ + 0.5f)), 0, 0};
-    SDL_Rect const *pRect = (rect_.w > 0 && rect_.h > 0) ? &rect_ : NULL;
+    SDL_Rect const *pRect = (rect_.w > 0 && rect_.h > 0) ? &rect_ : nullptr;
 
-    ok = SDL_BlitSurface(sheet_, pRect, dst, &position);
-    assert(ok);
-    (void)ok;
+    return dst.blit(sheet_, pRect, &position);
 }
 
 AnimatedSprite::AnimatedSprite()
-    : pAnimations_(0), currentAnimation_(0), currentFrame_(0), time_(0.0f), frameTime_(0.0f), direction_(DIR_FORWARD)
+    : animations_(), currentAnimation_(0), currentFrame_(0), time_(0.0f), frameTime_(0.0f), direction_(DIR_FORWARD)
 {
 }
 
 //!
-//! @param	sheet			SDL_Surface containing the sprite's
-//! animation frames
-//! @param	animations		Description of the sprite's animations
+//! @param	sheet			The sheet containing the sprite's animation frames. The sprite keeps a copy, so an owned sheet
+//!						stays alive as long as the sprite.
+//! @param	animations		The sprite's animations. The group is shared: the sprite keeps it alive, and other sprites may
+//!						use it too.
 //! @param	x,y				Initial location of the sprite
 //!
-//! @note	The sprite does not assume ownership of the animation group, so
-//! it can be shared by many sprites.
 //! @note	The sprite starts on the first frame of the first animation, as
 //! if playAnimation( 0 ) had been called.
 
-AnimatedSprite::AnimatedSprite(SDL_Surface *sheet, AnimationGroup const *animations, float x /* = 0*/, float y /* = 0*/)
-    : Sprite(sheet, SDL_Rect{0, 0, 0, 0}, 0, 0, x, y), pAnimations_(animations), currentAnimation_(0), currentFrame_(0),
-      time_(0.0f), frameTime_(0.0f), direction_(DIR_FORWARD)
+AnimatedSprite::AnimatedSprite(Surface const &sheet, std::shared_ptr<AnimationGroup const> animations,
+                               float x /* = 0*/, float y /* = 0*/)
+    : Sprite(sheet, SDL_Rect{0, 0, 0, 0}, 0, 0, x, y), animations_(std::move(animations)), currentAnimation_(0),
+      currentFrame_(0), time_(0.0f), frameTime_(0.0f), direction_(DIR_FORWARD)
 {
-    assert(animations != 0);
+    assert(animations_ != nullptr);
 
     updateImage();
 }
@@ -75,19 +75,19 @@ AnimatedSprite::AnimatedSprite(SDL_Surface *sheet, AnimationGroup const *animati
 
 void AnimatedSprite::playAnimation(int index, Direction direction /* = DIR_FORWARD*/)
 {
-    assert(pAnimations_ != 0);
-    if (pAnimations_ == 0)
+    assert(animations_ != nullptr);
+    if (animations_ == nullptr)
     {
         return;
     }
 
-    assert(index >= 0 && index < int(pAnimations_->animations.size()));
-    if (index < 0 || index >= int(pAnimations_->animations.size()))
+    assert(index >= 0 && index < int(animations_->animations.size()));
+    if (index < 0 || index >= int(animations_->animations.size()))
     {
         return;
     }
 
-    Animation::FrameList const &frames = pAnimations_->animations[index].frames; // Convenience
+    Animation::FrameList const &frames = animations_->animations[index].frames; // Convenience
 
     currentAnimation_ = index;
     direction_ = direction;
@@ -109,7 +109,7 @@ void AnimatedSprite::playAnimation(int index, Direction direction /* = DIR_FORWA
 
 void AnimatedSprite::setTime(float time)
 {
-    assert(pAnimations_ != 0);
+    assert(animations_ != nullptr);
 
     Animation const *pAnimation = currentAnimation();
     if (pAnimation == 0)
@@ -137,7 +137,7 @@ void AnimatedSprite::setTime(float time)
 
 void AnimatedSprite::advanceTime(float elapsed)
 {
-    assert(pAnimations_ != 0);
+    assert(animations_ != nullptr);
 
     Animation const *pAnimation = currentAnimation();
     if (pAnimation == 0)
@@ -166,9 +166,10 @@ void AnimatedSprite::advanceTime(float elapsed)
         return;
     }
 
-    // The animation group is shared and not owned, so the frame list may have
-    // been replaced with a shorter one since the current frame was set. In that
-    // case, continue from the start of the nearest frame that exists.
+    // The animation group is shared, and whoever holds it non-const can change
+    // it, so the frame list may have been replaced with a shorter one since the
+    // current frame was set. In that case, continue from the start of the
+    // nearest frame that exists.
 
     if (currentFrame_ < 0 || currentFrame_ >= int(frames.size()))
     {
@@ -286,7 +287,7 @@ void AnimatedSprite::advanceTime(float elapsed)
 
 void AnimatedSprite::setFrame(int index)
 {
-    assert(pAnimations_ != 0);
+    assert(animations_ != nullptr);
 
     Animation const *pAnimation = currentAnimation();
     if (pAnimation == 0)
@@ -350,26 +351,28 @@ void AnimatedSprite::service(float elapsedTime)
 //! nothing. That is the case when it has no animation group, or its current
 //! animation has no frames.
 //!
-//! @param	dst		destination surface
+//! @param	dst		The surface to draw on
+//! @return	true on success (also when there is no image to draw), or false on failure (for example, when the sheet or
+//!			dst is empty); call SDL_GetError for the reason
 
-void AnimatedSprite::draw(SDL_Surface *dst) const
+bool AnimatedSprite::draw(Surface &dst) const
 {
     if (rect_.w <= 0 || rect_.h <= 0)
     {
-        return;
+        return true;
     }
 
-    Sprite::draw(dst);
+    return Sprite::draw(dst);
 }
 
 AnimatedSprite::Animation const *AnimatedSprite::currentAnimation() const
 {
-    if (pAnimations_ == 0 || currentAnimation_ < 0 || currentAnimation_ >= int(pAnimations_->animations.size()))
+    if (animations_ == nullptr || currentAnimation_ < 0 || currentAnimation_ >= int(animations_->animations.size()))
     {
         return 0;
     }
 
-    return &pAnimations_->animations[currentAnimation_];
+    return &animations_->animations[currentAnimation_];
 }
 
 void AnimatedSprite::updateImage()
@@ -387,7 +390,7 @@ void AnimatedSprite::updateImage()
     }
 
     int const imageIndex = pAnimation->frames[currentFrame_].index;
-    AnimationGroup::ImageList const &images = pAnimations_->images; // Convenience
+    AnimationGroup::ImageList const &images = animations_->images; // Convenience
 
     assert(imageIndex >= 0 && imageIndex < int(images.size()));
     if (imageIndex < 0 || imageIndex >= int(images.size()))

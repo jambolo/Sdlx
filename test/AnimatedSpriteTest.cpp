@@ -1,12 +1,24 @@
 // Tests for Sdlx::Sprite (data/animation behavior) and Sdlx::AnimatedSprite.
 
 #include <Sdlx/Sprite.h>
+#include <Sdlx/Surface.h>
 
 #include <gtest/gtest.h>
+
+#include <memory>
+#include <type_traits>
+#include <utility>
 
 using Sdlx::AnimatedSprite;
 using Animation = AnimatedSprite::Animation;
 using AnimationGroup = AnimatedSprite::AnimationGroup;
+
+static_assert(!std::is_constructible_v<Sdlx::Sprite, SDL_Surface *>);
+static_assert(std::is_constructible_v<Sdlx::Sprite, Sdlx::Surface const &, SDL_Rect const &>);
+static_assert(!std::is_constructible_v<AnimatedSprite, Sdlx::Surface const &, AnimationGroup const *>);
+static_assert(std::is_constructible_v<AnimatedSprite, Sdlx::Surface const &, std::shared_ptr<AnimationGroup>>);
+static_assert(std::is_copy_constructible_v<AnimatedSprite>);
+static_assert(std::is_same_v<decltype(std::declval<Sdlx::Sprite const &>().draw(std::declval<Sdlx::Surface &>())), bool>);
 
 namespace
 {
@@ -21,25 +33,25 @@ class AnimatedSpriteTest : public ::testing::Test
     {
         for (int i = 0; i < 3; ++i)
         {
-            group.images.push_back({SDL_Rect{i * 10, 0, 10, 10}, i, i * 2});
+            group->images.push_back({SDL_Rect{i * 10, 0, 10, 10}, i, i * 2});
         }
 
         Animation animation;
         animation.frames = {{0, 1.0f}, {1, 1.0f}, {2, 1.0f}};
 
         animation.mode = Animation::MODE_LOOP;
-        group.animations.push_back(animation);
+        group->animations.push_back(animation);
         animation.mode = Animation::MODE_ONCE;
-        group.animations.push_back(animation);
+        group->animations.push_back(animation);
         animation.mode = Animation::MODE_PINGPONG;
-        group.animations.push_back(animation);
+        group->animations.push_back(animation);
     }
 
     static constexpr int LOOP = 0;
     static constexpr int ONCE = 1;
     static constexpr int PINGPONG = 2;
 
-    AnimationGroup group;
+    std::shared_ptr<AnimationGroup> group = std::make_shared<AnimationGroup>();
 };
 
 } // anonymous namespace
@@ -60,7 +72,7 @@ TEST(SpriteTest, DefaultConstructorZeroInitializes)
 
 TEST(SpriteTest, ConstructorStoresArguments)
 {
-    Sdlx::Sprite sprite(nullptr, SDL_Rect{1, 2, 3, 4}, 5, 6, 7.5f, 8.5f);
+    Sdlx::Sprite sprite(Sdlx::Surface{}, SDL_Rect{1, 2, 3, 4}, 5, 6, 7.5f, 8.5f);
 
     EXPECT_EQ(sprite.rect_.x, 1);
     EXPECT_EQ(sprite.rect_.y, 2);
@@ -74,7 +86,7 @@ TEST(SpriteTest, ConstructorStoresArguments)
 
 TEST_F(AnimatedSpriteTest, ConstructorSetsPosition)
 {
-    AnimatedSprite sprite(nullptr, &group, 3.0f, 4.0f);
+    AnimatedSprite sprite(Sdlx::Surface{}, group, 3.0f, 4.0f);
 
     EXPECT_EQ(sprite.x_, 3.0f);
     EXPECT_EQ(sprite.y_, 4.0f);
@@ -86,9 +98,9 @@ TEST_F(AnimatedSpriteTest, ConstructorSetsPosition)
 TEST_F(AnimatedSpriteTest, ConstructorSelectsFirstFrameOfFirstAnimation)
 {
     // Make the first frame something other than image 0, whose values are mostly zero
-    group.animations[0].frames[0].index = 2;
+    group->animations[0].frames[0].index = 2;
 
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
 
     EXPECT_EQ(sprite.rect_.x, 20);
     EXPECT_EQ(sprite.rect_.w, 10);
@@ -99,8 +111,8 @@ TEST_F(AnimatedSpriteTest, ConstructorSelectsFirstFrameOfFirstAnimation)
 
 TEST(AnimatedSpriteEmptyGroupTest, SpriteHasNoImageAndAnimationFunctionsDoNothing)
 {
-    AnimationGroup empty;
-    AnimatedSprite sprite(nullptr, &empty);
+    auto empty = std::make_shared<AnimationGroup>();
+    AnimatedSprite sprite(Sdlx::Surface{}, empty);
 
     sprite.advanceTime(1.0f);
     sprite.service(1.0f);
@@ -120,10 +132,10 @@ TEST_F(AnimatedSpriteTest, AnimationWithNoFramesHasNoImage)
     {
         Animation none;
         none.mode = Animation::Mode(mode);
-        group.animations.push_back(none);
-        int const index = int(group.animations.size()) - 1;
+        group->animations.push_back(none);
+        int const index = int(group->animations.size()) - 1;
 
-        AnimatedSprite sprite(nullptr, &group);
+        AnimatedSprite sprite(Sdlx::Surface{}, group);
         sprite.playAnimation(index, AnimatedSprite::DIR_BACKWARD);
         EXPECT_EQ(sprite.getAnimation(), index);
         EXPECT_EQ(sprite.getFrame(), 0);
@@ -142,13 +154,13 @@ TEST_F(AnimatedSpriteTest, AnimationWithNoFramesHasNoImage)
 
 TEST_F(AnimatedSpriteTest, AdvanceTimeCopesWithAFrameListThatBecameShorter)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
     sprite.advanceTime(2.5f);
     ASSERT_EQ(sprite.getFrame(), 2);
 
     // The group is shared, so its owner can change it under the sprite
-    group.animations[LOOP].frames = {{0, 1.0f}, {1, 1.0f}};
+    group->animations[LOOP].frames = {{0, 1.0f}, {1, 1.0f}};
 
     // Frame 2 no longer exists. The sprite continues from the start of the last
     // frame instead of reading past the end of the list.
@@ -181,7 +193,7 @@ TEST(AnimationGroupTest, MembersHaveDefaultValues)
 
 TEST_F(AnimatedSpriteTest, PlayAnimationForwardStartsAtFirstFrame)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
 
     EXPECT_EQ(sprite.getAnimation(), LOOP);
@@ -194,7 +206,7 @@ TEST_F(AnimatedSpriteTest, PlayAnimationForwardStartsAtFirstFrame)
 
 TEST_F(AnimatedSpriteTest, PlayAnimationBackwardStartsAtLastFrame)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP, AnimatedSprite::DIR_BACKWARD);
 
     EXPECT_EQ(sprite.getFrame(), 2);
@@ -205,7 +217,7 @@ TEST_F(AnimatedSpriteTest, PlayAnimationBackwardStartsAtLastFrame)
 
 TEST_F(AnimatedSpriteTest, AdvanceWithinFrameDoesNotChangeFrame)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
     sprite.advanceTime(0.5f);
 
@@ -215,7 +227,7 @@ TEST_F(AnimatedSpriteTest, AdvanceWithinFrameDoesNotChangeFrame)
 
 TEST_F(AnimatedSpriteTest, AdvanceZeroDoesNothing)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
     sprite.advanceTime(0.0f);
 
@@ -225,7 +237,7 @@ TEST_F(AnimatedSpriteTest, AdvanceZeroDoesNothing)
 
 TEST_F(AnimatedSpriteTest, AdvanceCrossesFramesAndUpdatesImage)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
     sprite.advanceTime(1.5f);
 
@@ -238,7 +250,7 @@ TEST_F(AnimatedSpriteTest, AdvanceCrossesFramesAndUpdatesImage)
 
 TEST_F(AnimatedSpriteTest, AdvanceExactlyToFrameBoundary)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
     sprite.advanceTime(1.0f);
     EXPECT_EQ(sprite.getFrame(), 1);
@@ -253,7 +265,7 @@ TEST_F(AnimatedSpriteTest, AdvanceExactlyToFrameBoundary)
 
 TEST_F(AnimatedSpriteTest, PartialAdvancesAccumulate)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
 
     sprite.advanceTime(0.75f);
@@ -265,7 +277,7 @@ TEST_F(AnimatedSpriteTest, PartialAdvancesAccumulate)
 
 TEST_F(AnimatedSpriteTest, LoopWrapsToFirstFrame)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
     sprite.advanceTime(3.5f);
 
@@ -276,7 +288,7 @@ TEST_F(AnimatedSpriteTest, LoopWrapsToFirstFrame)
 
 TEST_F(AnimatedSpriteTest, BackwardLoopWrapsToLastFrame)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP, AnimatedSprite::DIR_BACKWARD);
 
     sprite.advanceTime(1.0f);
@@ -289,7 +301,7 @@ TEST_F(AnimatedSpriteTest, BackwardLoopWrapsToLastFrame)
 
 TEST_F(AnimatedSpriteTest, OnceFreezesOnLastFrame)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(ONCE);
 
     sprite.advanceTime(2.5f);
@@ -302,7 +314,7 @@ TEST_F(AnimatedSpriteTest, OnceFreezesOnLastFrame)
 
 TEST_F(AnimatedSpriteTest, PingPongReversesAtTheEnds)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(PINGPONG);
 
     sprite.advanceTime(2.0f);
@@ -326,7 +338,7 @@ TEST_F(AnimatedSpriteTest, PingPongReversesAtTheEnds)
 
 TEST_F(AnimatedSpriteTest, SetTimeJumpsToAbsoluteTime)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
     sprite.advanceTime(2.5f);
 
@@ -337,7 +349,7 @@ TEST_F(AnimatedSpriteTest, SetTimeJumpsToAbsoluteTime)
 
 TEST_F(AnimatedSpriteTest, SetFrameSetsFrameAndTime)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
 
     sprite.setFrame(2);
@@ -353,7 +365,7 @@ TEST_F(AnimatedSpriteTest, SetFrameSetsFrameAndTime)
 
 TEST_F(AnimatedSpriteTest, SetFrameBackwardCountsFramesAfterIt)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP, AnimatedSprite::DIR_BACKWARD);
 
     sprite.setFrame(0); // must terminate
@@ -363,7 +375,7 @@ TEST_F(AnimatedSpriteTest, SetFrameBackwardCountsFramesAfterIt)
 
 TEST_F(AnimatedSpriteTest, ServiceAdvancesTime)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
     sprite.service(1.25f);
 
@@ -376,9 +388,9 @@ TEST_F(AnimatedSpriteTest, LoopWithZeroDurationFramesStaysOnCurrentFrame)
     Animation still;
     still.mode = Animation::MODE_LOOP;
     still.frames = {{1, 0.0f}};
-    group.animations.push_back(still);
+    group->animations.push_back(still);
 
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(3);
     sprite.service(0.016f); // must terminate
 
@@ -392,9 +404,9 @@ TEST_F(AnimatedSpriteTest, PingPongWithZeroDurationFramesStaysOnCurrentFrame)
     Animation still;
     still.mode = Animation::MODE_PINGPONG;
     still.frames = {{0, 0.0f}, {2, 0.0f}};
-    group.animations.push_back(still);
+    group->animations.push_back(still);
 
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(3);
     sprite.advanceTime(5.0f); // must terminate
 
@@ -408,7 +420,7 @@ TEST_F(AnimatedSpriteTest, PingPongWithZeroDurationFramesStaysOnCurrentFrame)
 
 TEST_F(AnimatedSpriteTest, VeryLargeAdvanceOfLoopLandsOnTheRightFrame)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
 
     // 333,333,333 whole loops of 3 seconds, and 1 second more
@@ -420,7 +432,7 @@ TEST_F(AnimatedSpriteTest, VeryLargeAdvanceOfLoopLandsOnTheRightFrame)
 
 TEST_F(AnimatedSpriteTest, VeryLargeAdvanceOfPingPongLandsOnTheRightFrame)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(PINGPONG);
 
     // 166,666,666 whole round trips of 6 seconds, and 4 seconds more. A round
@@ -433,7 +445,7 @@ TEST_F(AnimatedSpriteTest, VeryLargeAdvanceOfPingPongLandsOnTheRightFrame)
 
 TEST_F(AnimatedSpriteTest, AdvancingByWholeLoopsKeepsThePositionInTheFrame)
 {
-    AnimatedSprite sprite(nullptr, &group);
+    AnimatedSprite sprite(Sdlx::Surface{}, group);
     sprite.playAnimation(LOOP);
     sprite.advanceTime(1.5f);
 
@@ -474,8 +486,8 @@ TEST(AnimatedSpriteWithoutGroupTest, AnimationFunctionsDoNothing)
 
 TEST_F(AnimatedSpriteTest, AnimationGroupIsSharedBetweenSprites)
 {
-    AnimatedSprite a(nullptr, &group);
-    AnimatedSprite b(nullptr, &group);
+    AnimatedSprite a(Sdlx::Surface{}, group);
+    AnimatedSprite b(Sdlx::Surface{}, group);
     a.playAnimation(LOOP);
     b.playAnimation(LOOP);
 

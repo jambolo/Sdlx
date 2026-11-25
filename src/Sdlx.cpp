@@ -29,11 +29,11 @@ namespace Sdlx
 //!
 //! @param	filename	name of the file to load
 //!
-//! @return		pointer to the loaded surface (free with SDL_DestroySurface), or 0 if error
+//! @return		the loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError)
 
-SDL_Surface *loadSurface(char const *filename)
+Surface loadSurface(char const *filename)
 {
-    return IMG_Load(filename);
+    return Surface(IMG_Load(filename));
 }
 
 //! This function loads an image file. In addition, a color key is specified.
@@ -54,15 +54,15 @@ SDL_Surface *loadSurface(char const *filename)
 //! @param	filename	name of the file to load
 //! @param	key			color that is treated as transparent
 //!
-//! @return		pointer to the loaded surface (free with SDL_DestroySurface), or 0 if error
+//! @return		the loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError)
 
-SDL_Surface *loadColorKeyedSurface(char const *filename, SDL_Color key)
+Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
 {
-    SDL_Surface *image = loadSurface(filename);
+    Surface image = loadSurface(filename);
 
-    if (image == 0)
+    if (!image)
     {
-        return 0;
+        return image;
     }
 
     // On a paletted surface, a color maps to the nearest palette entry (and only
@@ -71,19 +71,15 @@ SDL_Surface *loadColorKeyedSurface(char const *filename, SDL_Color key)
 
     if (SDL_ISPIXELFORMAT_INDEXED(image->format))
     {
-        SDL_Surface *converted = SDL_ConvertSurface(image, SDL_PIXELFORMAT_RGBA32);
-        SDL_DestroySurface(image);
+        image = image.converted(SDL_PIXELFORMAT_RGBA32);
 
-        if (converted == 0)
+        if (!image)
         {
-            return 0;
+            return image;
         }
-
-        image = converted;
     }
 
-    Uint32 colorkey = SDL_MapSurfaceRGB(image, key.r, key.g, key.b);
-    SDL_SetSurfaceColorKey(image, true, colorkey);
+    image.setColorKey(true, image.mapRGB(key.r, key.g, key.b));
 
     // Note: RLE acceleration (SDL_SetSurfaceRLE) is deliberately not enabled.
     // With SDL3, an RLE-encoded surface that has an alpha channel ignores the
@@ -160,41 +156,6 @@ bool eventLoop(EventLoopEventHandler pEH /* = 0*/, EventLoopIdleCallback pIdle /
             skipIdle = !(*pIdle)();
         }
     }
-}
-
-//! This function is basically a convenience. SDL structs lack constructors, so
-//! this acts as a constructor for
-//! @c SDL_Color. The alpha component is set to opaque.
-//!
-//! @param	red		red component. The valid range is 0 - 255.
-//! @param	green	green component. The valid range is 0 - 255.
-//! @param	blue	blue component. The valid range is 0 - 255.
-//!
-//! @deprecated	Use brace initialization instead: <tt>SDL_Color{ r, g, b, 255 }</tt>.
-
-SDL_Color makeColor(int red, int green, int blue)
-{
-    SDL_Color color = {Uint8(red), Uint8(green), Uint8(blue), 255};
-
-    return color;
-}
-
-//! This function is basically a convenience. SDL structs lack constructors, so
-//! this acts as a constructor for
-//! @c SDL_Rect.
-//!
-//! @param	x	x
-//! @param	y	y
-//! @param	w	width
-//! @param	h	height
-//!
-//! @deprecated	Use brace initialization instead: <tt>SDL_Rect{ x, y, w, h }</tt>.
-
-SDL_Rect makeRect(int x, int y, int w, int h)
-{
-    SDL_Rect rect = {x, y, w, h};
-
-    return rect;
 }
 
 } // namespace Sdlx

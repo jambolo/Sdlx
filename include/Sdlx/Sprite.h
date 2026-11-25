@@ -1,9 +1,11 @@
 #pragma once
 
 #include "Sdlx.h"
+#include "Surface.h"
 
 #include <SDL3/SDL.h>
 
+#include <memory>
 #include <vector>
 
 namespace Sdlx
@@ -16,6 +18,11 @@ class SpriteAnimationGroup;
 //! A sprite is a 2D rectangular image that has a location on the display. The
 //! image is generally implemented as a sub-region of a "sheet". The sprite also
 //! has an origin specified as an offset from the UL corner.
+//!
+//! The sprite keeps a copy of its sheet Surface, so an owned sheet lives as long
+//! as the sprite and its copies. A sprite made from a borrowed Surface keeps only
+//! a borrowed handle, and draws nothing once SDL frees that sheet. After SDL_Quit
+//! the sheet reads as empty, and draw returns false.
 
 class Sprite
 {
@@ -24,14 +31,14 @@ class Sprite
     Sprite();
 
     //! Constructor
-    Sprite(SDL_Surface *sheet, SDL_Rect const &rect = SDL_Rect{0, 0, 0, 0}, int offsetX = 0, int offsetY = 0,
+    Sprite(Surface const &sheet, SDL_Rect const &rect = SDL_Rect{0, 0, 0, 0}, int offsetX = 0, int offsetY = 0,
            float x = 0, float y = 0);
 
     // Destructor
     virtual ~Sprite() = default;
 
-    //! Draws the sprite
-    virtual void draw(SDL_Surface *dst) const;
+    //! Draws the sprite. Returns false on failure; call SDL_GetError for the reason.
+    virtual bool draw(Surface &dst) const;
 
     float x_;       //!< Location of the sprite's origin on the display
     float y_;       //!< Location of the sprite's origin on the display
@@ -40,7 +47,7 @@ class Sprite
     int offsetY_;   //!< Offset from the the UL corner to the sprite's origin
 
   private:
-    SDL_Surface *sheet_; // The sheet containing the sprite's image
+    Surface sheet_; //!< The sheet containing the sprite's image
 };
 
 //! An animated sprite
@@ -134,7 +141,7 @@ class AnimatedSprite : public Sprite
     AnimatedSprite();
 
     //! Constructor. The sprite starts on the first frame of the first animation.
-    AnimatedSprite(SDL_Surface *sheet, AnimationGroup const *animations, float x = 0, float y = 0);
+    AnimatedSprite(Surface const &sheet, std::shared_ptr<AnimationGroup const> animations, float x = 0, float y = 0);
 
     // Destructor
     virtual ~AnimatedSprite() = default;
@@ -173,7 +180,7 @@ class AnimatedSprite : public Sprite
     void service(float elapsedTime);
 
     //! Draws the current image of the animation
-    void draw(SDL_Surface *dst) const override;
+    bool draw(Surface &dst) const override;
 
   private:
     // Returns the current animation, or 0 if there is none
@@ -182,12 +189,12 @@ class AnimatedSprite : public Sprite
     // Sets the image location, size and offset according to the current frame
     void updateImage();
 
-    AnimationGroup const *pAnimations_; // The animation group
-    int currentAnimation_;              // The index of the current animation
-    int currentFrame_;                  // The index of the current frame
-    float time_;                        // The current position of the animation
-    float frameTime_;                   // The time from the start of the current frame
-    Direction direction_;               // The direction that the animation is playing
+    std::shared_ptr<AnimationGroup const> animations_; //!< The animation group, shared with other sprites
+    int currentAnimation_;                             // The index of the current animation
+    int currentFrame_;                                 // The index of the current frame
+    float time_;                                       // The current position of the animation
+    float frameTime_;                                  // The time from the start of the current frame
+    Direction direction_;                              // The direction that the animation is playing
 };
 
 //! Creates sprites from description files

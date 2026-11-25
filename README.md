@@ -33,7 +33,7 @@ Sdlx is early in its SDL3 port. What exists today:
   `SDL_Quit`, without a destroy call. `Cursor::borrow` and `GLContext::borrow` wrap a cursor or context that
   something else owns; `Cursor::getCurrent`, `Cursor::getDefault` and `GLContext::getCurrent` return borrowed
   handles, and `GLContext::getCurrentWindow` returns a borrowed `Window`.
-- Image loading, with optional color keying (`loadSurface`, `loadColorKeyedSurface`), via SDL3_image.
+- Image loading into a `Surface`, with optional color keying (`loadSurface`, `loadColorKeyedSurface`), via SDL3_image.
 - A simple event loop with idle processing (`eventLoop`).
 - RAII wrappers for `SDL_Surface` (`Surface`), `SDL_Palette` (`Palette`), `SDL_Window` (`Window`), `SDL_Renderer`
   (`Renderer`), `SDL_Texture` (`Texture`), `SDL_Cursor` (`Cursor`), `SDL_GPUDevice` (`GPUDevice`),
@@ -46,10 +46,8 @@ Sdlx is early in its SDL3 port. What exists today:
 - An RAII wrapper for `SDL_GPURenderState` (`GPURenderState`), for custom fragment shaders with a GPU `Renderer`.
 - An RAII wrapper for OpenGL contexts (`SDL_GLContext`, `GLContext`), with SDL's OpenGL functions.
 - A value wrapper for `SDL_Event` (`Event`), with the event queue functions.
-- 2D sprites and time-based sprite animation (`Sprite`, `AnimatedSprite`) that blit from a sheet surface.
-
-The load functions still return a plain `SDL_Surface *`. Wrap it in a `Surface` to have it freed for you:
-`Sdlx::Surface image(Sdlx::loadSurface("image.png"));`.
+- 2D sprites and time-based sprite animation (`Sprite`, `AnimatedSprite`) that blit from a sheet `Surface`. A sprite
+  keeps its sheet alive, and an `AnimatedSprite` shares its animation group through a `std::shared_ptr`.
 
 Keep a `Library` or a `Subsystem` alive for as long as the application uses SDL. A subsystem quits when the last hold
 on it goes, so once wrappers hold the subsystems they need (video for a `Window`), a subsystem such as video would
@@ -120,10 +118,11 @@ too.
 #include <Sdlx/Sdlx.h>
 #include <Sdlx/Sprite.h>
 
-SDL_Surface *sheet = Sdlx::loadColorKeyedSurface("sprites.png", SDL_Color{255, 0, 255, 255});
+Sdlx::Surface sheet = Sdlx::loadColorKeyedSurface("sprites.png", SDL_Color{255, 0, 255, 255});
 Sdlx::Sprite sprite(sheet, SDL_Rect{0, 0, 32, 32}, 16, 16, 100.0f, 100.0f);
 // ...
-sprite.draw(screenSurface);
+Sdlx::Surface screen = window.getSurface(); // window is an Sdlx::Window
+sprite.draw(screen);
 ```
 
 ## Documentation

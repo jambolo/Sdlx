@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 11
+- current-milestone: 12
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -19,7 +19,7 @@
 | 8 | Retrofit Window and Event | done | milestone/8-retrofit-window | 5d23698 | archive/implementation-m8; Window holds video and takes it before create; release() drops the hold (may let video quit); pre-destroy steps registered via kernel getObjectState, no Window API |
 | 9 | Retrofit Renderer and Texture | done | milestone/9-retrofit-renderer-texture | 8e0e52d | archive/implementation-m9; also Texture::Lock::surface returns borrowed Surface, raw Texture::setPalette removed; open finding: SDL_Quit with a live software renderer and video never initialized leaves it in SDL's renderer list and a later video quit hangs in SDL_QuitRender (undocumented) |
 | 10 | Retrofit Cursor and GLContext | done | milestone/10-retrofit-cursor-glcontext | f2fe94d | archive/implementation-m10; GLContext also got borrow/owns/borrowed getCurrent; borrowed Cursor/GLContext not notified of owner destroy; GLContext outliving its last GL window is never freed (no milestone covers it) |
-| 11 | Retrofit helpers and sprites | pending |  |  |  |
+| 11 | Retrofit helpers and sprites | done | milestone/11-retrofit-helpers-sprites | 7dd25ee | archive/implementation-m11; loaders return [[nodiscard]] Surface; makeColor/makeRect removed; Sprite::draw is bool draw(Surface &); one static_assert line in AnimatedSpriteTest.cpp exceeds 120 columns |
 | 12 | Retrofit GPUDevice and GPU resources | pending |  |  |  |
 | 13 | Retrofit GPU command buffer, passes and mapping | pending |  |  |  |
 | 14 | Retrofit GPURenderState | pending |  |  |  |
@@ -87,3 +87,8 @@
 | 10 | phase 2 done | decomposer: 141559 tokens, 27 tool uses, 363.4 s; supervisor: 78182 tokens, 29 tool uses, 1030.1 s |
 | 10 | evaluated | milestone DoD PASS 6/6; roadmap complete |
 | 10 | merged | squash f2fe94d on develop; tag archive/implementation-m10 |
+| 11 | planned | planner: 210266 tokens, 35 tool uses, 620.5 s |
+| 11 | phase 1 done | decomposer: 89176 tokens, 15 tool uses, 132.9 s; supervisor: 54256 tokens, 13 tool uses, 459.7 s |
+| 11 | phase 2 done | decomposer: 137964 tokens, 43 tool uses, 559.4 s; supervisor: 88988 tokens, 27 tool uses, 815.1 s |
+| 11 | evaluated | milestone DoD PASS 6/6; roadmap complete |
+| 11 | merged | squash 7dd25ee on develop; tag archive/implementation-m11 |

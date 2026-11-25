@@ -1,0 +1,92 @@
+# SDL functions that Sdlx does not wrap, read by tools/SdlCoverage.cmake.
+#
+# One entry per line. Blank lines and lines whose first non-blank character is # are ignored.
+# Fields are separated by runs of spaces or tabs.
+#
+#   excluded <entry> <reason>   Sdlx will not wrap it. The reason is required.
+#   deferred <entry> <item>     A later tier will wrap it. <item> is a tier 2 or 3 item number
+#                               such as 2.4 or 3.7. Text after the item is ignored.
+#
+# An entry ending in .h is a header entry and covers every function the header declares.
+# Any other entry is a function entry: an exact function name, or a prefix ending in * that
+# covers every function whose name starts with it. A function entry beats a header entry,
+# and the longer of two matching prefixes wins. A function Sdlx calls is always wrapped.
+#
+# This file must not contain semicolons or square brackets.
+# SDL_image, SDL_ttf and SDL_mixer are separate libraries and are not listed here.
+
+# Covered by the C++ standard library
+excluded SDL_thread.h      covered by std::thread and thread_local
+excluded SDL_mutex.h       covered by std::mutex and std::condition_variable
+excluded SDL_atomic.h      covered by std::atomic
+excluded SDL_time.h        covered by std::chrono
+excluded SDL_stdinc.h      libc replacements, its environment functions are deferred to 3.1
+excluded SDL_error.h       the error string is read with SDL_GetError directly
+excluded SDL_rect.h        functions on plain structs, which Sdlx uses as is
+excluded SDL_blendmode.h   functions on plain structs, which Sdlx uses as is
+excluded SDL_guid.h        functions on plain structs, which Sdlx uses as is
+excluded SDL_cpuinfo.h     stateless queries with nothing to own
+excluded SDL_power.h       stateless queries with nothing to own
+excluded SDL_platform.h    stateless queries with nothing to own
+excluded SDL_misc.h        stateless queries with nothing to own
+excluded SDL_version.h     stateless queries with nothing to own
+excluded SDL_bits.h        macros, inline functions and enums only
+excluded SDL_endian.h      macros, inline functions and enums only
+excluded SDL_intrin.h      macros, inline functions and enums only
+excluded SDL_keycode.h     macros, inline functions and enums only
+excluded SDL_scancode.h    macros, inline functions and enums only
+
+# Timing, covered by std::chrono and std::this_thread
+excluded SDL_GetTicks                 covered by std::chrono
+excluded SDL_GetTicksNS               covered by std::chrono
+excluded SDL_GetPerformanceCounter    covered by std::chrono
+excluded SDL_GetPerformanceFrequency  covered by std::chrono
+excluded SDL_Delay                    covered by std::this_thread
+excluded SDL_DelayNS                  covered by std::this_thread
+excluded SDL_DelayPrecise             covered by std::this_thread
+
+# File operations, covered by std::filesystem
+excluded SDL_CreateDirectory      covered by std::filesystem
+excluded SDL_EnumerateDirectory   covered by std::filesystem
+excluded SDL_RemovePath           covered by std::filesystem
+excluded SDL_RenamePath           covered by std::filesystem
+excluded SDL_CopyFile             covered by std::filesystem
+excluded SDL_GetPathInfo          covered by std::filesystem
+excluded SDL_GetCurrentDirectory  covered by std::filesystem
+
+# Deferred headers
+deferred SDL_hints.h       2.1
+deferred SDL_log.h         2.1
+deferred SDL_clipboard.h   2.2
+deferred SDL_dialog.h      2.3
+deferred SDL_messagebox.h  2.3
+deferred SDL_filesystem.h  2.4
+deferred SDL_touch.h       2.5
+deferred SDL_pen.h         2.5
+deferred SDL_haptic.h      2.6
+deferred SDL_sensor.h      2.7
+deferred SDL_camera.h      2.8
+deferred SDL_process.h     3.1
+deferred SDL_storage.h     3.2
+deferred SDL_asyncio.h     3.3
+deferred SDL_tray.h        3.4
+deferred SDL_hidapi.h      3.5
+deferred SDL_loadso.h      3.6
+deferred SDL_vulkan.h      3.7
+deferred SDL_metal.h       3.7
+deferred SDL_egl.h         3.7
+deferred SDL_system.h      3.8
+deferred SDL_main.h        3.8
+deferred SDL_locale.h      3.9
+deferred SDL_assert.h      3.9
+
+# Deferred functions
+deferred SDL_GetEnvironment            3.1
+deferred SDL_CreateEnvironment         3.1
+deferred SDL_GetEnvironmentVariable    3.1
+deferred SDL_GetEnvironmentVariables   3.1
+deferred SDL_SetEnvironmentVariable    3.1
+deferred SDL_UnsetEnvironmentVariable  3.1
+deferred SDL_DestroyEnvironment        3.1
+deferred SDL_EGL_*                     3.7
+deferred SDL_GDK*                      3.8

@@ -89,6 +89,8 @@ Doxyfile.in          Doxygen configuration, filled in by CMake
 .clang-format        Formatting style (Microsoft)
 .clang-tidy          Lint checks
 .github/workflows/   CI and CD
+tools/               Verification scripts: build-and-test, Linux check in WSL, SDL coverage
+docs/sdl-exclusions.txt  SDL functions Sdlx does not wrap, or defers
 ```
 
 The source files include the headers by bare name (`#include "Sdlx.h"`). This works through the library's private
@@ -178,6 +180,100 @@ ctest --test-dir build -C Release -R Suite.TestName
 build/test/Release/Sdlx_<filename> --gtest_filter=Suite.TestName    # multi-config generators
 build/test/Sdlx_<filename> --gtest_filter=Suite.TestName            # single-config generators
 ```
+
+## Tools
+
+The scripts in `tools/` verify a checkout locally. Each works when invoked by path from any directory; it locates the
+checkout from its own path.
+
+### build-and-test.sh
+
+`bash tools/build-and-test.sh [<build-dir>]` is the local equivalent of CI's build-and-test job. It uses preset `ci` on
+Windows (Git Bash) and `ci-linux` on Linux; any other OS exits 1. The default build directory is `build/` in the
+checkout, and a relative directory is relative to the current directory.
+
+The script configures only when the tree is not already configured with the CI settings (warnings as errors, tests,
+header verification), so the first run reconfigures an existing plain `build/` (its generator is kept). Then it builds
+Release in parallel, builds `Sdlx_verify_interface_header_sets` (every public header compiles on its own), and runs
+`ctest` serially with `--output-on-failure --no-tests=error`. It exits 0 only if all of that passes, and stops at the
+first failure with that failure's exit status.
+
+```sh
+bash tools/build-and-test.sh
+bash tools/build-and-test.sh ~/sb/<name>
+SDLX_DEPS_DIR= bash tools/build-and-test.sh
+```
+
+The dependency sources used when configuring depend on the environment variable `SDLX_DEPS_DIR`:
+
+- Non-empty: the script uses `$SDLX_DEPS_DIR/{sdl3-src,sdl3_image-src,googletest-src}` and exits 1 naming any missing
+  one.
+- Set but empty: normal FetchContent, which may download.
+- Unset: the script reuses the primary checkout's `build/_deps/*-src`, except when building the primary `build/`
+  itself. The primary checkout is found with `git rev-parse --git-common-dir`.
+
+In a git worktree the primary checkout's sources are required (exit 1 if missing), so a worktree build never downloads
+or clones. On Windows give a worktree a short build directory outside it, such as `~/sb/<name>` above, since long paths
+break the SDL3_image clone.
+
+### check-linux.sh
+
+`bash tools/check-linux.sh`, run from Git Bash on Windows, builds and tests this checkout headless in WSL by running its
+`tools/build-and-test.sh` under Linux (preset `ci-linux`). The distro is `Ubuntu`; override it with the environment
+variable `SDLX_WSL_DISTRO`.
+
+The prerequisites are `wsl.exe`, the distro, and CMake 3.25 or later in the distro. A missing one prints one line,
+`check-linux: missing prerequisite: ...`, and exits 2.
+
+The script uses the WSL filesystem only: the build tree is `~/sdlx-wsl/build/<checkout name>-<hash>` per checkout, and
+the dependency cache `~/sdlx-wsl/deps` is shared (SDL3, SDL3_image and GoogleTest sources). The first run downloads the
+sources (it needs network and takes minutes) and fills the cache; later runs build offline from it. It exits 0 only if
+everything passes in WSL, else with the inner status.
+
+```sh
+bash tools/check-linux.sh
+```
+
+### SdlCoverage.cmake
+
+`cmake -P tools/SdlCoverage.cmake` lists every function SDL declares (each `extern SDL_DECLSPEC` line of the SDL
+headers) and its state:
+
+- `wrapped`: Sdlx calls it, that is, `name(` appears under `src/` or `include/Sdlx/`.
+- `excluded` or `deferred`: it is listed in `docs/sdl-exclusions.txt`.
+- `missing`: none of the above.
+
+It prints a table to stdout: a heading row, one row per header that declares functions
+(`header declared wrapped excluded deferred missing`), then a `total` row. It exits 0 unless the inputs are bad.
+
+`-DHEADERS=<list>` limits the table to the given headers: comma-separated names such as `SDL_thread.h,SDL_tray.h`, or
+`all`. It then also lists each missing function as `missing <header> <function>` and exits 1 if any is missing, which is
+the check for a milestone that wraps a header. `-DSDL_INCLUDE_DIR=<dir>` overrides the SDL headers, which default to
+`build/_deps/sdl3-src/include/SDL3` of this checkout, else of the primary checkout.
+
+```sh
+cmake -P tools/SdlCoverage.cmake
+cmake -DHEADERS=SDL_events.h -P tools/SdlCoverage.cmake
+```
+
+### docs/sdl-exclusions.txt
+
+This file records the SDL functions Sdlx deliberately does not wrap, or defers. It has one entry per line; blank lines
+and `#` comment lines are ignored, and fields are separated by spaces or tabs. The file must not contain `;`, `[` or
+`]`.
+
+```
+excluded <entry> <reason>
+deferred <entry> <item>
+```
+
+`excluded` requires a reason. For `deferred`, `item` is a tier 2 or 3 item number such as `2.4` or `3.1`, from
+`docs/claude-implementation-plan-for-reference.md`. `entry` is a header (`SDL_thread.h`), an exact function name, or a
+prefix pattern ending in `*` (`SDL_EGL_*`).
+
+The precedence is: a called function is always `wrapped`; then an exact function entry, then the longest matching
+pattern, then the header entry. A malformed line, unknown header, entry matching nothing or duplicate entry is an error
+naming the line.
 
 ## Documentation
 

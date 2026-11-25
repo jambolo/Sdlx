@@ -14,6 +14,9 @@ aren't already installed.
 
 Sdlx is early in its SDL3 port. What exists today:
 
+- SDL initialization and shutdown: `Library`, a scope that calls `SDL_Init` and then `SDL_Quit`, with static functions
+  for app metadata and the main thread, and `Subsystem`, a copyable hold that keeps SDL subsystems up until its last
+  copy goes.
 - Image loading, with optional color keying (`loadSurface`, `loadColorKeyedSurface`), via SDL3_image.
 - A simple event loop with idle processing (`eventLoop`).
 - RAII wrappers for `SDL_Surface` (`Surface`), `SDL_Palette` (`Palette`), `SDL_Window` (`Window`), `SDL_Renderer`
@@ -31,6 +34,11 @@ Sdlx is early in its SDL3 port. What exists today:
 
 The load functions still return a plain `SDL_Surface *`. Wrap it in a `Surface` to have it freed for you:
 `Sdlx::Surface image(Sdlx::loadSurface("image.png"));`.
+
+Keep a `Library` or a `Subsystem` alive for as long as the application uses SDL. A subsystem quits when the last hold
+on it goes, so once wrappers hold the subsystems they need (video for a `Window`), a subsystem such as video would
+otherwise quit with its last object and initialize again with the next. Holds made before a `Library` ends, or before
+any `SDL_Quit`, read as empty afterwards and quit nothing.
 
 ## Requirements
 

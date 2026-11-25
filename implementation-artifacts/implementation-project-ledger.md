@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 5
+- current-milestone: 6
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -13,7 +13,7 @@
 | 2 | Lifetime kernel | done | milestone/2-lifetime-kernel | 586d16f | archive/implementation-m2; no retries; deferred: failed session-property install advances the session without SDL_Quit (GitHub issue #1) |
 | 3 | Memory and callback helpers | done | milestone/3-memory-callback-helpers | 1142c8e | archive/implementation-m3; no retries; phase DoD (PASS 20/20) outlived a low-memory kill of its background shell, accepted by the user |
 | 4 | Housekeeping and design documentation | done | milestone/4-housekeeping | 60ae1e1 | archive/implementation-m4; no retries; README.md requirements do not yet mention SDL 3.4 (out of scope) |
-| 5 | Library and Subsystem | pending |  |  |  |
+| 5 | Library and Subsystem | done | milestone/5-library-subsystem | c680fb1 | archive/implementation-m5; adds Sdlx::detail::runPendingPreDestroySteps to the kernel |
 | 6 | Properties | pending |  |  |  |
 | 7 | Retrofit Surface and Palette | pending |  |  |  |
 | 8 | Retrofit Window and Event | pending |  |  |  |
@@ -57,3 +57,8 @@
 | 4 | phase 1 done | decomposer: 73622 tokens, 18 tool uses, 221.4 s; supervisor: 40004 tokens, 9 tool uses, 156.4 s |
 | 4 | evaluated | milestone DoD PASS 8/8; roadmap complete |
 | 4 | merged | squash 60ae1e1 on develop; tag archive/implementation-m4 |
+| 5 | planned | planner: 216794 tokens, 50 tool uses, 749.5 s |
+| 5 | phase 1 done | decomposer: 95276 tokens, 16 tool uses, 226.8 s; supervisor: 52631 tokens, 13 tool uses, 672.9 s |
+| 5 | phase 2 done | decomposer: 96732 tokens, 22 tool uses, 351.2 s; supervisor: 45928 tokens, 12 tool uses, 524.5 s |
+| 5 | evaluated | milestone DoD PASS 6/6; roadmap complete |
+| 5 | merged | squash c680fb1 on develop; tag archive/implementation-m5 |

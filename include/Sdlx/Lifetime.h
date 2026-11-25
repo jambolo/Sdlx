@@ -49,7 +49,7 @@ void runDeferredReleases() noexcept;
 //!
 //! @warning    "Check alive, then use" is not atomic: the object may be destroyed on another thread between the check
 //!             and the use.
-class ObjectState
+class ObjectState : public std::enable_shared_from_this<ObjectState>
 {
   public:
     //! Not copyable.
@@ -126,6 +126,7 @@ class ObjectState
     std::map<void const *, std::shared_ptr<void>> attached_;             //!< Attached values by key.
     std::vector<std::pair<std::uint64_t, std::function<void()>>> steps_; //!< Pre-destroy steps, oldest first.
     std::uint64_t nextStepId_ = 1;                                       //!< The ID of the next step.
+    bool registered_ = false; //!< True while the block is in the pending registry (guarded by mutex_).
 };
 
 //! Returns the state block of an SDL object, creating and installing it on first use.
@@ -133,6 +134,16 @@ class ObjectState
 //! @param	props	The object's properties.
 //! @return The block, or nullptr on failure (call SDL_GetError for the reason).
 std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept;
+
+//! Runs the pre-destroy steps of every block that has pending steps.
+//
+//! A block registers when addPreDestroyStep adds a step while the block has no pending steps; registration ends when
+//! its steps are taken by runPreDestroySteps or by this function. Each registered block gets exactly one
+//! runPreDestroySteps call, newest-registered block first: a live block of the current session runs its steps newest
+//! first, a dead or stale block discards them unrun. It is a single pass: steps added during the call (by a step or
+//! another thread) may stay pending. The registry holds no strong reference to any block. The function makes no SDL
+//! call of its own and works with no subsystem initialized.
+void runPendingPreDestroySteps() noexcept;
 
 //! The shared state of a SubsystemHold; defined in Lifetime.cpp.
 struct SubsystemHoldState;

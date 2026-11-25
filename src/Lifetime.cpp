@@ -28,6 +28,47 @@ void SDLCALL releaseSession(void *, void *)
 {
     g_session.fetch_add(1);
 }
+
+// The blocks that have pending pre-destroy steps, non-owning, oldest registration first. Never destroyed.
+std::vector<std::weak_ptr<ObjectState>> &pendingRegistry()
+{
+    static auto &s_registry = *new std::vector<std::weak_ptr<ObjectState>>;
+    return s_registry;
+}
+
+// Guards pendingRegistry(). Never destroyed. Never held while calling into an ObjectState.
+std::mutex &pendingMutex()
+{
+    static auto &s_mutex = *new std::mutex;
+    return s_mutex;
+}
+
+// Adds a block to the registry, first pruning expired entries and earlier entries of the same block.
+bool registerPending(std::weak_ptr<ObjectState> block) noexcept
+{
+    try
+    {
+        std::lock_guard<std::mutex> lock(pendingMutex());
+        auto &registry = pendingRegistry();
+        for (auto it = registry.begin(); it != registry.end();)
+        {
+            if (it->expired() || (!it->owner_before(block) && !block.owner_before(*it)))
+            {
+                it = registry.erase(it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+        registry.push_back(block);
+        return true;
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
 } // namespace
 
 std::uint64_t currentSession() noexcept
@@ -136,19 +177,40 @@ std::uint64_t ObjectState::addPreDestroyStep(std::function<void()> step) noexcep
     {
         return 0;
     }
+    std::uint64_t id = 0;
+    bool doRegister = false;
     try
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        std::uint64_t id = nextStepId_;
+        id = nextStepId_;
         steps_.emplace_back(id, std::move(step));
         ++nextStepId_;
-        return id;
+        doRegister = !registered_;
+        registered_ = true;
     }
     catch (...)
     {
         SDL_OutOfMemory();
         return 0;
     }
+    if (doRegister && !registerPending(weak_from_this()))
+    {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (auto it = steps_.begin(); it != steps_.end(); ++it)
+            {
+                if (it->first == id)
+                {
+                    steps_.erase(it);
+                    break;
+                }
+            }
+            registered_ = false;
+        }
+        SDL_OutOfMemory();
+        return 0;
+    }
+    return id;
 }
 
 bool ObjectState::removePreDestroyStep(std::uint64_t id) noexcept
@@ -178,6 +240,7 @@ void ObjectState::runPreDestroySteps() noexcept
         std::lock_guard<std::mutex> lock(mutex_);
         steps = std::move(steps_);
         steps_.clear();
+        registered_ = false;
     }
     if (!alive())
     {
@@ -261,6 +324,22 @@ std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept
     }
     SDL_UnlockProperties(props);
     return result;
+}
+
+void runPendingPreDestroySteps() noexcept
+{
+    std::vector<std::weak_ptr<ObjectState>> pending;
+    {
+        std::lock_guard<std::mutex> lock(pendingMutex());
+        pending.swap(pendingRegistry());
+    }
+    for (auto it = pending.rbegin(); it != pending.rend(); ++it)
+    {
+        if (std::shared_ptr<ObjectState> block = it->lock())
+        {
+            block->runPreDestroySteps();
+        }
+    }
 }
 
 namespace

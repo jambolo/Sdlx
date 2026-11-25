@@ -1132,3 +1132,125 @@ TEST_F(LifetimeShare, AdoptWithoutInit)
     share.reset();
     EXPECT_EQ(g_thingsDestroyed, 1);
 }
+
+// The pending pre-destroy registry: runPendingPreDestroySteps.
+class LifetimePendingPreDestroy : public ::testing::Test
+{
+  protected:
+    void TearDown() override { SDL_Quit(); }
+
+    std::vector<int> order; //!< The steps that ran, in order.
+    int count = 0;          //!< A general counter.
+};
+
+TEST_F(LifetimePendingPreDestroy, RunsLiveBlocksNewestRegisteredFirst)
+{
+    auto a = kernel::getObjectState(SDL_CreateProperties());
+    auto b = kernel::getObjectState(SDL_CreateProperties());
+    ASSERT_NE(a, nullptr);
+    ASSERT_NE(b, nullptr);
+    EXPECT_NE(a->addPreDestroyStep([this] { order.push_back(1); }), 0u);
+    EXPECT_NE(a->addPreDestroyStep([this] { order.push_back(2); }), 0u);
+    EXPECT_NE(b->addPreDestroyStep([this] { order.push_back(3); }), 0u);
+    EXPECT_NE(b->addPreDestroyStep([this] { order.push_back(4); }), 0u);
+    kernel::runPendingPreDestroySteps();
+    EXPECT_EQ(order, (std::vector<int>{4, 3, 2, 1}));
+    kernel::runPendingPreDestroySteps();
+    EXPECT_EQ(order.size(), 4u);
+}
+
+TEST_F(LifetimePendingPreDestroy, RemovedStepDoesNotRun)
+{
+    auto block = kernel::getObjectState(SDL_CreateProperties());
+    ASSERT_NE(block, nullptr);
+    std::uint64_t first = block->addPreDestroyStep([this] { order.push_back(1); });
+    EXPECT_NE(block->addPreDestroyStep([this] { order.push_back(2); }), 0u);
+    EXPECT_TRUE(block->removePreDestroyStep(first));
+    kernel::runPendingPreDestroySteps();
+    EXPECT_EQ(order, (std::vector<int>{2}));
+}
+
+TEST_F(LifetimePendingPreDestroy, DestroyedPropertiesDiscardSteps)
+{
+    SDL_PropertiesID props = SDL_CreateProperties();
+    auto block = kernel::getObjectState(props);
+    ASSERT_NE(block, nullptr);
+    EXPECT_NE(block->addPreDestroyStep([this] { ++count; }), 0u);
+    SDL_DestroyProperties(props);
+    kernel::runPendingPreDestroySteps();
+    EXPECT_EQ(count, 0);
+}
+
+TEST_F(LifetimePendingPreDestroy, StaleSessionDiscardsSteps)
+{
+    auto block = kernel::getObjectState(SDL_CreateProperties());
+    ASSERT_NE(block, nullptr);
+    EXPECT_NE(block->addPreDestroyStep([this] { ++count; }), 0u);
+    SDL_Quit();
+    kernel::runPendingPreDestroySteps();
+    EXPECT_EQ(count, 0);
+}
+
+TEST_F(LifetimePendingPreDestroy, TakenStepsDoNotRunAgain)
+{
+    auto block = kernel::getObjectState(SDL_CreateProperties());
+    ASSERT_NE(block, nullptr);
+    EXPECT_NE(block->addPreDestroyStep([this] { ++count; }), 0u);
+    block->runPreDestroySteps();
+    EXPECT_EQ(count, 1);
+    kernel::runPendingPreDestroySteps();
+    EXPECT_EQ(count, 1);
+    EXPECT_NE(block->addPreDestroyStep([this] { ++count; }), 0u);
+    kernel::runPendingPreDestroySteps();
+    EXPECT_EQ(count, 2);
+}
+
+TEST_F(LifetimePendingPreDestroy, RegistryHoldsNoStrongReference)
+{
+    SDL_PropertiesID props = SDL_CreateProperties();
+    auto block = kernel::getObjectState(props);
+    ASSERT_NE(block, nullptr);
+    EXPECT_NE(block->addPreDestroyStep([this] { ++count; }), 0u);
+    std::weak_ptr<kernel::ObjectState> weak = block;
+    SDL_DestroyProperties(props);
+    block.reset();
+    kernel::runDeferredReleases();
+    EXPECT_TRUE(weak.expired());
+    kernel::runPendingPreDestroySteps();
+    EXPECT_EQ(count, 0);
+}
+
+TEST_F(LifetimePendingPreDestroy, WorksWithoutInit)
+{
+    EXPECT_EQ(SDL_WasInit(0), 0u);
+    auto block = kernel::getObjectState(SDL_CreateProperties());
+    ASSERT_NE(block, nullptr);
+    EXPECT_NE(block->addPreDestroyStep([this] { ++count; }), 0u);
+    kernel::runPendingPreDestroySteps();
+    EXPECT_EQ(count, 1);
+    EXPECT_EQ(SDL_WasInit(0), 0u);
+}
+
+TEST_F(LifetimePendingPreDestroy, StepAddingToAnotherBlockDoesNotDeadlock)
+{
+    auto a = kernel::getObjectState(SDL_CreateProperties());
+    auto b = kernel::getObjectState(SDL_CreateProperties());
+    ASSERT_NE(a, nullptr);
+    ASSERT_NE(b, nullptr);
+    int aRan = 0;
+    int bRan = 0;
+    EXPECT_NE(a->addPreDestroyStep(
+                  [&]
+                  {
+                      ++aRan;
+                      b->addPreDestroyStep([&] { ++bRan; });
+                  }),
+              0u);
+    kernel::runPendingPreDestroySteps();
+    EXPECT_EQ(aRan, 1);
+    if (bRan == 0)
+    {
+        kernel::runPendingPreDestroySteps();
+    }
+    EXPECT_EQ(bRan, 1);
+}

@@ -50,6 +50,13 @@ SDL resources and abstractions over SDL's C API.
 - **Window** (`Window.h`): a move-only owner of an `SDL_Window`, with member functions that wrap SDL's window
   functions. An `SDL_Window` has no reference count, so a `Window` can't be copied. SDL destroys a window's child
   windows along with it, so destroy or release a `Window` that owns a child before the one that owns its parent.
+- **Library** (`Library.h`): a scope over SDL's initialization, neither copyable nor movable. The constructor calls
+  `SDL_Init`; the destructor runs every pending pre-destroy step, then `SDL_Quit`, after which every `Subsystem` and
+  kernel object of that session reads as empty. Static functions wrap the app metadata, `SDL_IsMainThread` and
+  `SDL_RunOnMainThread`.
+- **Subsystem** (`Subsystem.h`): a copyable share of the lifetime kernel's hold on SDL subsystems. A subsystem quits
+  when the last hold on it goes, so an application keeps a `Library` or a `Subsystem` at application scope, which
+  keeps video, for example, from quitting with its last window.
 - **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner
@@ -174,6 +181,9 @@ and is not for application use.
   destroys it unless the session changed. `release()` disowns the object for every copy.
 - `runDeferredReleases()` frees the state blocks that property cleanups handed over. `currentSession` and
   `getObjectState` call it.
+- `runPendingPreDestroySteps()` runs the pre-destroy steps still pending on every live object of the current
+  session, the most recently registered object first, and discards those of dead objects. `Library` calls it before
+  `SDL_Quit`, so the steps run while SDL is intact.
 
 ### Kernel rules
 

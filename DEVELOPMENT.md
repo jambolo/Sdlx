@@ -54,6 +54,11 @@ SDL resources and abstractions over SDL's C API.
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner
   (`Shared<T>`). They are not for application use.
+- **Memory and callback helpers** (`Memory.h`): `SdlPtr<T>`, a `std::unique_ptr` that frees with `SDL_free`, and
+  internal `Sdlx::detail` helpers for wrappers: functions that copy SDL-allocated strings and arrays into `std::string`
+  and `std::vector` and free the original, and records that keep a C++ callable behind an SDL C callback
+  (`CallbackRegistration`, which lives until unregistered, and `OneShotCallback`, which deletes itself when SDL calls
+  it).
 - **Helpers** (`Sdlx.h`): image loading through SDL3_image, and a simple event loop.
 - **Sprites** (`Sprite.h`): sprites drawn from a sheet surface, and time-based sprite animation.
 

@@ -1,0 +1,121 @@
+#include "Memory.h"
+
+#include <mutex>
+#include <unordered_map>
+
+namespace
+{
+struct Registry
+{
+    std::mutex mutex;
+    std::unordered_map<void *, std::shared_ptr<void>> callables;
+    std::uintptr_t next = 1;
+};
+
+// Never destroyed, so registrations with static storage duration can still unregister at process exit.
+Registry &registry() noexcept
+{
+    static auto &s_registry = *new Registry;
+    return s_registry;
+}
+} // namespace
+
+namespace Sdlx::detail
+{
+
+std::string takeString(char *text) noexcept
+{
+    std::unique_ptr<void, SdlDeleter> owner(text);
+    std::string result;
+    if (text == nullptr)
+    {
+        return result;
+    }
+    try
+    {
+        result = text;
+    }
+    catch (std::bad_alloc const &)
+    {
+        SDL_OutOfMemory();
+        result.clear();
+    }
+    return result;
+}
+
+std::vector<std::string> takeStrings(char **items) noexcept
+{
+    std::unique_ptr<void, SdlDeleter> owner(items);
+    std::vector<std::string> result;
+    if (items == nullptr)
+    {
+        return result;
+    }
+    try
+    {
+        for (std::size_t i = 0; items[i] != nullptr; ++i)
+        {
+            result.emplace_back(items[i]);
+        }
+    }
+    catch (std::bad_alloc const &)
+    {
+        SDL_OutOfMemory();
+        result.clear();
+    }
+    return result;
+}
+
+void *registerCallback(std::shared_ptr<void> callable) noexcept
+{
+    if (!callable)
+    {
+        SDL_InvalidParamError("callable");
+        return nullptr;
+    }
+    try
+    {
+        Registry &r = registry();
+        std::lock_guard<std::mutex> lock(r.mutex);
+        void *key = reinterpret_cast<void *>(r.next);
+        r.callables.emplace(key, std::move(callable));
+        ++r.next;
+        return key;
+    }
+    catch (std::bad_alloc const &)
+    {
+        SDL_OutOfMemory();
+        return nullptr;
+    }
+}
+
+std::shared_ptr<void> findCallback(void *key) noexcept
+{
+    Registry &r = registry();
+    std::lock_guard<std::mutex> lock(r.mutex);
+    auto it = r.callables.find(key);
+    if (it == r.callables.end())
+    {
+        return nullptr;
+    }
+    return it->second;
+}
+
+bool unregisterCallback(void *key) noexcept
+{
+    std::shared_ptr<void> removed;
+    {
+        Registry &r = registry();
+        std::lock_guard<std::mutex> lock(r.mutex);
+        auto it = r.callables.find(key);
+        if (it == r.callables.end())
+        {
+            return false;
+        }
+        removed = std::move(it->second);
+        r.callables.erase(it);
+    }
+    return true; // removed drops here, after the lock is released
+}
+
+} // namespace Sdlx::detail

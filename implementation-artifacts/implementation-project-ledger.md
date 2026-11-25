@@ -4,14 +4,14 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 3
+- current-milestone: 4
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
 |--:|------|---------|--------|--------------|-------|
 | 1 | Verification tooling | done | milestone/1-verification-tooling | 2d914c5 | archive/implementation-m1; p2-1 1 retry; phase 2 DoD first killed for low memory, re-run after memory freed |
 | 2 | Lifetime kernel | done | milestone/2-lifetime-kernel | 586d16f | archive/implementation-m2; no retries; deferred: failed session-property install advances the session without SDL_Quit (GitHub issue #1) |
-| 3 | Memory and callback helpers | pending |  |  |  |
+| 3 | Memory and callback helpers | done | milestone/3-memory-callback-helpers | 1142c8e | archive/implementation-m3; no retries; phase DoD (PASS 20/20) outlived a low-memory kill of its background shell, accepted by the user |
 | 4 | Housekeeping and design documentation | pending |  |  |  |
 | 5 | Library and Subsystem | pending |  |  |  |
 | 6 | Properties | pending |  |  |  |
@@ -48,3 +48,8 @@
 | 2 | phase 3 done | decomposer: 79821 tokens, 20 tool uses, 155.9 s; supervisor: 44254 tokens, 11 tool uses, 156.7 s |
 | 2 | evaluated | milestone DoD PASS 8/8; roadmap complete |
 | 2 | merged | squash 586d16f on develop; tag archive/implementation-m2 |
+| 3 | planned | planner: 178700 tokens, 35 tool uses, 651.8 s |
+| 3 | escalated | phase 1 supervisor needs-human: Claude Code killed the background phase-DoD shell for low host memory (WSL not yet running); the DoD itself ran to completion, PASS 20/20 at feafa38; user accepted the result; lead recorded phase 1 complete |
+| 3 | phase 1 done | decomposer: 110311 tokens, 20 tool uses, 343.7 s; supervisor: 58849 tokens, 24 tool uses, 826.4 s |
+| 3 | evaluated | milestone DoD PASS 4/4; roadmap complete |
+| 3 | merged | squash 1142c8e on develop; tag archive/implementation-m3 |

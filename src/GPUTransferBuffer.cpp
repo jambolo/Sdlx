@@ -17,85 +17,98 @@ SDL_GPUTransferBufferCreateInfo withoutProperties(SDL_GPUTransferBufferCreateInf
 namespace Sdlx
 {
 
-GPUTransferBuffer::GPUTransferBuffer(SDL_GPUDevice *device, SDL_GPUTransferBufferCreateInfo const &info)
-    : device_(device), transferBuffer_(SDL_CreateGPUTransferBuffer(device, &info)), info_(withoutProperties(info))
+GPUTransferBuffer::GPUTransferBuffer(GPUDevice const &device, SDL_GPUTransferBufferCreateInfo const &info)
+    : transferBuffer_(SDL_CreateGPUTransferBuffer(device.get(), &info)), info_{}
 {
-    if (transferBuffer_ == nullptr)
+    if (transferBuffer_ != nullptr)
     {
-        device_ = nullptr;
-        info_ = SDL_GPUTransferBufferCreateInfo{};
+        device_ = device;
+        info_ = withoutProperties(info);
     }
 }
 
-GPUTransferBuffer::GPUTransferBuffer(SDL_GPUDevice *device, SDL_GPUTransferBuffer *transferBuffer,
+GPUTransferBuffer::GPUTransferBuffer(GPUDevice const &device, SDL_GPUTransferBuffer *transferBuffer,
                                      SDL_GPUTransferBufferCreateInfo const &info) noexcept
-    : device_(transferBuffer != nullptr ? device : nullptr), transferBuffer_(transferBuffer),
-      info_(transferBuffer != nullptr ? withoutProperties(info) : SDL_GPUTransferBufferCreateInfo{})
+    : info_{}
 {
+    if (transferBuffer != nullptr && device.get() != nullptr)
+    {
+        device_ = device;
+        transferBuffer_ = transferBuffer;
+        info_ = withoutProperties(info);
+    }
+}
+
+GPUTransferBuffer::GPUTransferBuffer() noexcept : info_{} {}
+
+GPUTransferBuffer::~GPUTransferBuffer()
+{
+    if (SDL_GPUTransferBuffer *transferBuffer = get())
+    {
+        SDL_ReleaseGPUTransferBuffer(device_.get(), transferBuffer);
+    }
 }
 
 GPUTransferBuffer::GPUTransferBuffer(GPUTransferBuffer &&other) noexcept
-    : device_(other.device_), transferBuffer_(other.transferBuffer_), info_(other.info_)
+    : device_(std::move(other.device_)), transferBuffer_(std::exchange(other.transferBuffer_, nullptr)),
+      info_(std::exchange(other.info_, SDL_GPUTransferBufferCreateInfo{}))
 {
-    other.device_ = nullptr;
-    other.transferBuffer_ = nullptr;
-    other.info_ = SDL_GPUTransferBufferCreateInfo{};
 }
 
-// Self-move leaves the transfer buffer alone: reset does nothing when given the transfer buffer it already holds.
 GPUTransferBuffer &GPUTransferBuffer::operator=(GPUTransferBuffer &&other) noexcept
 {
     if (this != &other)
     {
-        SDL_GPUDevice *device = other.device_;
-        SDL_GPUTransferBufferCreateInfo const info = other.info_;
-        SDL_GPUTransferBuffer *transferBuffer = other.release();
-        reset(device, transferBuffer, info);
+        GPUTransferBuffer moved(std::move(other));
+        swap(moved);
     }
     return *this;
 }
 
-SDL_GPUTransferBuffer *GPUTransferBuffer::release() noexcept
+SDL_GPUTransferBuffer *GPUTransferBuffer::get() const noexcept
 {
-    SDL_GPUTransferBuffer *transferBuffer = transferBuffer_;
-    device_ = nullptr;
-    transferBuffer_ = nullptr;
-    info_ = SDL_GPUTransferBufferCreateInfo{};
-    return transferBuffer;
+    return device_.get() != nullptr ? transferBuffer_ : nullptr;
 }
 
-void GPUTransferBuffer::reset(SDL_GPUDevice *device /* = nullptr */,
-                              SDL_GPUTransferBuffer *transferBuffer /* = nullptr */,
+GPUDevice GPUTransferBuffer::getDevice() const noexcept
+{
+    return device_;
+}
+
+SDL_GPUTransferBuffer *GPUTransferBuffer::release() noexcept
+{
+    SDL_GPUTransferBuffer *result = get();
+    transferBuffer_ = nullptr;
+    info_ = SDL_GPUTransferBufferCreateInfo{};
+    device_.reset();
+    return result;
+}
+
+void GPUTransferBuffer::reset() noexcept
+{
+    GPUTransferBuffer empty;
+    swap(empty);
+}
+
+void GPUTransferBuffer::reset(GPUDevice const &device, SDL_GPUTransferBuffer *transferBuffer,
                               SDL_GPUTransferBufferCreateInfo const &info /* = {} */) noexcept
 {
     if (transferBuffer != transferBuffer_)
     {
-        SDL_GPUDevice *oldDevice = device_;
-        SDL_GPUTransferBuffer *oldTransferBuffer = transferBuffer_;
-        device_ = transferBuffer != nullptr ? device : nullptr;
-        transferBuffer_ = transferBuffer;
-        info_ = transferBuffer != nullptr ? withoutProperties(info) : SDL_GPUTransferBufferCreateInfo{};
-        destroy(oldDevice, oldTransferBuffer);
+        GPUTransferBuffer adopted(device, transferBuffer, info);
+        swap(adopted);
     }
 }
 
 void GPUTransferBuffer::swap(GPUTransferBuffer &other) noexcept
 {
-    std::swap(device_, other.device_);
+    device_.swap(other.device_);
     std::swap(transferBuffer_, other.transferBuffer_);
     std::swap(info_, other.info_);
 }
 
-void GPUTransferBuffer::destroy(SDL_GPUDevice *device, SDL_GPUTransferBuffer *transferBuffer) noexcept
-{
-    if (transferBuffer != nullptr)
-    {
-        SDL_ReleaseGPUTransferBuffer(device, transferBuffer);
-    }
-}
-
-GPUTransferBuffer::Map::Map(SDL_GPUDevice *device, SDL_GPUTransferBuffer *transferBuffer, Uint32 size, bool cycle)
-    : data_(SDL_MapGPUTransferBuffer(device, transferBuffer, cycle))
+GPUTransferBuffer::Map::Map(GPUDevice const &device, SDL_GPUTransferBuffer *transferBuffer, Uint32 size, bool cycle)
+    : data_(SDL_MapGPUTransferBuffer(device.get(), transferBuffer, cycle))
 {
     if (data_ != nullptr)
     {
@@ -107,9 +120,10 @@ GPUTransferBuffer::Map::Map(SDL_GPUDevice *device, SDL_GPUTransferBuffer *transf
 
 GPUTransferBuffer::Map::~Map()
 {
-    if (data_ != nullptr)
+    SDL_GPUTransferBuffer *transferBuffer = transferBuffer_;
+    if (data_ != nullptr && device_.get() != nullptr)
     {
-        SDL_UnmapGPUTransferBuffer(device_, transferBuffer_);
+        SDL_UnmapGPUTransferBuffer(device_.get(), transferBuffer);
     }
 }
 

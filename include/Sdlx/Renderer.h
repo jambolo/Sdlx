@@ -27,7 +27,8 @@ namespace Sdlx
 //!
 //! A renderer for a window holds the video subsystem; keep a Subsystem or Library at application scope. A renderer
 //! without a window (a software renderer, or an offscreen GPU renderer) takes no video hold and works with video
-//! uninitialized. A software renderer keeps its Surface alive.
+//! uninitialized. A software renderer keeps its Surface alive. A GPU renderer keeps a copy of the GPUDevice it was
+//! given.
 //!
 //! Destroying a renderer destroys all of its textures, after which every Texture of it reads as empty.
 //!
@@ -67,20 +68,23 @@ class Renderer
     //! @param	props	The properties of the renderer
     //! @warning    A renderer given in the properties must be live (not destroyed, not created before an SDL_Quit).
     //!             Never use a software renderer that draws to a window's surface.
+    //! @warning    A device given in the properties (SDL_PROP_RENDERER_CREATE_GPU_DEVICE_POINTER) is not kept alive;
+    //!             use the GPUDevice constructor.
     explicit Renderer(Properties const &props);
 
     //! Creates a GPU renderer (one that uses the "gpu" render driver), which can use custom fragment shaders through
-    //! GPURenderState. On failure, the Renderer is empty; call SDL_GetError for the reason.
+    //! GPURenderState. The Renderer keeps a copy of device, so the device lives as long as the renderer (also when the
+    //! window is destroyed first). With a GPUDevice that owns nothing, SDL creates its own device and destroys it with
+    //! the renderer. On failure, the Renderer is empty; call SDL_GetError for the reason.
     //!
     //! @param	device	The GPU device to draw with, or a GPUDevice that owns nothing to let SDL create one (see
     //!					getGPUDevice)
     //! @param	window	The window to draw to, or a Window that owns nothing for an offscreen renderer, which draws only
     //!					to render targets (see setTarget)
-    //! @warning    A device given here must outlive the renderer.
     Renderer(GPUDevice const &device, Window const &window);
 
     //! Takes ownership of a renderer. If it has a window, the Renderer holds the video subsystem; if it draws to a
-    //! surface, the Renderer keeps a reference to the surface.
+    //! surface, the Renderer keeps a reference to the surface. It keeps no GPUDevice alive.
     //!
     //! @param	renderer	The renderer to own. It may be nullptr.
     //! @warning   Ownership is transferred. Do not call SDL_DestroyRenderer. The renderer must be live (not destroyed,
@@ -88,7 +92,7 @@ class Renderer
     explicit Renderer(SDL_Renderer *renderer = nullptr) noexcept;
 
     //! Returns a Renderer that observes a renderer without owning it. It never destroys the renderer and holds
-    //! nothing.
+    //! nothing, not even a GPUDevice.
     //!
     //! @param	renderer	The renderer to observe. It may be nullptr, which gives an empty Renderer.
     //! @warning   The renderer must be live (not destroyed, not created before an SDL_Quit).
@@ -125,7 +129,8 @@ class Renderer
     //!
     //! @note   Ownership is transferred. The caller must call SDL_DestroyRenderer on the returned pointer.
     //! @warning    Letting go of the video hold may quit video, which destroys the released renderer; keep a Subsystem
-    //!             or Library. A released software renderer draws into a surface the Renderer no longer keeps alive.
+    //!             or Library. A released software renderer draws into a surface the Renderer no longer keeps
+    //!             alive, and a released GPU renderer draws with a device the Renderer no longer keeps alive.
     SDL_Renderer *release() noexcept;
 
     //! Gains ownership of a new SDL_Renderer, destroying the old one if there is one.
@@ -203,14 +208,13 @@ class Renderer
     //! false on failure (for example, when no renderer is owned); call SDL_GetError for the reason.
     //! @{
 
-    //! Returns the GPU device the renderer draws with, or nullptr if it isn't a GPU renderer. Create the shaders of
-    //! a GPURenderState on this device.
+    //! Returns the GPU device the renderer draws with: a copy of the GPUDevice this Renderer was given (an owner), or a
+    //! borrowed GPUDevice for a device SDL created itself (it reads as empty once the renderer is destroyed) or for a
+    //! borrowed or adopted renderer. It is an empty GPUDevice if this isn't a GPU renderer; call SDL_GetError for the
+    //! reason. Create the shaders of a GPURenderState on this device.
     //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_DestroyGPUDevice on it.
-    SDL_GPUDevice *getGPUDevice() const
-    {
-        return SDL_GetGPURendererDevice(get());
-    }
+    //! @warning    A borrowed result does not keep the device alive.
+    GPUDevice getGPUDevice() const;
 
     //! Creates a GPU render state for this renderer (see the matching GPURenderState constructor).
     //!
@@ -781,6 +785,7 @@ class Renderer
     std::shared_ptr<detail::ObjectState> state_; //!< The renderer's state block; nullptr if empty.
     detail::SubsystemHold hold_;                 //!< Owner of a renderer with a window only: the video hold.
     Surface surface_;    //!< Owner of a renderer without a window only: the surface it draws to.
+    GPUDevice device_; //!< The GPUDevice a GPU renderer was given (a copy); empty otherwise.
     bool owner_ = false; //!< True for an owner; false if empty or borrowed.
 };
 

@@ -1722,3 +1722,97 @@ TEST_F(LifetimeSdlBehaviorWindowInit, GLFunctionsNeedVideo)
     EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
+
+class LifetimeSdlBehaviorGPU : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+        {
+            GTEST_SKIP() << SDL_GetError();
+        }
+        device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
+                                          SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
+                                          SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB,
+                                      false, nullptr);
+        if (device_ == nullptr)
+        {
+            GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
+        }
+    }
+
+    void TearDown() override
+    {
+        if (device_ != nullptr)
+        {
+            SDL_DestroyGPUDevice(device_);
+            device_ = nullptr;
+        }
+        SDL_Quit();
+    }
+
+    SDL_GPUDevice *device_ = nullptr;
+};
+
+// Answer: The properties of a GPU device are destroyed inside SDL_DestroyGPUDevice, so a cleanup on them runs then.
+TEST_F(LifetimeSdlBehaviorGPU, GPUDevicePropertiesDieWithTheDevice)
+{
+    CleanupRecord r;
+    ASSERT_TRUE(observe(SDL_GetGPUDeviceProperties(device_), &r));
+    EXPECT_EQ(r.count, 0);
+    SDL_DestroyGPUDevice(device_);
+    device_ = nullptr;
+    EXPECT_EQ(r.count, 1);
+}
+
+// Answer: SDL_CreateGPURenderer with a null device makes its own device and destroys it with the renderer.
+TEST_F(LifetimeSdlBehaviorGPU, GPURendererDestroysTheDeviceItMade)
+{
+    SDL_Renderer *renderer = SDL_CreateGPURenderer(nullptr, nullptr);
+    ASSERT_NE(renderer, nullptr) << SDL_GetError();
+    SDL_GPUDevice *own = SDL_GetGPURendererDevice(renderer);
+    ASSERT_NE(own, nullptr);
+    EXPECT_NE(own, device_);
+    CleanupRecord r;
+    ASSERT_TRUE(observe(SDL_GetGPUDeviceProperties(own), &r));
+    SDL_DestroyRenderer(renderer);
+    EXPECT_EQ(r.count, 1);
+}
+
+// Answer: SDL_CreateGPURenderer with a given device never destroys that device, even when the renderer goes away.
+TEST_F(LifetimeSdlBehaviorGPU, GPURendererLeavesAGivenDevice)
+{
+    SDL_Renderer *renderer = SDL_CreateGPURenderer(device_, nullptr);
+    ASSERT_NE(renderer, nullptr) << SDL_GetError();
+    EXPECT_EQ(SDL_GetGPURendererDevice(renderer), device_);
+    CleanupRecord r;
+    ASSERT_TRUE(observe(SDL_GetGPUDeviceProperties(device_), &r));
+    SDL_DestroyRenderer(renderer);
+    EXPECT_EQ(r.count, 0);
+    EXPECT_NE(SDL_GetGPUDeviceDriver(device_), nullptr);
+    SDL_DestroyGPUDevice(device_);
+    device_ = nullptr;
+    EXPECT_EQ(r.count, 1);
+}
+
+// Answer: SDL_ReleaseWindowFromGPUDevice on a window the device never claimed returns silently and sets no error.
+TEST_F(LifetimeSdlBehaviorGPU, ReleasingAnUnclaimedWindowIsSilent)
+{
+    SDL_Window *w = SDL_CreateWindow("test", 8, 8, SDL_WINDOW_HIDDEN);
+    ASSERT_NE(w, nullptr) << SDL_GetError();
+    SDL_ClearError();
+    SDL_ReleaseWindowFromGPUDevice(device_, w);
+    EXPECT_STREQ(SDL_GetError(), "");
+    SDL_DestroyWindow(w);
+}
+
+// Answer: SDL_Quit with a live GPU device returns normally; the device must never be destroyed afterwards.
+TEST_F(LifetimeSdlBehaviorGPU, QuitWithALiveDeviceReturns)
+{
+    SDL_Quit();
+    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    // The device is leaked on purpose: it must never be destroyed after SDL_Quit.
+    device_ = nullptr;
+}

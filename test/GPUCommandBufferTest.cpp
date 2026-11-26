@@ -10,6 +10,7 @@
 #include <Sdlx/GPUCommandBuffer.h>
 #include <Sdlx/GPUCopyPass.h>
 #include <Sdlx/GPUDevice.h>
+#include <Sdlx/GPUFence.h>
 #include <Sdlx/GPUTexture.h>
 #include <Sdlx/GPUTransferBuffer.h>
 #include <Sdlx/Window.h>
@@ -35,6 +36,13 @@ static_assert(std::is_nothrow_move_assignable_v<GPUCommandBuffer>, "GPUCommandBu
 static_assert(std::is_nothrow_swappable_v<GPUCommandBuffer>, "GPUCommandBuffer must be nothrow swappable");
 static_assert(!std::is_convertible_v<SDL_GPUCommandBuffer *, GPUCommandBuffer>, "Taking over must be explicit");
 static_assert(!std::is_convertible_v<SDL_GPUDevice *, GPUCommandBuffer>, "Acquiring must be explicit");
+static_assert(!std::is_convertible_v<GPUDevice, GPUCommandBuffer>, "Acquiring must be explicit");
+static_assert(std::is_constructible_v<GPUCommandBuffer, GPUDevice const &>, "Acquiring takes a GPUDevice");
+static_assert(!std::is_constructible_v<GPUCommandBuffer, SDL_GPUDevice *>, "A raw device is not accepted");
+static_assert(std::is_constructible_v<GPUCommandBuffer, GPUDevice const &, SDL_GPUCommandBuffer *>,
+              "Taking over takes a GPUDevice");
+static_assert(!std::is_constructible_v<GPUCommandBuffer, SDL_GPUDevice *, SDL_GPUCommandBuffer *>,
+              "A raw device is not accepted");
 static_assert(!std::is_convertible_v<GPUCommandBuffer, bool>, "operator bool must be explicit");
 
 namespace
@@ -61,7 +69,8 @@ TEST(GPUCommandBufferTest, DefaultHoldsNothing)
 
 TEST(GPUCommandBufferTest, AcquiringWithoutADeviceFails)
 {
-    GPUCommandBuffer c(static_cast<SDL_GPUDevice *>(nullptr));
+    GPUDevice none;
+    GPUCommandBuffer c(none);
     EXPECT_FALSE(c);
 }
 
@@ -267,9 +276,9 @@ TEST_F(GPUCommandBufferWithDeviceTest, ResetCancelsTheOldBuffer)
     recordUpload(commands, uploadB_);
     SDL_GPUCommandBuffer *other = SDL_AcquireGPUCommandBuffer(device_.get());
     ASSERT_NE(other, nullptr) << SDL_GetError();
-    commands.reset(device_.get(), other);
+    commands.reset(device_, other);
     EXPECT_EQ(commands.get(), other);
-    commands.reset(device_.get(), other); // the same buffer: nothing happens
+    commands.reset(device_, other); // the same buffer: nothing happens
     EXPECT_EQ(commands.get(), other);
     EXPECT_TRUE(commands.submit());
     EXPECT_EQ(contents(), patternA_);
@@ -455,4 +464,83 @@ TEST_F(GPUCommandBufferWithDeviceTest, NoSwapchainWithoutAWindow)
     EXPECT_FALSE(commands.waitAndAcquireSwapchainTexture(Window(), texture));
     EXPECT_EQ(texture, nullptr);
     // No texture was acquired, so the destructor can still cancel the buffer
+}
+
+namespace
+{
+
+// Lifetime tests. The device takes the video subsystem itself, and each test ends with SDL fully quit (so the
+// executable also passes as one process).
+class GPUResourceLifetime : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        device_ = GPUDevice(ALL_FORMATS, false);
+        if (!device_)
+        {
+            GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
+        }
+    }
+
+    // Each test ends with SDL fully quit, so the executable also passes as one process
+    void TearDown() override
+    {
+        device_.reset();
+        SDL_Quit();
+    }
+
+    GPUDevice device_;
+};
+
+} // namespace
+
+TEST_F(GPUResourceLifetime, CommandBufferKeepsItsDeviceAlive)
+{
+    GPUCommandBuffer commands = device_.acquireCommandBuffer();
+    ASSERT_TRUE(commands) << SDL_GetError();
+    GPUDevice observer = GPUDevice::borrow(device_.get());
+    device_.reset();
+    EXPECT_TRUE(observer);
+    EXPECT_TRUE(commands);
+    EXPECT_EQ(commands.getDevice().get(), observer.get());
+    EXPECT_TRUE(commands.cancel());
+    EXPECT_FALSE(observer);
+}
+
+TEST_F(GPUResourceLifetime, CommandBufferIsEmptyAfterQuit)
+{
+    GPUCommandBuffer commands = device_.acquireCommandBuffer();
+    ASSERT_TRUE(commands) << SDL_GetError();
+    SDL_Quit();
+    EXPECT_FALSE(commands);
+    EXPECT_EQ(commands.get(), nullptr);
+    EXPECT_FALSE(commands.getDevice());
+    SDL_SetError("unchanged");
+    commands.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUResourceLifetime, CommandBufferGetDeviceSharesTheDevice)
+{
+    GPUCommandBuffer commands = device_.acquireCommandBuffer();
+    ASSERT_TRUE(commands) << SDL_GetError();
+    GPUDevice d = commands.getDevice();
+    EXPECT_EQ(d.get(), device_.get());
+    EXPECT_TRUE(d.owns());
+    GPUCommandBuffer empty;
+    EXPECT_FALSE(empty.getDevice());
+    EXPECT_TRUE(commands.cancel());
+}
+
+TEST_F(GPUResourceLifetime, CommandBufferSubmitKeepsTheDeviceForTheCall)
+{
+    GPUCommandBuffer commands = device_.acquireCommandBuffer();
+    ASSERT_TRUE(commands) << SDL_GetError();
+    GPUDevice observer = GPUDevice::borrow(device_.get());
+    device_.reset();
+    EXPECT_TRUE(commands.submit());
+    EXPECT_FALSE(observer);
 }

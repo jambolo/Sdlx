@@ -2,6 +2,7 @@
 
 #include "GPUComputePass.h"
 #include "GPUCopyPass.h"
+#include "GPUDevice.h"
 #include "GPUFence.h"
 #include "GPURenderPass.h"
 #include "Window.h"
@@ -22,6 +23,9 @@ namespace Sdlx
 //! or a failed check discards the half-recorded work. But SDL doesn't allow cancelling a buffer once a swapchain
 //! texture has been acquired with it, so such a buffer is submitted instead.
 //!
+//! The GPUCommandBuffer keeps a copy of its GPUDevice, so the device lives at least as long as the buffer. After
+//! SDL_Quit the GPUCommandBuffer is empty and finishes nothing.
+//!
 //! An SDL_GPUCommandBuffer has no reference count, so a GPUCommandBuffer can be moved but not copied.
 //!
 //! The wrapper never converts implicitly to SDL_GPUCommandBuffer *. Call get to pass the buffer to an SDL function, or
@@ -29,8 +33,6 @@ namespace Sdlx
 //!
 //! @warning    End every pass on the buffer before it is finished. Declaring the passes after the GPUCommandBuffer
 //!             ends them first, since they are destroyed first.
-//! @warning    The device must outlive a pending GPUCommandBuffer. Finish (submit or cancel), destroy or release every
-//!             GPUCommandBuffer before the GPUDevice, or its destructor would cancel the buffer on a destroyed device.
 //! @warning    Use a GPUCommandBuffer only on the thread that acquired it.
 //! @warning    The destructor knows about swapchain textures acquired through acquireSwapchainTexture and
 //!             waitAndAcquireSwapchainTexture, not through SDL functions called with get. Submit such a buffer
@@ -41,25 +43,24 @@ class GPUCommandBuffer
   public:
     //! Acquires a command buffer. On failure, the GPUCommandBuffer holds no buffer; call SDL_GetError for the reason.
     //!
-    //! @param	device	The device the buffer's work runs on (see also GPUDevice::acquireCommandBuffer)
-    explicit GPUCommandBuffer(SDL_GPUDevice *device);
+    //! @param	device	The GPUDevice the buffer's work runs on (see also GPUDevice::acquireCommandBuffer)
+    explicit GPUCommandBuffer(GPUDevice const &device);
 
     //! Takes over a command buffer, to finish it.
     //!
-    //! @param	device			The device the buffer was acquired from, which submitAndAcquireFence needs
+    //! @param	device			The GPUDevice the buffer was acquired from, which submitAndAcquireFence needs. If it
+    //!							is empty, the GPUCommandBuffer is empty.
     //! @param	commandBuffer	The command buffer, which must not have acquired a swapchain texture. It may be
     //!							nullptr.
-    //! @warning   The duty to submit or cancel the buffer is transferred.
-    GPUCommandBuffer(SDL_GPUDevice *device, SDL_GPUCommandBuffer *commandBuffer) noexcept
-        : device_(commandBuffer != nullptr ? device : nullptr), commandBuffer_(commandBuffer)
-    {
-    }
+    //! @warning   The duty to submit or cancel the buffer is transferred. The device must be the device the buffer
+    //!            came from.
+    GPUCommandBuffer(GPUDevice const &device, SDL_GPUCommandBuffer *commandBuffer) noexcept;
 
     //! Creates a GPUCommandBuffer that holds no buffer.
     GPUCommandBuffer() noexcept = default;
 
-    // Destructor.
-    ~GPUCommandBuffer() { finish(commandBuffer_, swapchainAcquired_); }
+    //! Destructor. Finishes the buffer, if one is held.
+    ~GPUCommandBuffer();
 
     GPUCommandBuffer(GPUCommandBuffer const &) = delete;
     GPUCommandBuffer &operator=(GPUCommandBuffer const &) = delete;
@@ -70,28 +71,34 @@ class GPUCommandBuffer
     //! Move-assignment operator. The buffer held before, if any, is finished as by the destructor.
     GPUCommandBuffer &operator=(GPUCommandBuffer &&other) noexcept;
 
-    //! Returns the command buffer, or nullptr if there is none.
+    //! Returns the command buffer, or nullptr if there is none (or if the device is gone).
     //!
     //! @note   The returned pointer is borrowed. Do not submit or cancel it.
-    SDL_GPUCommandBuffer *get() const noexcept { return commandBuffer_; }
+    SDL_GPUCommandBuffer *get() const noexcept;
 
-    //! Returns the device the buffer was acquired from, or nullptr if there is no buffer.
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_DestroyGPUDevice on it.
-    SDL_GPUDevice *getDevice() const noexcept { return device_; }
+    //! Returns a copy of the GPUDevice the buffer was acquired from (a share), or an empty GPUDevice if there is
+    //! none.
+    GPUDevice getDevice() const noexcept { return device_; }
 
     //! Gives up the command buffer without finishing it, and returns it, or nullptr if there is none.
     //!
-    //! @note   The duty to submit or cancel the buffer is transferred to the caller.
+    //! @warning   The duty to submit or cancel the buffer is transferred to the caller, who must finish it
+    //!            (SDL_SubmitGPUCommandBuffer or SDL_CancelGPUCommandBuffer) with the device kept alive: call getDevice
+    //!            first and keep that GPUDevice until then, because release drops the share and may destroy the
+    //!            device.
     SDL_GPUCommandBuffer *release() noexcept;
+
+    //! Finishes the buffer held, if any, as by the destructor, leaving the GPUCommandBuffer empty.
+    void reset() noexcept;
 
     //! Takes over a different command buffer, finishing the one held before, if any, as by the destructor.
     //!
-    //! @param	device			The device the buffer was acquired from, or nullptr if commandBuffer is nullptr
+    //! @param	device			The GPUDevice the buffer was acquired from
     //! @param	commandBuffer	The command buffer, which must not have acquired a swapchain texture. It may be
     //!							nullptr.
-    //! @warning   The duty to submit or cancel the buffer is transferred.
-    void reset(SDL_GPUDevice *device = nullptr, SDL_GPUCommandBuffer *commandBuffer = nullptr) noexcept;
+    //! @warning   The duty to submit or cancel the buffer is transferred. The device must be the device the buffer
+    //!            came from.
+    void reset(GPUDevice const &device, SDL_GPUCommandBuffer *commandBuffer) noexcept;
 
     //! Exchanges the command buffers of two GPUCommandBuffers.
     //!
@@ -105,7 +112,7 @@ class GPUCommandBuffer
     friend void swap(GPUCommandBuffer &a, GPUCommandBuffer &b) noexcept { a.swap(b); }
 
     //! Returns true if a command buffer is held (it was acquired and hasn't been finished).
-    explicit operator bool() const noexcept { return commandBuffer_ != nullptr; }
+    explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! @name Finishing
     //! Each of these finishes the buffer: afterward, the GPUCommandBuffer holds no buffer, even on failure.
@@ -142,11 +149,11 @@ class GPUCommandBuffer
     [[nodiscard]] GPURenderPass beginRenderPass(SDL_GPUColorTargetInfo const *colorTargets, Uint32 count,
                                                 SDL_GPUDepthStencilTargetInfo const *depthStencilTarget = nullptr)
     {
-        return GPURenderPass(commandBuffer_, colorTargets, count, depthStencilTarget);
+        return GPURenderPass(get(), colorTargets, count, depthStencilTarget);
     }
 
     //! Begins a copy pass (see the matching GPUCopyPass constructor).
-    [[nodiscard]] GPUCopyPass beginCopyPass() { return GPUCopyPass(commandBuffer_); }
+    [[nodiscard]] GPUCopyPass beginCopyPass() { return GPUCopyPass(get()); }
 
     //! Begins a compute pass (see the matching GPUComputePass constructor).
     //!
@@ -159,7 +166,7 @@ class GPUCommandBuffer
                                                   SDL_GPUStorageBufferReadWriteBinding const *storageBuffers,
                                                   Uint32 storageBufferCount)
     {
-        return GPUComputePass(commandBuffer_, storageTextures, storageTextureCount, storageBuffers,
+        return GPUComputePass(get(), storageTextures, storageTextureCount, storageBuffers,
                               storageBufferCount);
     }
 
@@ -176,7 +183,7 @@ class GPUCommandBuffer
     //! @param	length	The length of the data in bytes
     void pushVertexUniformData(Uint32 slot, void const *data, Uint32 length)
     {
-        SDL_PushGPUVertexUniformData(commandBuffer_, slot, data, length);
+        SDL_PushGPUVertexUniformData(get(), slot, data, length);
     }
 
     //! Sets the data of one of the fragment shaders' uniform buffers, for the draws that follow in this buffer.
@@ -186,7 +193,7 @@ class GPUCommandBuffer
     //! @param	length	The length of the data in bytes
     void pushFragmentUniformData(Uint32 slot, void const *data, Uint32 length)
     {
-        SDL_PushGPUFragmentUniformData(commandBuffer_, slot, data, length);
+        SDL_PushGPUFragmentUniformData(get(), slot, data, length);
     }
 
     //! Sets the data of one of the compute shaders' uniform buffers, for the dispatches that follow in this buffer.
@@ -196,26 +203,26 @@ class GPUCommandBuffer
     //! @param	length	The length of the data in bytes
     void pushComputeUniformData(Uint32 slot, void const *data, Uint32 length)
     {
-        SDL_PushGPUComputeUniformData(commandBuffer_, slot, data, length);
+        SDL_PushGPUComputeUniformData(get(), slot, data, length);
     }
 
     //! Copies a region of one texture to a region of another, scaling and converting it. Outside of any pass.
     //!
     //! @param	info	The source and destination regions, and how to filter, flip and load
-    void blit(SDL_GPUBlitInfo const &info) { SDL_BlitGPUTexture(commandBuffer_, &info); }
+    void blit(SDL_GPUBlitInfo const &info) { SDL_BlitGPUTexture(get(), &info); }
 
     //! Inserts a label, shown by graphics debuggers.
     //!
     //! @param	text	The label, in UTF-8
-    void insertDebugLabel(char const *text) { SDL_InsertGPUDebugLabel(commandBuffer_, text); }
+    void insertDebugLabel(char const *text) { SDL_InsertGPUDebugLabel(get(), text); }
 
     //! Begins a named group of commands, shown by graphics debuggers. Groups nest; end each with popDebugGroup.
     //!
     //! @param	name	The name, in UTF-8
-    void pushDebugGroup(char const *name) { SDL_PushGPUDebugGroup(commandBuffer_, name); }
+    void pushDebugGroup(char const *name) { SDL_PushGPUDebugGroup(get(), name); }
 
     //! Ends the group begun by the last pushDebugGroup.
-    void popDebugGroup() { SDL_PopGPUDebugGroup(commandBuffer_); }
+    void popDebugGroup() { SDL_PopGPUDebugGroup(get()); }
 
     //! @}
 
@@ -254,9 +261,9 @@ class GPUCommandBuffer
     // SDL_CancelGPUCommandBuffer(nullptr) would set SDL's error message.
     static void finish(SDL_GPUCommandBuffer *commandBuffer, bool swapchainAcquired) noexcept;
 
-    SDL_GPUDevice *device_ = nullptr;               // The device the buffer was acquired from
-    SDL_GPUCommandBuffer *commandBuffer_ = nullptr; // The command buffer to finish
-    bool swapchainAcquired_ = false;                // True if a swapchain texture was acquired through this wrapper
+    GPUDevice device_;                              //!< The device the buffer was acquired from
+    SDL_GPUCommandBuffer *commandBuffer_ = nullptr; //!< The command buffer to finish
+    bool swapchainAcquired_ = false;                //!< True if a swapchain texture was acquired through this wrapper
 };
 
 } // namespace Sdlx

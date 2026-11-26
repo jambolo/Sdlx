@@ -4,7 +4,9 @@
 // shared test shaders (GPUTestShaders.h) in a format the device accepts, and are skipped on a device that accepts
 // neither DXBC nor MSL, such as a Vulkan device.
 
+#include <Sdlx/GPUCommandBuffer.h>
 #include <Sdlx/GPUDevice.h>
+#include <Sdlx/GPUFence.h>
 #include <Sdlx/GPUGraphicsPipeline.h>
 #include <Sdlx/GPURenderPass.h>
 #include <Sdlx/GPUShader.h>

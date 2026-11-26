@@ -33,6 +33,11 @@ Sdlx is early in its SDL3 port. What exists today:
   `SDL_Quit`, without a destroy call. `Cursor::borrow` and `GLContext::borrow` wrap a cursor or context that
   something else owns; `Cursor::getCurrent`, `Cursor::getDefault` and `GLContext::getCurrent` return borrowed
   handles, and `GLContext::getCurrentWindow` returns a borrowed `Window`.
+- A GPU device (`GPUDevice`) whose copies share it, holding the video subsystem and reading as empty after
+  `SDL_Quit`, and GPU resources, fences and command buffers created from a `GPUDevice` that they keep alive (their
+  `getDevice` returns it). `GPUDevice::borrow` observes a device that something else owns, such as the one a GPU
+  `Renderer` makes for itself, and a GPU `Renderer` keeps alive the `GPUDevice` it was given. A window claimed by a
+  device releases the claim before Sdlx destroys it.
 - Image loading into a `Surface`, with optional color keying (`loadSurface`, `loadColorKeyedSurface`), via SDL3_image.
 - A simple event loop with idle processing (`eventLoop`).
 - RAII wrappers for `SDL_Surface` (`Surface`), `SDL_Palette` (`Palette`), `SDL_Window` (`Window`), `SDL_Renderer`

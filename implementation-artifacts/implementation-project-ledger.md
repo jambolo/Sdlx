@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 12
+- current-milestone: 13
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -20,7 +20,7 @@
 | 9 | Retrofit Renderer and Texture | done | milestone/9-retrofit-renderer-texture | 8e0e52d | archive/implementation-m9; also Texture::Lock::surface returns borrowed Surface, raw Texture::setPalette removed; open finding: SDL_Quit with a live software renderer and video never initialized leaves it in SDL's renderer list and a later video quit hangs in SDL_QuitRender (undocumented) |
 | 10 | Retrofit Cursor and GLContext | done | milestone/10-retrofit-cursor-glcontext | f2fe94d | archive/implementation-m10; GLContext also got borrow/owns/borrowed getCurrent; borrowed Cursor/GLContext not notified of owner destroy; GLContext outliving its last GL window is never freed (no milestone covers it) |
 | 11 | Retrofit helpers and sprites | done | milestone/11-retrofit-helpers-sprites | 7dd25ee | archive/implementation-m11; loaders return [[nodiscard]] Surface; makeColor/makeRect removed; Sprite::draw is bool draw(Surface &); one static_assert line in AnimatedSpriteTest.cpp exceeds 120 columns |
-| 12 | Retrofit GPUDevice and GPU resources | pending |  |  |  |
+| 12 | Retrofit GPUDevice and GPU resources | done | milestone/12-retrofit-gpu-device | c186aca | archive/implementation-m12; GPUDevice is a copyable Sdlx share holding video; every GPU resource, GPUFence and GPUCommandBuffer keeps a GPUDevice copy (getDevice); Renderer keeps its GPUDevice; GPUCommandBuffer device-keeping pulled forward from M13; GPUDevice.h only forward-declares resources (API break); claimWindow attach-misuse bug fixed (step 1.5); local branch evidence/implementation-m12-1.4 left for the user |
 | 13 | Retrofit GPU command buffer, passes and mapping | pending |  |  |  |
 | 14 | Retrofit GPURenderState | pending |  |  |  |
 | 15 | IOStream and stream overloads | pending |  |  |  |
@@ -92,3 +92,10 @@
 | 11 | phase 2 done | decomposer: 137964 tokens, 43 tool uses, 559.4 s; supervisor: 88988 tokens, 27 tool uses, 815.1 s |
 | 11 | evaluated | milestone DoD PASS 6/6; roadmap complete |
 | 11 | merged | squash 7dd25ee on develop; tag archive/implementation-m11 |
+| 12 | planned | planner: 412086 tokens, 103 tool uses, 1749.2 s |
+| 12 | phase 1 done | decomposer: 177061 tokens, 34 tool uses, 498.5 s; supervisor: 95851 tokens, 35 tool uses, 1176.7 s (needs-human: claimWindow bug); supervisor resume: 67188 tokens, 18 tool uses, 499.5 s (fix step 1.5, 1.4 retried) |
+| 12 | escalated | step 1.4 failed: claimWindow treated attach() nullptr (nothing replaced) as OOM; user authorized fix via revision |
+| 12 | phase 2 done | decomposer: 236308 tokens, 42 tool uses, 867.0 s; supervisor: 133830 tokens, 59 tool uses, 5993.9 s |
+| 12 | phase 3 done | decomposer: 175268 tokens, 40 tool uses, 381.7 s; supervisor: n/a (interrupted by session restart); supervisor resume: 83208 tokens, 3 tool uses, 18.7 s |
+| 12 | evaluated | milestone DoD PASS 7/7; roadmap complete |
+| 12 | merged | squash c186aca on develop; tag archive/implementation-m12 |

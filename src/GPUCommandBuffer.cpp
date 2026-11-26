@@ -5,7 +5,8 @@
 namespace Sdlx
 {
 
-GPUCommandBuffer::GPUCommandBuffer(SDL_GPUDevice *device) : commandBuffer_(SDL_AcquireGPUCommandBuffer(device))
+GPUCommandBuffer::GPUCommandBuffer(GPUDevice const &device)
+    : commandBuffer_(SDL_AcquireGPUCommandBuffer(device.get()))
 {
     if (commandBuffer_ != nullptr)
     {
@@ -13,77 +14,91 @@ GPUCommandBuffer::GPUCommandBuffer(SDL_GPUDevice *device) : commandBuffer_(SDL_A
     }
 }
 
-GPUCommandBuffer::GPUCommandBuffer(GPUCommandBuffer &&other) noexcept
-    : device_(other.device_), commandBuffer_(other.commandBuffer_), swapchainAcquired_(other.swapchainAcquired_)
+GPUCommandBuffer::GPUCommandBuffer(GPUDevice const &device, SDL_GPUCommandBuffer *commandBuffer) noexcept
 {
-    other.device_ = nullptr;
-    other.commandBuffer_ = nullptr;
-    other.swapchainAcquired_ = false;
+    if (commandBuffer != nullptr && device.get() != nullptr)
+    {
+        device_ = device;
+        commandBuffer_ = commandBuffer;
+    }
 }
 
-// Self-move leaves the buffer alone, since there is nothing to do.
+GPUCommandBuffer::~GPUCommandBuffer()
+{
+    finish(get(), swapchainAcquired_);
+}
+
+GPUCommandBuffer::GPUCommandBuffer(GPUCommandBuffer &&other) noexcept
+    : device_(std::move(other.device_)), commandBuffer_(std::exchange(other.commandBuffer_, nullptr)),
+      swapchainAcquired_(std::exchange(other.swapchainAcquired_, false))
+{
+}
+
 GPUCommandBuffer &GPUCommandBuffer::operator=(GPUCommandBuffer &&other) noexcept
 {
     if (this != &other)
     {
-        SDL_GPUCommandBuffer *oldBuffer = commandBuffer_;
-        bool const oldAcquired = swapchainAcquired_;
-        device_ = other.device_;
-        commandBuffer_ = other.commandBuffer_;
-        swapchainAcquired_ = other.swapchainAcquired_;
-        other.device_ = nullptr;
-        other.commandBuffer_ = nullptr;
-        other.swapchainAcquired_ = false;
-        finish(oldBuffer, oldAcquired);
+        GPUCommandBuffer moved(std::move(other));
+        swap(moved);
     }
     return *this;
 }
 
-SDL_GPUCommandBuffer *GPUCommandBuffer::release() noexcept
+SDL_GPUCommandBuffer *GPUCommandBuffer::get() const noexcept
 {
-    SDL_GPUCommandBuffer *commandBuffer = commandBuffer_;
-    device_ = nullptr;
-    commandBuffer_ = nullptr;
-    swapchainAcquired_ = false;
-    return commandBuffer;
+    return device_.get() != nullptr ? commandBuffer_ : nullptr;
 }
 
-void GPUCommandBuffer::reset(SDL_GPUDevice *device /* = nullptr */,
-                             SDL_GPUCommandBuffer *commandBuffer /* = nullptr */) noexcept
+// The buffer is invalid after SDL_SubmitGPUCommandBuffer, SDL_SubmitGPUCommandBufferAndAcquireFence or
+// SDL_CancelGPUCommandBuffer, whether they succeed or not, so release forgets it first. The finishing functions keep a
+// local copy of the device across the SDL call, since release drops this wrapper's share.
+SDL_GPUCommandBuffer *GPUCommandBuffer::release() noexcept
+{
+    SDL_GPUCommandBuffer *result = get();
+    commandBuffer_ = nullptr;
+    swapchainAcquired_ = false;
+    device_.reset();
+    return result;
+}
+
+void GPUCommandBuffer::reset() noexcept
+{
+    GPUCommandBuffer empty;
+    swap(empty);
+}
+
+void GPUCommandBuffer::reset(GPUDevice const &device, SDL_GPUCommandBuffer *commandBuffer) noexcept
 {
     if (commandBuffer != commandBuffer_)
     {
-        SDL_GPUCommandBuffer *oldBuffer = commandBuffer_;
-        bool const oldAcquired = swapchainAcquired_;
-        device_ = commandBuffer != nullptr ? device : nullptr;
-        commandBuffer_ = commandBuffer;
-        swapchainAcquired_ = false;
-        finish(oldBuffer, oldAcquired);
+        GPUCommandBuffer adopted(device, commandBuffer);
+        swap(adopted);
     }
 }
 
 void GPUCommandBuffer::swap(GPUCommandBuffer &other) noexcept
 {
-    std::swap(device_, other.device_);
+    device_.swap(other.device_);
     std::swap(commandBuffer_, other.commandBuffer_);
     std::swap(swapchainAcquired_, other.swapchainAcquired_);
 }
 
-// The buffer is invalid after SDL_SubmitGPUCommandBuffer, SDL_SubmitGPUCommandBufferAndAcquireFence or
-// SDL_CancelGPUCommandBuffer, whether they succeed or not, so it is forgotten first.
 bool GPUCommandBuffer::submit()
 {
+    GPUDevice device = device_;
     return SDL_SubmitGPUCommandBuffer(release());
 }
 
 GPUFence GPUCommandBuffer::submitAndAcquireFence()
 {
-    SDL_GPUDevice *device = device_;
-    return GPUFence(device, SDL_SubmitGPUCommandBufferAndAcquireFence(release()));
+    GPUDevice device = device_;
+    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(release());
+    return GPUFence(device, fence);
 }
 
 bool GPUCommandBuffer::cancel()
 {
+    GPUDevice device = device_;
     return SDL_CancelGPUCommandBuffer(release());
 }
 
@@ -92,7 +107,7 @@ bool GPUCommandBuffer::acquireSwapchainTexture(Window const &window, SDL_GPUText
                                                Uint32 *width /* = nullptr */, Uint32 *height /* = nullptr */)
 {
     texture = nullptr;
-    bool const result = SDL_AcquireGPUSwapchainTexture(commandBuffer_, window.get(), &texture, width, height);
+    bool const result = SDL_AcquireGPUSwapchainTexture(get(), window.get(), &texture, width, height);
     swapchainAcquired_ = swapchainAcquired_ || texture != nullptr;
     return result;
 }
@@ -101,7 +116,7 @@ bool GPUCommandBuffer::waitAndAcquireSwapchainTexture(Window const &window, SDL_
                                                       Uint32 *width /* = nullptr */, Uint32 *height /* = nullptr */)
 {
     texture = nullptr;
-    bool const result = SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer_, window.get(), &texture, width, height);
+    bool const result = SDL_WaitAndAcquireGPUSwapchainTexture(get(), window.get(), &texture, width, height);
     swapchainAcquired_ = swapchainAcquired_ || texture != nullptr;
     return result;
 }

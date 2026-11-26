@@ -17,79 +17,90 @@ SDL_GPUSamplerCreateInfo withoutProperties(SDL_GPUSamplerCreateInfo info) noexce
 namespace Sdlx
 {
 
-GPUSampler::GPUSampler(SDL_GPUDevice *device, SDL_GPUSamplerCreateInfo const &info)
-    : device_(device), sampler_(SDL_CreateGPUSampler(device, &info)), info_(withoutProperties(info))
+GPUSampler::GPUSampler(GPUDevice const &device, SDL_GPUSamplerCreateInfo const &info) : info_{}
 {
-    if (sampler_ == nullptr)
+    sampler_ = SDL_CreateGPUSampler(device.get(), &info);
+    if (sampler_ != nullptr)
     {
-        device_ = nullptr;
-        info_ = SDL_GPUSamplerCreateInfo{};
+        device_ = device;
+        info_ = withoutProperties(info);
     }
 }
 
-GPUSampler::GPUSampler(SDL_GPUDevice *device, SDL_GPUSampler *sampler, SDL_GPUSamplerCreateInfo const &info) noexcept
-    : device_(sampler != nullptr ? device : nullptr), sampler_(sampler),
-      info_(sampler != nullptr ? withoutProperties(info) : SDL_GPUSamplerCreateInfo{})
+GPUSampler::GPUSampler(GPUDevice const &device, SDL_GPUSampler *sampler, SDL_GPUSamplerCreateInfo const &info) noexcept
+    : info_{}
 {
+    if (sampler != nullptr && device.get() != nullptr)
+    {
+        device_ = device;
+        sampler_ = sampler;
+        info_ = withoutProperties(info);
+    }
+}
+
+GPUSampler::~GPUSampler()
+{
+    if (SDL_GPUSampler *sampler = get())
+    {
+        SDL_ReleaseGPUSampler(device_.get(), sampler);
+    }
 }
 
 GPUSampler::GPUSampler(GPUSampler &&other) noexcept
-    : device_(other.device_), sampler_(other.sampler_), info_(other.info_)
+    : device_(std::move(other.device_)), sampler_(std::exchange(other.sampler_, nullptr)),
+      info_(std::exchange(other.info_, SDL_GPUSamplerCreateInfo{}))
 {
-    other.device_ = nullptr;
-    other.sampler_ = nullptr;
-    other.info_ = SDL_GPUSamplerCreateInfo{};
 }
 
-// Self-move leaves the sampler alone: reset does nothing when given the sampler it already holds.
 GPUSampler &GPUSampler::operator=(GPUSampler &&other) noexcept
 {
     if (this != &other)
     {
-        SDL_GPUDevice *device = other.device_;
-        SDL_GPUSamplerCreateInfo const info = other.info_;
-        SDL_GPUSampler *sampler = other.release();
-        reset(device, sampler, info);
+        GPUSampler moved(std::move(other));
+        swap(moved);
     }
     return *this;
 }
 
-SDL_GPUSampler *GPUSampler::release() noexcept
+SDL_GPUSampler *GPUSampler::get() const noexcept
 {
-    SDL_GPUSampler *sampler = sampler_;
-    device_ = nullptr;
-    sampler_ = nullptr;
-    info_ = SDL_GPUSamplerCreateInfo{};
-    return sampler;
+    return device_.get() != nullptr ? sampler_ : nullptr;
 }
 
-void GPUSampler::reset(SDL_GPUDevice *device /* = nullptr */, SDL_GPUSampler *sampler /* = nullptr */,
-                       SDL_GPUSamplerCreateInfo const &info /* = {} */) noexcept
+GPUDevice GPUSampler::getDevice() const noexcept
+{
+    return device_;
+}
+
+SDL_GPUSampler *GPUSampler::release() noexcept
+{
+    SDL_GPUSampler *result = get();
+    sampler_ = nullptr;
+    info_ = SDL_GPUSamplerCreateInfo{};
+    device_.reset();
+    return result;
+}
+
+void GPUSampler::reset() noexcept
+{
+    GPUSampler empty;
+    swap(empty);
+}
+
+void GPUSampler::reset(GPUDevice const &device, SDL_GPUSampler *sampler, SDL_GPUSamplerCreateInfo const &info) noexcept
 {
     if (sampler != sampler_)
     {
-        SDL_GPUDevice *oldDevice = device_;
-        SDL_GPUSampler *oldSampler = sampler_;
-        device_ = sampler != nullptr ? device : nullptr;
-        sampler_ = sampler;
-        info_ = sampler != nullptr ? withoutProperties(info) : SDL_GPUSamplerCreateInfo{};
-        destroy(oldDevice, oldSampler);
+        GPUSampler adopted(device, sampler, info);
+        swap(adopted);
     }
 }
 
 void GPUSampler::swap(GPUSampler &other) noexcept
 {
-    std::swap(device_, other.device_);
+    device_.swap(other.device_);
     std::swap(sampler_, other.sampler_);
     std::swap(info_, other.info_);
-}
-
-void GPUSampler::destroy(SDL_GPUDevice *device, SDL_GPUSampler *sampler) noexcept
-{
-    if (sampler != nullptr)
-    {
-        SDL_ReleaseGPUSampler(device, sampler);
-    }
 }
 
 } // namespace Sdlx

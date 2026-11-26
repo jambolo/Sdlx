@@ -5,7 +5,9 @@
 // SDL can't tell whether a GPU texture has been released, so the ownership tests check only which pointers each
 // GPUTexture holds. The upload and download test checks that a texture works.
 
+#include <Sdlx/GPUCommandBuffer.h>
 #include <Sdlx/GPUDevice.h>
+#include <Sdlx/GPUFence.h>
 #include <Sdlx/GPUTexture.h>
 
 #include <gtest/gtest.h>
@@ -23,6 +25,14 @@ static_assert(std::is_nothrow_move_constructible_v<GPUTexture>, "GPUTexture must
 static_assert(std::is_nothrow_move_assignable_v<GPUTexture>, "GPUTexture must be nothrow movable");
 static_assert(std::is_nothrow_swappable_v<GPUTexture>, "GPUTexture must be nothrow swappable");
 static_assert(!std::is_convertible_v<GPUTexture, bool>, "operator bool must be explicit");
+static_assert(std::is_constructible_v<GPUTexture, GPUDevice const &, SDL_GPUTextureCreateInfo const &>,
+              "GPUTexture must be created from a GPUDevice");
+static_assert(!std::is_constructible_v<GPUTexture, SDL_GPUDevice *, SDL_GPUTextureCreateInfo const &>,
+              "GPUTexture must not be created from a raw device");
+static_assert(std::is_constructible_v<GPUTexture, GPUDevice const &, SDL_GPUTexture *>,
+              "GPUTexture must adopt a texture with a GPUDevice");
+static_assert(!std::is_constructible_v<GPUTexture, SDL_GPUDevice *, SDL_GPUTexture *>,
+              "GPUTexture must not adopt a texture with a raw device");
 
 namespace
 {
@@ -57,7 +67,7 @@ TEST(GPUTextureTest, DefaultOwnsNothing)
 {
     GPUTexture t;
     EXPECT_EQ(t.get(), nullptr);
-    EXPECT_EQ(t.getDevice(), nullptr);
+    EXPECT_FALSE(t.getDevice());
     EXPECT_FALSE(t);
     EXPECT_EQ(t.getInfo().width, 0u);
     EXPECT_EQ(t.release(), nullptr);
@@ -66,17 +76,19 @@ TEST(GPUTextureTest, DefaultOwnsNothing)
 
 TEST(GPUTextureTest, CreatingWithoutADeviceFails)
 {
-    GPUTexture t(nullptr, textureInfo());
+    GPUDevice none;
+    GPUTexture t(none, textureInfo());
     EXPECT_FALSE(t);
-    EXPECT_EQ(t.getDevice(), nullptr);
+    EXPECT_FALSE(t.getDevice());
     EXPECT_EQ(t.getInfo().width, 0u);
 }
 
 TEST(GPUTextureTest, TakingNothingOwnsNothing)
 {
-    GPUTexture t(reinterpret_cast<SDL_GPUDevice *>(1), nullptr, textureInfo());
+    GPUDevice none;
+    GPUTexture t(none, nullptr, textureInfo());
     EXPECT_FALSE(t);
-    EXPECT_EQ(t.getDevice(), nullptr);
+    EXPECT_FALSE(t.getDevice());
     EXPECT_EQ(t.getInfo().width, 0u);
 }
 
@@ -142,10 +154,10 @@ TEST_F(GPUTextureWithDeviceTest, CreatesATexture)
 {
     SDL_GPUTextureCreateInfo info = textureInfo();
     info.props = SDL_CreateProperties();
-    GPUTexture t(device_.get(), info);
+    GPUTexture t(device_, info);
     SDL_DestroyProperties(info.props);
     ASSERT_TRUE(t) << SDL_GetError();
-    EXPECT_EQ(t.getDevice(), device_.get());
+    EXPECT_EQ(t.getDevice().get(), device_.get());
     EXPECT_EQ(t.getInfo().format, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
     EXPECT_EQ(t.getInfo().width, SIZE);
     EXPECT_EQ(t.getInfo().height, SIZE);
@@ -156,7 +168,7 @@ TEST_F(GPUTextureWithDeviceTest, DeviceCreatesATexture)
 {
     GPUTexture t = device_.createTexture(textureInfo());
     ASSERT_TRUE(t) << SDL_GetError();
-    EXPECT_EQ(t.getDevice(), device_.get());
+    EXPECT_EQ(t.getDevice().get(), device_.get());
     EXPECT_EQ(t.getInfo().width, SIZE);
 }
 
@@ -164,14 +176,14 @@ TEST_F(GPUTextureWithDeviceTest, TakesOwnership)
 {
     SDL_GPUTexture *raw = newTexture();
     ASSERT_NE(raw, nullptr);
-    GPUTexture t(device_.get(), raw, textureInfo());
+    GPUTexture t(device_, raw, textureInfo());
     EXPECT_EQ(t.get(), raw);
-    EXPECT_EQ(t.getDevice(), device_.get());
+    EXPECT_EQ(t.getDevice().get(), device_.get());
     EXPECT_EQ(t.getInfo().width, SIZE);
 
     SDL_GPUTexture *unknown = newTexture();
     ASSERT_NE(unknown, nullptr);
-    GPUTexture withoutInfo(device_.get(), unknown);
+    GPUTexture withoutInfo(device_, unknown);
     EXPECT_EQ(withoutInfo.getInfo().width, 0u);
 }
 
@@ -182,10 +194,10 @@ TEST_F(GPUTextureWithDeviceTest, MoveConstructionTransfersOwnership)
     SDL_GPUTexture *raw = a.get();
     GPUTexture b(std::move(a));
     EXPECT_EQ(a.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(a.getDevice(), nullptr);
+    EXPECT_FALSE(a.getDevice());
     EXPECT_EQ(a.getInfo().width, 0u);
     EXPECT_EQ(b.get(), raw);
-    EXPECT_EQ(b.getDevice(), device_.get());
+    EXPECT_EQ(b.getDevice().get(), device_.get());
     EXPECT_EQ(b.getInfo().width, SIZE);
 }
 
@@ -200,7 +212,7 @@ TEST_F(GPUTextureWithDeviceTest, MoveAssignmentTransfersOwnership)
     EXPECT_EQ(a.get(), raw);
     EXPECT_EQ(a.getInfo().num_levels, 2u);
     EXPECT_EQ(b.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(b.getDevice(), nullptr);
+    EXPECT_FALSE(b.getDevice());
 }
 
 TEST_F(GPUTextureWithDeviceTest, SelfMoveAssignmentKeepsTheTexture)
@@ -211,7 +223,7 @@ TEST_F(GPUTextureWithDeviceTest, SelfMoveAssignmentKeepsTheTexture)
     GPUTexture &alias = t;
     t = std::move(alias);
     EXPECT_EQ(t.get(), raw);
-    EXPECT_EQ(t.getDevice(), device_.get());
+    EXPECT_EQ(t.getDevice().get(), device_.get());
     EXPECT_EQ(t.getInfo().width, SIZE);
 }
 
@@ -219,13 +231,13 @@ TEST_F(GPUTextureWithDeviceTest, ReleaseGivesUpOwnership)
 {
     GPUTexture t = device_.createTexture(textureInfo());
     ASSERT_TRUE(t);
-    SDL_GPUDevice *device = t.getDevice();
+    GPUDevice device = t.getDevice();
     SDL_GPUTexture *raw = t.release();
     ASSERT_NE(raw, nullptr);
     EXPECT_FALSE(t);
-    EXPECT_EQ(t.getDevice(), nullptr);
+    EXPECT_FALSE(t.getDevice());
     EXPECT_EQ(t.getInfo().width, 0u);
-    SDL_ReleaseGPUTexture(device, raw);
+    SDL_ReleaseGPUTexture(device.get(), raw);
 }
 
 TEST_F(GPUTextureWithDeviceTest, Reset)
@@ -234,12 +246,12 @@ TEST_F(GPUTextureWithDeviceTest, Reset)
     ASSERT_TRUE(t);
     SDL_GPUTexture *raw = newTexture();
     ASSERT_NE(raw, nullptr);
-    t.reset(device_.get(), raw, textureInfo(SDL_GPU_TEXTUREUSAGE_SAMPLER, 2));
+    t.reset(device_, raw, textureInfo(SDL_GPU_TEXTUREUSAGE_SAMPLER, 2));
     EXPECT_EQ(t.get(), raw);
     EXPECT_EQ(t.getInfo().num_levels, 2u);
     t.reset();
     EXPECT_FALSE(t);
-    EXPECT_EQ(t.getDevice(), nullptr);
+    EXPECT_FALSE(t.getDevice());
     EXPECT_EQ(t.getInfo().width, 0u);
 }
 
@@ -248,9 +260,9 @@ TEST_F(GPUTextureWithDeviceTest, ResetToTheSameTextureKeepsIt)
     GPUTexture t = device_.createTexture(textureInfo());
     ASSERT_TRUE(t);
     SDL_GPUTexture *raw = t.get();
-    t.reset(device_.get(), raw, textureInfo());
+    t.reset(device_, raw, textureInfo());
     EXPECT_EQ(t.get(), raw);
-    EXPECT_EQ(t.getDevice(), device_.get());
+    EXPECT_EQ(t.getDevice().get(), device_.get());
 }
 
 TEST_F(GPUTextureWithDeviceTest, SwapExchangesTextures)
@@ -337,4 +349,71 @@ TEST_F(GPUTextureWithDeviceTest, GenerateMipmaps)
     t.generateMipmaps(commands.get());
     EXPECT_TRUE(commands.submit());
     EXPECT_TRUE(device_.waitForIdle());
+}
+
+namespace
+{
+
+// Creates a device for each test, with the video subsystem taken by the device itself
+class GPUResourceLifetime : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        device_ = GPUDevice(ALL_FORMATS, false);
+        if (!device_)
+        {
+            GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
+        }
+    }
+
+    // Each test ends with SDL fully quit, so the executable also passes as one process
+    void TearDown() override
+    {
+        device_.reset();
+        SDL_Quit();
+    }
+
+    GPUDevice device_;
+};
+
+} // namespace
+
+TEST_F(GPUResourceLifetime, TextureKeepsItsDeviceAlive)
+{
+    GPUTexture v(device_, textureInfo());
+    ASSERT_TRUE(v) << SDL_GetError();
+    GPUDevice observer = GPUDevice::borrow(device_.get());
+    device_.reset();
+    EXPECT_TRUE(observer);
+    EXPECT_TRUE(v);
+    EXPECT_EQ(v.getDevice().get(), observer.get());
+    v.reset();
+    EXPECT_FALSE(observer);
+}
+
+TEST_F(GPUResourceLifetime, TextureIsEmptyAfterQuit)
+{
+    GPUTexture v(device_, textureInfo());
+    ASSERT_TRUE(v) << SDL_GetError();
+    SDL_Quit();
+    EXPECT_FALSE(v);
+    EXPECT_EQ(v.get(), nullptr);
+    EXPECT_FALSE(v.getDevice());
+    SDL_SetError("unchanged");
+    v.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUResourceLifetime, TextureGetDeviceSharesTheDevice)
+{
+    GPUTexture v(device_, textureInfo());
+    ASSERT_TRUE(v) << SDL_GetError();
+    GPUDevice d = v.getDevice();
+    EXPECT_EQ(d.get(), device_.get());
+    EXPECT_TRUE(d.owns());
+    GPUTexture empty;
+    EXPECT_FALSE(empty.getDevice());
 }

@@ -17,85 +17,99 @@ SDL_GPUTextureCreateInfo withoutProperties(SDL_GPUTextureCreateInfo info) noexce
 namespace Sdlx
 {
 
-GPUTexture::GPUTexture(SDL_GPUDevice *device, SDL_GPUTextureCreateInfo const &info)
-    : device_(device), texture_(SDL_CreateGPUTexture(device, &info)), info_(withoutProperties(info))
+GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTextureCreateInfo const &info) : info_{}
 {
-    if (texture_ == nullptr)
+    texture_ = SDL_CreateGPUTexture(device.get(), &info);
+    if (texture_ != nullptr)
     {
-        device_ = nullptr;
-        info_ = SDL_GPUTextureCreateInfo{};
+        device_ = device;
+        info_ = withoutProperties(info);
     }
 }
 
-GPUTexture::GPUTexture(SDL_GPUDevice *device, SDL_GPUTexture *texture, SDL_GPUTextureCreateInfo const &info) noexcept
-    : device_(texture != nullptr ? device : nullptr), texture_(texture),
-      info_(texture != nullptr ? withoutProperties(info) : SDL_GPUTextureCreateInfo{})
+GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTexture *texture, SDL_GPUTextureCreateInfo const &info) noexcept
+    : info_{}
+{
+    if (texture != nullptr && device.get() != nullptr)
+    {
+        device_ = device;
+        texture_ = texture;
+        info_ = withoutProperties(info);
+    }
+}
+
+GPUTexture::GPUTexture() noexcept : info_{} {}
+
+GPUTexture::~GPUTexture()
+{
+    if (SDL_GPUTexture *texture = get())
+    {
+        SDL_ReleaseGPUTexture(device_.get(), texture);
+    }
+}
+
+GPUTexture::GPUTexture(GPUTexture &&other) noexcept
+    : device_(std::move(other.device_)), texture_(std::exchange(other.texture_, nullptr)),
+      info_(std::exchange(other.info_, SDL_GPUTextureCreateInfo{}))
 {
 }
 
-GPUTexture::GPUTexture(GPUTexture &&other) noexcept : device_(other.device_), texture_(other.texture_), info_(other.info_)
-{
-    other.device_ = nullptr;
-    other.texture_ = nullptr;
-    other.info_ = SDL_GPUTextureCreateInfo{};
-}
-
-// Self-move leaves the texture alone: reset does nothing when given the texture it already holds.
 GPUTexture &GPUTexture::operator=(GPUTexture &&other) noexcept
 {
     if (this != &other)
     {
-        SDL_GPUDevice *device = other.device_;
-        SDL_GPUTextureCreateInfo const info = other.info_;
-        SDL_GPUTexture *texture = other.release();
-        reset(device, texture, info);
+        GPUTexture moved(std::move(other));
+        swap(moved);
     }
     return *this;
 }
 
-SDL_GPUTexture *GPUTexture::release() noexcept
+SDL_GPUTexture *GPUTexture::get() const noexcept
 {
-    SDL_GPUTexture *texture = texture_;
-    device_ = nullptr;
-    texture_ = nullptr;
-    info_ = SDL_GPUTextureCreateInfo{};
-    return texture;
+    return device_.get() != nullptr ? texture_ : nullptr;
 }
 
-void GPUTexture::reset(SDL_GPUDevice *device /* = nullptr */, SDL_GPUTexture *texture /* = nullptr */,
-                       SDL_GPUTextureCreateInfo const &info /* = {} */) noexcept
+GPUDevice GPUTexture::getDevice() const noexcept
+{
+    return device_;
+}
+
+SDL_GPUTexture *GPUTexture::release() noexcept
+{
+    SDL_GPUTexture *result = get();
+    texture_ = nullptr;
+    info_ = SDL_GPUTextureCreateInfo{};
+    device_.reset();
+    return result;
+}
+
+void GPUTexture::reset() noexcept
+{
+    GPUTexture empty;
+    swap(empty);
+}
+
+void GPUTexture::reset(GPUDevice const &device, SDL_GPUTexture *texture, SDL_GPUTextureCreateInfo const &info) noexcept
 {
     if (texture != texture_)
     {
-        SDL_GPUDevice *oldDevice = device_;
-        SDL_GPUTexture *oldTexture = texture_;
-        device_ = texture != nullptr ? device : nullptr;
-        texture_ = texture;
-        info_ = texture != nullptr ? withoutProperties(info) : SDL_GPUTextureCreateInfo{};
-        destroy(oldDevice, oldTexture);
+        GPUTexture adopted(device, texture, info);
+        swap(adopted);
     }
 }
 
 void GPUTexture::swap(GPUTexture &other) noexcept
 {
-    std::swap(device_, other.device_);
+    device_.swap(other.device_);
     std::swap(texture_, other.texture_);
     std::swap(info_, other.info_);
 }
 
 void GPUTexture::setName(char const *name)
 {
-    if (texture_ != nullptr)
+    if (SDL_GPUTexture *texture = get())
     {
-        SDL_SetGPUTextureName(device_, texture_, name);
-    }
-}
-
-void GPUTexture::destroy(SDL_GPUDevice *device, SDL_GPUTexture *texture) noexcept
-{
-    if (texture != nullptr)
-    {
-        SDL_ReleaseGPUTexture(device, texture);
+        SDL_SetGPUTextureName(device_.get(), texture, name);
     }
 }
 

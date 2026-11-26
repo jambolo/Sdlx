@@ -36,6 +36,10 @@ Renderer::Renderer(Properties const &props)
 Renderer::Renderer(GPUDevice const &device, Window const &window)
 {
     adopt(SDL_CreateGPURenderer(device.get(), window.get()), Surface());
+    if (get() != nullptr && device.get() != nullptr)
+    {
+        device_ = device;
+    }
 }
 
 Renderer::Renderer(SDL_Renderer *renderer) noexcept
@@ -107,7 +111,8 @@ Renderer::~Renderer()
 
 Renderer::Renderer(Renderer &&other) noexcept
     : renderer_(std::exchange(other.renderer_, nullptr)), state_(std::move(other.state_)),
-      hold_(std::move(other.hold_)), surface_(std::move(other.surface_)), owner_(std::exchange(other.owner_, false))
+      hold_(std::move(other.hold_)), surface_(std::move(other.surface_)), device_(std::move(other.device_)),
+      owner_(std::exchange(other.owner_, false))
 {
 }
 
@@ -134,6 +139,7 @@ SDL_Renderer *Renderer::release() noexcept
     state_.reset();
     owner_ = false;
     surface_.reset();
+    device_.reset();
     hold_.reset();
     return result;
 }
@@ -155,6 +161,7 @@ void Renderer::swap(Renderer &other) noexcept
     state_.swap(other.state_);
     hold_.swap(other.hold_);
     surface_.swap(other.surface_);
+    device_.swap(other.device_);
     std::swap(owner_, other.owner_);
 }
 
@@ -200,9 +207,23 @@ bool Renderer::flush()
     return SDL_FlushRenderer(get());
 }
 
+GPUDevice Renderer::getGPUDevice() const
+{
+    SDL_GPUDevice *device = SDL_GetGPURendererDevice(get());
+    if (device == nullptr)
+    {
+        return GPUDevice();
+    }
+    if (device_.get() == device)
+    {
+        return device_;
+    }
+    return GPUDevice::borrow(device);
+}
+
 // Only an owner of a live renderer destroys it, plus the leftover of a destroyed window; an empty, borrowed, dead or
 // stale Renderer makes no other SDL call. The surface goes after the renderer (a software renderer flushes into it
-// while destroyed), and the hold last.
+// while destroyed), then the device (a GPU renderer uses it until destroyed), and the hold last.
 void Renderer::destroy() noexcept
 {
     if (owns())
@@ -219,6 +240,7 @@ void Renderer::destroy() noexcept
     state_.reset();
     owner_ = false;
     surface_.reset();
+    device_.reset();
     hold_.reset();
 }
 

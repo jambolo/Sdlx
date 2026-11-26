@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "GPUDevice.h"
+
 namespace Sdlx
 {
 
@@ -11,9 +13,9 @@ namespace Sdlx
 //! GPUDevice::getShaderFormats), with the numbers of resources it uses and its thread group size. It is bound in a
 //! compute pass with SDL_BindGPUComputePipeline and run with SDL_DispatchGPUCompute.
 //!
-//! A GPUComputePipeline owns at most one SDL_GPUComputePipeline, together with the device that created it, and
-//! releases it with SDL_ReleaseGPUComputePipeline when the GPUComputePipeline is destroyed or given a different
-//! pipeline. SDL frees the pipeline once the GPU has finished with it. A default-constructed or moved-from
+//! A GPUComputePipeline owns at most one SDL_GPUComputePipeline, and keeps a copy of the GPUDevice that created it. It
+//! releases the pipeline with SDL_ReleaseGPUComputePipeline when the GPUComputePipeline is destroyed or given a
+//! different pipeline. SDL frees the pipeline once the GPU has finished with it. A default-constructed or moved-from
 //! GPUComputePipeline owns nothing.
 //!
 //! An SDL_GPUComputePipeline has no reference count, so a GPUComputePipeline can be moved but not copied.
@@ -24,8 +26,11 @@ namespace Sdlx
 //! The wrapper never converts implicitly to SDL_GPUComputePipeline *. Call get to pass the pipeline to an SDL
 //! function, or release to give up ownership of it.
 //!
-//! @warning    The device must outlive the GPUComputePipeline. Destroy or release every GPUComputePipeline before the
-//!             GPUDevice.
+//! The GPUComputePipeline keeps a copy of its GPUDevice, so the device lives at least as long as the pipeline. The
+//! GPUComputePipeline reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device)
+//! and, for a pipeline of a borrowed GPUDevice, once SDL destroys that device.
+//!
+//! @warning    A pipeline of a borrowed GPUDevice does not keep the device alive.
 
 class GPUComputePipeline
 {
@@ -38,41 +43,44 @@ class GPUComputePipeline
     //!					uses and its thread counts, which must match the code. The shader's resources must be bound
     //!					in the order SDL_CreateGPUComputePipeline describes. The drivers copy or compile the code
     //!					while creating the pipeline, so it can be freed afterward.
-    GPUComputePipeline(SDL_GPUDevice *device, SDL_GPUComputePipelineCreateInfo const &info);
+    GPUComputePipeline(GPUDevice const &device, SDL_GPUComputePipelineCreateInfo const &info);
 
     //! Takes ownership of a compute pipeline.
     //!
     //! @param	device		The device that created the pipeline
     //! @param	pipeline	The pipeline to own. It may be nullptr.
     //! @param	info		The description the pipeline was created with, if known, for getInfo
-    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUComputePipeline.
-    GPUComputePipeline(SDL_GPUDevice *device, SDL_GPUComputePipeline *pipeline,
+    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUComputePipeline. The device must be the device
+    //!            that created the pipeline. A non-null pipeline with an empty device is not kept and leaks.
+    GPUComputePipeline(GPUDevice const &device, SDL_GPUComputePipeline *pipeline,
                        SDL_GPUComputePipelineCreateInfo const &info = {}) noexcept;
 
     //! Creates a GPUComputePipeline that owns nothing.
-    GPUComputePipeline() noexcept : info_{} {}
+    GPUComputePipeline() noexcept;
 
-    // Destructor.
-    ~GPUComputePipeline() { destroy(device_, pipeline_); }
+    //! Destructor. Releases the owned pipeline, if any.
+    ~GPUComputePipeline();
 
     GPUComputePipeline(GPUComputePipeline const &) = delete;
     GPUComputePipeline &operator=(GPUComputePipeline const &) = delete;
 
     //! Move constructor.
+    //!
+    //! @param	other	The GPUComputePipeline to take the pipeline from
     GPUComputePipeline(GPUComputePipeline &&other) noexcept;
 
     //! Move-assignment operator.
+    //!
+    //! @param	other	The GPUComputePipeline to take the pipeline from
     GPUComputePipeline &operator=(GPUComputePipeline &&other) noexcept;
 
-    //! Returns the owned pipeline, or nullptr if there is none.
+    //! Returns the owned pipeline, or nullptr if there is none (or after SDL_Quit).
     //!
     //! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUComputePipeline on it.
-    SDL_GPUComputePipeline *get() const noexcept { return pipeline_; }
+    SDL_GPUComputePipeline *get() const noexcept;
 
-    //! Returns the device that created the owned pipeline, or nullptr if there is none.
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_DestroyGPUDevice on it.
-    SDL_GPUDevice *getDevice() const noexcept { return device_; }
+    //! Returns a copy of the GPUDevice that created the pipeline (a share), or an empty GPUDevice if none.
+    GPUDevice getDevice() const noexcept;
 
     //! Returns the description the pipeline was created with, or a description of zeros if it isn't known. Its code,
     //! entrypoint and props fields are always nullptr or 0, since what they pointed to may no longer exist;
@@ -81,17 +89,22 @@ class GPUComputePipeline
 
     //! Releases ownership of the owned SDL_GPUComputePipeline and returns it, or nullptr if there is none.
     //!
-    //! @note   Ownership is transferred. The caller must call SDL_ReleaseGPUComputePipeline on the returned pointer,
-    //!         with the device from getDevice, which must be called first.
+    //! @warning   Ownership is transferred. The caller must call SDL_ReleaseGPUComputePipeline on the returned
+    //!            pointer, with the device: call getDevice first and keep that GPUDevice until then, because release
+    //!            drops the pipeline's share and may destroy the device.
     SDL_GPUComputePipeline *release() noexcept;
+
+    //! Releases the owned pipeline, if any, leaving the GPUComputePipeline empty.
+    void reset() noexcept;
 
     //! Gains ownership of a new SDL_GPUComputePipeline, releasing the old one if there is one.
     //!
-    //! @param	device		The device that created the pipeline, or nullptr if pipeline is nullptr
+    //! @param	device		The device that created the pipeline
     //! @param	pipeline	The pipeline to own. It may be nullptr.
     //! @param	info		The description the pipeline was created with, if known, for getInfo
-    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUComputePipeline.
-    void reset(SDL_GPUDevice *device = nullptr, SDL_GPUComputePipeline *pipeline = nullptr,
+    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUComputePipeline. The device must be the device
+    //!            that created the pipeline. A non-null pipeline with an empty device is not kept and leaks.
+    void reset(GPUDevice const &device, SDL_GPUComputePipeline *pipeline,
                SDL_GPUComputePipelineCreateInfo const &info = {}) noexcept;
 
     //! Exchanges the SDL_GPUComputePipelines of two GPUComputePipelines.
@@ -106,16 +119,12 @@ class GPUComputePipeline
     friend void swap(GPUComputePipeline &a, GPUComputePipeline &b) noexcept { a.swap(b); }
 
     //! Returns true if a pipeline is owned.
-    explicit operator bool() const noexcept { return pipeline_ != nullptr; }
+    explicit operator bool() const noexcept { return get() != nullptr; }
 
   private:
-    // Releases a pipeline, if there is one. SDL_ReleaseGPUComputePipeline(nullptr, nullptr) would set SDL's error
-    // message.
-    static void destroy(SDL_GPUDevice *device, SDL_GPUComputePipeline *pipeline) noexcept;
-
-    SDL_GPUDevice *device_ = nullptr;            // The device that created the pipeline
-    SDL_GPUComputePipeline *pipeline_ = nullptr; // The owned pipeline
-    SDL_GPUComputePipelineCreateInfo info_;      // The description of the pipeline, without code, entrypoint or props
+    GPUDevice device_;                           //!< A copy of the device that created the pipeline; empty if none
+    SDL_GPUComputePipeline *pipeline_ = nullptr; //!< The owned pipeline
+    SDL_GPUComputePipelineCreateInfo info_;      //!< Its description, with props 0
 };
 
 } // namespace Sdlx

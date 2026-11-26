@@ -22,81 +22,96 @@ SDL_GPUGraphicsPipelineCreateInfo withoutPointers(SDL_GPUGraphicsPipelineCreateI
 namespace Sdlx
 {
 
-GPUGraphicsPipeline::GPUGraphicsPipeline(SDL_GPUDevice *device, SDL_GPUGraphicsPipelineCreateInfo const &info)
-    : device_(device), pipeline_(SDL_CreateGPUGraphicsPipeline(device, &info)), info_(withoutPointers(info))
+GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphicsPipelineCreateInfo const &info)
+    : info_{}
 {
-    if (pipeline_ == nullptr)
+    pipeline_ = SDL_CreateGPUGraphicsPipeline(device.get(), &info);
+    if (pipeline_ != nullptr)
     {
-        device_ = nullptr;
-        info_ = SDL_GPUGraphicsPipelineCreateInfo{};
+        device_ = device;
+        info_ = withoutPointers(info);
     }
 }
 
-GPUGraphicsPipeline::GPUGraphicsPipeline(SDL_GPUDevice *device, SDL_GPUGraphicsPipeline *pipeline,
+GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphicsPipeline *pipeline,
                                          SDL_GPUGraphicsPipelineCreateInfo const &info) noexcept
-    : device_(pipeline != nullptr ? device : nullptr), pipeline_(pipeline),
-      info_(pipeline != nullptr ? withoutPointers(info) : SDL_GPUGraphicsPipelineCreateInfo{})
+    : info_{}
 {
+    if (pipeline != nullptr && device.get() != nullptr)
+    {
+        device_ = device;
+        pipeline_ = pipeline;
+        info_ = withoutPointers(info);
+    }
+}
+
+GPUGraphicsPipeline::GPUGraphicsPipeline() noexcept : info_{} {}
+
+GPUGraphicsPipeline::~GPUGraphicsPipeline()
+{
+    if (SDL_GPUGraphicsPipeline *pipeline = get())
+    {
+        SDL_ReleaseGPUGraphicsPipeline(device_.get(), pipeline);
+    }
 }
 
 GPUGraphicsPipeline::GPUGraphicsPipeline(GPUGraphicsPipeline &&other) noexcept
-    : device_(other.device_), pipeline_(other.pipeline_), info_(other.info_)
+    : device_(std::move(other.device_)), pipeline_(std::exchange(other.pipeline_, nullptr)),
+      info_(std::exchange(other.info_, SDL_GPUGraphicsPipelineCreateInfo{}))
 {
-    other.device_ = nullptr;
-    other.pipeline_ = nullptr;
-    other.info_ = SDL_GPUGraphicsPipelineCreateInfo{};
 }
 
-// Self-move leaves the pipeline alone: reset does nothing when given the pipeline it already holds.
+// Self-move leaves the pipeline alone.
 GPUGraphicsPipeline &GPUGraphicsPipeline::operator=(GPUGraphicsPipeline &&other) noexcept
 {
     if (this != &other)
     {
-        SDL_GPUDevice *device = other.device_;
-        SDL_GPUGraphicsPipelineCreateInfo const info = other.info_;
-        SDL_GPUGraphicsPipeline *pipeline = other.release();
-        reset(device, pipeline, info);
+        GPUGraphicsPipeline moved(std::move(other));
+        swap(moved);
     }
     return *this;
 }
 
-SDL_GPUGraphicsPipeline *GPUGraphicsPipeline::release() noexcept
+SDL_GPUGraphicsPipeline *GPUGraphicsPipeline::get() const noexcept
 {
-    SDL_GPUGraphicsPipeline *pipeline = pipeline_;
-    device_ = nullptr;
-    pipeline_ = nullptr;
-    info_ = SDL_GPUGraphicsPipelineCreateInfo{};
-    return pipeline;
+    return device_.get() != nullptr ? pipeline_ : nullptr;
 }
 
-void GPUGraphicsPipeline::reset(SDL_GPUDevice *device /* = nullptr */,
-                                SDL_GPUGraphicsPipeline *pipeline /* = nullptr */,
+GPUDevice GPUGraphicsPipeline::getDevice() const noexcept
+{
+    return device_;
+}
+
+SDL_GPUGraphicsPipeline *GPUGraphicsPipeline::release() noexcept
+{
+    SDL_GPUGraphicsPipeline *result = get();
+    pipeline_ = nullptr;
+    info_ = SDL_GPUGraphicsPipelineCreateInfo{};
+    device_.reset();
+    return result;
+}
+
+void GPUGraphicsPipeline::reset() noexcept
+{
+    GPUGraphicsPipeline empty;
+    swap(empty);
+}
+
+void GPUGraphicsPipeline::reset(GPUDevice const &device, SDL_GPUGraphicsPipeline *pipeline,
                                 SDL_GPUGraphicsPipelineCreateInfo const &info /* = {} */) noexcept
 {
     if (pipeline != pipeline_)
     {
-        SDL_GPUDevice *oldDevice = device_;
-        SDL_GPUGraphicsPipeline *oldPipeline = pipeline_;
-        device_ = pipeline != nullptr ? device : nullptr;
-        pipeline_ = pipeline;
-        info_ = pipeline != nullptr ? withoutPointers(info) : SDL_GPUGraphicsPipelineCreateInfo{};
-        destroy(oldDevice, oldPipeline);
+        GPUGraphicsPipeline adopted(device, pipeline, info);
+        swap(adopted);
     }
 }
 
 void GPUGraphicsPipeline::swap(GPUGraphicsPipeline &other) noexcept
 {
-    std::swap(device_, other.device_);
+    device_.swap(other.device_);
     std::swap(pipeline_, other.pipeline_);
     std::swap(info_, other.info_);
-}
-
-void GPUGraphicsPipeline::destroy(SDL_GPUDevice *device, SDL_GPUGraphicsPipeline *pipeline) noexcept
-{
-    if (pipeline != nullptr)
-    {
-        SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
-    }
 }
 
 } // namespace Sdlx

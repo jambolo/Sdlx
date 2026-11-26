@@ -19,78 +19,94 @@ SDL_GPUShaderCreateInfo withoutPointers(SDL_GPUShaderCreateInfo info) noexcept
 namespace Sdlx
 {
 
-GPUShader::GPUShader(SDL_GPUDevice *device, SDL_GPUShaderCreateInfo const &info)
-    : device_(device), shader_(SDL_CreateGPUShader(device, &info)), info_(withoutPointers(info))
+GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShaderCreateInfo const &info) : info_{}
 {
-    if (shader_ == nullptr)
+    shader_ = SDL_CreateGPUShader(device.get(), &info);
+    if (shader_ != nullptr)
     {
-        device_ = nullptr;
-        info_ = SDL_GPUShaderCreateInfo{};
+        device_ = device;
+        info_ = withoutPointers(info);
     }
 }
 
-GPUShader::GPUShader(SDL_GPUDevice *device, SDL_GPUShader *shader, SDL_GPUShaderCreateInfo const &info) noexcept
-    : device_(shader != nullptr ? device : nullptr), shader_(shader),
-      info_(shader != nullptr ? withoutPointers(info) : SDL_GPUShaderCreateInfo{})
+GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShaderCreateInfo const &info) noexcept
+    : info_{}
+{
+    if (shader != nullptr && device.get() != nullptr)
+    {
+        device_ = device;
+        shader_ = shader;
+        info_ = withoutPointers(info);
+    }
+}
+
+GPUShader::GPUShader() noexcept : info_{} {}
+
+GPUShader::~GPUShader()
+{
+    if (SDL_GPUShader *shader = get())
+    {
+        SDL_ReleaseGPUShader(device_.get(), shader);
+    }
+}
+
+GPUShader::GPUShader(GPUShader &&other) noexcept
+    : device_(std::move(other.device_)), shader_(std::exchange(other.shader_, nullptr)),
+      info_(std::exchange(other.info_, SDL_GPUShaderCreateInfo{}))
 {
 }
 
-GPUShader::GPUShader(GPUShader &&other) noexcept : device_(other.device_), shader_(other.shader_), info_(other.info_)
-{
-    other.device_ = nullptr;
-    other.shader_ = nullptr;
-    other.info_ = SDL_GPUShaderCreateInfo{};
-}
-
-// Self-move leaves the shader alone: reset does nothing when given the shader it already holds.
+// Self-move leaves the shader alone.
 GPUShader &GPUShader::operator=(GPUShader &&other) noexcept
 {
     if (this != &other)
     {
-        SDL_GPUDevice *device = other.device_;
-        SDL_GPUShaderCreateInfo const info = other.info_;
-        SDL_GPUShader *shader = other.release();
-        reset(device, shader, info);
+        GPUShader moved(std::move(other));
+        swap(moved);
     }
     return *this;
 }
 
-SDL_GPUShader *GPUShader::release() noexcept
+SDL_GPUShader *GPUShader::get() const noexcept
 {
-    SDL_GPUShader *shader = shader_;
-    device_ = nullptr;
-    shader_ = nullptr;
-    info_ = SDL_GPUShaderCreateInfo{};
-    return shader;
+    return device_.get() != nullptr ? shader_ : nullptr;
 }
 
-void GPUShader::reset(SDL_GPUDevice *device /* = nullptr */, SDL_GPUShader *shader /* = nullptr */,
+GPUDevice GPUShader::getDevice() const noexcept
+{
+    return device_;
+}
+
+SDL_GPUShader *GPUShader::release() noexcept
+{
+    SDL_GPUShader *result = get();
+    shader_ = nullptr;
+    info_ = SDL_GPUShaderCreateInfo{};
+    device_.reset();
+    return result;
+}
+
+void GPUShader::reset() noexcept
+{
+    GPUShader empty;
+    swap(empty);
+}
+
+void GPUShader::reset(GPUDevice const &device, SDL_GPUShader *shader,
                       SDL_GPUShaderCreateInfo const &info /* = {} */) noexcept
 {
     if (shader != shader_)
     {
-        SDL_GPUDevice *oldDevice = device_;
-        SDL_GPUShader *oldShader = shader_;
-        device_ = shader != nullptr ? device : nullptr;
-        shader_ = shader;
-        info_ = shader != nullptr ? withoutPointers(info) : SDL_GPUShaderCreateInfo{};
-        destroy(oldDevice, oldShader);
+        GPUShader adopted(device, shader, info);
+        swap(adopted);
     }
 }
 
 void GPUShader::swap(GPUShader &other) noexcept
 {
-    std::swap(device_, other.device_);
+    device_.swap(other.device_);
     std::swap(shader_, other.shader_);
     std::swap(info_, other.info_);
-}
-
-void GPUShader::destroy(SDL_GPUDevice *device, SDL_GPUShader *shader) noexcept
-{
-    if (shader != nullptr)
-    {
-        SDL_ReleaseGPUShader(device, shader);
-    }
 }
 
 } // namespace Sdlx

@@ -6,7 +6,9 @@
 // GPUBuffer holds. The upload and download test checks that a buffer works.
 
 #include <Sdlx/GPUBuffer.h>
+#include <Sdlx/GPUCommandBuffer.h>
 #include <Sdlx/GPUDevice.h>
+#include <Sdlx/GPUFence.h>
 
 #include <gtest/gtest.h>
 
@@ -23,6 +25,14 @@ static_assert(std::is_nothrow_move_constructible_v<GPUBuffer>, "GPUBuffer must b
 static_assert(std::is_nothrow_move_assignable_v<GPUBuffer>, "GPUBuffer must be nothrow movable");
 static_assert(std::is_nothrow_swappable_v<GPUBuffer>, "GPUBuffer must be nothrow swappable");
 static_assert(!std::is_convertible_v<GPUBuffer, bool>, "operator bool must be explicit");
+static_assert(std::is_constructible_v<GPUBuffer, GPUDevice const &, SDL_GPUBufferCreateInfo const &>,
+              "GPUBuffer must be created from a GPUDevice");
+static_assert(!std::is_constructible_v<GPUBuffer, SDL_GPUDevice *, SDL_GPUBufferCreateInfo const &>,
+              "GPUBuffer must not be created from a raw device");
+static_assert(std::is_constructible_v<GPUBuffer, GPUDevice const &, SDL_GPUBuffer *>,
+              "GPUBuffer must adopt a buffer with a GPUDevice");
+static_assert(!std::is_constructible_v<GPUBuffer, SDL_GPUDevice *, SDL_GPUBuffer *>,
+              "GPUBuffer must not adopt a buffer with a raw device");
 
 namespace
 {
@@ -50,7 +60,7 @@ TEST(GPUBufferTest, DefaultOwnsNothing)
 {
     GPUBuffer b;
     EXPECT_EQ(b.get(), nullptr);
-    EXPECT_EQ(b.getDevice(), nullptr);
+    EXPECT_FALSE(b.getDevice());
     EXPECT_FALSE(b);
     EXPECT_EQ(b.getInfo().size, 0u);
     EXPECT_EQ(b.release(), nullptr);
@@ -59,17 +69,19 @@ TEST(GPUBufferTest, DefaultOwnsNothing)
 
 TEST(GPUBufferTest, CreatingWithoutADeviceFails)
 {
-    GPUBuffer b(nullptr, bufferInfo());
+    GPUDevice none;
+    GPUBuffer b(none, bufferInfo());
     EXPECT_FALSE(b);
-    EXPECT_EQ(b.getDevice(), nullptr);
+    EXPECT_FALSE(b.getDevice());
     EXPECT_EQ(b.getInfo().size, 0u);
 }
 
 TEST(GPUBufferTest, TakingNothingOwnsNothing)
 {
-    GPUBuffer b(reinterpret_cast<SDL_GPUDevice *>(1), nullptr, bufferInfo());
+    GPUDevice none;
+    GPUBuffer b(none, nullptr, bufferInfo());
     EXPECT_FALSE(b);
-    EXPECT_EQ(b.getDevice(), nullptr);
+    EXPECT_FALSE(b.getDevice());
     EXPECT_EQ(b.getInfo().size, 0u);
 }
 
@@ -135,10 +147,10 @@ TEST_F(GPUBufferWithDeviceTest, CreatesABuffer)
 {
     SDL_GPUBufferCreateInfo info = bufferInfo(SDL_GPU_BUFFERUSAGE_INDEX);
     info.props = SDL_CreateProperties();
-    GPUBuffer b(device_.get(), info);
+    GPUBuffer b(device_, info);
     SDL_DestroyProperties(info.props);
     ASSERT_TRUE(b) << SDL_GetError();
-    EXPECT_EQ(b.getDevice(), device_.get());
+    EXPECT_EQ(b.getDevice().get(), device_.get());
     EXPECT_EQ(b.getInfo().usage, SDL_GPU_BUFFERUSAGE_INDEX);
     EXPECT_EQ(b.getInfo().size, SIZE);
     EXPECT_EQ(b.getInfo().props, 0u); // the properties may no longer exist
@@ -148,7 +160,7 @@ TEST_F(GPUBufferWithDeviceTest, DeviceCreatesABuffer)
 {
     GPUBuffer b = device_.createBuffer(bufferInfo());
     ASSERT_TRUE(b) << SDL_GetError();
-    EXPECT_EQ(b.getDevice(), device_.get());
+    EXPECT_EQ(b.getDevice().get(), device_.get());
     EXPECT_EQ(b.getInfo().size, SIZE);
 }
 
@@ -156,14 +168,14 @@ TEST_F(GPUBufferWithDeviceTest, TakesOwnership)
 {
     SDL_GPUBuffer *raw = newBuffer();
     ASSERT_NE(raw, nullptr);
-    GPUBuffer b(device_.get(), raw, bufferInfo());
+    GPUBuffer b(device_, raw, bufferInfo());
     EXPECT_EQ(b.get(), raw);
-    EXPECT_EQ(b.getDevice(), device_.get());
+    EXPECT_EQ(b.getDevice().get(), device_.get());
     EXPECT_EQ(b.getInfo().size, SIZE);
 
     SDL_GPUBuffer *unknown = newBuffer();
     ASSERT_NE(unknown, nullptr);
-    GPUBuffer withoutInfo(device_.get(), unknown);
+    GPUBuffer withoutInfo(device_, unknown);
     EXPECT_EQ(withoutInfo.getInfo().size, 0u);
 }
 
@@ -174,10 +186,10 @@ TEST_F(GPUBufferWithDeviceTest, MoveConstructionTransfersOwnership)
     SDL_GPUBuffer *raw = a.get();
     GPUBuffer b(std::move(a));
     EXPECT_EQ(a.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(a.getDevice(), nullptr);
+    EXPECT_FALSE(a.getDevice());
     EXPECT_EQ(a.getInfo().size, 0u);
     EXPECT_EQ(b.get(), raw);
-    EXPECT_EQ(b.getDevice(), device_.get());
+    EXPECT_EQ(b.getDevice().get(), device_.get());
     EXPECT_EQ(b.getInfo().size, SIZE);
 }
 
@@ -192,7 +204,7 @@ TEST_F(GPUBufferWithDeviceTest, MoveAssignmentTransfersOwnership)
     EXPECT_EQ(a.get(), raw);
     EXPECT_EQ(a.getInfo().size, 2 * SIZE);
     EXPECT_EQ(b.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(b.getDevice(), nullptr);
+    EXPECT_FALSE(b.getDevice());
 }
 
 TEST_F(GPUBufferWithDeviceTest, SelfMoveAssignmentKeepsTheBuffer)
@@ -203,7 +215,7 @@ TEST_F(GPUBufferWithDeviceTest, SelfMoveAssignmentKeepsTheBuffer)
     GPUBuffer &alias = b;
     b = std::move(alias);
     EXPECT_EQ(b.get(), raw);
-    EXPECT_EQ(b.getDevice(), device_.get());
+    EXPECT_EQ(b.getDevice().get(), device_.get());
     EXPECT_EQ(b.getInfo().size, SIZE);
 }
 
@@ -211,13 +223,13 @@ TEST_F(GPUBufferWithDeviceTest, ReleaseGivesUpOwnership)
 {
     GPUBuffer b = device_.createBuffer(bufferInfo());
     ASSERT_TRUE(b);
-    SDL_GPUDevice *device = b.getDevice();
+    GPUDevice device = b.getDevice();
     SDL_GPUBuffer *raw = b.release();
     ASSERT_NE(raw, nullptr);
     EXPECT_FALSE(b);
-    EXPECT_EQ(b.getDevice(), nullptr);
+    EXPECT_FALSE(b.getDevice());
     EXPECT_EQ(b.getInfo().size, 0u);
-    SDL_ReleaseGPUBuffer(device, raw);
+    SDL_ReleaseGPUBuffer(device.get(), raw);
 }
 
 TEST_F(GPUBufferWithDeviceTest, Reset)
@@ -226,12 +238,12 @@ TEST_F(GPUBufferWithDeviceTest, Reset)
     ASSERT_TRUE(b);
     SDL_GPUBuffer *raw = newBuffer();
     ASSERT_NE(raw, nullptr);
-    b.reset(device_.get(), raw, bufferInfo(SDL_GPU_BUFFERUSAGE_VERTEX, 2 * SIZE));
+    b.reset(device_, raw, bufferInfo(SDL_GPU_BUFFERUSAGE_VERTEX, 2 * SIZE));
     EXPECT_EQ(b.get(), raw);
     EXPECT_EQ(b.getInfo().size, 2 * SIZE);
     b.reset();
     EXPECT_FALSE(b);
-    EXPECT_EQ(b.getDevice(), nullptr);
+    EXPECT_FALSE(b.getDevice());
     EXPECT_EQ(b.getInfo().size, 0u);
 }
 
@@ -240,9 +252,9 @@ TEST_F(GPUBufferWithDeviceTest, ResetToTheSameBufferKeepsIt)
     GPUBuffer b = device_.createBuffer(bufferInfo());
     ASSERT_TRUE(b);
     SDL_GPUBuffer *raw = b.get();
-    b.reset(device_.get(), raw, bufferInfo());
+    b.reset(device_, raw, bufferInfo());
     EXPECT_EQ(b.get(), raw);
-    EXPECT_EQ(b.getDevice(), device_.get());
+    EXPECT_EQ(b.getDevice().get(), device_.get());
 }
 
 TEST_F(GPUBufferWithDeviceTest, SwapExchangesBuffers)
@@ -312,4 +324,71 @@ TEST_F(GPUBufferWithDeviceTest, UploadAndDownload)
 
     SDL_ReleaseGPUTransferBuffer(device_.get(), upload);
     SDL_ReleaseGPUTransferBuffer(device_.get(), download);
+}
+
+namespace
+{
+
+// Each of these tests makes its device with the video subsystem the device takes itself
+class GPUResourceLifetime : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        device_ = GPUDevice(ALL_FORMATS, false);
+        if (!device_)
+        {
+            GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
+        }
+    }
+
+    // Each test ends with SDL fully quit, so the executable also passes as one process
+    void TearDown() override
+    {
+        device_.reset();
+        SDL_Quit();
+    }
+
+    GPUDevice device_;
+};
+
+} // namespace
+
+TEST_F(GPUResourceLifetime, BufferKeepsItsDeviceAlive)
+{
+    GPUBuffer v(device_, bufferInfo());
+    ASSERT_TRUE(v) << SDL_GetError();
+    GPUDevice observer = GPUDevice::borrow(device_.get());
+    device_.reset();
+    EXPECT_TRUE(observer);
+    EXPECT_TRUE(v);
+    EXPECT_EQ(v.getDevice().get(), observer.get());
+    v.reset();
+    EXPECT_FALSE(observer);
+}
+
+TEST_F(GPUResourceLifetime, BufferIsEmptyAfterQuit)
+{
+    GPUBuffer v(device_, bufferInfo());
+    ASSERT_TRUE(v) << SDL_GetError();
+    SDL_Quit();
+    EXPECT_FALSE(v);
+    EXPECT_EQ(v.get(), nullptr);
+    EXPECT_FALSE(v.getDevice());
+    SDL_SetError("unchanged");
+    v.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUResourceLifetime, BufferGetDeviceSharesTheDevice)
+{
+    GPUBuffer v(device_, bufferInfo());
+    ASSERT_TRUE(v) << SDL_GetError();
+    GPUDevice d = v.getDevice();
+    EXPECT_EQ(d.get(), device_.get());
+    EXPECT_TRUE(d.owns());
+    GPUBuffer empty;
+    EXPECT_FALSE(empty.getDevice());
 }

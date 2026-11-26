@@ -10,8 +10,10 @@
 // GPUComputePipeline holds. The dispatch test checks that a pipeline works.
 
 #include <Sdlx/GPUBuffer.h>
+#include <Sdlx/GPUCommandBuffer.h>
 #include <Sdlx/GPUComputePipeline.h>
 #include <Sdlx/GPUDevice.h>
+#include <Sdlx/GPUFence.h>
 #include <Sdlx/GPUTransferBuffer.h>
 
 #include <gtest/gtest.h>
@@ -35,6 +37,14 @@ static_assert(std::is_nothrow_move_constructible_v<GPUComputePipeline>, "GPUComp
 static_assert(std::is_nothrow_move_assignable_v<GPUComputePipeline>, "GPUComputePipeline must be nothrow movable");
 static_assert(std::is_nothrow_swappable_v<GPUComputePipeline>, "GPUComputePipeline must be nothrow swappable");
 static_assert(!std::is_convertible_v<GPUComputePipeline, bool>, "operator bool must be explicit");
+static_assert(std::is_constructible_v<GPUComputePipeline, GPUDevice const &, SDL_GPUComputePipelineCreateInfo const &>,
+              "GPUComputePipeline must be created from a GPUDevice");
+static_assert(!std::is_constructible_v<GPUComputePipeline, SDL_GPUDevice *, SDL_GPUComputePipelineCreateInfo const &>,
+              "GPUComputePipeline must not be created from a raw device");
+static_assert(std::is_constructible_v<GPUComputePipeline, GPUDevice const &, SDL_GPUComputePipeline *>,
+              "GPUComputePipeline must adopt a pipeline with a GPUDevice");
+static_assert(!std::is_constructible_v<GPUComputePipeline, SDL_GPUDevice *, SDL_GPUComputePipeline *>,
+              "GPUComputePipeline must not adopt a pipeline with a raw device");
 
 namespace
 {
@@ -51,7 +61,7 @@ TEST(GPUComputePipelineTest, DefaultOwnsNothing)
 {
     GPUComputePipeline p;
     EXPECT_EQ(p.get(), nullptr);
-    EXPECT_EQ(p.getDevice(), nullptr);
+    EXPECT_FALSE(p.getDevice());
     EXPECT_FALSE(p);
     EXPECT_EQ(p.getInfo().threadcount_x, 0u);
     EXPECT_EQ(p.release(), nullptr);
@@ -59,17 +69,19 @@ TEST(GPUComputePipelineTest, DefaultOwnsNothing)
 
 TEST(GPUComputePipelineTest, CreatingWithoutADeviceFails)
 {
-    GPUComputePipeline p(nullptr, fillPipelineInfo(SDL_GPU_SHADERFORMAT_DXBC));
+    GPUDevice none;
+    GPUComputePipeline p(none, fillPipelineInfo(SDL_GPU_SHADERFORMAT_DXBC));
     EXPECT_FALSE(p);
-    EXPECT_EQ(p.getDevice(), nullptr);
+    EXPECT_FALSE(p.getDevice());
     EXPECT_EQ(p.getInfo().threadcount_x, 0u);
 }
 
 TEST(GPUComputePipelineTest, TakingNothingOwnsNothing)
 {
-    GPUComputePipeline p(reinterpret_cast<SDL_GPUDevice *>(1), nullptr, fillPipelineInfo(SDL_GPU_SHADERFORMAT_DXBC));
+    GPUDevice none;
+    GPUComputePipeline p(none, nullptr, fillPipelineInfo(SDL_GPU_SHADERFORMAT_DXBC));
     EXPECT_FALSE(p);
-    EXPECT_EQ(p.getDevice(), nullptr);
+    EXPECT_FALSE(p.getDevice());
     EXPECT_EQ(p.getInfo().threadcount_x, 0u);
 }
 
@@ -138,10 +150,10 @@ TEST_F(GPUComputePipelineWithDeviceTest, CreatesAPipeline)
 {
     SDL_GPUComputePipelineCreateInfo info = info_;
     info.props = SDL_CreateProperties();
-    GPUComputePipeline p(device_.get(), info);
+    GPUComputePipeline p(device_, info);
     SDL_DestroyProperties(info.props);
     ASSERT_TRUE(p) << SDL_GetError();
-    EXPECT_EQ(p.getDevice(), device_.get());
+    EXPECT_EQ(p.getDevice().get(), device_.get());
     EXPECT_EQ(p.getInfo().format, info_.format);
     EXPECT_EQ(p.getInfo().code_size, info_.code_size);
     EXPECT_EQ(p.getInfo().num_readwrite_storage_buffers, 1u);
@@ -156,7 +168,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, DeviceCreatesAPipeline)
 {
     GPUComputePipeline p = device_.createComputePipeline(info_);
     ASSERT_TRUE(p) << SDL_GetError();
-    EXPECT_EQ(p.getDevice(), device_.get());
+    EXPECT_EQ(p.getDevice().get(), device_.get());
     EXPECT_EQ(p.getInfo().threadcount_x, FILL_THREAD_COUNT);
 }
 
@@ -221,15 +233,15 @@ TEST_F(GPUComputePipelineWithDeviceTest, TakesOwnership)
 {
     SDL_GPUComputePipeline *raw = newPipeline();
     ASSERT_NE(raw, nullptr) << SDL_GetError();
-    GPUComputePipeline p(device_.get(), raw, info_);
+    GPUComputePipeline p(device_, raw, info_);
     EXPECT_EQ(p.get(), raw);
-    EXPECT_EQ(p.getDevice(), device_.get());
+    EXPECT_EQ(p.getDevice().get(), device_.get());
     EXPECT_EQ(p.getInfo().threadcount_x, FILL_THREAD_COUNT);
     EXPECT_EQ(p.getInfo().code, nullptr);
 
     SDL_GPUComputePipeline *unknown = newPipeline();
     ASSERT_NE(unknown, nullptr);
-    GPUComputePipeline withoutInfo(device_.get(), unknown);
+    GPUComputePipeline withoutInfo(device_, unknown);
     EXPECT_EQ(withoutInfo.getInfo().threadcount_x, 0u);
 }
 
@@ -240,10 +252,10 @@ TEST_F(GPUComputePipelineWithDeviceTest, MoveConstructionTransfersOwnership)
     SDL_GPUComputePipeline *raw = a.get();
     GPUComputePipeline b(std::move(a));
     EXPECT_EQ(a.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(a.getDevice(), nullptr);
+    EXPECT_FALSE(a.getDevice());
     EXPECT_EQ(a.getInfo().threadcount_x, 0u);
     EXPECT_EQ(b.get(), raw);
-    EXPECT_EQ(b.getDevice(), device_.get());
+    EXPECT_EQ(b.getDevice().get(), device_.get());
     EXPECT_EQ(b.getInfo().threadcount_x, FILL_THREAD_COUNT);
 }
 
@@ -257,7 +269,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, MoveAssignmentTransfersOwnership)
     a = std::move(b);
     EXPECT_EQ(a.get(), raw);
     EXPECT_EQ(b.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(b.getDevice(), nullptr);
+    EXPECT_FALSE(b.getDevice());
 }
 
 TEST_F(GPUComputePipelineWithDeviceTest, SelfMoveAssignmentKeepsThePipeline)
@@ -268,7 +280,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, SelfMoveAssignmentKeepsThePipeline)
     GPUComputePipeline &alias = p;
     p = std::move(alias);
     EXPECT_EQ(p.get(), raw);
-    EXPECT_EQ(p.getDevice(), device_.get());
+    EXPECT_EQ(p.getDevice().get(), device_.get());
     EXPECT_EQ(p.getInfo().threadcount_x, FILL_THREAD_COUNT);
 }
 
@@ -276,13 +288,13 @@ TEST_F(GPUComputePipelineWithDeviceTest, ReleaseGivesUpOwnership)
 {
     GPUComputePipeline p = device_.createComputePipeline(info_);
     ASSERT_TRUE(p);
-    SDL_GPUDevice *device = p.getDevice();
+    GPUDevice device = p.getDevice();
     SDL_GPUComputePipeline *raw = p.release();
     ASSERT_NE(raw, nullptr);
     EXPECT_FALSE(p);
-    EXPECT_EQ(p.getDevice(), nullptr);
+    EXPECT_FALSE(p.getDevice());
     EXPECT_EQ(p.getInfo().threadcount_x, 0u);
-    SDL_ReleaseGPUComputePipeline(device, raw);
+    SDL_ReleaseGPUComputePipeline(device.get(), raw);
 }
 
 TEST_F(GPUComputePipelineWithDeviceTest, Reset)
@@ -291,11 +303,11 @@ TEST_F(GPUComputePipelineWithDeviceTest, Reset)
     ASSERT_TRUE(p);
     SDL_GPUComputePipeline *raw = newPipeline();
     ASSERT_NE(raw, nullptr);
-    p.reset(device_.get(), raw, info_);
+    p.reset(device_, raw, info_);
     EXPECT_EQ(p.get(), raw);
     p.reset();
     EXPECT_FALSE(p);
-    EXPECT_EQ(p.getDevice(), nullptr);
+    EXPECT_FALSE(p.getDevice());
     EXPECT_EQ(p.getInfo().threadcount_x, 0u);
 }
 
@@ -304,9 +316,9 @@ TEST_F(GPUComputePipelineWithDeviceTest, ResetToTheSamePipelineKeepsIt)
     GPUComputePipeline p = device_.createComputePipeline(info_);
     ASSERT_TRUE(p);
     SDL_GPUComputePipeline *raw = p.get();
-    p.reset(device_.get(), raw, info_);
+    p.reset(device_, raw, info_);
     EXPECT_EQ(p.get(), raw);
-    EXPECT_EQ(p.getDevice(), device_.get());
+    EXPECT_EQ(p.getDevice().get(), device_.get());
 }
 
 TEST_F(GPUComputePipelineWithDeviceTest, SwapExchangesPipelines)
@@ -323,4 +335,78 @@ TEST_F(GPUComputePipelineWithDeviceTest, SwapExchangesPipelines)
     swap(a, b);
     EXPECT_EQ(a.get(), raw);
     EXPECT_EQ(b.get(), nullptr);
+}
+
+namespace
+{
+
+// Each test ends with SDL fully quit
+class GPUResourceLifetime : public ::testing::Test
+{
+  protected:
+    // The device takes the video subsystem itself, so there is no SDL_InitSubSystem here
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        device_ = GPUDevice(ALL_FORMATS, false);
+        if (!device_)
+        {
+            GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
+        }
+        info_ = fillPipelineInfo(device_.getShaderFormats());
+        if (info_.code == nullptr)
+        {
+            GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shader's formats";
+        }
+    }
+
+    // Each test ends with SDL fully quit, so the executable also passes as one process
+    void TearDown() override
+    {
+        device_.reset();
+        SDL_Quit();
+    }
+
+    GPUDevice device_;
+    SDL_GPUComputePipelineCreateInfo info_{}; // The test pipeline, in a format the device accepts
+};
+
+} // namespace
+
+TEST_F(GPUResourceLifetime, ComputePipelineKeepsItsDeviceAlive)
+{
+    GPUComputePipeline v(device_, info_);
+    ASSERT_TRUE(v) << SDL_GetError();
+    GPUDevice observer = GPUDevice::borrow(device_.get());
+    device_.reset();
+    EXPECT_TRUE(observer);
+    EXPECT_TRUE(v);
+    EXPECT_EQ(v.getDevice().get(), observer.get());
+    v.reset();
+    EXPECT_FALSE(observer);
+}
+
+TEST_F(GPUResourceLifetime, ComputePipelineIsEmptyAfterQuit)
+{
+    GPUComputePipeline v(device_, info_);
+    ASSERT_TRUE(v) << SDL_GetError();
+    SDL_Quit();
+    EXPECT_FALSE(v);
+    EXPECT_EQ(v.get(), nullptr);
+    EXPECT_FALSE(v.getDevice());
+    SDL_SetError("unchanged");
+    v.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUResourceLifetime, ComputePipelineGetDeviceSharesTheDevice)
+{
+    GPUComputePipeline v(device_, info_);
+    ASSERT_TRUE(v) << SDL_GetError();
+    GPUDevice d = v.getDevice();
+    EXPECT_EQ(d.get(), device_.get());
+    EXPECT_TRUE(d.owns());
+    GPUComputePipeline empty;
+    EXPECT_FALSE(empty.getDevice());
 }

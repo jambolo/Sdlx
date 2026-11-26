@@ -22,6 +22,14 @@ static_assert(std::is_nothrow_move_constructible_v<GPUSampler>, "GPUSampler must
 static_assert(std::is_nothrow_move_assignable_v<GPUSampler>, "GPUSampler must be nothrow movable");
 static_assert(std::is_nothrow_swappable_v<GPUSampler>, "GPUSampler must be nothrow swappable");
 static_assert(!std::is_convertible_v<GPUSampler, bool>, "operator bool must be explicit");
+static_assert(std::is_constructible_v<GPUSampler, GPUDevice const &, SDL_GPUSamplerCreateInfo const &>,
+              "GPUSampler is created from a GPUDevice");
+static_assert(!std::is_constructible_v<GPUSampler, SDL_GPUDevice *, SDL_GPUSamplerCreateInfo const &>,
+              "GPUSampler is not created from a raw device");
+static_assert(std::is_constructible_v<GPUSampler, GPUDevice const &, SDL_GPUSampler *>,
+              "GPUSampler adopts with a GPUDevice");
+static_assert(!std::is_constructible_v<GPUSampler, SDL_GPUDevice *, SDL_GPUSampler *>,
+              "GPUSampler does not adopt with a raw device");
 
 namespace
 {
@@ -53,7 +61,7 @@ TEST(GPUSamplerTest, DefaultOwnsNothing)
 {
     GPUSampler s;
     EXPECT_EQ(s.get(), nullptr);
-    EXPECT_EQ(s.getDevice(), nullptr);
+    EXPECT_FALSE(s.getDevice());
     EXPECT_FALSE(s);
     EXPECT_EQ(s.getInfo().max_lod, 0.0f);
     EXPECT_EQ(s.release(), nullptr);
@@ -61,17 +69,19 @@ TEST(GPUSamplerTest, DefaultOwnsNothing)
 
 TEST(GPUSamplerTest, CreatingWithoutADeviceFails)
 {
-    GPUSampler s(nullptr, samplerInfo());
+    GPUDevice none;
+    GPUSampler s(none, samplerInfo());
     EXPECT_FALSE(s);
-    EXPECT_EQ(s.getDevice(), nullptr);
+    EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().max_lod, 0.0f);
 }
 
 TEST(GPUSamplerTest, TakingNothingOwnsNothing)
 {
-    GPUSampler s(reinterpret_cast<SDL_GPUDevice *>(1), nullptr, samplerInfo());
+    GPUDevice none;
+    GPUSampler s(none, nullptr, samplerInfo());
     EXPECT_FALSE(s);
-    EXPECT_EQ(s.getDevice(), nullptr);
+    EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().max_lod, 0.0f);
 }
 
@@ -137,10 +147,10 @@ TEST_F(GPUSamplerWithDeviceTest, CreatesASampler)
 {
     SDL_GPUSamplerCreateInfo info = samplerInfo(SDL_GPU_FILTER_NEAREST, SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE);
     info.props = SDL_CreateProperties();
-    GPUSampler s(device_.get(), info);
+    GPUSampler s(device_, info);
     SDL_DestroyProperties(info.props);
     ASSERT_TRUE(s) << SDL_GetError();
-    EXPECT_EQ(s.getDevice(), device_.get());
+    EXPECT_EQ(s.getDevice().get(), device_.get());
     EXPECT_EQ(s.getInfo().min_filter, SDL_GPU_FILTER_NEAREST);
     EXPECT_EQ(s.getInfo().address_mode_u, SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE);
     EXPECT_EQ(s.getInfo().max_lod, 1000.0f);
@@ -151,7 +161,7 @@ TEST_F(GPUSamplerWithDeviceTest, DeviceCreatesASampler)
 {
     GPUSampler s = device_.createSampler(samplerInfo());
     ASSERT_TRUE(s) << SDL_GetError();
-    EXPECT_EQ(s.getDevice(), device_.get());
+    EXPECT_EQ(s.getDevice().get(), device_.get());
     EXPECT_EQ(s.getInfo().min_filter, SDL_GPU_FILTER_LINEAR);
 }
 
@@ -170,14 +180,14 @@ TEST_F(GPUSamplerWithDeviceTest, TakesOwnership)
 {
     SDL_GPUSampler *raw = newSampler();
     ASSERT_NE(raw, nullptr);
-    GPUSampler s(device_.get(), raw, samplerInfo());
+    GPUSampler s(device_, raw, samplerInfo());
     EXPECT_EQ(s.get(), raw);
-    EXPECT_EQ(s.getDevice(), device_.get());
+    EXPECT_EQ(s.getDevice().get(), device_.get());
     EXPECT_EQ(s.getInfo().max_lod, 1000.0f);
 
     SDL_GPUSampler *unknown = newSampler();
     ASSERT_NE(unknown, nullptr);
-    GPUSampler withoutInfo(device_.get(), unknown);
+    GPUSampler withoutInfo(device_, unknown);
     EXPECT_EQ(withoutInfo.getInfo().max_lod, 0.0f);
 }
 
@@ -188,10 +198,10 @@ TEST_F(GPUSamplerWithDeviceTest, MoveConstructionTransfersOwnership)
     SDL_GPUSampler *raw = a.get();
     GPUSampler b(std::move(a));
     EXPECT_EQ(a.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(a.getDevice(), nullptr);
+    EXPECT_FALSE(a.getDevice());
     EXPECT_EQ(a.getInfo().max_lod, 0.0f);
     EXPECT_EQ(b.get(), raw);
-    EXPECT_EQ(b.getDevice(), device_.get());
+    EXPECT_EQ(b.getDevice().get(), device_.get());
     EXPECT_EQ(b.getInfo().max_lod, 1000.0f);
 }
 
@@ -206,7 +216,7 @@ TEST_F(GPUSamplerWithDeviceTest, MoveAssignmentTransfersOwnership)
     EXPECT_EQ(a.get(), raw);
     EXPECT_EQ(a.getInfo().min_filter, SDL_GPU_FILTER_NEAREST);
     EXPECT_EQ(b.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(b.getDevice(), nullptr);
+    EXPECT_FALSE(b.getDevice());
 }
 
 TEST_F(GPUSamplerWithDeviceTest, SelfMoveAssignmentKeepsTheSampler)
@@ -217,7 +227,7 @@ TEST_F(GPUSamplerWithDeviceTest, SelfMoveAssignmentKeepsTheSampler)
     GPUSampler &alias = s;
     s = std::move(alias);
     EXPECT_EQ(s.get(), raw);
-    EXPECT_EQ(s.getDevice(), device_.get());
+    EXPECT_EQ(s.getDevice().get(), device_.get());
     EXPECT_EQ(s.getInfo().max_lod, 1000.0f);
 }
 
@@ -225,13 +235,13 @@ TEST_F(GPUSamplerWithDeviceTest, ReleaseGivesUpOwnership)
 {
     GPUSampler s = device_.createSampler(samplerInfo());
     ASSERT_TRUE(s);
-    SDL_GPUDevice *device = s.getDevice();
+    GPUDevice device = s.getDevice();
     SDL_GPUSampler *raw = s.release();
     ASSERT_NE(raw, nullptr);
     EXPECT_FALSE(s);
-    EXPECT_EQ(s.getDevice(), nullptr);
+    EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().max_lod, 0.0f);
-    SDL_ReleaseGPUSampler(device, raw);
+    SDL_ReleaseGPUSampler(device.get(), raw);
 }
 
 TEST_F(GPUSamplerWithDeviceTest, Reset)
@@ -240,12 +250,12 @@ TEST_F(GPUSamplerWithDeviceTest, Reset)
     ASSERT_TRUE(s);
     SDL_GPUSampler *raw = newSampler();
     ASSERT_NE(raw, nullptr);
-    s.reset(device_.get(), raw, samplerInfo(SDL_GPU_FILTER_NEAREST));
+    s.reset(device_, raw, samplerInfo(SDL_GPU_FILTER_NEAREST));
     EXPECT_EQ(s.get(), raw);
     EXPECT_EQ(s.getInfo().min_filter, SDL_GPU_FILTER_NEAREST);
     s.reset();
     EXPECT_FALSE(s);
-    EXPECT_EQ(s.getDevice(), nullptr);
+    EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().max_lod, 0.0f);
 }
 
@@ -254,9 +264,9 @@ TEST_F(GPUSamplerWithDeviceTest, ResetToTheSameSamplerKeepsIt)
     GPUSampler s = device_.createSampler(samplerInfo());
     ASSERT_TRUE(s);
     SDL_GPUSampler *raw = s.get();
-    s.reset(device_.get(), raw, samplerInfo());
+    s.reset(device_, raw, samplerInfo());
     EXPECT_EQ(s.get(), raw);
-    EXPECT_EQ(s.getDevice(), device_.get());
+    EXPECT_EQ(s.getDevice().get(), device_.get());
 }
 
 TEST_F(GPUSamplerWithDeviceTest, SwapExchangesSamplers)
@@ -275,4 +285,71 @@ TEST_F(GPUSamplerWithDeviceTest, SwapExchangesSamplers)
     swap(a, b);
     EXPECT_EQ(a.get(), first);
     EXPECT_EQ(a.getInfo().min_filter, SDL_GPU_FILTER_LINEAR);
+}
+
+namespace
+{
+
+// Creates a device for each test through the GPUDevice itself, which takes the video subsystem
+class GPUResourceLifetime : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        device_ = GPUDevice(ALL_FORMATS, false);
+        if (!device_)
+        {
+            GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
+        }
+    }
+
+    // Each test ends with SDL fully quit, so the executable also passes as one process
+    void TearDown() override
+    {
+        device_.reset();
+        SDL_Quit();
+    }
+
+    GPUDevice device_;
+};
+
+} // namespace
+
+TEST_F(GPUResourceLifetime, SamplerKeepsItsDeviceAlive)
+{
+    GPUSampler v(device_, samplerInfo());
+    ASSERT_TRUE(v) << SDL_GetError();
+    GPUDevice observer = GPUDevice::borrow(device_.get());
+    device_.reset();
+    EXPECT_TRUE(observer);
+    EXPECT_TRUE(v);
+    EXPECT_EQ(v.getDevice().get(), observer.get());
+    v.reset();
+    EXPECT_FALSE(observer);
+}
+
+TEST_F(GPUResourceLifetime, SamplerIsEmptyAfterQuit)
+{
+    GPUSampler v(device_, samplerInfo());
+    ASSERT_TRUE(v) << SDL_GetError();
+    SDL_Quit();
+    EXPECT_FALSE(v);
+    EXPECT_EQ(v.get(), nullptr);
+    EXPECT_FALSE(v.getDevice());
+    SDL_SetError("unchanged");
+    v.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUResourceLifetime, SamplerGetDeviceSharesTheDevice)
+{
+    GPUSampler v(device_, samplerInfo());
+    ASSERT_TRUE(v) << SDL_GetError();
+    GPUDevice d = v.getDevice();
+    EXPECT_EQ(d.get(), device_.get());
+    EXPECT_TRUE(d.owns());
+    GPUSampler empty;
+    EXPECT_FALSE(empty.getDevice());
 }

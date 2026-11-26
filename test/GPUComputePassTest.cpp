@@ -4,10 +4,12 @@
 // nor MSL (such as a Vulkan device) can't run the shader, so the tests that need them are skipped there.
 
 #include <Sdlx/GPUBuffer.h>
+#include <Sdlx/GPUCommandBuffer.h>
 #include <Sdlx/GPUComputePass.h>
 #include <Sdlx/GPUComputePipeline.h>
 #include <Sdlx/GPUCopyPass.h>
 #include <Sdlx/GPUDevice.h>
+#include <Sdlx/GPUFence.h>
 #include <Sdlx/GPUTransferBuffer.h>
 
 #include <gtest/gtest.h>

@@ -187,7 +187,7 @@ TEST(GPURenderStateTest, ASoftwareRendererHasNoGPUDevice)
     ASSERT_TRUE(target);
     Renderer renderer(target);
     ASSERT_TRUE(renderer) << SDL_GetError();
-    EXPECT_EQ(renderer.getGPUDevice(), nullptr);
+    EXPECT_FALSE(renderer.getGPUDevice());
 }
 
 namespace
@@ -225,12 +225,13 @@ class GPURenderStateWithRendererTest : public ::testing::Test
 
         renderer_ = Renderer(device_, Window());
         ASSERT_TRUE(renderer_) << SDL_GetError();
-        ASSERT_EQ(renderer_.getGPUDevice(), device_.get());
+        ASSERT_EQ(renderer_.getGPUDevice().get(), device_.get());
+        ASSERT_TRUE(renderer_.getGPUDevice().owns());
         target_ = renderer_.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, SIZE, SIZE);
         ASSERT_TRUE(target_) << SDL_GetError();
         ASSERT_TRUE(renderer_.setTarget(target_)) << SDL_GetError();
 
-        redShader_ = GPUShader(renderer_.getGPUDevice(), fragmentInfo);
+        redShader_ = GPUShader(device_, fragmentInfo);
         ASSERT_TRUE(redShader_) << SDL_GetError();
         info_.fragment_shader = redShader_.get();
     }

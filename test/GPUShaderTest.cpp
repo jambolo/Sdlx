@@ -27,6 +27,14 @@ static_assert(std::is_nothrow_move_constructible_v<GPUShader>, "GPUShader must b
 static_assert(std::is_nothrow_move_assignable_v<GPUShader>, "GPUShader must be nothrow movable");
 static_assert(std::is_nothrow_swappable_v<GPUShader>, "GPUShader must be nothrow swappable");
 static_assert(!std::is_convertible_v<GPUShader, bool>, "operator bool must be explicit");
+static_assert(std::is_constructible_v<GPUShader, GPUDevice const &, SDL_GPUShaderCreateInfo const &>,
+              "GPUShader must be created from a GPUDevice");
+static_assert(!std::is_constructible_v<GPUShader, SDL_GPUDevice *, SDL_GPUShaderCreateInfo const &>,
+              "GPUShader must not be created from a raw device");
+static_assert(std::is_constructible_v<GPUShader, GPUDevice const &, SDL_GPUShader *>,
+              "GPUShader must adopt a shader with a GPUDevice");
+static_assert(!std::is_constructible_v<GPUShader, SDL_GPUDevice *, SDL_GPUShader *>,
+              "GPUShader must not adopt a shader with a raw device");
 
 namespace
 {
@@ -124,7 +132,7 @@ TEST(GPUShaderTest, DefaultOwnsNothing)
 {
     GPUShader s;
     EXPECT_EQ(s.get(), nullptr);
-    EXPECT_EQ(s.getDevice(), nullptr);
+    EXPECT_FALSE(s.getDevice());
     EXPECT_FALSE(s);
     EXPECT_EQ(s.getInfo().code_size, 0u);
     EXPECT_EQ(s.release(), nullptr);
@@ -132,17 +140,19 @@ TEST(GPUShaderTest, DefaultOwnsNothing)
 
 TEST(GPUShaderTest, CreatingWithoutADeviceFails)
 {
-    GPUShader s(nullptr, vertexShaderInfo(SDL_GPU_SHADERFORMAT_DXBC));
+    GPUDevice none;
+    GPUShader s(none, vertexShaderInfo(SDL_GPU_SHADERFORMAT_DXBC));
     EXPECT_FALSE(s);
-    EXPECT_EQ(s.getDevice(), nullptr);
+    EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().code_size, 0u);
 }
 
 TEST(GPUShaderTest, TakingNothingOwnsNothing)
 {
-    GPUShader s(reinterpret_cast<SDL_GPUDevice *>(1), nullptr, vertexShaderInfo(SDL_GPU_SHADERFORMAT_DXBC));
+    GPUDevice none;
+    GPUShader s(none, nullptr, vertexShaderInfo(SDL_GPU_SHADERFORMAT_DXBC));
     EXPECT_FALSE(s);
-    EXPECT_EQ(s.getDevice(), nullptr);
+    EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().code_size, 0u);
 }
 
@@ -211,10 +221,10 @@ TEST_F(GPUShaderWithDeviceTest, CreatesAShader)
 {
     SDL_GPUShaderCreateInfo info = info_;
     info.props = SDL_CreateProperties();
-    GPUShader s(device_.get(), info);
+    GPUShader s(device_, info);
     SDL_DestroyProperties(info.props);
     ASSERT_TRUE(s) << SDL_GetError();
-    EXPECT_EQ(s.getDevice(), device_.get());
+    EXPECT_EQ(s.getDevice().get(), device_.get());
     EXPECT_EQ(s.getInfo().stage, SDL_GPU_SHADERSTAGE_VERTEX);
     EXPECT_EQ(s.getInfo().format, info_.format);
     EXPECT_EQ(s.getInfo().code_size, info_.code_size);
@@ -228,7 +238,7 @@ TEST_F(GPUShaderWithDeviceTest, DeviceCreatesAShader)
 {
     GPUShader s = device_.createShader(info_);
     ASSERT_TRUE(s) << SDL_GetError();
-    EXPECT_EQ(s.getDevice(), device_.get());
+    EXPECT_EQ(s.getDevice().get(), device_.get());
     EXPECT_EQ(s.getInfo().code_size, info_.code_size);
 }
 
@@ -249,15 +259,15 @@ TEST_F(GPUShaderWithDeviceTest, TakesOwnership)
 {
     SDL_GPUShader *raw = newShader();
     ASSERT_NE(raw, nullptr) << SDL_GetError();
-    GPUShader s(device_.get(), raw, info_);
+    GPUShader s(device_, raw, info_);
     EXPECT_EQ(s.get(), raw);
-    EXPECT_EQ(s.getDevice(), device_.get());
+    EXPECT_EQ(s.getDevice().get(), device_.get());
     EXPECT_EQ(s.getInfo().code_size, info_.code_size);
     EXPECT_EQ(s.getInfo().code, nullptr);
 
     SDL_GPUShader *unknown = newShader();
     ASSERT_NE(unknown, nullptr);
-    GPUShader withoutInfo(device_.get(), unknown);
+    GPUShader withoutInfo(device_, unknown);
     EXPECT_EQ(withoutInfo.getInfo().code_size, 0u);
 }
 
@@ -268,10 +278,10 @@ TEST_F(GPUShaderWithDeviceTest, MoveConstructionTransfersOwnership)
     SDL_GPUShader *raw = a.get();
     GPUShader b(std::move(a));
     EXPECT_EQ(a.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(a.getDevice(), nullptr);
+    EXPECT_FALSE(a.getDevice());
     EXPECT_EQ(a.getInfo().code_size, 0u);
     EXPECT_EQ(b.get(), raw);
-    EXPECT_EQ(b.getDevice(), device_.get());
+    EXPECT_EQ(b.getDevice().get(), device_.get());
     EXPECT_EQ(b.getInfo().code_size, info_.code_size);
 }
 
@@ -285,7 +295,7 @@ TEST_F(GPUShaderWithDeviceTest, MoveAssignmentTransfersOwnership)
     a = std::move(b);
     EXPECT_EQ(a.get(), raw);
     EXPECT_EQ(b.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(b.getDevice(), nullptr);
+    EXPECT_FALSE(b.getDevice());
 }
 
 TEST_F(GPUShaderWithDeviceTest, SelfMoveAssignmentKeepsTheShader)
@@ -296,7 +306,7 @@ TEST_F(GPUShaderWithDeviceTest, SelfMoveAssignmentKeepsTheShader)
     GPUShader &alias = s;
     s = std::move(alias);
     EXPECT_EQ(s.get(), raw);
-    EXPECT_EQ(s.getDevice(), device_.get());
+    EXPECT_EQ(s.getDevice().get(), device_.get());
     EXPECT_EQ(s.getInfo().code_size, info_.code_size);
 }
 
@@ -304,13 +314,13 @@ TEST_F(GPUShaderWithDeviceTest, ReleaseGivesUpOwnership)
 {
     GPUShader s = device_.createShader(info_);
     ASSERT_TRUE(s);
-    SDL_GPUDevice *device = s.getDevice();
+    GPUDevice device = s.getDevice();
     SDL_GPUShader *raw = s.release();
     ASSERT_NE(raw, nullptr);
     EXPECT_FALSE(s);
-    EXPECT_EQ(s.getDevice(), nullptr);
+    EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().code_size, 0u);
-    SDL_ReleaseGPUShader(device, raw);
+    SDL_ReleaseGPUShader(device.get(), raw);
 }
 
 TEST_F(GPUShaderWithDeviceTest, Reset)
@@ -319,11 +329,11 @@ TEST_F(GPUShaderWithDeviceTest, Reset)
     ASSERT_TRUE(s);
     SDL_GPUShader *raw = newShader();
     ASSERT_NE(raw, nullptr);
-    s.reset(device_.get(), raw, info_);
+    s.reset(device_, raw, info_);
     EXPECT_EQ(s.get(), raw);
     s.reset();
     EXPECT_FALSE(s);
-    EXPECT_EQ(s.getDevice(), nullptr);
+    EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().code_size, 0u);
 }
 
@@ -332,9 +342,9 @@ TEST_F(GPUShaderWithDeviceTest, ResetToTheSameShaderKeepsIt)
     GPUShader s = device_.createShader(info_);
     ASSERT_TRUE(s);
     SDL_GPUShader *raw = s.get();
-    s.reset(device_.get(), raw, info_);
+    s.reset(device_, raw, info_);
     EXPECT_EQ(s.get(), raw);
-    EXPECT_EQ(s.getDevice(), device_.get());
+    EXPECT_EQ(s.getDevice().get(), device_.get());
 }
 
 TEST_F(GPUShaderWithDeviceTest, SwapExchangesShaders)
@@ -351,4 +361,77 @@ TEST_F(GPUShaderWithDeviceTest, SwapExchangesShaders)
     swap(a, b);
     EXPECT_EQ(a.get(), raw);
     EXPECT_EQ(b.get(), nullptr);
+}
+
+namespace
+{
+
+// Each test ends with SDL fully quit, so the executable also passes as one process.
+class GPUResourceLifetime : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        device_ = GPUDevice(ALL_FORMATS, false);
+        if (!device_)
+        {
+            GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
+        }
+        info_ = vertexShaderInfo(device_.getShaderFormats());
+        if (info_.code == nullptr)
+        {
+            GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shader's formats";
+        }
+    }
+
+    // Resources first, the device last; then SDL is fully quit.
+    void TearDown() override
+    {
+        device_.reset();
+        SDL_Quit();
+    }
+
+    GPUDevice device_;
+    SDL_GPUShaderCreateInfo info_{}; // The test vertex shader, in a format the device accepts
+};
+
+} // namespace
+
+TEST_F(GPUResourceLifetime, ShaderKeepsItsDeviceAlive)
+{
+    GPUShader v(device_, info_);
+    ASSERT_TRUE(v) << SDL_GetError();
+    GPUDevice observer = GPUDevice::borrow(device_.get());
+    device_.reset();
+    EXPECT_TRUE(observer);
+    EXPECT_TRUE(v);
+    EXPECT_EQ(v.getDevice().get(), observer.get());
+    v.reset();
+    EXPECT_FALSE(observer);
+}
+
+TEST_F(GPUResourceLifetime, ShaderIsEmptyAfterQuit)
+{
+    GPUShader v(device_, info_);
+    ASSERT_TRUE(v) << SDL_GetError();
+    SDL_Quit();
+    EXPECT_FALSE(v);
+    EXPECT_EQ(v.get(), nullptr);
+    EXPECT_FALSE(v.getDevice());
+    SDL_SetError("unchanged");
+    v.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUResourceLifetime, ShaderGetDeviceSharesTheDevice)
+{
+    GPUShader v(device_, info_);
+    ASSERT_TRUE(v) << SDL_GetError();
+    GPUDevice d = v.getDevice();
+    EXPECT_EQ(d.get(), device_.get());
+    EXPECT_TRUE(d.owns());
+    GPUShader empty;
+    EXPECT_FALSE(empty.getDevice());
 }

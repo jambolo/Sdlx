@@ -18,15 +18,18 @@ SDL resources and abstractions over SDL's C API.
   `GLContext::borrow` makes a handle for a context that something else owns, such as the current one.
 - **Event** (`Event.h`): an `SDL_Event` held by value. It owns nothing, so copies are independent, but the strings in
   some events belong to SDL and are freed the next time it pumps events. Static functions wrap the event queue.
-- **GPUDevice** (`GPUDevice.h`): a move-only owner of an `SDL_GPUDevice`, with its device-level functions (drivers,
-  windows and swapchains, command buffers, fences, format support). `createTexture`, `createBuffer`,
-  `createTransferBuffer`, `createSampler`, `createShader`, `createGraphicsPipeline` and `createComputePipeline`
-  return the matching wrappers.
+- **GPUDevice** (`GPUDevice.h`): a copyable owner of an `SDL_GPUDevice`, with its device-level functions (drivers,
+  windows and swapchains, command buffers, fences, format support). Copies share the device, and the last one
+  destroys it. A `GPUDevice` holds the video subsystem and reads as empty after `SDL_Quit`, when it leaks the device
+  rather than destroy it. `GPUDevice::borrow` makes a handle that observes a device without owning it, such as the
+  one a GPU `Renderer` makes for itself. `createTexture`, `createBuffer`, `createTransferBuffer`, `createSampler`,
+  `createShader`, `createGraphicsPipeline` and `createComputePipeline` return the matching wrappers. A window claimed
+  with `claimWindow` keeps a copy of its device until the claim is released or the window is destroyed.
 - **GPUTexture**, **GPUBuffer**, **GPUTransferBuffer**, **GPUSampler**, **GPUShader**, **GPUGraphicsPipeline** and
-  **GPUComputePipeline** (each in its own header): move-only owners of a GPU resource and the device that created
-  it, which they need to release it. Each keeps a copy of its description, since SDL can't report it; the shader's
-  and pipelines' copies have their pointers cleared. `GPUTransferBuffer::Map` is an RAII mapping of a transfer
-  buffer's memory.
+  **GPUComputePipeline** (each in its own header): move-only owners of a GPU resource, created from a `GPUDevice`
+  that they keep a copy of, so the device lives as long as they do. Each keeps a copy of its description, since SDL
+  can't report it; the shader's and pipelines' copies have their pointers cleared. `GPUTransferBuffer::Map` is an
+  RAII mapping of a transfer buffer's memory.
 - **GPURenderPass**, **GPUCopyPass** and **GPUComputePass** (each in its own header): RAII passes. The constructor
   begins the pass on a command buffer and the destructor (or `end`) ends it; it frees nothing, since the pass belongs
   to the command buffer. They are move-only. `GPURenderPass` wraps the functions that set state, bind resources and
@@ -35,10 +38,10 @@ SDL resources and abstractions over SDL's C API.
 - **GPUCommandBuffer** (`GPUCommandBuffer.h`): a move-only owner of an acquired `SDL_GPUCommandBuffer`, which must be
   submitted or cancelled exactly once (`GPUDevice::acquireCommandBuffer` returns one). If still pending when
   destroyed, it is cancelled, or submitted if it acquired a swapchain texture, which SDL doesn't allow cancelling. It
-  begins the three kinds of pass and wraps the commands recorded outside them. It keeps its device, because SDL
-  can't report a command buffer's device, and `submitAndAcquireFence` needs it for the fence.
-- **GPUFence** (`GPUFence.h`): a move-only owner of an `SDL_GPUFence` and its device, which it needs to release the
-  fence. `query` and `wait` tell when the command buffer's work has finished.
+  begins the three kinds of pass and wraps the commands recorded outside them. It keeps a copy of its `GPUDevice`,
+  because SDL can't report a command buffer's device, and `submitAndAcquireFence` needs it for the fence.
+- **GPUFence** (`GPUFence.h`): a move-only owner of an `SDL_GPUFence`, with a copy of the `GPUDevice` it needs to
+  release the fence. `query` and `wait` tell when the command buffer's work has finished.
 - **GPURenderState** (`GPURenderState.h`): a move-only owner of an `SDL_GPURenderState`, a custom fragment shader
   for a GPU renderer (an `SDL_Renderer` using the "gpu" driver; `Renderer` has a constructor for one, and
   `createGPURenderState` and `setGPURenderState`). SDL doesn't clear a state from its renderer when it is destroyed,
@@ -48,8 +51,9 @@ SDL resources and abstractions over SDL's C API.
 - **Renderer** (`Renderer.h`): a move-only owner of an `SDL_Renderer`, with member functions that wrap SDL's 2D
   rendering functions and create `Texture`s. An `SDL_Renderer` has no reference count, so a `Renderer` can't be
   copied. A `Renderer` observes its renderer and reads as empty once its window is destroyed, after which it still
-  frees what SDL left allocated. A renderer for a window holds video; a software renderer holds its `Surface`.
-  `Renderer::borrow` makes a handle that observes a renderer without owning it.
+  frees what SDL left allocated. A renderer for a window holds video; a software renderer holds its `Surface`, and a
+  GPU renderer the `GPUDevice` it was given. `Renderer::borrow` makes a handle that observes a renderer without
+  owning it.
 - **Texture** (`Texture.h`): a reference-counted owner of an `SDL_Texture`, like `Surface`: copies share the texture.
   A `Texture` is created from a `Renderer` and reads as empty once the renderer, or the renderer's window, is
   destroyed. `Texture::Lock` is an RAII lock on a streaming texture's pixels that holds a share of the texture.
@@ -352,6 +356,16 @@ environment variable, which takes precedence over the tests' hint; this creates 
 
 ```sh
 SDL_VIDEO_DRIVER=windows build/test/Release/Sdlx_GLContextTest.exe
+```
+
+The GPU tests run on Direct3D 12 on Windows. In WSL no GPU driver works with the dummy video driver, so they skip
+there, but the same variable selects the `offscreen` driver, with which they run on Vulkan. The dummy driver can't
+give a GPU device a swapchain, so the tests in `GPUDeviceTest.cpp` that claim a window skip unless a real driver is
+set:
+
+```sh
+SDL_VIDEO_DRIVER=windows build/test/Release/Sdlx_GPUDeviceTest.exe
+SDL_VIDEO_DRIVER=offscreen build/test/Sdlx_GPUDeviceTest    # in WSL
 ```
 
 Run a single test, by name or by GoogleTest filter:

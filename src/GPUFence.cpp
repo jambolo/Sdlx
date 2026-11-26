@@ -5,67 +5,93 @@
 namespace Sdlx
 {
 
-GPUFence::GPUFence(GPUFence &&other) noexcept : device_(other.device_), fence_(other.fence_)
+GPUFence::GPUFence(GPUDevice const &device, SDL_GPUFence *fence) noexcept
 {
-    other.device_ = nullptr;
-    other.fence_ = nullptr;
+    if (fence != nullptr && device.get() != nullptr)
+    {
+        device_ = device;
+        fence_ = fence;
+    }
 }
 
-// Self-move leaves the fence alone: reset does nothing when given the fence it already holds.
+GPUFence::~GPUFence()
+{
+    if (SDL_GPUFence *fence = get())
+    {
+        SDL_ReleaseGPUFence(device_.get(), fence);
+    }
+}
+
+GPUFence::GPUFence(GPUFence &&other) noexcept
+    : device_(std::move(other.device_)), fence_(std::exchange(other.fence_, nullptr))
+{
+}
+
 GPUFence &GPUFence::operator=(GPUFence &&other) noexcept
 {
     if (this != &other)
     {
-        SDL_GPUDevice *device = other.device_;
-        SDL_GPUFence *fence = other.release();
-        reset(device, fence);
+        GPUFence moved(std::move(other));
+        swap(moved);
     }
     return *this;
 }
 
-SDL_GPUFence *GPUFence::release() noexcept
+SDL_GPUFence *GPUFence::get() const noexcept
 {
-    SDL_GPUFence *fence = fence_;
-    device_ = nullptr;
-    fence_ = nullptr;
-    return fence;
+    return device_.get() != nullptr ? fence_ : nullptr;
 }
 
-void GPUFence::reset(SDL_GPUDevice *device /* = nullptr */, SDL_GPUFence *fence /* = nullptr */) noexcept
+GPUDevice GPUFence::getDevice() const noexcept
+{
+    return device_;
+}
+
+SDL_GPUFence *GPUFence::release() noexcept
+{
+    SDL_GPUFence *result = get();
+    fence_ = nullptr;
+    device_.reset();
+    return result;
+}
+
+void GPUFence::reset() noexcept
+{
+    GPUFence empty;
+    swap(empty);
+}
+
+void GPUFence::reset(GPUDevice const &device, SDL_GPUFence *fence) noexcept
 {
     if (fence != fence_)
     {
-        SDL_GPUDevice *oldDevice = device_;
-        SDL_GPUFence *oldFence = fence_;
-        device_ = fence != nullptr ? device : nullptr;
-        fence_ = fence;
-        destroy(oldDevice, oldFence);
+        GPUFence adopted(device, fence);
+        swap(adopted);
     }
 }
 
 void GPUFence::swap(GPUFence &other) noexcept
 {
-    std::swap(device_, other.device_);
+    device_.swap(other.device_);
     std::swap(fence_, other.fence_);
+}
+
+bool GPUFence::query() const
+{
+    SDL_GPUFence *fence = get();
+    return fence != nullptr && SDL_QueryGPUFence(device_.get(), fence);
 }
 
 // SDL_WaitForGPUFences checks the device and the array, but not the fences in it, so a missing fence is reported here.
 bool GPUFence::wait() const
 {
-    if (fence_ == nullptr)
+    SDL_GPUFence *fence = get();
+    if (fence == nullptr)
     {
         return SDL_InvalidParamError("fence");
     }
-    SDL_GPUFence *const fences[] = {fence_};
-    return SDL_WaitForGPUFences(device_, true, fences, 1);
-}
-
-void GPUFence::destroy(SDL_GPUDevice *device, SDL_GPUFence *fence) noexcept
-{
-    if (fence != nullptr)
-    {
-        SDL_ReleaseGPUFence(device, fence);
-    }
+    SDL_GPUFence *const fences[] = {fence};
+    return SDL_WaitForGPUFences(device_.get(), true, fences, 1);
 }
 
 } // namespace Sdlx

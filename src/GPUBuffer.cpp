@@ -17,85 +17,102 @@ SDL_GPUBufferCreateInfo withoutProperties(SDL_GPUBufferCreateInfo info) noexcept
 namespace Sdlx
 {
 
-GPUBuffer::GPUBuffer(SDL_GPUDevice *device, SDL_GPUBufferCreateInfo const &info)
-    : device_(device), buffer_(SDL_CreateGPUBuffer(device, &info)), info_(withoutProperties(info))
+GPUBuffer::GPUBuffer(GPUDevice const &device, SDL_GPUBufferCreateInfo const &info) : info_{}
 {
-    if (buffer_ == nullptr)
+    buffer_ = SDL_CreateGPUBuffer(device.get(), &info);
+    if (buffer_ != nullptr)
     {
-        device_ = nullptr;
-        info_ = SDL_GPUBufferCreateInfo{};
+        device_ = device;
+        info_ = withoutProperties(info);
     }
 }
 
-GPUBuffer::GPUBuffer(SDL_GPUDevice *device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info) noexcept
-    : device_(buffer != nullptr ? device : nullptr), buffer_(buffer),
-      info_(buffer != nullptr ? withoutProperties(info) : SDL_GPUBufferCreateInfo{})
+GPUBuffer::GPUBuffer(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info) noexcept
+    : info_{}
+{
+    if (buffer != nullptr && device.get() != nullptr)
+    {
+        device_ = device;
+        buffer_ = buffer;
+        info_ = withoutProperties(info);
+    }
+}
+
+GPUBuffer::GPUBuffer() noexcept : info_{}
 {
 }
 
-GPUBuffer::GPUBuffer(GPUBuffer &&other) noexcept : device_(other.device_), buffer_(other.buffer_), info_(other.info_)
+GPUBuffer::~GPUBuffer()
 {
-    other.device_ = nullptr;
-    other.buffer_ = nullptr;
-    other.info_ = SDL_GPUBufferCreateInfo{};
+    if (SDL_GPUBuffer *buffer = get())
+    {
+        SDL_ReleaseGPUBuffer(device_.get(), buffer);
+    }
 }
 
-// Self-move leaves the buffer alone: reset does nothing when given the buffer it already holds.
+GPUBuffer::GPUBuffer(GPUBuffer &&other) noexcept
+    : device_(std::move(other.device_)), buffer_(std::exchange(other.buffer_, nullptr)),
+      info_(std::exchange(other.info_, SDL_GPUBufferCreateInfo{}))
+{
+}
+
+// Self-move keeps the buffer.
 GPUBuffer &GPUBuffer::operator=(GPUBuffer &&other) noexcept
 {
     if (this != &other)
     {
-        SDL_GPUDevice *device = other.device_;
-        SDL_GPUBufferCreateInfo const info = other.info_;
-        SDL_GPUBuffer *buffer = other.release();
-        reset(device, buffer, info);
+        GPUBuffer moved(std::move(other));
+        swap(moved);
     }
     return *this;
 }
 
-SDL_GPUBuffer *GPUBuffer::release() noexcept
+SDL_GPUBuffer *GPUBuffer::get() const noexcept
 {
-    SDL_GPUBuffer *buffer = buffer_;
-    device_ = nullptr;
-    buffer_ = nullptr;
-    info_ = SDL_GPUBufferCreateInfo{};
-    return buffer;
+    return device_.get() != nullptr ? buffer_ : nullptr;
 }
 
-void GPUBuffer::reset(SDL_GPUDevice *device /* = nullptr */, SDL_GPUBuffer *buffer /* = nullptr */,
-                      SDL_GPUBufferCreateInfo const &info /* = {} */) noexcept
+GPUDevice GPUBuffer::getDevice() const noexcept
+{
+    return device_;
+}
+
+SDL_GPUBuffer *GPUBuffer::release() noexcept
+{
+    SDL_GPUBuffer *result = get();
+    buffer_ = nullptr;
+    info_ = SDL_GPUBufferCreateInfo{};
+    device_.reset();
+    return result;
+}
+
+void GPUBuffer::reset() noexcept
+{
+    GPUBuffer empty;
+    swap(empty);
+}
+
+void GPUBuffer::reset(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info) noexcept
 {
     if (buffer != buffer_)
     {
-        SDL_GPUDevice *oldDevice = device_;
-        SDL_GPUBuffer *oldBuffer = buffer_;
-        device_ = buffer != nullptr ? device : nullptr;
-        buffer_ = buffer;
-        info_ = buffer != nullptr ? withoutProperties(info) : SDL_GPUBufferCreateInfo{};
-        destroy(oldDevice, oldBuffer);
+        GPUBuffer adopted(device, buffer, info);
+        swap(adopted);
     }
 }
 
 void GPUBuffer::swap(GPUBuffer &other) noexcept
 {
-    std::swap(device_, other.device_);
+    device_.swap(other.device_);
     std::swap(buffer_, other.buffer_);
     std::swap(info_, other.info_);
 }
 
 void GPUBuffer::setName(char const *name)
 {
-    if (buffer_ != nullptr)
+    if (SDL_GPUBuffer *buffer = get())
     {
-        SDL_SetGPUBufferName(device_, buffer_, name);
-    }
-}
-
-void GPUBuffer::destroy(SDL_GPUDevice *device, SDL_GPUBuffer *buffer) noexcept
-{
-    if (buffer != nullptr)
-    {
-        SDL_ReleaseGPUBuffer(device, buffer);
+        SDL_SetGPUBufferName(device_.get(), buffer, name);
     }
 }
 

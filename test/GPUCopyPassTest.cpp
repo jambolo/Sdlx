@@ -4,8 +4,10 @@
 // one are skipped there.
 
 #include <Sdlx/GPUBuffer.h>
+#include <Sdlx/GPUCommandBuffer.h>
 #include <Sdlx/GPUCopyPass.h>
 #include <Sdlx/GPUDevice.h>
+#include <Sdlx/GPUFence.h>
 #include <Sdlx/GPUTexture.h>
 #include <Sdlx/GPUTransferBuffer.h>
 

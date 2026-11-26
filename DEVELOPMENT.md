@@ -29,17 +29,22 @@ SDL resources and abstractions over SDL's C API.
   **GPUComputePipeline** (each in its own header): move-only owners of a GPU resource, created from a `GPUDevice`
   that they keep a copy of, so the device lives as long as they do. Each keeps a copy of its description, since SDL
   can't report it; the shader's and pipelines' copies have their pointers cleared. `GPUTransferBuffer::Map` is an
-  RAII mapping of a transfer buffer's memory.
+  RAII mapping of a transfer buffer's memory, tracked by the transfer buffer, which unmaps it before it lets go of
+  the transfer buffer.
 - **GPURenderPass**, **GPUCopyPass** and **GPUComputePass** (each in its own header): RAII passes. The constructor
-  begins the pass on a command buffer and the destructor (or `end`) ends it; it frees nothing, since the pass belongs
-  to the command buffer. They are move-only. `GPURenderPass` wraps the functions that set state, bind resources and
-  draw within the pass, `GPUCopyPass` the uploads, copies and downloads, and `GPUComputePass` the bindings and
-  dispatches.
+  begins the pass on a `GPUCommandBuffer` and the destructor (or `end`) ends it; it frees nothing, since the pass
+  belongs to the command buffer. They are move-only. The command buffer tracks its open pass and ends it when another
+  pass begins or the buffer is finished, after which the pass object reads as empty. `GPURenderPass` wraps the
+  functions that set state, bind resources and draw within the pass, `GPUCopyPass` the uploads, copies and
+  downloads, and `GPUComputePass` the bindings and dispatches. Their binding, upload and download functions also
+  take wrappers.
 - **GPUCommandBuffer** (`GPUCommandBuffer.h`): a move-only owner of an acquired `SDL_GPUCommandBuffer`, which must be
   submitted or cancelled exactly once (`GPUDevice::acquireCommandBuffer` returns one). If still pending when
   destroyed, it is cancelled, or submitted if it acquired a swapchain texture, which SDL doesn't allow cancelling. It
-  begins the three kinds of pass and wraps the commands recorded outside them. It keeps a copy of its `GPUDevice`,
-  because SDL can't report a command buffer's device, and `submitAndAcquireFence` needs it for the fence.
+  begins the three kinds of pass, tracks the one that is open, and wraps the commands recorded outside them. Its
+  swapchain textures are borrowed `GPUTexture`s that read as empty once the buffer is finished. It keeps a copy of
+  its `GPUDevice`, because SDL can't report a command buffer's device, and `submitAndAcquireFence` needs it for the
+  fence.
 - **GPUFence** (`GPUFence.h`): a move-only owner of an `SDL_GPUFence`, with a copy of the `GPUDevice` it needs to
   release the fence. `query` and `wait` tell when the command buffer's work has finished.
 - **GPURenderState** (`GPURenderState.h`): a move-only owner of an `SDL_GPURenderState`, a custom fragment shader

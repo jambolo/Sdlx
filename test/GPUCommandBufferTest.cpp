@@ -8,6 +8,7 @@
 
 #include <Sdlx/GPUBuffer.h>
 #include <Sdlx/GPUCommandBuffer.h>
+#include <Sdlx/GPUComputePass.h>
 #include <Sdlx/GPUCopyPass.h>
 #include <Sdlx/GPUDevice.h>
 #include <Sdlx/GPUFence.h>
@@ -457,12 +458,11 @@ TEST_F(GPUCommandBufferWithDeviceTest, NoSwapchainWithoutAWindow)
 {
     GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
-    SDL_GPUTexture *texture = reinterpret_cast<SDL_GPUTexture *>(1);
+    GPUTexture texture;
     EXPECT_FALSE(commands.acquireSwapchainTexture(Window(), texture));
-    EXPECT_EQ(texture, nullptr);
-    texture = reinterpret_cast<SDL_GPUTexture *>(1);
+    EXPECT_FALSE(texture);
     EXPECT_FALSE(commands.waitAndAcquireSwapchainTexture(Window(), texture));
-    EXPECT_EQ(texture, nullptr);
+    EXPECT_FALSE(texture);
     // No texture was acquired, so the destructor can still cancel the buffer
 }
 
@@ -543,4 +543,290 @@ TEST_F(GPUResourceLifetime, CommandBufferSubmitKeepsTheDeviceForTheCall)
     device_.reset();
     EXPECT_TRUE(commands.submit());
     EXPECT_FALSE(observer);
+}
+
+namespace
+{
+
+class GPUCommandBufferLifetime : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        device_ = GPUDevice(ALL_FORMATS, false);
+        if (!device_)
+        {
+            GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
+        }
+        commands_ = device_.acquireCommandBuffer();
+        ASSERT_TRUE(commands_) << SDL_GetError();
+    }
+
+    void TearDown() override
+    {
+        // Each test ends with SDL fully quit, so the executable also passes as one process.
+        commands_.reset();
+        window_.reset();
+        device_.reset();
+        SDL_Quit();
+    }
+
+    GPUTexture makeTexture(SDL_GPUTextureUsageFlags usage, Uint32 levels)
+    {
+        SDL_GPUTextureCreateInfo info{};
+        info.type = SDL_GPU_TEXTURETYPE_2D;
+        info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        info.usage = usage;
+        info.width = SIZE;
+        info.height = SIZE;
+        info.layer_count_or_depth = 1;
+        info.num_levels = levels;
+        return device_.createTexture(info);
+    }
+
+    void claimWindowOrSkip()
+    {
+        window_ = Window("test", 8, 8, SDL_WINDOW_HIDDEN);
+        ASSERT_TRUE(window_) << SDL_GetError();
+        if (!device_.claimWindow(window_))
+        {
+            GTEST_SKIP() << "The video driver can't give a GPU device a swapchain: " << SDL_GetError();
+        }
+    }
+
+    GPUDevice device_;
+    Window window_;
+    GPUCommandBuffer commands_;
+};
+
+} // namespace
+
+TEST_F(GPUCommandBufferLifetime, BeginningAPassEndsTheOpenPass)
+{
+    Sdlx::GPUCopyPass first(commands_);
+    ASSERT_TRUE(first) << SDL_GetError();
+    Sdlx::GPUComputePass second(commands_, nullptr, 0, nullptr, 0);
+    ASSERT_TRUE(second) << SDL_GetError();
+    EXPECT_FALSE(first);
+    EXPECT_EQ(first.get(), nullptr);
+    SDL_SetError("unchanged");
+    first.end();
+    first.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+    second.end();
+    EXPECT_TRUE(commands_.submit());
+}
+
+TEST_F(GPUCommandBufferLifetime, SubmitEndsTheOpenPass)
+{
+    Sdlx::GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    EXPECT_TRUE(commands_.submit());
+    EXPECT_FALSE(pass);
+    SDL_SetError("unchanged");
+    pass.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUCommandBufferLifetime, CancelEndsTheOpenPass)
+{
+    Sdlx::GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    EXPECT_TRUE(commands_.cancel());
+    EXPECT_FALSE(pass);
+    SDL_SetError("unchanged");
+    pass.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUCommandBufferLifetime, DestroyingTheBufferEndsTheOpenPass)
+{
+    Sdlx::GPUCopyPass pass;
+    {
+        GPUCommandBuffer c = device_.acquireCommandBuffer();
+        ASSERT_TRUE(c) << SDL_GetError();
+        pass = Sdlx::GPUCopyPass(c);
+        ASSERT_TRUE(pass) << SDL_GetError();
+    }
+    EXPECT_FALSE(pass);
+    SDL_SetError("unchanged");
+    pass.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUCommandBufferLifetime, ReleaseEndsTheOpenPass)
+{
+    Sdlx::GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    SDL_GPUCommandBuffer *raw = commands_.release();
+    ASSERT_NE(raw, nullptr);
+    EXPECT_FALSE(pass);
+    EXPECT_TRUE(SDL_SubmitGPUCommandBuffer(raw)) << SDL_GetError();
+}
+
+TEST_F(GPUCommandBufferLifetime, EndPassEndsTheOpenPass)
+{
+    Sdlx::GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    commands_.endPass();
+    EXPECT_FALSE(pass);
+    SDL_SetError("unchanged");
+    commands_.endPass();
+    pass.end();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+    Sdlx::GPUCopyPass again(commands_);
+    EXPECT_TRUE(again) << SDL_GetError();
+    again.end();
+    EXPECT_TRUE(commands_.submit());
+}
+
+TEST_F(GPUCommandBufferLifetime, BlitEndsTheOpenPass)
+{
+    GPUTexture source = makeTexture(SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, 1);
+    GPUTexture destination = makeTexture(SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, 1);
+    ASSERT_TRUE(source && destination) << SDL_GetError();
+    Sdlx::GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    SDL_GPUBlitInfo info{};
+    info.source = SDL_GPUBlitRegion{source.get(), 0, 0, 0, 0, SIZE, SIZE};
+    info.destination = SDL_GPUBlitRegion{destination.get(), 0, 0, 0, 0, SIZE, SIZE};
+    info.load_op = SDL_GPU_LOADOP_DONT_CARE;
+    info.filter = SDL_GPU_FILTER_NEAREST;
+    commands_.blit(info);
+    EXPECT_FALSE(pass);
+    EXPECT_TRUE(commands_.submit());
+}
+
+TEST_F(GPUCommandBufferLifetime, GenerateMipmapsEndsTheOpenPass)
+{
+    GPUTexture texture = makeTexture(SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, 2);
+    ASSERT_TRUE(texture) << SDL_GetError();
+    Sdlx::GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    texture.generateMipmaps(commands_);
+    EXPECT_FALSE(pass);
+    EXPECT_TRUE(commands_.submit());
+}
+
+TEST_F(GPUCommandBufferLifetime, MovingTheBufferKeepsThePassTracked)
+{
+    Sdlx::GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    GPUCommandBuffer moved(std::move(commands_));
+    EXPECT_TRUE(pass);
+    EXPECT_TRUE(moved.submit());
+    EXPECT_FALSE(pass);
+}
+
+TEST_F(GPUCommandBufferLifetime, IsEmptyAfterQuitWithAnOpenPass)
+{
+    Sdlx::GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    SDL_Quit();
+    EXPECT_FALSE(pass);
+    EXPECT_FALSE(commands_);
+    SDL_SetError("unchanged");
+    pass.reset();
+    commands_.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUCommandBufferLifetime, SwapchainTextureIsBorrowed)
+{
+    claimWindowOrSkip();
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    GPUTexture texture;
+    ASSERT_TRUE(commands_.acquireSwapchainTexture(window_, texture)) << SDL_GetError();
+    if (!texture)
+    {
+        GTEST_SKIP() << "No swapchain texture is available";
+    }
+    EXPECT_FALSE(texture.owns());
+    EXPECT_EQ(texture.getDevice().get(), device_.get());
+    GPUTexture owned = makeTexture(SDL_GPU_TEXTUREUSAGE_SAMPLER, 1);
+    ASSERT_TRUE(owned) << SDL_GetError();
+    EXPECT_TRUE(owned.owns());
+    EXPECT_TRUE(commands_.submit());
+}
+
+TEST_F(GPUCommandBufferLifetime, SwapchainTextureIsEmptyAfterSubmit)
+{
+    claimWindowOrSkip();
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    GPUTexture texture;
+    ASSERT_TRUE(commands_.acquireSwapchainTexture(window_, texture)) << SDL_GetError();
+    if (!texture)
+    {
+        GTEST_SKIP() << "No swapchain texture is available";
+    }
+    EXPECT_TRUE(commands_.submit());
+    EXPECT_FALSE(texture);
+    EXPECT_EQ(texture.get(), nullptr);
+    SDL_SetError("unchanged");
+    texture.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUCommandBufferLifetime, SwapchainTextureIsEmptyAfterTheBufferIsDestroyed)
+{
+    claimWindowOrSkip();
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    GPUTexture texture;
+    {
+        GPUCommandBuffer c = device_.acquireCommandBuffer();
+        ASSERT_TRUE(c) << SDL_GetError();
+        ASSERT_TRUE(c.acquireSwapchainTexture(window_, texture)) << SDL_GetError();
+        if (!texture)
+        {
+            GTEST_SKIP() << "No swapchain texture is available";
+        }
+    }
+    EXPECT_FALSE(texture);
+}
+
+TEST_F(GPUCommandBufferLifetime, SwapchainAcquisitionEndsTheOpenPass)
+{
+    claimWindowOrSkip();
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    Sdlx::GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    GPUTexture texture;
+    EXPECT_TRUE(commands_.acquireSwapchainTexture(window_, texture)) << SDL_GetError();
+    EXPECT_FALSE(pass);
+    EXPECT_TRUE(commands_.submit());
+}
+
+TEST_F(GPUCommandBufferLifetime, WaitedSwapchainTextureIsEmptyAfterSubmit)
+{
+    claimWindowOrSkip();
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    GPUTexture texture;
+    ASSERT_TRUE(commands_.waitAndAcquireSwapchainTexture(window_, texture)) << SDL_GetError();
+    if (!texture)
+    {
+        GTEST_SKIP() << "No swapchain texture is available";
+    }
+    EXPECT_TRUE(commands_.submit());
+    EXPECT_FALSE(texture);
+    EXPECT_EQ(texture.get(), nullptr);
+    SDL_SetError("unchanged");
+    texture.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
 }

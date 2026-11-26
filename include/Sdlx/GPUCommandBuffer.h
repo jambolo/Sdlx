@@ -5,12 +5,31 @@
 #include "GPUDevice.h"
 #include "GPUFence.h"
 #include "GPURenderPass.h"
+#include "GPUTexture.h"
 #include "Window.h"
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
+#include <memory>
+
 namespace Sdlx
 {
+
+namespace detail
+{
+//! Bookkeeping that a GPUCommandBuffer shares with the passes it begins and the swapchain textures it acquires
+struct GPUCommandBufferState
+{
+    GPUDevice device;                          //!< A copy of the command buffer's GPUDevice
+    bool pending = true;                       //!< False once the buffer is submitted, cancelled, released or destroyed
+    std::uint64_t openToken = 0;               //!< The token of the open tracked pass, or 0 if none is open
+    std::uint64_t lastToken = 0;               //!< The last token handed out
+    SDL_GPURenderPass *renderPass = nullptr;   //!< The open tracked render pass, if it is one
+    SDL_GPUCopyPass *copyPass = nullptr;       //!< The open tracked copy pass, if it is one
+    SDL_GPUComputePass *computePass = nullptr; //!< The open tracked compute pass, if it is one
+};
+} // namespace detail
 
 //! An owning wrapper for an SDL_GPUCommandBuffer.
 //
@@ -31,8 +50,12 @@ namespace Sdlx
 //! The wrapper never converts implicitly to SDL_GPUCommandBuffer *. Call get to pass the buffer to an SDL function, or
 //! release to finish it yourself.
 //!
-//! @warning    End every pass on the buffer before it is finished. Declaring the passes after the GPUCommandBuffer
-//!             ends them first, since they are destroyed first.
+//! The buffer tracks the pass begun through it that is still open, and ends it before another pass begins, before
+//! blit, a swapchain acquisition or GPUTexture::generateMipmaps, and before the buffer is submitted, cancelled,
+//! released or destroyed; the stale pass object then reads as empty.
+//!
+//! @warning    A pass begun with a raw SDL call on get, taken over from a raw pointer, or given up with release is not
+//!             tracked: end it before the buffer does any of those.
 //! @warning    Use a GPUCommandBuffer only on the thread that acquired it.
 //! @warning    The destructor knows about swapchain textures acquired through acquireSwapchainTexture and
 //!             waitAndAcquireSwapchainTexture, not through SDL functions called with get. Submit such a buffer
@@ -81,6 +104,8 @@ class GPUCommandBuffer
     GPUDevice getDevice() const noexcept { return device_; }
 
     //! Gives up the command buffer without finishing it, and returns it, or nullptr if there is none.
+    //!
+    //! The open tracked pass, if any, is ended first, so the returned buffer has no tracked pass in progress.
     //!
     //! @warning   The duty to submit or cancel the buffer is transferred to the caller, who must finish it
     //!            (SDL_SubmitGPUCommandBuffer or SDL_CancelGPUCommandBuffer) with the device kept alive: call getDevice
@@ -134,11 +159,14 @@ class GPUCommandBuffer
     //! @warning    Don't cancel a buffer that acquired a swapchain texture; submit it.
     bool cancel();
 
+    //! Ends the pass begun through Sdlx on this buffer that is still open, if any (a pass begun with a raw SDL call is
+    //! unknown to it). The other functions call it themselves where SDL requires no open pass.
+    void endPass() noexcept;
+
     //! @}
 
     //! @name Passes
-    //! These begin a pass on the buffer. The pass must end (be destroyed) before another pass begins or the buffer
-    //! is finished.
+    //! These begin a pass on the buffer. Beginning a pass ends the open one first.
     //! @{
 
     //! Begins a render pass (see the matching GPURenderPass constructor).
@@ -149,11 +177,11 @@ class GPUCommandBuffer
     [[nodiscard]] GPURenderPass beginRenderPass(SDL_GPUColorTargetInfo const *colorTargets, Uint32 count,
                                                 SDL_GPUDepthStencilTargetInfo const *depthStencilTarget = nullptr)
     {
-        return GPURenderPass(get(), colorTargets, count, depthStencilTarget);
+        return GPURenderPass(*this, colorTargets, count, depthStencilTarget);
     }
 
     //! Begins a copy pass (see the matching GPUCopyPass constructor).
-    [[nodiscard]] GPUCopyPass beginCopyPass() { return GPUCopyPass(get()); }
+    [[nodiscard]] GPUCopyPass beginCopyPass() { return GPUCopyPass(*this); }
 
     //! Begins a compute pass (see the matching GPUComputePass constructor).
     //!
@@ -166,8 +194,7 @@ class GPUCommandBuffer
                                                   SDL_GPUStorageBufferReadWriteBinding const *storageBuffers,
                                                   Uint32 storageBufferCount)
     {
-        return GPUComputePass(get(), storageTextures, storageTextureCount, storageBuffers,
-                              storageBufferCount);
+        return GPUComputePass(*this, storageTextures, storageTextureCount, storageBuffers, storageBufferCount);
     }
 
     //! @}
@@ -206,10 +233,15 @@ class GPUCommandBuffer
         SDL_PushGPUComputeUniformData(get(), slot, data, length);
     }
 
-    //! Copies a region of one texture to a region of another, scaling and converting it. Outside of any pass.
+    //! Copies a region of one texture to a region of another, scaling and converting it. Outside of any pass: the
+    //! open tracked pass is ended first.
     //!
     //! @param	info	The source and destination regions, and how to filter, flip and load
-    void blit(SDL_GPUBlitInfo const &info) { SDL_BlitGPUTexture(get(), &info); }
+    void blit(SDL_GPUBlitInfo const &info)
+    {
+        endPass();
+        SDL_BlitGPUTexture(get(), &info);
+    }
 
     //! Inserts a label, shown by graphics debuggers.
     //!
@@ -227,36 +259,52 @@ class GPUCommandBuffer
     //! @}
 
     //! @name Swapchain
-    //! These acquire the texture to draw to for a window claimed by the device (see GPUDevice::claimWindow). Once a
-    //! texture is acquired, the buffer must be submitted, not cancelled; the destructor does that.
+    //! These acquire the texture to draw to for a window claimed by the device (see GPUDevice::claimWindow), as a
+    //! borrowed GPUTexture that reads as empty once the buffer is finished. Once a texture is acquired, the buffer
+    //! must be submitted, not cancelled; the destructor does that.
     //! @{
 
-    //! Acquires the window's next swapchain texture, if one is available now.
+    //! Acquires the window's next swapchain texture, if one is available now. An open tracked pass is ended first.
     //!
     //! @param	window		The window, claimed by the buffer's device
-    //! @param	texture		Receives the texture, or nullptr if none is available (for example, when the window is
-    //!						minimized, or too many frames are in flight). It belongs to SDL and is valid until the
-    //!						buffer is submitted.
+    //! @param	texture		Receives a borrowed GPUTexture (owns is false; it never releases the texture, which
+    //!						belongs to SDL) that reads as empty once this buffer is submitted, cancelled, released or
+    //!						destroyed, or an empty one if none is available (not a failure: for example, the window is
+    //!						minimized, or too many frames are in flight). Whatever it held before is released first.
     //! @param	width		Receives the width of the texture, or nullptr if it isn't needed
     //! @param	height		Receives the height of the texture, or nullptr if it isn't needed
-    //! @return false on failure; call SDL_GetError for the reason. A null texture isn't a failure.
-    bool acquireSwapchainTexture(Window const &window, SDL_GPUTexture *&texture, Uint32 *width = nullptr,
+    //! @return false on failure; call SDL_GetError for the reason. An empty texture isn't a failure.
+    bool acquireSwapchainTexture(Window const &window, GPUTexture &texture, Uint32 *width = nullptr,
                                  Uint32 *height = nullptr);
 
-    //! Acquires the window's next swapchain texture, waiting until one is available.
+    //! Acquires the window's next swapchain texture, waiting until one is available. An open tracked pass is ended
+    //! first.
     //!
     //! @param	window		The window, claimed by the buffer's device
-    //! @param	texture		Receives the texture, or nullptr if none is available (for example, when the window is
-    //!						minimized). It belongs to SDL and is valid until the buffer is submitted.
+    //! @param	texture		Receives a borrowed GPUTexture (owns is false; it never releases the texture, which
+    //!						belongs to SDL) that reads as empty once this buffer is submitted, cancelled, released or
+    //!						destroyed, or an empty one if none is available (not a failure: for example, the window is
+    //!						minimized). Whatever it held before is released first.
     //! @param	width		Receives the width of the texture, or nullptr if it isn't needed
     //! @param	height		Receives the height of the texture, or nullptr if it isn't needed
-    //! @return false on failure; call SDL_GetError for the reason. A null texture isn't a failure.
-    bool waitAndAcquireSwapchainTexture(Window const &window, SDL_GPUTexture *&texture, Uint32 *width = nullptr,
+    //! @return false on failure; call SDL_GetError for the reason. An empty texture isn't a failure.
+    bool waitAndAcquireSwapchainTexture(Window const &window, GPUTexture &texture, Uint32 *width = nullptr,
                                         Uint32 *height = nullptr);
 
     //! @}
 
   private:
+    friend class GPURenderPass;
+    friend class GPUCopyPass;
+    friend class GPUComputePass;
+
+    // Returns the state shared with the passes, creating it on first use, or nullptr if there is no buffer or memory
+    // ran out.
+    std::shared_ptr<detail::GPUCommandBufferState> track() noexcept;
+
+    // Marks the shared state as no longer pending and drops this buffer's share of it.
+    void closeState() noexcept;
+
     // Cancels a command buffer, or submits it if it acquired a swapchain texture, if there is one.
     // SDL_CancelGPUCommandBuffer(nullptr) would set SDL's error message.
     static void finish(SDL_GPUCommandBuffer *commandBuffer, bool swapchainAcquired) noexcept;
@@ -264,6 +312,8 @@ class GPUCommandBuffer
     GPUDevice device_;                              //!< The device the buffer was acquired from
     SDL_GPUCommandBuffer *commandBuffer_ = nullptr; //!< The command buffer to finish
     bool swapchainAcquired_ = false;                //!< True if a swapchain texture was acquired through this wrapper
+    //! Shared with the tracked pass and the swapchain textures; created on first use
+    std::shared_ptr<detail::GPUCommandBufferState> state_;
 };
 
 } // namespace Sdlx

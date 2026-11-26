@@ -1,5 +1,6 @@
 #include "GPUCommandBuffer.h"
 
+#include <new>
 #include <utility>
 
 namespace Sdlx
@@ -25,12 +26,14 @@ GPUCommandBuffer::GPUCommandBuffer(GPUDevice const &device, SDL_GPUCommandBuffer
 
 GPUCommandBuffer::~GPUCommandBuffer()
 {
+    endPass();
     finish(get(), swapchainAcquired_);
+    closeState();
 }
 
 GPUCommandBuffer::GPUCommandBuffer(GPUCommandBuffer &&other) noexcept
     : device_(std::move(other.device_)), commandBuffer_(std::exchange(other.commandBuffer_, nullptr)),
-      swapchainAcquired_(std::exchange(other.swapchainAcquired_, false))
+      swapchainAcquired_(std::exchange(other.swapchainAcquired_, false)), state_(std::move(other.state_))
 {
 }
 
@@ -54,6 +57,8 @@ SDL_GPUCommandBuffer *GPUCommandBuffer::get() const noexcept
 // local copy of the device across the SDL call, since release drops this wrapper's share.
 SDL_GPUCommandBuffer *GPUCommandBuffer::release() noexcept
 {
+    endPass();
+    closeState();
     SDL_GPUCommandBuffer *result = get();
     commandBuffer_ = nullptr;
     swapchainAcquired_ = false;
@@ -81,6 +86,66 @@ void GPUCommandBuffer::swap(GPUCommandBuffer &other) noexcept
     device_.swap(other.device_);
     std::swap(commandBuffer_, other.commandBuffer_);
     std::swap(swapchainAcquired_, other.swapchainAcquired_);
+    state_.swap(other.state_);
+}
+
+void GPUCommandBuffer::endPass() noexcept
+{
+    if (state_ == nullptr || state_->openToken == 0)
+    {
+        return;
+    }
+    if (get() != nullptr)
+    {
+        if (state_->renderPass != nullptr)
+        {
+            SDL_EndGPURenderPass(state_->renderPass);
+        }
+        else if (state_->copyPass != nullptr)
+        {
+            SDL_EndGPUCopyPass(state_->copyPass);
+        }
+        else if (state_->computePass != nullptr)
+        {
+            SDL_EndGPUComputePass(state_->computePass);
+        }
+    }
+    state_->openToken = 0;
+    state_->renderPass = nullptr;
+    state_->copyPass = nullptr;
+    state_->computePass = nullptr;
+}
+
+std::shared_ptr<detail::GPUCommandBufferState> GPUCommandBuffer::track() noexcept
+{
+    if (get() == nullptr)
+    {
+        return nullptr;
+    }
+    if (state_ == nullptr)
+    {
+        try
+        {
+            auto state = std::make_shared<detail::GPUCommandBufferState>();
+            state->device = device_;
+            state_ = std::move(state);
+        }
+        catch (std::bad_alloc const &)
+        {
+            SDL_OutOfMemory();
+            return nullptr;
+        }
+    }
+    return state_;
+}
+
+void GPUCommandBuffer::closeState() noexcept
+{
+    if (state_ != nullptr)
+    {
+        state_->pending = false;
+        state_.reset();
+    }
 }
 
 bool GPUCommandBuffer::submit()
@@ -103,21 +168,43 @@ bool GPUCommandBuffer::cancel()
 }
 
 // SDL marks a buffer as having acquired a swapchain texture only when the texture isn't null, so this does too.
-bool GPUCommandBuffer::acquireSwapchainTexture(Window const &window, SDL_GPUTexture *&texture,
+bool GPUCommandBuffer::acquireSwapchainTexture(Window const &window, GPUTexture &texture,
                                                Uint32 *width /* = nullptr */, Uint32 *height /* = nullptr */)
 {
-    texture = nullptr;
-    bool const result = SDL_AcquireGPUSwapchainTexture(get(), window.get(), &texture, width, height);
-    swapchainAcquired_ = swapchainAcquired_ || texture != nullptr;
+    texture.reset();
+    endPass();
+    std::shared_ptr<detail::GPUCommandBufferState> state = track();
+    if (get() != nullptr && state == nullptr)
+    {
+        return false;
+    }
+    SDL_GPUTexture *raw = nullptr;
+    bool const result = SDL_AcquireGPUSwapchainTexture(get(), window.get(), &raw, width, height);
+    if (raw != nullptr)
+    {
+        swapchainAcquired_ = true;
+        texture = GPUTexture(device_, raw, std::move(state));
+    }
     return result;
 }
 
-bool GPUCommandBuffer::waitAndAcquireSwapchainTexture(Window const &window, SDL_GPUTexture *&texture,
+bool GPUCommandBuffer::waitAndAcquireSwapchainTexture(Window const &window, GPUTexture &texture,
                                                       Uint32 *width /* = nullptr */, Uint32 *height /* = nullptr */)
 {
-    texture = nullptr;
-    bool const result = SDL_WaitAndAcquireGPUSwapchainTexture(get(), window.get(), &texture, width, height);
-    swapchainAcquired_ = swapchainAcquired_ || texture != nullptr;
+    texture.reset();
+    endPass();
+    std::shared_ptr<detail::GPUCommandBufferState> state = track();
+    if (get() != nullptr && state == nullptr)
+    {
+        return false;
+    }
+    SDL_GPUTexture *raw = nullptr;
+    bool const result = SDL_WaitAndAcquireGPUSwapchainTexture(get(), window.get(), &raw, width, height);
+    if (raw != nullptr)
+    {
+        swapchainAcquired_ = true;
+        texture = GPUTexture(device_, raw, std::move(state));
+    }
     return result;
 }
 

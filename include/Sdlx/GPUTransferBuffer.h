@@ -4,6 +4,9 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
+#include <memory>
+
 namespace Sdlx
 {
 
@@ -33,6 +36,14 @@ namespace Sdlx
 
 class GPUTransferBuffer
 {
+  private:
+    //! What a GPUTransferBuffer shares with its Map
+    struct MapState
+    {
+        std::uint64_t mappedToken = 0; //!< The token of the live Map, or 0 if the buffer isn't mapped
+        std::uint64_t lastToken = 0;   //!< The last token handed out
+    };
+
   public:
     //! Creates a transfer buffer. On failure, the GPUTransferBuffer owns nothing; call SDL_GetError for the reason.
     //!
@@ -116,15 +127,22 @@ class GPUTransferBuffer
     //! Returns true if a transfer buffer is owned.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
+    //! Returns true while a Map of this transfer buffer is live.
+    bool isMapped() const noexcept;
+
     //! A mapping of a GPUTransferBuffer's memory into the application's address space, held for the lifetime of the
     //! Map.
     //
     //! While a transfer buffer is mapped, its memory can be written (for an upload transfer buffer) or read (for a
-    //! download transfer buffer) through data. The destructor unmaps it. A Map can't be copied or moved.
+    //! download transfer buffer) through data. The destructor unmaps it. A Map can't be copied or moved, and is made
+    //! only by map.
     //!
-    //! @warning    Mappings don't nest. Don't map a transfer buffer that is already mapped, and destroy the Map
-    //!             before recording a copy that uses the transfer buffer. The GPUTransferBuffer must keep its
-    //!             SDL_GPUTransferBuffer for as long as the Map exists.
+    //! map refuses a transfer buffer that is already mapped (the error is `The transfer buffer is already mapped`).
+    //! The GPUTransferBuffer unmaps before it releases or gives up its SDL_GPUTransferBuffer, after which the Map
+    //! reads as empty and its destructor makes no SDL call. The GPUCopyPass upload and download overloads that take a
+    //! GPUTransferBuffer refuse a mapped one.
+    //!
+    //! @warning    Don't use the data pointer after the Map is destroyed or reads as empty.
     //! @warning    The memory belongs to the graphics driver. Don't free it.
 
     class Map
@@ -136,36 +154,41 @@ class GPUTransferBuffer
         Map(Map const &) = delete;
         Map &operator=(Map const &) = delete;
 
-        //! Returns true if the mapping succeeded.
-        explicit operator bool() const noexcept { return data_ != nullptr; }
+        //! Returns true if the Map is valid: the mapping succeeded and is still live.
+        explicit operator bool() const noexcept { return data() != nullptr; }
 
-        //! Returns the mapped memory, or nullptr if the mapping failed.
-        void *data() const noexcept { return data_; }
+        //! Returns the mapped memory, or nullptr if the mapping failed or the Map reads as empty.
+        void *data() const noexcept;
 
         //! Returns the size of the mapped memory in bytes, from the transfer buffer's description, or 0 if it isn't
-        //! known or the mapping failed.
-        Uint32 size() const noexcept { return size_; }
+        //! known, the mapping failed or the Map reads as empty.
+        Uint32 size() const noexcept;
 
       private:
         friend class GPUTransferBuffer;
 
-        Map(GPUDevice const &device, SDL_GPUTransferBuffer *transferBuffer, Uint32 size, bool cycle);
+        Map(GPUTransferBuffer &transferBuffer, bool cycle);
+
+        //! Returns true if the mapping succeeded and neither unmapped nor quit since
+        bool live() const noexcept;
 
         GPUDevice device_;                                //!< A copy of the device that created the transfer buffer
-        SDL_GPUTransferBuffer *transferBuffer_ = nullptr; // The mapped transfer buffer
-        void *data_ = nullptr;                            // The mapped memory, or nullptr if the Map is not valid
-        Uint32 size_ = 0;                                 // The size of the mapped memory, if known
+        std::shared_ptr<MapState> state_;                 //!< Shared with the GPUTransferBuffer
+        std::uint64_t token_ = 0;                         //!< The token of this mapping
+        SDL_GPUTransferBuffer *transferBuffer_ = nullptr; //!< The mapped transfer buffer
+        void *data_ = nullptr;                            //!< The mapped memory, or nullptr if the Map is not valid
+        Uint32 size_ = 0;                                 //!< The size of the mapped memory, if known
     };
 
-    //! Maps the transfer buffer's memory, for the lifetime of the returned Map. On failure (for example, when no
-    //! transfer buffer is owned), the Map is not valid; call SDL_GetError for the reason.
+    //! Maps the transfer buffer's memory, for the lifetime of the returned Map. On failure (no transfer buffer is
+    //! owned, or it is already mapped), the Map is not valid; call SDL_GetError for the reason.
     //!
     //! @param	cycle	true to give the transfer buffer new memory if a copy still in progress uses it, so the copy
     //!					keeps the old contents; false to map the memory the copy uses. Use true when writing data
     //!					for each frame.
     //! @return A Map on this GPUTransferBuffer: `auto map = transferBuffer.map(true);`
     //! @warning    Keep the result. A discarded Map unmaps the transfer buffer at the end of the statement.
-    [[nodiscard]] Map map(bool cycle) & { return Map(device_, get(), info_.size, cycle); }
+    [[nodiscard]] Map map(bool cycle) & { return Map(*this, cycle); }
 
     //! Deleted: a temporary GPUTransferBuffer would be released at the end of the statement, leaving the Map dangling.
     //!
@@ -173,9 +196,13 @@ class GPUTransferBuffer
     Map map(bool cycle) && = delete;
 
   private:
+    //! Unmaps the transfer buffer if a Map of it is live.
+    void unmap() noexcept;
+
     GPUDevice device_;                                //!< A copy of the creating device; empty if none
     SDL_GPUTransferBuffer *transferBuffer_ = nullptr; //!< The owned transfer buffer
     SDL_GPUTransferBufferCreateInfo info_;            //!< Its description, with props 0
+    std::shared_ptr<MapState> mapState_;              //!< Shared with the live Map; created on first map
 };
 
 } // namespace Sdlx

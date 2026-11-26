@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 13
+- current-milestone: 14
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -21,7 +21,7 @@
 | 10 | Retrofit Cursor and GLContext | done | milestone/10-retrofit-cursor-glcontext | f2fe94d | archive/implementation-m10; GLContext also got borrow/owns/borrowed getCurrent; borrowed Cursor/GLContext not notified of owner destroy; GLContext outliving its last GL window is never freed (no milestone covers it) |
 | 11 | Retrofit helpers and sprites | done | milestone/11-retrofit-helpers-sprites | 7dd25ee | archive/implementation-m11; loaders return [[nodiscard]] Surface; makeColor/makeRect removed; Sprite::draw is bool draw(Surface &); one static_assert line in AnimatedSpriteTest.cpp exceeds 120 columns |
 | 12 | Retrofit GPUDevice and GPU resources | done | milestone/12-retrofit-gpu-device | c186aca | archive/implementation-m12; GPUDevice is a copyable Sdlx share holding video; every GPU resource, GPUFence and GPUCommandBuffer keeps a GPUDevice copy (getDevice); Renderer keeps its GPUDevice; GPUCommandBuffer device-keeping pulled forward from M13; GPUDevice.h only forward-declares resources (API break); claimWindow attach-misuse bug fixed (step 1.5); local branch evidence/implementation-m12-1.4 left for the user |
-| 13 | Retrofit GPU command buffer, passes and mapping | pending |  |  |  |
+| 13 | Retrofit GPU command buffer, passes and mapping | done | milestone/13-retrofit-gpu-commands | 48f01cb | archive/implementation-m13; GPUCommandBuffer tracks its one open pass via a shared state block and per-pass tokens (SDL embeds one pass of each kind per buffer, and pools buffers); passes are built from GPUCommandBuffer &; blit, swapchain acquisition, generateMipmaps(GPUCommandBuffer &), submit, cancel and destruction end the open pass; swapchain functions fill a borrowed GPUTexture & (owns() added) that empties when the buffer finishes; GPUTransferBuffer::Map tracked (isMapped), wrapper upload/download refuse a mapped buffer; singular wrapper bind overloads; cancel after swapchain acquisition still only documented; known nit: 125-column comment in GPUCopyPass.h |
 | 14 | Retrofit GPURenderState | pending |  |  |  |
 | 15 | IOStream and stream overloads | pending |  |  |  |
 | 16 | Video completion | pending |  |  |  |
@@ -99,3 +99,9 @@
 | 12 | phase 3 done | decomposer: 175268 tokens, 40 tool uses, 381.7 s; supervisor: n/a (interrupted by session restart); supervisor resume: 83208 tokens, 3 tool uses, 18.7 s |
 | 12 | evaluated | milestone DoD PASS 7/7; roadmap complete |
 | 12 | merged | squash c186aca on develop; tag archive/implementation-m12 |
+| 13 | planned | planner: 392983 tokens, 64 tool uses, 1414.9 s |
+| 13 | phase 1 done | decomposer: 245741 tokens, 40 tool uses, 705.1 s; supervisor: 136968 tokens, 50 tool uses, 3029.5 s |
+| 13 | phase 2 done | decomposer: 207046 tokens, 35 tool uses, 530.6 s; supervisor: 117803 tokens, 40 tool uses, 3434.3 s |
+| 13 | phase 3 done | decomposer: 120721 tokens, 33 tool uses, 280.3 s; supervisor: 65213 tokens, 15 tool uses, 579.8 s |
+| 13 | evaluated | milestone DoD PASS 6/6; roadmap complete |
+| 13 | merged | squash 48f01cb on develop; tag archive/implementation-m13 |

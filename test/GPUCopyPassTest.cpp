@@ -32,6 +32,9 @@ static_assert(std::is_nothrow_swappable_v<GPUCopyPass>, "GPUCopyPass must be not
 static_assert(!std::is_convertible_v<SDL_GPUCopyPass *, GPUCopyPass>, "Taking over a pass must be explicit");
 static_assert(!std::is_convertible_v<SDL_GPUCommandBuffer *, GPUCopyPass>, "Beginning a pass must be explicit");
 static_assert(!std::is_convertible_v<GPUCopyPass, bool>, "operator bool must be explicit");
+static_assert(std::is_constructible_v<GPUCopyPass, Sdlx::GPUCommandBuffer &>, "A copy pass is begun from a GPUCommandBuffer");
+static_assert(!std::is_constructible_v<GPUCopyPass, SDL_GPUCommandBuffer *>, "A copy pass is not begun from a raw command buffer");
+static_assert(!std::is_constructible_v<GPUCopyPass, Sdlx::GPUCommandBuffer>, "A copy pass is not begun from a temporary buffer");
 
 namespace
 {
@@ -58,7 +61,8 @@ TEST(GPUCopyPassTest, DefaultHoldsNothing)
 
 TEST(GPUCopyPassTest, BeginningWithoutACommandBufferFails)
 {
-    GPUCopyPass p(static_cast<SDL_GPUCommandBuffer *>(nullptr));
+    Sdlx::GPUCommandBuffer none;
+    GPUCopyPass p(none);
     EXPECT_FALSE(p);
 }
 
@@ -208,7 +212,7 @@ TEST_F(GPUCopyPassWithDeviceTest, UploadsAndDownloadsABuffer)
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
-        GPUCopyPass pass(commands.get());
+        GPUCopyPass pass(commands);
         ASSERT_TRUE(pass) << SDL_GetError();
         pass.uploadToBuffer(SDL_GPUTransferBufferLocation{upload_.get(), 0}, wholeBuffer(bufferA_), false);
         pass.downloadFromBuffer(wholeBuffer(bufferA_), SDL_GPUTransferBufferLocation{download_.get(), 0});
@@ -221,7 +225,7 @@ TEST_F(GPUCopyPassWithDeviceTest, CopiesABuffer)
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
-        GPUCopyPass pass(commands.get());
+        GPUCopyPass pass(commands);
         ASSERT_TRUE(pass) << SDL_GetError();
         pass.uploadToBuffer(SDL_GPUTransferBufferLocation{upload_.get(), 0}, wholeBuffer(bufferA_), false);
         pass.copyBufferToBuffer(SDL_GPUBufferLocation{bufferA_.get(), 0}, SDL_GPUBufferLocation{bufferB_.get(), 0},
@@ -236,7 +240,7 @@ TEST_F(GPUCopyPassWithDeviceTest, UploadsAndDownloadsATexture)
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
-        GPUCopyPass pass(commands.get());
+        GPUCopyPass pass(commands);
         ASSERT_TRUE(pass) << SDL_GetError();
         pass.uploadToTexture(textureData(upload_), wholeTexture(textureA_), false);
         pass.downloadFromTexture(wholeTexture(textureA_), textureData(download_));
@@ -244,12 +248,62 @@ TEST_F(GPUCopyPassWithDeviceTest, UploadsAndDownloadsATexture)
     EXPECT_EQ(finish(commands), data_);
 }
 
+TEST_F(GPUCopyPassWithDeviceTest, UploadsAndDownloadsWithWrappers)
+{
+    {
+        Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
+        ASSERT_TRUE(commands) << SDL_GetError();
+        {
+            GPUCopyPass pass(commands);
+            ASSERT_TRUE(pass) << SDL_GetError();
+            EXPECT_TRUE(pass.uploadToBuffer(upload_, 0, bufferA_, 0, BYTE_COUNT, false));
+            EXPECT_TRUE(pass.downloadFromBuffer(bufferA_, 0, BYTE_COUNT, download_, 0));
+        }
+        EXPECT_EQ(finish(commands), data_);
+    }
+    Sdlx::GPUCommandBuffer commands2 = device_.acquireCommandBuffer();
+    ASSERT_TRUE(commands2) << SDL_GetError();
+    {
+        GPUCopyPass pass(commands2);
+        ASSERT_TRUE(pass) << SDL_GetError();
+        SDL_GPUTextureTransferInfo const layout{nullptr, 0, SIZE, SIZE};
+        SDL_GPUTextureRegion region = wholeTexture(textureA_);
+        region.texture = nullptr;
+        EXPECT_TRUE(pass.uploadToTexture(upload_, layout, textureA_, region, false));
+        EXPECT_TRUE(pass.downloadFromTexture(textureA_, region, download_, layout));
+    }
+    EXPECT_EQ(finish(commands2), data_);
+}
+
+TEST_F(GPUCopyPassWithDeviceTest, WrapperOverloadsRefuseEmptyWrappers)
+{
+    GPUTransferBuffer noTransfer;
+    GPUBuffer noBuffer;
+    GPUTexture noTexture;
+    SDL_GPUTextureTransferInfo const layout{nullptr, 0, SIZE, SIZE};
+    SDL_GPUTextureRegion region = wholeTexture(textureA_);
+    region.texture = nullptr;
+    Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
+    ASSERT_TRUE(commands) << SDL_GetError();
+    GPUCopyPass pass(commands);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    EXPECT_FALSE(pass.uploadToBuffer(noTransfer, 0, bufferA_, 0, BYTE_COUNT, false));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'source' is invalid");
+    EXPECT_FALSE(pass.uploadToBuffer(upload_, 0, noBuffer, 0, BYTE_COUNT, false));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'destination' is invalid");
+    EXPECT_FALSE(pass.downloadFromTexture(noTexture, region, download_, layout));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'source' is invalid");
+    pass.end();
+    EXPECT_FALSE(pass.uploadToBuffer(upload_, 0, bufferA_, 0, BYTE_COUNT, false));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'copy_pass' is invalid");
+}
+
 TEST_F(GPUCopyPassWithDeviceTest, CopiesATexture)
 {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
-        GPUCopyPass pass(commands.get());
+        GPUCopyPass pass(commands);
         ASSERT_TRUE(pass) << SDL_GetError();
         pass.uploadToTexture(textureData(upload_), wholeTexture(textureA_), false);
         SDL_GPUTextureLocation source{};
@@ -266,13 +320,13 @@ TEST_F(GPUCopyPassWithDeviceTest, EndLetsAnotherPassBegin)
 {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
-    GPUCopyPass first(commands.get());
+    GPUCopyPass first(commands);
     ASSERT_TRUE(first) << SDL_GetError();
     first.uploadToBuffer(SDL_GPUTransferBufferLocation{upload_.get(), 0}, wholeBuffer(bufferA_), false);
     first.end();
     EXPECT_FALSE(first);
 
-    GPUCopyPass second(commands.get());
+    GPUCopyPass second(commands);
     ASSERT_TRUE(second) << SDL_GetError();
     second.downloadFromBuffer(wholeBuffer(bufferA_), SDL_GPUTransferBufferLocation{download_.get(), 0});
     second.end();
@@ -284,7 +338,7 @@ TEST_F(GPUCopyPassWithDeviceTest, MoveConstructionTransfersTheDutyToEnd)
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
-        GPUCopyPass a(commands.get());
+        GPUCopyPass a(commands);
         ASSERT_TRUE(a) << SDL_GetError();
         SDL_GPUCopyPass *raw = a.get();
         GPUCopyPass b(std::move(a));
@@ -302,7 +356,7 @@ TEST_F(GPUCopyPassWithDeviceTest, MoveAssignmentTransfersTheDutyToEnd)
     ASSERT_TRUE(commands) << SDL_GetError();
     {
         GPUCopyPass b;
-        GPUCopyPass a(commands.get());
+        GPUCopyPass a(commands);
         ASSERT_TRUE(a) << SDL_GetError();
         SDL_GPUCopyPass *raw = a.get();
         b = std::move(a);
@@ -323,7 +377,7 @@ TEST_F(GPUCopyPassWithDeviceTest, ReleaseGivesUpTheDutyToEnd)
     ASSERT_TRUE(commands) << SDL_GetError();
     SDL_GPUCopyPass *raw = nullptr;
     {
-        GPUCopyPass pass(commands.get());
+        GPUCopyPass pass(commands);
         ASSERT_TRUE(pass) << SDL_GetError();
         pass.uploadToBuffer(SDL_GPUTransferBufferLocation{upload_.get(), 0}, wholeBuffer(bufferA_), false);
         pass.downloadFromBuffer(wholeBuffer(bufferA_), SDL_GPUTransferBufferLocation{download_.get(), 0});
@@ -358,7 +412,7 @@ TEST_F(GPUCopyPassWithDeviceTest, SwapExchangesPasses)
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
-        GPUCopyPass a(commands.get());
+        GPUCopyPass a(commands);
         GPUCopyPass b;
         ASSERT_TRUE(a) << SDL_GetError();
         SDL_GPUCopyPass *raw = a.get();
@@ -373,4 +427,84 @@ TEST_F(GPUCopyPassWithDeviceTest, SwapExchangesPasses)
         a.downloadFromBuffer(wholeBuffer(bufferA_), SDL_GPUTransferBufferLocation{download_.get(), 0});
     }
     EXPECT_EQ(finish(commands), data_);
+}
+
+namespace
+{
+
+class GPUPassLifetime : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        device_ = GPUDevice(ALL_FORMATS, false);
+        if (!device_)
+        {
+            GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
+        }
+        commands_ = device_.acquireCommandBuffer();
+        ASSERT_TRUE(commands_) << SDL_GetError();
+    }
+
+    void TearDown() override
+    {
+        // Each test ends with SDL fully quit, so the executable also passes as one process.
+        commands_.reset();
+        device_.reset();
+        SDL_Quit();
+    }
+
+    GPUDevice device_;
+    Sdlx::GPUCommandBuffer commands_;
+};
+
+} // namespace
+
+TEST_F(GPUPassLifetime, CopyPassIsEmptyAfterCancel)
+{
+    GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    EXPECT_TRUE(commands_.cancel());
+    EXPECT_FALSE(pass);
+    EXPECT_EQ(pass.get(), nullptr);
+    SDL_SetError("unchanged");
+    pass.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUPassLifetime, CopyPassMoveAssignmentKeepsTheTracking)
+{
+    GPUCopyPass a(commands_);
+    ASSERT_TRUE(a) << SDL_GetError();
+    GPUCopyPass b;
+    b = std::move(a);
+    EXPECT_TRUE(b);
+    EXPECT_FALSE(a); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+    commands_.endPass();
+    EXPECT_FALSE(b);
+    EXPECT_TRUE(commands_.submit());
+}
+
+TEST_F(GPUPassLifetime, CopyPassOnAnEmptyBufferBeginsNothing)
+{
+    Sdlx::GPUCommandBuffer none;
+    GPUCopyPass p(none);
+    EXPECT_FALSE(p);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'command_buffer' is invalid");
+}
+
+TEST_F(GPUPassLifetime, CopyPassIsEmptyOnceAnotherPassBegins)
+{
+    GPUCopyPass pass(commands_);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    Sdlx::GPUComputePass next(commands_, nullptr, 0, nullptr, 0);
+    ASSERT_TRUE(next) << SDL_GetError();
+    EXPECT_FALSE(pass);
+    EXPECT_EQ(pass.get(), nullptr);
+    SDL_SetError("unchanged");
+    pass.end();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+    next.end();
+    EXPECT_TRUE(commands_.submit());
 }

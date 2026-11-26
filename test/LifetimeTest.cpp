@@ -1816,3 +1816,25 @@ TEST_F(LifetimeSdlBehaviorGPU, QuitWithALiveDeviceReturns)
     // The device is leaked on purpose: it must never be destroyed after SDL_Quit.
     device_ = nullptr;
 }
+
+// Answer: every pass of one kind on one command buffer has the same pointer (it is embedded in the buffer), so a pass's identity needs a token.
+TEST_F(LifetimeSdlBehaviorGPU, EachPassOfAKindHasOnePointer)
+{
+    SDL_GPUCommandBuffer *cb = SDL_AcquireGPUCommandBuffer(device_);
+    ASSERT_NE(cb, nullptr) << SDL_GetError();
+    SDL_GPUCopyPass *a = SDL_BeginGPUCopyPass(cb);
+    ASSERT_NE(a, nullptr) << SDL_GetError();
+    SDL_EndGPUCopyPass(a);
+    SDL_GPUCopyPass *b = SDL_BeginGPUCopyPass(cb);
+    ASSERT_NE(b, nullptr) << SDL_GetError();
+    EXPECT_EQ(a, b);
+    SDL_EndGPUCopyPass(b);
+    SDL_GPUComputePass *c = SDL_BeginGPUComputePass(cb, nullptr, 0, nullptr, 0);
+    ASSERT_NE(c, nullptr) << SDL_GetError();
+    SDL_EndGPUComputePass(c);
+    SDL_GPUComputePass *d = SDL_BeginGPUComputePass(cb, nullptr, 0, nullptr, 0);
+    ASSERT_NE(d, nullptr) << SDL_GetError();
+    EXPECT_EQ(c, d);
+    SDL_EndGPUComputePass(d);
+    EXPECT_TRUE(SDL_SubmitGPUCommandBuffer(cb));
+}

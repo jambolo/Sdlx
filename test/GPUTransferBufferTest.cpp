@@ -7,6 +7,7 @@
 
 #include <Sdlx/GPUBuffer.h>
 #include <Sdlx/GPUCommandBuffer.h>
+#include <Sdlx/GPUCopyPass.h>
 #include <Sdlx/GPUDevice.h>
 #include <Sdlx/GPUFence.h>
 #include <Sdlx/GPUTransferBuffer.h>
@@ -14,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
+#include <memory>
 #include <type_traits>
 #include <utility>
 
@@ -430,4 +432,178 @@ TEST_F(GPUResourceLifetime, TransferBufferGetDeviceSharesTheDevice)
     EXPECT_TRUE(d.owns());
     GPUTransferBuffer empty;
     EXPECT_FALSE(empty.getDevice());
+}
+
+namespace
+{
+
+// Creates a device that owns the video subsystem itself, for each test, or skips the test if no driver works
+class GPUTransferBufferLifetime : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        device_ = GPUDevice(ALL_FORMATS, false);
+        if (!device_)
+        {
+            GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
+        }
+    }
+
+    // Each test ends with SDL fully quit, so the executable also passes as one process
+    void TearDown() override
+    {
+        device_.reset();
+        SDL_Quit();
+    }
+
+    GPUDevice device_;
+};
+
+} // namespace
+
+TEST_F(GPUTransferBufferLifetime, MapIsTrackedByItsBuffer)
+{
+    GPUTransferBuffer t(device_, transferInfo());
+    ASSERT_TRUE(t) << SDL_GetError();
+    EXPECT_FALSE(t.isMapped());
+    {
+        auto map = t.map(false);
+        ASSERT_TRUE(map) << SDL_GetError();
+        EXPECT_TRUE(t.isMapped());
+    }
+    EXPECT_FALSE(t.isMapped());
+}
+
+TEST_F(GPUTransferBufferLifetime, MappingAMappedBufferFails)
+{
+    GPUTransferBuffer t(device_, transferInfo());
+    ASSERT_TRUE(t) << SDL_GetError();
+    auto a = t.map(false);
+    ASSERT_TRUE(a) << SDL_GetError();
+    auto b = t.map(false);
+    EXPECT_FALSE(b);
+    EXPECT_STREQ(SDL_GetError(), "The transfer buffer is already mapped");
+    EXPECT_TRUE(a);
+}
+
+TEST_F(GPUTransferBufferLifetime, ResetUnmapsFirst)
+{
+    GPUTransferBuffer t(device_, transferInfo());
+    ASSERT_TRUE(t) << SDL_GetError();
+    {
+        auto map = t.map(false);
+        ASSERT_TRUE(map) << SDL_GetError();
+        t.reset();
+        EXPECT_FALSE(map);
+        EXPECT_EQ(map.data(), nullptr);
+        EXPECT_EQ(map.size(), 0u);
+        SDL_SetError("unchanged");
+    }
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUTransferBufferLifetime, DestroyingTheBufferUnmapsFirst)
+{
+    auto holder = std::make_unique<GPUTransferBuffer>(device_, transferInfo());
+    ASSERT_TRUE(*holder) << SDL_GetError();
+    {
+        auto map = holder->map(false);
+        ASSERT_TRUE(map) << SDL_GetError();
+        holder.reset();
+        EXPECT_FALSE(map);
+        SDL_SetError("unchanged");
+    }
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUTransferBufferLifetime, ReleaseUnmapsFirst)
+{
+    GPUTransferBuffer t(device_, transferInfo());
+    ASSERT_TRUE(t) << SDL_GetError();
+    GPUDevice keep = t.getDevice();
+    SDL_GPUTransferBuffer *raw = nullptr;
+    {
+        auto map = t.map(false);
+        ASSERT_TRUE(map) << SDL_GetError();
+        raw = t.release();
+        ASSERT_NE(raw, nullptr);
+        EXPECT_FALSE(map);
+    }
+    SDL_ReleaseGPUTransferBuffer(keep.get(), raw);
+}
+
+TEST_F(GPUTransferBufferLifetime, MoveKeepsTheMap)
+{
+    GPUTransferBuffer t(device_, transferInfo());
+    ASSERT_TRUE(t) << SDL_GetError();
+    GPUTransferBuffer moved;
+    {
+        auto map = t.map(false);
+        ASSERT_TRUE(map) << SDL_GetError();
+        moved = std::move(t);
+        EXPECT_TRUE(map);
+        EXPECT_TRUE(moved.isMapped());
+    }
+    EXPECT_FALSE(moved.isMapped());
+}
+
+TEST_F(GPUTransferBufferLifetime, IsEmptyAfterQuitWithAMap)
+{
+    GPUTransferBuffer t(device_, transferInfo());
+    ASSERT_TRUE(t) << SDL_GetError();
+    {
+        auto map = t.map(false);
+        ASSERT_TRUE(map) << SDL_GetError();
+        SDL_Quit();
+        EXPECT_FALSE(map);
+        EXPECT_FALSE(t.isMapped());
+        SDL_SetError("unchanged");
+    }
+    t.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUTransferBufferLifetime, UploadRefusesAMappedBuffer)
+{
+    GPUTransferBuffer transfer(device_, transferInfo(SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD));
+    GPUBuffer buffer = device_.createBuffer(SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_VERTEX, SIZE, 0});
+    ASSERT_TRUE(transfer) << SDL_GetError();
+    ASSERT_TRUE(buffer) << SDL_GetError();
+    Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
+    ASSERT_TRUE(commands) << SDL_GetError();
+    Sdlx::GPUCopyPass pass(commands);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    {
+        auto map = transfer.map(false);
+        ASSERT_TRUE(map) << SDL_GetError();
+        EXPECT_FALSE(pass.uploadToBuffer(transfer, 0, buffer, 0, SIZE, false));
+        EXPECT_STREQ(SDL_GetError(), "The transfer buffer is mapped");
+    }
+    EXPECT_TRUE(pass.uploadToBuffer(transfer, 0, buffer, 0, SIZE, false));
+    pass.end();
+    EXPECT_TRUE(commands.submit()) << SDL_GetError();
+}
+
+TEST_F(GPUTransferBufferLifetime, DownloadRefusesAMappedBuffer)
+{
+    GPUTransferBuffer transfer(device_, transferInfo(SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD));
+    GPUBuffer buffer = device_.createBuffer(SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_VERTEX, SIZE, 0});
+    ASSERT_TRUE(transfer) << SDL_GetError();
+    ASSERT_TRUE(buffer) << SDL_GetError();
+    Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
+    ASSERT_TRUE(commands) << SDL_GetError();
+    Sdlx::GPUCopyPass pass(commands);
+    ASSERT_TRUE(pass) << SDL_GetError();
+    {
+        auto map = transfer.map(false);
+        ASSERT_TRUE(map) << SDL_GetError();
+        EXPECT_FALSE(pass.downloadFromBuffer(buffer, 0, SIZE, transfer, 0));
+        EXPECT_STREQ(SDL_GetError(), "The transfer buffer is mapped");
+    }
+    EXPECT_TRUE(pass.downloadFromBuffer(buffer, 0, SIZE, transfer, 0));
+    pass.end();
+    EXPECT_TRUE(commands.submit()) << SDL_GetError();
 }

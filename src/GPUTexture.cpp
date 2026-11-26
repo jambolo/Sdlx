@@ -1,5 +1,7 @@
 #include "GPUTexture.h"
 
+#include "GPUCommandBuffer.h"
+
 #include <utility>
 
 namespace
@@ -38,19 +40,34 @@ GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTexture *texture, SDL_GPU
     }
 }
 
+GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTexture *texture,
+                       std::shared_ptr<detail::GPUCommandBufferState> scope) noexcept
+    : info_{}
+{
+    if (texture != nullptr && device.get() != nullptr)
+    {
+        device_ = device;
+        texture_ = texture;
+        scope_ = std::move(scope);
+    }
+}
+
 GPUTexture::GPUTexture() noexcept : info_{} {}
 
 GPUTexture::~GPUTexture()
 {
-    if (SDL_GPUTexture *texture = get())
+    if (scope_ == nullptr)
     {
-        SDL_ReleaseGPUTexture(device_.get(), texture);
+        if (SDL_GPUTexture *texture = get())
+        {
+            SDL_ReleaseGPUTexture(device_.get(), texture);
+        }
     }
 }
 
 GPUTexture::GPUTexture(GPUTexture &&other) noexcept
     : device_(std::move(other.device_)), texture_(std::exchange(other.texture_, nullptr)),
-      info_(std::exchange(other.info_, SDL_GPUTextureCreateInfo{}))
+      info_(std::exchange(other.info_, SDL_GPUTextureCreateInfo{})), scope_(std::move(other.scope_))
 {
 }
 
@@ -66,7 +83,12 @@ GPUTexture &GPUTexture::operator=(GPUTexture &&other) noexcept
 
 SDL_GPUTexture *GPUTexture::get() const noexcept
 {
-    return device_.get() != nullptr ? texture_ : nullptr;
+    return device_.get() != nullptr && (scope_ == nullptr || scope_->pending) ? texture_ : nullptr;
+}
+
+bool GPUTexture::owns() const noexcept
+{
+    return scope_ == nullptr && get() != nullptr;
 }
 
 GPUDevice GPUTexture::getDevice() const noexcept
@@ -79,6 +101,7 @@ SDL_GPUTexture *GPUTexture::release() noexcept
     SDL_GPUTexture *result = get();
     texture_ = nullptr;
     info_ = SDL_GPUTextureCreateInfo{};
+    scope_.reset();
     device_.reset();
     return result;
 }
@@ -103,6 +126,7 @@ void GPUTexture::swap(GPUTexture &other) noexcept
     device_.swap(other.device_);
     std::swap(texture_, other.texture_);
     std::swap(info_, other.info_);
+    scope_.swap(other.scope_);
 }
 
 void GPUTexture::setName(char const *name)
@@ -111,6 +135,12 @@ void GPUTexture::setName(char const *name)
     {
         SDL_SetGPUTextureName(device_.get(), texture, name);
     }
+}
+
+void GPUTexture::generateMipmaps(GPUCommandBuffer &commandBuffer)
+{
+    commandBuffer.endPass();
+    SDL_GenerateMipmapsForGPUTexture(commandBuffer.get(), get());
 }
 
 } // namespace Sdlx

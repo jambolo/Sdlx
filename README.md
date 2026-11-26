@@ -46,7 +46,10 @@ Sdlx is early in its SDL3 port. What exists today:
   `SDL_GPUSampler` (`GPUSampler`), `SDL_GPUShader` (`GPUShader`), `SDL_GPUGraphicsPipeline`
   (`GPUGraphicsPipeline`) and `SDL_GPUComputePipeline` (`GPUComputePipeline`).
 - RAII scopes for GPU render, copy and compute passes (`GPURenderPass`, `GPUCopyPass`, `GPUComputePass`), which begin
-  the pass and end it, and for GPU command buffers (`GPUCommandBuffer`), which submit or cancel them.
+  the pass and end it, and for GPU command buffers (`GPUCommandBuffer`), which submit or cancel them. A command buffer
+  ends its open pass when another pass begins or the buffer is finished, and the swapchain textures it acquires read
+  as empty once it is submitted. A transfer buffer unmaps its `GPUTransferBuffer::Map` before it is released, and the
+  copy pass functions that take wrappers refuse a mapped transfer buffer.
 - An RAII wrapper for `SDL_GPUFence` (`GPUFence`), which a submitted command buffer returns.
 - An RAII wrapper for `SDL_GPURenderState` (`GPURenderState`), for custom fragment shaders with a GPU `Renderer`.
 - An RAII wrapper for OpenGL contexts (`SDL_GLContext`, `GLContext`), with SDL's OpenGL functions.

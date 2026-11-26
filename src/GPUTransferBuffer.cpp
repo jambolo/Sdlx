@@ -1,5 +1,6 @@
 #include "GPUTransferBuffer.h"
 
+#include <new>
 #include <utility>
 
 namespace
@@ -43,6 +44,7 @@ GPUTransferBuffer::GPUTransferBuffer() noexcept : info_{} {}
 
 GPUTransferBuffer::~GPUTransferBuffer()
 {
+    unmap();
     if (SDL_GPUTransferBuffer *transferBuffer = get())
     {
         SDL_ReleaseGPUTransferBuffer(device_.get(), transferBuffer);
@@ -51,7 +53,7 @@ GPUTransferBuffer::~GPUTransferBuffer()
 
 GPUTransferBuffer::GPUTransferBuffer(GPUTransferBuffer &&other) noexcept
     : device_(std::move(other.device_)), transferBuffer_(std::exchange(other.transferBuffer_, nullptr)),
-      info_(std::exchange(other.info_, SDL_GPUTransferBufferCreateInfo{}))
+      info_(std::exchange(other.info_, SDL_GPUTransferBufferCreateInfo{})), mapState_(std::move(other.mapState_))
 {
 }
 
@@ -77,7 +79,9 @@ GPUDevice GPUTransferBuffer::getDevice() const noexcept
 
 SDL_GPUTransferBuffer *GPUTransferBuffer::release() noexcept
 {
+    unmap();
     SDL_GPUTransferBuffer *result = get();
+    mapState_.reset();
     transferBuffer_ = nullptr;
     info_ = SDL_GPUTransferBufferCreateInfo{};
     device_.reset();
@@ -105,26 +109,80 @@ void GPUTransferBuffer::swap(GPUTransferBuffer &other) noexcept
     device_.swap(other.device_);
     std::swap(transferBuffer_, other.transferBuffer_);
     std::swap(info_, other.info_);
+    mapState_.swap(other.mapState_);
 }
 
-GPUTransferBuffer::Map::Map(GPUDevice const &device, SDL_GPUTransferBuffer *transferBuffer, Uint32 size, bool cycle)
-    : data_(SDL_MapGPUTransferBuffer(device.get(), transferBuffer, cycle))
+bool GPUTransferBuffer::isMapped() const noexcept
 {
-    if (data_ != nullptr)
+    return get() != nullptr && mapState_ != nullptr && mapState_->mappedToken != 0;
+}
+
+void GPUTransferBuffer::unmap() noexcept
+{
+    if (isMapped())
     {
-        device_ = device;
-        transferBuffer_ = transferBuffer;
-        size_ = size;
+        SDL_UnmapGPUTransferBuffer(device_.get(), get());
+        mapState_->mappedToken = 0;
     }
+}
+
+GPUTransferBuffer::Map::Map(GPUTransferBuffer &transferBuffer, bool cycle)
+{
+    SDL_GPUTransferBuffer *raw = transferBuffer.get();
+    if (raw != nullptr && transferBuffer.isMapped())
+    {
+        SDL_SetError("The transfer buffer is already mapped");
+        return;
+    }
+    if (raw != nullptr && transferBuffer.mapState_ == nullptr)
+    {
+        try
+        {
+            transferBuffer.mapState_ = std::make_shared<MapState>();
+        }
+        catch (std::bad_alloc const &)
+        {
+            SDL_OutOfMemory();
+            return;
+        }
+    }
+    void *data = SDL_MapGPUTransferBuffer(transferBuffer.device_.get(), raw, cycle);
+    if (data == nullptr)
+    {
+        return;
+    }
+    device_ = transferBuffer.device_;
+    state_ = transferBuffer.mapState_;
+    token_ = ++state_->lastToken;
+    state_->mappedToken = token_;
+    transferBuffer_ = raw;
+    data_ = data;
+    size_ = transferBuffer.info_.size;
 }
 
 GPUTransferBuffer::Map::~Map()
 {
-    SDL_GPUTransferBuffer *transferBuffer = transferBuffer_;
-    if (data_ != nullptr && device_.get() != nullptr)
+    if (live())
     {
+        SDL_GPUTransferBuffer *transferBuffer = transferBuffer_;
         SDL_UnmapGPUTransferBuffer(device_.get(), transferBuffer);
+        state_->mappedToken = 0;
     }
+}
+
+bool GPUTransferBuffer::Map::live() const noexcept
+{
+    return data_ != nullptr && state_ != nullptr && state_->mappedToken == token_ && device_.get() != nullptr;
+}
+
+void *GPUTransferBuffer::Map::data() const noexcept
+{
+    return live() ? data_ : nullptr;
+}
+
+Uint32 GPUTransferBuffer::Map::size() const noexcept
+{
+    return live() ? size_ : 0;
 }
 
 } // namespace Sdlx

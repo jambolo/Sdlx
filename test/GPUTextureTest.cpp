@@ -31,6 +31,7 @@ static_assert(!std::is_constructible_v<GPUTexture, SDL_GPUDevice *, SDL_GPUTextu
               "GPUTexture must not be created from a raw device");
 static_assert(std::is_constructible_v<GPUTexture, GPUDevice const &, SDL_GPUTexture *>,
               "GPUTexture must adopt a texture with a GPUDevice");
+static_assert(!std::is_invocable_v<decltype(&Sdlx::GPUTexture::generateMipmaps), Sdlx::GPUTexture &, SDL_GPUCommandBuffer *>, "Mipmaps are generated through a GPUCommandBuffer");
 static_assert(!std::is_constructible_v<GPUTexture, SDL_GPUDevice *, SDL_GPUTexture *>,
               "GPUTexture must not adopt a texture with a raw device");
 
@@ -346,7 +347,7 @@ TEST_F(GPUTextureWithDeviceTest, GenerateMipmaps)
     ASSERT_TRUE(t) << SDL_GetError();
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
-    t.generateMipmaps(commands.get());
+    t.generateMipmaps(commands);
     EXPECT_TRUE(commands.submit());
     EXPECT_TRUE(device_.waitForIdle());
 }

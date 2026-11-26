@@ -2,8 +2,21 @@
 
 #include <SDL3/SDL.h>
 
+#include "GPUBuffer.h"
+#include "GPUTexture.h"
+#include "GPUTransferBuffer.h"
+
+#include <cstdint>
+#include <memory>
+
 namespace Sdlx
 {
+
+class GPUCommandBuffer;
+namespace detail
+{
+struct GPUCommandBufferState;
+} // namespace detail
 
 //! A copy pass on a GPU command buffer, held for the lifetime of the GPUCopyPass.
 //
@@ -15,51 +28,59 @@ namespace Sdlx
 //!
 //! A GPUCopyPass can be moved but not copied; moving it transfers the duty to end the pass.
 //!
+//! A pass is begun from a GPUCommandBuffer, which tracks it while it is open and ends it before another pass begins
+//! or the buffer is finished (submitted, cancelled, released or destroyed). After that the pass object reads as
+//! empty, and its destructor does nothing.
+//!
 //! The wrapper never converts implicitly to SDL_GPUCopyPass *. Call get to pass the copy pass to an SDL function, or
 //! release to end it yourself.
 //!
 //! The copies run when the command buffer runs, not when they are recorded. A download's data is in the transfer
 //! buffer only once the command buffer has finished (see GPUDevice::waitForFences).
 //!
-//! @warning    End the pass (by destroying the GPUCopyPass, or calling end) before beginning another pass on the
-//!             same command buffer, and before submitting or cancelling the command buffer. Use a GPUCopyPass only on
-//!             the thread that acquired the command buffer.
-//! @warning    Unmap a transfer buffer (destroy its GPUTransferBuffer::Map) before recording a copy that uses it.
+//! The overloads that take a GPUTransferBuffer refuse one that is mapped.
+//!
+//! @warning    Use a GPUCopyPass only on the thread that acquired the command buffer.
+//! @warning    With the SDL-struct overloads, destroy the GPUTransferBuffer::Map before recording a copy that
+//!             uses the transfer buffer.
 
 class GPUCopyPass
 {
   public:
-    //! Begins a copy pass. On failure, the GPUCopyPass holds no pass; call SDL_GetError for the reason.
+    //! Begins a copy pass on the buffer, ending the buffer's open pass first. On failure, the GPUCopyPass holds no
+    //! pass; call SDL_GetError for the reason.
     //!
-    //! @param	commandBuffer	The command buffer, with no pass in progress
-    explicit GPUCopyPass(SDL_GPUCommandBuffer *commandBuffer) : copyPass_(SDL_BeginGPUCopyPass(commandBuffer)) {}
+    //! @param	commandBuffer	The command buffer
+    explicit GPUCopyPass(GPUCommandBuffer &commandBuffer);
 
     //! Takes over a copy pass, to end it.
     //!
     //! @param	copyPass	The copy pass to end. It may be nullptr.
-    //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPUCopyPass.
+    //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPUCopyPass. The pass isn't tracked by
+    //!            its command buffer: end it before another pass begins or the buffer is finished.
     explicit GPUCopyPass(SDL_GPUCopyPass *copyPass = nullptr) noexcept : copyPass_(copyPass) {}
 
-    // Destructor.
-    ~GPUCopyPass() { finish(copyPass_); }
+    //! Destructor. Ends the pass, if it is held and still open.
+    ~GPUCopyPass();
 
     GPUCopyPass(GPUCopyPass const &) = delete;
     GPUCopyPass &operator=(GPUCopyPass const &) = delete;
 
     //! Move constructor.
-    GPUCopyPass(GPUCopyPass &&other) noexcept : copyPass_(other.release()) {}
+    GPUCopyPass(GPUCopyPass &&other) noexcept;
 
     //! Move-assignment operator. The pass held before, if any, is ended.
     GPUCopyPass &operator=(GPUCopyPass &&other) noexcept;
 
-    //! Returns the copy pass, or nullptr if there is none.
+    //! Returns the copy pass, or nullptr if there is none, or if its command buffer already ended it.
     //!
     //! @note   The returned pointer is borrowed. Do not call SDL_EndGPUCopyPass on it.
-    SDL_GPUCopyPass *get() const noexcept { return copyPass_; }
+    SDL_GPUCopyPass *get() const noexcept;
 
     //! Gives up the copy pass without ending it, and returns it, or nullptr if there is none.
     //!
-    //! @note   The duty to end the pass is transferred. The caller must call SDL_EndGPUCopyPass.
+    //! @warning   The duty to end the pass passes to the caller and the command buffer no longer tracks it: end it
+    //!            (SDL_EndGPUCopyPass) before another pass begins on the buffer or the buffer is finished.
     SDL_GPUCopyPass *release() noexcept;
 
     //! Takes over a different copy pass, ending the one held before, if any.
@@ -83,7 +104,7 @@ class GPUCopyPass
     friend void swap(GPUCopyPass &a, GPUCopyPass &b) noexcept { a.swap(b); }
 
     //! Returns true if a copy pass is held (it began and hasn't ended).
-    explicit operator bool() const noexcept { return copyPass_ != nullptr; }
+    explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! @name Copies
     //! These wrap the SDL functions that record copies in the pass. A copy into a resource that earlier commands use
@@ -101,7 +122,7 @@ class GPUCopyPass
     //! @param	cycle		true to cycle the texture if it is in use
     void uploadToTexture(SDL_GPUTextureTransferInfo const &source, SDL_GPUTextureRegion const &destination, bool cycle)
     {
-        SDL_UploadToGPUTexture(copyPass_, &source, &destination, cycle);
+        SDL_UploadToGPUTexture(get(), &source, &destination, cycle);
     }
 
     //! Uploads data from a transfer buffer to a buffer.
@@ -113,7 +134,7 @@ class GPUCopyPass
     void uploadToBuffer(SDL_GPUTransferBufferLocation const &source, SDL_GPUBufferRegion const &destination,
                         bool cycle)
     {
-        SDL_UploadToGPUBuffer(copyPass_, &source, &destination, cycle);
+        SDL_UploadToGPUBuffer(get(), &source, &destination, cycle);
     }
 
     //! Copies a region of one texture to another, or within one texture. The textures must have compatible formats.
@@ -126,7 +147,7 @@ class GPUCopyPass
     void copyTextureToTexture(SDL_GPUTextureLocation const &source, SDL_GPUTextureLocation const &destination,
                               Uint32 width, Uint32 height, Uint32 depth, bool cycle)
     {
-        SDL_CopyGPUTextureToTexture(copyPass_, &source, &destination, width, height, depth, cycle);
+        SDL_CopyGPUTextureToTexture(get(), &source, &destination, width, height, depth, cycle);
     }
 
     //! Copies data from one buffer to another, or within one buffer.
@@ -138,7 +159,7 @@ class GPUCopyPass
     void copyBufferToBuffer(SDL_GPUBufferLocation const &source, SDL_GPUBufferLocation const &destination, Uint32 size,
                             bool cycle)
     {
-        SDL_CopyGPUBufferToBuffer(copyPass_, &source, &destination, size, cycle);
+        SDL_CopyGPUBufferToBuffer(get(), &source, &destination, size, cycle);
     }
 
     //! Downloads a region of a texture to a transfer buffer.
@@ -148,7 +169,7 @@ class GPUCopyPass
     //!						the data in
     void downloadFromTexture(SDL_GPUTextureRegion const &source, SDL_GPUTextureTransferInfo const &destination)
     {
-        SDL_DownloadFromGPUTexture(copyPass_, &source, &destination);
+        SDL_DownloadFromGPUTexture(get(), &source, &destination);
     }
 
     //! Downloads a region of a buffer to a transfer buffer.
@@ -158,16 +179,72 @@ class GPUCopyPass
     //!						the data at
     void downloadFromBuffer(SDL_GPUBufferRegion const &source, SDL_GPUTransferBufferLocation const &destination)
     {
-        SDL_DownloadFromGPUBuffer(copyPass_, &source, &destination);
+        SDL_DownloadFromGPUBuffer(get(), &source, &destination);
     }
+
+    //! Uploads data from a transfer buffer to a buffer, with wrappers. Refuses an empty pass, an empty wrapper, or a
+    //! mapped transfer buffer, and returns false (call SDL_GetError); otherwise records the copy and returns true.
+    //! SDL doesn't check the resources in a transfer struct on a normal device (the backend would dereference NULL),
+    //! and SDL requires a transfer buffer to be unmapped before a copy uses it.
+    //!
+    //! @param	source				The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD)
+    //! @param	sourceOffset		The offset of the data in the transfer buffer
+    //! @param	destination			The buffer to fill
+    //! @param	destinationOffset	The offset in the buffer to write at
+    //! @param	size				The number of bytes to copy
+    //! @param	cycle				true to cycle the buffer if it is in use
+    bool uploadToBuffer(GPUTransferBuffer const &source, Uint32 sourceOffset, GPUBuffer const &destination,
+                        Uint32 destinationOffset, Uint32 size, bool cycle);
+
+    //! Uploads data from a transfer buffer to a texture, with wrappers. The pointer fields of layout and region are
+    //! ignored (the wrappers supply them). Refuses an empty pass, an empty wrapper, or a mapped transfer buffer, and
+    //! returns false (call SDL_GetError); otherwise records the copy and returns true. SDL doesn't check the
+    //! resources in a transfer struct on a normal device (the backend would dereference NULL), and SDL requires a
+    //! transfer buffer to be unmapped before a copy uses it.
+    //!
+    //! @param	source		The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD)
+    //! @param	layout		The layout of the data in the transfer buffer; its transfer_buffer is ignored
+    //! @param	destination	The texture to fill
+    //! @param	region		The region of the texture to fill; its texture is ignored
+    //! @param	cycle		true to cycle the texture if it is in use
+    bool uploadToTexture(GPUTransferBuffer const &source, SDL_GPUTextureTransferInfo const &layout,
+                         GPUTexture const &destination, SDL_GPUTextureRegion const &region, bool cycle);
+
+    //! Downloads a region of a buffer to a transfer buffer, with wrappers. Refuses an empty pass, an empty wrapper,
+    //! or a mapped transfer buffer, and returns false (call SDL_GetError); otherwise records the copy and returns
+    //! true. SDL doesn't check the resources in a transfer struct on a normal device (the backend would dereference
+    //! NULL), and SDL requires a transfer buffer to be unmapped before a copy uses it.
+    //!
+    //! @param	source				The buffer to download from
+    //! @param	sourceOffset		The offset in the buffer to read at
+    //! @param	size				The number of bytes to copy
+    //! @param	destination			The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD)
+    //! @param	destinationOffset	The offset in the transfer buffer to write at
+    bool downloadFromBuffer(GPUBuffer const &source, Uint32 sourceOffset, Uint32 size,
+                            GPUTransferBuffer const &destination, Uint32 destinationOffset);
+
+    //! Downloads a region of a texture to a transfer buffer, with wrappers. The pointer fields of region and layout
+    //! are ignored (the wrappers supply them). Refuses an empty pass, an empty wrapper, or a mapped transfer buffer,
+    //! and returns false (call SDL_GetError); otherwise records the copy and returns true. SDL doesn't check the
+    //! resources in a transfer struct on a normal device (the backend would dereference NULL), and SDL requires a
+    //! transfer buffer to be unmapped before a copy uses it.
+    //!
+    //! @param	source		The texture to download from
+    //! @param	region		The region of the texture to download; its texture is ignored
+    //! @param	destination	The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD)
+    //! @param	layout		The layout to write the data in; its transfer_buffer is ignored
+    bool downloadFromTexture(GPUTexture const &source, SDL_GPUTextureRegion const &region,
+                             GPUTransferBuffer const &destination, SDL_GPUTextureTransferInfo const &layout);
 
     //! @}
 
   private:
-    // Ends a copy pass, if there is one. SDL_EndGPUCopyPass(nullptr) would set SDL's error message.
-    static void finish(SDL_GPUCopyPass *copyPass) noexcept;
+    // Stops the command buffer tracking this pass, if it still does.
+    void untrack() noexcept;
 
-    SDL_GPUCopyPass *copyPass_ = nullptr; // The copy pass to end
+    std::shared_ptr<detail::GPUCommandBufferState> state_; //!< Shared with the command buffer while tracked; empty otherwise
+    std::uint64_t token_ = 0;                              //!< The token the command buffer gave this pass
+    SDL_GPUCopyPass *copyPass_ = nullptr;                  //!< The pass to end
 };
 
 } // namespace Sdlx

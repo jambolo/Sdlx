@@ -4,14 +4,28 @@
 
 #include <SDL3/SDL.h>
 
+#include <memory>
+
 namespace Sdlx
 {
 
-//! An owning wrapper for an SDL_GPUTexture.
+class GPUCommandBuffer;
+
+namespace detail
+{
+struct GPUCommandBufferState;
+} // namespace detail
+
+//! An owning wrapper for an SDL_GPUTexture, or a borrowed swapchain texture.
 //
-//! A GPUTexture owns at most one SDL_GPUTexture, and keeps a copy of the GPUDevice that created it. It releases the
+//! A GPUTexture is either an owner, or a borrowed swapchain texture. An owner owns at most one SDL_GPUTexture, and
+//! keeps a copy of the GPUDevice that created it. It releases the
 //! texture with SDL_ReleaseGPUTexture when the GPUTexture is destroyed or given a different texture. SDL frees the
 //! texture once the GPU has finished with it. A default-constructed or moved-from GPUTexture owns nothing.
+//!
+//! A borrowed swapchain texture comes from GPUCommandBuffer::acquireSwapchainTexture or
+//! GPUCommandBuffer::waitAndAcquireSwapchainTexture. SDL owns it, so a GPUTexture never releases it, and it reads as
+//! empty once its command buffer is submitted or otherwise finished. owns tells the two kinds apart.
 //!
 //! An SDL_GPUTexture has no reference count, so a GPUTexture can be moved but not copied.
 //!
@@ -26,7 +40,8 @@ namespace Sdlx
 //! release to give up ownership of it.
 //!
 //! @warning    A texture of a borrowed GPUDevice does not keep the device alive.
-//! @warning    Don't wrap a swapchain texture (from SDL_AcquireGPUSwapchainTexture). It belongs to SDL.
+//! @warning    Don't wrap a swapchain texture (from SDL_AcquireGPUSwapchainTexture). It belongs to SDL. The swapchain
+//!             functions of GPUCommandBuffer give one.
 
 class GPUTexture
 {
@@ -63,10 +78,13 @@ class GPUTexture
     //! Move-assignment operator.
     GPUTexture &operator=(GPUTexture &&other) noexcept;
 
-    //! Returns the owned texture, or nullptr if there is none.
+    //! Returns the texture, or nullptr if there is none (or, for a swapchain texture, its command buffer is finished).
     //!
     //! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUTexture on it.
     SDL_GPUTexture *get() const noexcept;
+
+    //! Returns true for a texture this GPUTexture owns and will release; false when empty or borrowed.
+    bool owns() const noexcept;
 
     //! Returns a copy of the GPUDevice that created the owned texture (a share), or an empty GPUDevice if none.
     GPUDevice getDevice() const noexcept;
@@ -77,7 +95,8 @@ class GPUTexture
 
     //! Releases ownership of the owned SDL_GPUTexture and returns it, or nullptr if there is none.
     //!
-    //! @note   Ownership is transferred. The caller must call SDL_ReleaseGPUTexture on the returned pointer.
+    //! @note   Ownership is transferred. The caller must call SDL_ReleaseGPUTexture on the returned pointer. For a
+    //!         borrowed texture the pointer carries no ownership: don't release it.
     //! @warning   Call getDevice first and keep that GPUDevice until the raw release, because release drops the
     //!            texture's share and may destroy the device.
     SDL_GPUTexture *release() noexcept;
@@ -117,18 +136,24 @@ class GPUTexture
 
     //! Records a command that fills each mip level after the first from the one before.
     //!
-    //! @param	commandBuffer	The command buffer, outside of any pass
+    //! It records outside any pass, so it ends the command buffer's open tracked pass first.
+    //!
+    //! @param	commandBuffer	The command buffer
     //! @note   The texture needs more than one level, and SDL_GPU_TEXTUREUSAGE_SAMPLER and
     //!         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET usage.
-    void generateMipmaps(SDL_GPUCommandBuffer *commandBuffer)
-    {
-        SDL_GenerateMipmapsForGPUTexture(commandBuffer, get());
-    }
+    void generateMipmaps(GPUCommandBuffer &commandBuffer);
 
   private:
+    friend class GPUCommandBuffer;
+
+    // A borrowed swapchain texture of a command buffer: never released, empty once the buffer is finished.
+    GPUTexture(GPUDevice const &device, SDL_GPUTexture *texture,
+               std::shared_ptr<detail::GPUCommandBufferState> scope) noexcept;
+
     GPUDevice device_;                  //!< A copy of the device that created the texture; empty if none
     SDL_GPUTexture *texture_ = nullptr; //!< The owned texture
     SDL_GPUTextureCreateInfo info_;     //!< Its description, with props 0
+    std::shared_ptr<detail::GPUCommandBufferState> scope_; //!< Set for a swapchain texture: its command buffer's state
 };
 
 } // namespace Sdlx

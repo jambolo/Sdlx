@@ -19,6 +19,10 @@ Sdlx is early in its SDL3 port. What exists today:
   copy goes.
 - Property sets: `Properties`, a move-only owner of an `SDL_PropertiesID` with typed getters and setters, which the
   wrappers take to create objects from properties and return, borrowed, from `getProperties()`.
+- I/O streams: `IOStream`, a move-only owner of an `SDL_IOStream` over a file, memory, an owned buffer, a growing
+  memory buffer or a custom `IOStreamInterface`, with typed reads and writes. Loading and saving files and surfaces
+  (`IOStream::loadFile`, `Surface::loadBMP`, ...) take a stream either by `IOStream &`, which leaves it open, or by
+  `IOStream &&`, which closes it.
 - Surfaces (`Surface`) that share SDL's reference count, with `Surface::share` for a surface that something else
   holds a reference to, `Surface::borrow` for one that SDL owns (a borrowed `Surface` reads as empty once SDL frees
   the surface), and a constructor that copies caller pixels. Every `Surface` reads as empty after `SDL_Quit`.

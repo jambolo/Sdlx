@@ -80,6 +80,10 @@ SDL resources and abstractions over SDL's C API.
   `Properties::borrow` and `Properties::global` return handles that never destroy their set; every `getProperties()`
   returns one, because a set that belongs to an SDL object, or SDL's global set, must not be destroyed by the
   application.
+- **IOStream** (`IOStream.h`): a move-only owner of an `SDL_IOStream` (a file, caller memory, an owned buffer, a
+  dynamic memory stream, or an `IOStreamInterface`, an abstract base class that SDL deletes when it closes the
+  stream), with reads, writes, seeks, the typed little- and big-endian reads and writes, and whole-file loads and
+  saves. A function that takes an `IOStream &&` closes the stream after it, even if it fails.
 - **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner

@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 15
+- current-milestone: 16
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -23,7 +23,7 @@
 | 12 | Retrofit GPUDevice and GPU resources | done | milestone/12-retrofit-gpu-device | c186aca | archive/implementation-m12; GPUDevice is a copyable Sdlx share holding video; every GPU resource, GPUFence and GPUCommandBuffer keeps a GPUDevice copy (getDevice); Renderer keeps its GPUDevice; GPUCommandBuffer device-keeping pulled forward from M13; GPUDevice.h only forward-declares resources (API break); claimWindow attach-misuse bug fixed (step 1.5); local branch evidence/implementation-m12-1.4 left for the user |
 | 13 | Retrofit GPU command buffer, passes and mapping | done | milestone/13-retrofit-gpu-commands | 48f01cb | archive/implementation-m13; GPUCommandBuffer tracks its one open pass via a shared state block and per-pass tokens (SDL embeds one pass of each kind per buffer, and pools buffers); passes are built from GPUCommandBuffer &; blit, swapchain acquisition, generateMipmaps(GPUCommandBuffer &), submit, cancel and destruction end the open pass; swapchain functions fill a borrowed GPUTexture & (owns() added) that empties when the buffer finishes; GPUTransferBuffer::Map tracked (isMapped), wrapper upload/download refuse a mapped buffer; singular wrapper bind overloads; cancel after swapchain acquisition still only documented; known nit: 125-column comment in GPUCopyPass.h |
 | 14 | Retrofit GPURenderState | done | milestone/14-retrofit-gpu-render-state | cd1b3a2 | archive/implementation-m14; GPURenderState built from Renderer const & and tracked by a token registry on the renderer's ObjectState; a state destroyed while current is cleared first; Renderer::destroy runs the registry's pre-destroy step (clears current, destroys live states); setGPURenderState refuses another renderer's state; release leaves the state current; states of a renderer SDL destroyed another way are dropped (small leak); new behavior tested only on Windows (DXIL shader; skips on Vulkan); pre-existing: RendererLifetimeHold.CreateWithWindowFailsWithoutVideo fails under SDL_VIDEO_DRIVER=windows |
-| 15 | IOStream and stream overloads | pending |  |  |  |
+| 15 | IOStream and stream overloads | done | milestone/15-iostream | 7398277 | archive/implementation-m15; IOStream (move-only owner, file/memory/const memory/owned buffer/dynamic factories, borrow) and IOStreamInterface wrap all 48 SDL_iostream.h functions; 10 Surface stream overloads; every IOStream && overload calls SDL with closeio=false and closes the stream itself (SDL_SaveBMP_IO leaves it open on early failure; user decision); saveFile guards an empty stream (SDL_SaveFile_IO returns true for NULL; user decision); dynamic() and borrow document post-SDL_Quit property loss (user decision); SDL_LoadWAV_IO and SDL_AddGamepadMappingsFromIO deferred to M18/M21; open: SDL_SaveFile_IO also returns true for null data with size>0 (not guarded) |
 | 16 | Video completion | pending |  |  |  |
 | 17 | Input and events | pending |  |  |  |
 | 18 | AudioStream | pending |  |  |  |
@@ -110,3 +110,11 @@
 | 14 | phase 2 done | decomposer: 89318 tokens, 14 tool uses, 114.0 s; supervisor: 57722 tokens, 17 tool uses, 436.9 s |
 | 14 | evaluated | milestone DoD PASS 5/5; roadmap complete |
 | 14 | merged | squash cd1b3a2 on develop; tag archive/implementation-m14 |
+| 15 | escalated | planner needs-human (168297 tokens, 35 tool uses, 236.6 s): SDL_SaveBMP_IO leaves stream open on early failure; properties gone after SDL_Quit; closeio scope. User: Sdlx closes for all && overloads; document+test post-quit; defer LoadWAV_IO/AddGamepadMappingsFromIO to M18/M21 |
+| 15 | planned | planner (first run, escalated): 168297 tokens, 35 tool uses, 236.6 s; planner resume: 281129 tokens, 33 tool uses, 775.7 s |
+| 15 | phase 1 done | decomposer: 140483 tokens, 21 tool uses, 370.7 s; supervisor: 76155 tokens, 14 tool uses, 822.0 s (needs-human: SDL_SaveFile_IO NULL returns true); supervisor resume: 97962 tokens, 17 tool uses, 1941.7 s (planner amendment, fix step 1.4, 1.2 retried) |
+| 15 | escalated | phase 1 supervisor needs-human (76155 tokens, 14 tool uses, 822.0 s): SDL_SaveFile_IO returns true for a NULL stream, failing IOStreamTest.EmptyStreamFormsFail; user: guard the empty stream in IOStream::saveFile (fix step before 1.2) |
+| 15 | phase 2 done | decomposer: 129428 tokens, 24 tool uses, 324.8 s; supervisor: 83431 tokens, 26 tool uses, 1303.5 s |
+| 15 | phase 3 done | decomposer (needs-amendment: doc DoD greps with leading - patterns): 69283 tokens, 14 tool uses, 74.1 s; planner amendment: 32746 tokens, 7 tool uses, 30.7 s; decomposer: 96647 tokens, 20 tool uses, 193.9 s; supervisor: 65190 tokens, 19 tool uses, 433.9 s |
+| 15 | evaluated | milestone DoD PASS 6/6; roadmap complete |
+| 15 | merged | squash 7398277 on develop; tag archive/implementation-m15 |

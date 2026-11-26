@@ -201,4 +201,44 @@ Surface::Lock::~Lock()
     }
 }
 
+Surface Surface::load(IOStream &&src)
+{
+    IOStream stream(std::move(src));
+    Surface result = load(stream);
+    stream.close();
+    return result;
+}
+
+Surface Surface::loadBMP(IOStream &&src)
+{
+    IOStream stream(std::move(src));
+    Surface result = loadBMP(stream);
+    stream.close();
+    return result;
+}
+
+Surface Surface::loadPNG(IOStream &&src)
+{
+    IOStream stream(std::move(src));
+    Surface result = loadPNG(stream);
+    stream.close();
+    return result;
+}
+
+bool Surface::saveBMP(IOStream &&dst) const
+{
+    IOStream stream(std::move(dst));
+    bool const saved = saveBMP(stream);
+    bool const closed = stream.close();
+    return saved && closed;
+}
+
+bool Surface::savePNG(IOStream &&dst) const
+{
+    IOStream stream(std::move(dst));
+    bool const saved = savePNG(stream);
+    bool const closed = stream.close();
+    return saved && closed;
+}
+
 } // namespace Sdlx

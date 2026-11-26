@@ -3,17 +3,22 @@
 // An SDL_Surface has a reference count. A test holds an extra reference to the surface it wraps, so that it can tell
 // whether the wrapper released its own reference: the count drops back to 1.
 
+#include <Sdlx/IOStream.h>
 #include <Sdlx/Surface.h>
+
+#include "IOStreamTestInterface.h"
 
 #include <gtest/gtest.h>
 
 #include <cstring>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <vector>
 #include <utility>
 
+using Sdlx::IOStream;
 using Sdlx::Surface;
 
 namespace
@@ -1881,4 +1886,178 @@ TEST_F(SurfaceLifetimeWindow, BorrowedWindowSurfaceEmptiesWithItsWindow)
     EXPECT_FALSE(b);
     EXPECT_EQ(c.get(), nullptr);
     EXPECT_FALSE(c);
+}
+
+// Saving a surface to a stream and loading it back gives the same image, and the stream stays open.
+TEST(SurfaceStreamTest, SaveBMPToAStreamThenLoad)
+{
+    Surface image = newImage();
+    ASSERT_TRUE(image);
+    IOStream d = IOStream::dynamic();
+    EXPECT_TRUE(image.saveBMP(d));
+    EXPECT_TRUE(d);
+    d.seek(0, SDL_IO_SEEK_SET);
+    EXPECT_TRUE(matchesImage(Surface::loadBMP(d)));
+    d.seek(0, SDL_IO_SEEK_SET);
+    EXPECT_TRUE(matchesImage(Surface::load(d)));
+    d.seek(0, SDL_IO_SEEK_SET);
+    EXPECT_FALSE(Surface::loadPNG(d));
+    EXPECT_TRUE(d);
+}
+
+// Saving a PNG to a stream and loading it back gives the same image.
+TEST(SurfaceStreamTest, SavePNGToAStreamThenLoad)
+{
+    Surface image = newImage();
+    ASSERT_TRUE(image);
+    IOStream d = IOStream::dynamic();
+    EXPECT_TRUE(image.savePNG(d));
+    EXPECT_TRUE(d);
+    d.seek(0, SDL_IO_SEEK_SET);
+    EXPECT_TRUE(matchesImage(Surface::loadPNG(d)));
+    d.seek(0, SDL_IO_SEEK_SET);
+    EXPECT_TRUE(matchesImage(Surface::load(d)));
+    d.seek(0, SDL_IO_SEEK_SET);
+    EXPECT_FALSE(Surface::loadBMP(d));
+    EXPECT_TRUE(d);
+}
+
+// The lvalue stream forms never close the stream.
+TEST(SurfaceStreamTest, StreamFormsLeaveTheStreamOpen)
+{
+    Surface image = newImage();
+    ASSERT_TRUE(image);
+    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
+    auto log2 = std::make_shared<IOStreamTestSupport::StreamLog>();
+    IOStream s = IOStream::open(IOStreamTestSupport::makeRecording(log));
+    IOStream s2 = IOStream::open(IOStreamTestSupport::makeRecording(log2));
+    EXPECT_TRUE(image.saveBMP(s));
+    EXPECT_TRUE(image.savePNG(s2));
+    EXPECT_EQ(log->closes, 0);
+    EXPECT_EQ(log2->closes, 0);
+    s.seek(0, SDL_IO_SEEK_SET);
+    EXPECT_TRUE(matchesImage(Surface::load(s)));
+    s.seek(0, SDL_IO_SEEK_SET);
+    EXPECT_TRUE(matchesImage(Surface::loadBMP(s)));
+    s2.seek(0, SDL_IO_SEEK_SET);
+    EXPECT_TRUE(matchesImage(Surface::loadPNG(s2)));
+    EXPECT_EQ(log->closes, 0);
+    EXPECT_EQ(log2->closes, 0);
+    EXPECT_TRUE(s);
+    EXPECT_TRUE(s2);
+}
+
+// The rvalue stream forms close the stream on success.
+TEST(SurfaceStreamTest, MovedStreamFormsCloseTheStream)
+{
+    Surface image = newImage();
+    ASSERT_TRUE(image);
+    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
+    EXPECT_TRUE(image.saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(log))));
+    EXPECT_EQ(log->closes, 1);
+    auto in = std::make_shared<IOStreamTestSupport::StreamLog>();
+    in->data = log->data;
+    EXPECT_TRUE(matchesImage(Surface::loadBMP(IOStream::open(IOStreamTestSupport::makeRecording(in)))));
+    EXPECT_EQ(in->closes, 1);
+
+    auto plog = std::make_shared<IOStreamTestSupport::StreamLog>();
+    EXPECT_TRUE(image.savePNG(IOStream::open(IOStreamTestSupport::makeRecording(plog))));
+    EXPECT_EQ(plog->closes, 1);
+    auto pin = std::make_shared<IOStreamTestSupport::StreamLog>();
+    pin->data = plog->data;
+    EXPECT_TRUE(matchesImage(Surface::loadPNG(IOStream::open(IOStreamTestSupport::makeRecording(pin)))));
+    EXPECT_EQ(pin->closes, 1);
+
+    auto gin = std::make_shared<IOStreamTestSupport::StreamLog>();
+    gin->data = log->data;
+    EXPECT_TRUE(matchesImage(Surface::load(IOStream::open(IOStreamTestSupport::makeRecording(gin)))));
+    EXPECT_EQ(gin->closes, 1);
+
+    auto min = std::make_shared<IOStreamTestSupport::StreamLog>();
+    min->data = log->data;
+    IOStream m = IOStream::open(IOStreamTestSupport::makeRecording(min));
+    EXPECT_TRUE(matchesImage(Surface::loadBMP(std::move(m))));
+    EXPECT_FALSE(m); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+    EXPECT_EQ(min->closes, 1);
+}
+
+// The rvalue stream forms close the stream on failure too.
+TEST(SurfaceStreamTest, MovedStreamFormsCloseTheStreamOnFailure)
+{
+    auto makeBad = []()
+    {
+        auto l = std::make_shared<IOStreamTestSupport::StreamLog>();
+        l->data = {'x', 'y', 'z'};
+        return l;
+    };
+    auto l1 = makeBad();
+    EXPECT_FALSE(Surface::load(IOStream::open(IOStreamTestSupport::makeRecording(l1))));
+    EXPECT_EQ(l1->closes, 1);
+    auto l2 = makeBad();
+    EXPECT_FALSE(Surface::loadBMP(IOStream::open(IOStreamTestSupport::makeRecording(l2))));
+    EXPECT_EQ(l2->closes, 1);
+    auto l3 = makeBad();
+    EXPECT_FALSE(Surface::loadPNG(IOStream::open(IOStreamTestSupport::makeRecording(l3))));
+    EXPECT_EQ(l3->closes, 1);
+
+    auto l = std::make_shared<IOStreamTestSupport::StreamLog>();
+    EXPECT_FALSE(Surface().saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(l))));
+    EXPECT_EQ(l->closes, 1);
+    auto lp = std::make_shared<IOStreamTestSupport::StreamLog>();
+    EXPECT_FALSE(Surface().savePNG(IOStream::open(IOStreamTestSupport::makeRecording(lp))));
+    EXPECT_EQ(lp->closes, 1);
+
+    Surface s4(4, 4, SDL_PIXELFORMAT_INDEX4LSB);
+    ASSERT_TRUE(s4);
+    ASSERT_TRUE(s4.createPalette());
+    auto l4 = std::make_shared<IOStreamTestSupport::StreamLog>();
+    EXPECT_FALSE(s4.saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(l4))));
+    EXPECT_STREQ(SDL_GetError(), "4 bpp BMP files not supported");
+    EXPECT_EQ(l4->closes, 1);
+}
+
+// A failing close makes the rvalue save forms return false.
+TEST(SurfaceStreamTest, SavingToAMovedStreamFailsIfTheCloseFails)
+{
+    Surface image = newImage();
+    ASSERT_TRUE(image);
+    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
+    log->closeResult = false;
+    EXPECT_FALSE(image.saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(log))));
+    EXPECT_FALSE(log->data.empty());
+    EXPECT_EQ(log->closes, 1);
+    auto plog = std::make_shared<IOStreamTestSupport::StreamLog>();
+    plog->closeResult = false;
+    EXPECT_FALSE(image.savePNG(IOStream::open(IOStreamTestSupport::makeRecording(plog))));
+    EXPECT_FALSE(plog->data.empty());
+    EXPECT_EQ(plog->closes, 1);
+}
+
+// An empty stream wrapper makes every load and save fail.
+TEST(SurfaceStreamTest, EmptyStreamFails)
+{
+    Surface image = newImage();
+    ASSERT_TRUE(image);
+    IOStream empty;
+    EXPECT_FALSE(Surface::load(empty));
+    EXPECT_FALSE(Surface::loadBMP(empty));
+    EXPECT_FALSE(Surface::loadPNG(empty));
+    EXPECT_FALSE(Surface::load(IOStream()));
+    EXPECT_FALSE(image.saveBMP(empty));
+    EXPECT_FALSE(image.savePNG(empty));
+    EXPECT_FALSE(image.saveBMP(IOStream()));
+    EXPECT_FALSE(image.savePNG(IOStream()));
+}
+
+// SDL tripwire: SDL_SaveBMP_IO does not close the stream when the surface is invalid.
+TEST(SurfaceStreamSdlBehavior, SaveBMPIOLeavesTheStreamOpenWhenTheSurfaceIsInvalid)
+{
+    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
+    SDL_IOStream *raw = IOStream::open(IOStreamTestSupport::makeRecording(log)).release();
+    ASSERT_NE(raw, nullptr);
+    EXPECT_FALSE(SDL_SaveBMP_IO(nullptr, raw, true));
+    // If SDL ever closes here, stop before touching raw, which is then freed: SDL changed, report it.
+    ASSERT_EQ(log->closes, 0);
+    SDL_CloseIO(raw);
+    EXPECT_EQ(log->closes, 1);
 }

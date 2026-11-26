@@ -49,8 +49,9 @@ SDL resources and abstractions over SDL's C API.
   release the fence. `query` and `wait` tell when the command buffer's work has finished.
 - **GPURenderState** (`GPURenderState.h`): a move-only owner of an `SDL_GPURenderState`, a custom fragment shader
   for a GPU renderer (an `SDL_Renderer` using the "gpu" driver; `Renderer` has a constructor for one, and
-  `createGPURenderState` and `setGPURenderState`). SDL doesn't clear a state from its renderer when it is destroyed,
-  so clear it first.
+  `createGPURenderState` and `setGPURenderState`). It is created from a `Renderer`, which tracks its states: a state
+  destroyed while current is cleared from the renderer first, and the renderer destroys its remaining states before
+  Sdlx destroys the renderer.
 - **Palette** (`Palette.h`): a reference-counted owner of an `SDL_Palette`, like `Surface`: copies share the
   palette. Surfaces and textures add their own reference to a palette they are given.
 - **Renderer** (`Renderer.h`): a move-only owner of an `SDL_Renderer`, with member functions that wrap SDL's 2D

@@ -221,14 +221,38 @@ GPUDevice Renderer::getGPUDevice() const
     return GPUDevice::borrow(device);
 }
 
+bool Renderer::setGPURenderState(GPURenderState const &state)
+{
+    SDL_Renderer *renderer = get();
+    SDL_GPURenderState *raw = state.get();
+    if (renderer != nullptr && raw != nullptr && state.rendererState_ != state_)
+    {
+        return SDL_SetError("The GPU render state belongs to another renderer");
+    }
+    if (!SDL_SetGPURenderState(renderer, raw))
+    {
+        return false;
+    }
+    if (std::shared_ptr<detail::GPURenderStateRegistry> registry = detail::findGPURenderStateRegistry(*state_))
+    {
+        registry->current = raw != nullptr ? state.token_ : 0;
+    }
+    return true;
+}
+
 // Only an owner of a live renderer destroys it, plus the leftover of a destroyed window; an empty, borrowed, dead or
-// stale Renderer makes no other SDL call. The surface goes after the renderer (a software renderer flushes into it
-// while destroyed), then the device (a GPU renderer uses it until destroyed), and the hold last.
+// stale Renderer makes no other SDL call. An owner first runs its renderer's pre-destroy steps (which destroy its
+// tracked GPURenderStates). The surface goes after the renderer (a software renderer flushes into it while destroyed),
+// then the device (a GPU renderer uses it until destroyed), and the hold last.
 void Renderer::destroy() noexcept
 {
     if (owns())
     {
-        SDL_DestroyRenderer(get());
+        state_->runPreDestroySteps();
+        if (SDL_Renderer *renderer = get())
+        {
+            SDL_DestroyRenderer(renderer);
+        }
     }
     else if (isLeftover(owner_, renderer_, state_, hold_))
     {

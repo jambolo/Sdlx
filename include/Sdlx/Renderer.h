@@ -32,6 +32,9 @@ namespace Sdlx
 //!
 //! Destroying a renderer destroys all of its textures, after which every Texture of it reads as empty.
 //!
+//! Before Sdlx destroys the renderer (destructor, reset or move assignment), it destroys the renderer's tracked
+//! GPURenderStates through its pre-destroy steps, and they then read as empty. release leaves them alone.
+//!
 //! An SDL_Renderer has no reference count, so a Renderer can be moved but not copied.
 //!
 //! The wrapper never converts implicitly to SDL_Renderer *. Call get to pass the renderer to an SDL function, or
@@ -216,23 +219,21 @@ class Renderer
     //! @warning    A borrowed result does not keep the device alive.
     GPUDevice getGPUDevice() const;
 
-    //! Creates a GPU render state for this renderer (see the matching GPURenderState constructor).
+    //! Creates a GPU render state for this renderer (see the matching GPURenderState constructor). The result is
+    //! tracked by this renderer.
     //!
     //! @param	info	The description of the state
-    //! @warning    The state must be destroyed or released before this renderer.
     [[nodiscard]] GPURenderState createGPURenderState(SDL_GPURenderStateCreateInfo const &info) const
     {
-        return GPURenderState(get(), info);
+        return GPURenderState(*this, info);
     }
 
-    //! Sets the custom GPU render state used by the drawing that follows, or clears it.
+    //! Sets the custom GPU render state used by the drawing that follows, or, with an empty GPURenderState, clears it.
+    //! It refuses a state of another renderer.
     //!
     //! @param	state	The state, created for this renderer, or a GPURenderState that owns nothing to clear it
-    //! @warning    Clear the state before destroying it. SDL doesn't clear it when it is destroyed.
-    bool setGPURenderState(GPURenderState const &state)
-    {
-        return SDL_SetGPURenderState(get(), state.get());
-    }
+    //! @return false on failure; call SDL_GetError for the reason.
+    bool setGPURenderState(GPURenderState const &state);
 
     //! @}
 

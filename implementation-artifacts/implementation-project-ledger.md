@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 14
+- current-milestone: 15
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -22,7 +22,7 @@
 | 11 | Retrofit helpers and sprites | done | milestone/11-retrofit-helpers-sprites | 7dd25ee | archive/implementation-m11; loaders return [[nodiscard]] Surface; makeColor/makeRect removed; Sprite::draw is bool draw(Surface &); one static_assert line in AnimatedSpriteTest.cpp exceeds 120 columns |
 | 12 | Retrofit GPUDevice and GPU resources | done | milestone/12-retrofit-gpu-device | c186aca | archive/implementation-m12; GPUDevice is a copyable Sdlx share holding video; every GPU resource, GPUFence and GPUCommandBuffer keeps a GPUDevice copy (getDevice); Renderer keeps its GPUDevice; GPUCommandBuffer device-keeping pulled forward from M13; GPUDevice.h only forward-declares resources (API break); claimWindow attach-misuse bug fixed (step 1.5); local branch evidence/implementation-m12-1.4 left for the user |
 | 13 | Retrofit GPU command buffer, passes and mapping | done | milestone/13-retrofit-gpu-commands | 48f01cb | archive/implementation-m13; GPUCommandBuffer tracks its one open pass via a shared state block and per-pass tokens (SDL embeds one pass of each kind per buffer, and pools buffers); passes are built from GPUCommandBuffer &; blit, swapchain acquisition, generateMipmaps(GPUCommandBuffer &), submit, cancel and destruction end the open pass; swapchain functions fill a borrowed GPUTexture & (owns() added) that empties when the buffer finishes; GPUTransferBuffer::Map tracked (isMapped), wrapper upload/download refuse a mapped buffer; singular wrapper bind overloads; cancel after swapchain acquisition still only documented; known nit: 125-column comment in GPUCopyPass.h |
-| 14 | Retrofit GPURenderState | pending |  |  |  |
+| 14 | Retrofit GPURenderState | done | milestone/14-retrofit-gpu-render-state | cd1b3a2 | archive/implementation-m14; GPURenderState built from Renderer const & and tracked by a token registry on the renderer's ObjectState; a state destroyed while current is cleared first; Renderer::destroy runs the registry's pre-destroy step (clears current, destroys live states); setGPURenderState refuses another renderer's state; release leaves the state current; states of a renderer SDL destroyed another way are dropped (small leak); new behavior tested only on Windows (DXIL shader; skips on Vulkan); pre-existing: RendererLifetimeHold.CreateWithWindowFailsWithoutVideo fails under SDL_VIDEO_DRIVER=windows |
 | 15 | IOStream and stream overloads | pending |  |  |  |
 | 16 | Video completion | pending |  |  |  |
 | 17 | Input and events | pending |  |  |  |
@@ -105,3 +105,8 @@
 | 13 | phase 3 done | decomposer: 120721 tokens, 33 tool uses, 280.3 s; supervisor: 65213 tokens, 15 tool uses, 579.8 s |
 | 13 | evaluated | milestone DoD PASS 6/6; roadmap complete |
 | 13 | merged | squash 48f01cb on develop; tag archive/implementation-m13 |
+| 14 | planned | planner: 234496 tokens, 41 tool uses, 845.8 s |
+| 14 | phase 1 done | decomposer: 123406 tokens, 17 tool uses, 328.3 s; supervisor: 75169 tokens, 19 tool uses, 1195.7 s |
+| 14 | phase 2 done | decomposer: 89318 tokens, 14 tool uses, 114.0 s; supervisor: 57722 tokens, 17 tool uses, 436.9 s |
+| 14 | evaluated | milestone DoD PASS 5/5; roadmap complete |
+| 14 | merged | squash cd1b3a2 on develop; tag archive/implementation-m14 |

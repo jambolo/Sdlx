@@ -51,7 +51,9 @@ Sdlx is early in its SDL3 port. What exists today:
   as empty once it is submitted. A transfer buffer unmaps its `GPUTransferBuffer::Map` before it is released, and the
   copy pass functions that take wrappers refuse a mapped transfer buffer.
 - An RAII wrapper for `SDL_GPUFence` (`GPUFence`), which a submitted command buffer returns.
-- An RAII wrapper for `SDL_GPURenderState` (`GPURenderState`), for custom fragment shaders with a GPU `Renderer`.
+- An RAII wrapper for `SDL_GPURenderState` (`GPURenderState`), for custom fragment shaders with a GPU `Renderer`. A
+  state destroyed while current is cleared from its renderer first, and a `Renderer` destroys its states before it is
+  destroyed.
 - An RAII wrapper for OpenGL contexts (`SDL_GLContext`, `GLContext`), with SDL's OpenGL functions.
 - A value wrapper for `SDL_Event` (`Event`), with the event queue functions.
 - 2D sprites and time-based sprite animation (`Sprite`, `AnimatedSprite`) that blit from a sheet `Surface`. A sprite

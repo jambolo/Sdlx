@@ -91,6 +91,14 @@ SDL resources and abstractions over SDL's C API.
 - **Video** (`Video.h`): static functions for the video drivers, the system theme and the screen saver.
 - **PixelFormat** (`PixelFormat.h`): an `SDL_PixelFormat` held by value, with its name, masks and details and the
   mapping between pixel values and colors.
+- **Keyboard** (`Keyboard.h`) and **Mouse** (`Mouse.h`): static functions for the input devices, the focus window
+  (a borrowed `Window`), the key and button state, the modifiers, key and scancode names, warping, capture and the
+  relative motion transform. They return device lists and names as copies.
+- **Window::TextInput** (`Window.h`): a guard that starts text input on a window and stops it when the last guard on
+  that window ends. It observes the window, so it does nothing once the window is gone.
+- **EventWatch** (`EventWatch.h`) and **EventFilter** (`EventFilter.h`): registrations that own a `std::function`.
+  An `EventWatch` sees every event added to the queue; an `EventFilter` decides which events are queued, and
+  restores the filter it replaced when it ends.
 - **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner

@@ -146,6 +146,8 @@ set(PUBLIC_HEADERS
     include/Sdlx/Display.h
     include/Sdlx/GLContext.h
     include/Sdlx/Event.h
+    include/Sdlx/EventFilter.h
+    include/Sdlx/EventWatch.h
     include/Sdlx/GPUBuffer.h
     include/Sdlx/GPUCommandBuffer.h
     include/Sdlx/GPUComputePass.h
@@ -161,9 +163,11 @@ set(PUBLIC_HEADERS
     include/Sdlx/GPUTexture.h
     include/Sdlx/GPUTransferBuffer.h
     include/Sdlx/IOStream.h
+    include/Sdlx/Keyboard.h
     include/Sdlx/Library.h
     include/Sdlx/Lifetime.h
     include/Sdlx/Memory.h
+    include/Sdlx/Mouse.h
     include/Sdlx/Palette.h
     include/Sdlx/PixelFormat.h
     include/Sdlx/Properties.h
@@ -182,6 +186,8 @@ set(SOURCES
     src/Display.cpp
     src/GLContext.cpp
     src/Event.cpp
+    src/EventFilter.cpp
+    src/EventWatch.cpp
     src/GPUBuffer.cpp
     src/GPUCommandBuffer.cpp
     src/GPUComputePass.cpp
@@ -197,9 +203,11 @@ set(SOURCES
     src/GPUTexture.cpp
     src/GPUTransferBuffer.cpp
     src/IOStream.cpp
+    src/Keyboard.cpp
     src/Library.cpp
     src/Lifetime.cpp
     src/Memory.cpp
+    src/Mouse.cpp
     src/Palette.cpp
     src/PixelFormat.cpp
     src/Properties.cpp

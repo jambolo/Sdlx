@@ -418,6 +418,52 @@ class Window
     //! @note   The returned rectangle belongs to the window.
     SDL_Rect const *getMouseRect() const { return SDL_GetWindowMouseRect(get()); }
 
+    //! Sets or clears relative mouse mode for the window; returns false on failure (SDL_GetError has the reason).
+    //!
+    //! @param	enabled	True to enable relative mouse mode
+    //! @note	SDL applies the mode while the window has keyboard focus.
+    bool setRelativeMouseMode(bool enabled) { return SDL_SetWindowRelativeMouseMode(get(), enabled); }
+
+    //! Returns true if relative mouse mode is set for the window.
+    bool getRelativeMouseMode() const { return SDL_GetWindowRelativeMouseMode(get()); }
+
+    //! Moves the mouse to a position in window coordinates; returns false on failure.
+    //!
+    //! @param	x	The x position in the window
+    //! @param	y	The y position in the window
+    //! @note	An empty or dead Window is refused (SDL_InvalidParamError), because SDL would warp in the window that
+    //!         has mouse focus. Returns true once SDL was asked to warp, since SDL reports nothing.
+    bool warpMouse(float x, float y);
+
+    //! @}
+
+    //! A guard that starts text input on a window and stops it; see Window::TextInput.
+    class TextInput;
+
+    //! @name Text input
+    //! These wrap the SDL functions for a window's text input and its input method. Start text input with a
+    //! TextInput guard. A function that returns bool returns false on failure (for example, when the Window is
+    //! empty); call SDL_GetError for the reason.
+    //! @{
+
+    //! Returns true if text input is active for the window.
+    bool isTextInputActive() const { return SDL_TextInputActive(get()); }
+
+    //! Dismisses the composition (pre-edit text) of the input method.
+    bool clearComposition() { return SDL_ClearComposition(get()); }
+
+    //! Sets the area used to type Unicode text input, so the input method can place its candidate list.
+    //!
+    //! @param	rect	The input area, relative to the window, or nullptr to clear it
+    //! @param	cursor	The cursor offset in the area
+    bool setTextInputArea(SDL_Rect const *rect, int cursor) { return SDL_SetTextInputArea(get(), rect, cursor); }
+
+    //! Gets the area used to type Unicode text input.
+    //!
+    //! @param	rect	Receives the input area
+    //! @param	cursor	Receives the cursor offset in the area
+    bool getTextInputArea(SDL_Rect &rect, int &cursor) const { return SDL_GetTextInputArea(get(), &rect, &cursor); }
+
     //! @}
 
     //! @name Display
@@ -512,6 +558,70 @@ class Window
     SDL_Window *window_ = nullptr;               //!< The window; nullptr if empty.
     std::shared_ptr<detail::ObjectState> state_; //!< The window's state block; nullptr if empty.
     detail::SubsystemHold hold_;                 //!< Owner only: the video hold; empty for a borrowed handle.
+};
+
+//! A guard that starts text input on a window and stops it when the last guard on the window ends.
+//
+//! A TextInput is a guard, made only from a non-const lvalue Window (a temporary's window would be destroyed at the end
+//! of the statement). It observes the window: it may outlive a moved, reset or destroyed Window. Once SDL destroys the
+//! window (with its parent, when video quits, at SDL_Quit) the guard is empty and ends without an SDL call.
+//!
+//! Guards on the same window share its text input: the window stops text input when the last of them ends.
+//!
+//! @note   SDL keeps one flag per window, so a raw SDL_StopTextInput stops text input for every guard. Each start
+//!         applies its properties (the newest apply).
+//! @warning    Create and end TextInputs on the main thread.
+class Window::TextInput
+{
+  public:
+    //! Creates an empty guard.
+    TextInput() noexcept = default;
+
+    //! Starts text input on a window. The guard is empty on failure; call SDL_GetError for the reason.
+    //!
+    //! @param	window	The window
+    explicit TextInput(Window &window) noexcept;
+
+    //! Starts text input on a window with properties. The guard is empty on failure; call SDL_GetError for the
+    //! reason.
+    //!
+    //! @param	window	The window
+    //! @param	props	The text input properties, SDL_PROP_TEXTINPUT_*; an empty Properties means none
+    TextInput(Window &window, Properties const &props) noexcept;
+
+    //! Deleted: a temporary's window would be destroyed at the end of the statement.
+    TextInput(Window &&window) = delete;
+
+    //! Deleted: a temporary's window would be destroyed at the end of the statement.
+    TextInput(Window &&window, Properties const &props) = delete;
+
+    //! Deleted: a guard cannot be copied.
+    TextInput(TextInput const &) = delete;
+
+    //! Deleted: a guard cannot be copied.
+    TextInput &operator=(TextInput const &) = delete;
+
+    //! Move constructor. The source is left empty.
+    TextInput(TextInput &&other) noexcept;
+
+    //! Move-assignment operator. Ends this guard first.
+    TextInput &operator=(TextInput &&other) noexcept;
+
+    //! Destructor. Ends the guard.
+    ~TextInput();
+
+    //! Returns true if the guard is active: it started text input and its window is still alive.
+    explicit operator bool() const noexcept;
+
+    //! Ends the guard. The window stops text input if this was the last guard on it. Does nothing if empty.
+    void end() noexcept;
+
+  private:
+    //! Returns the window, or nullptr if the guard is empty or SDL has destroyed the window.
+    SDL_Window *get() const noexcept;
+    SDL_Window *window_ = nullptr;                //!< The window; nullptr if empty.
+    std::shared_ptr<detail::ObjectState> state_;  //!< The window's state block.
+    std::shared_ptr<int> count_;                  //!< The number of guards on the window, shared with its state block.
 };
 
 } // namespace Sdlx

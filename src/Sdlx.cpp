@@ -94,19 +94,19 @@ Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
 //! no events to process. If the callback returns @c false, then it will not be
 //! called again until after the next event occurs.
 //!
-//!	@param	pEH			Event Handler callback
-//!	@param	pIdle		Idle processing callback
+//!	@param	handler		Event handler, or an empty function for the default
+//!	@param	idle		Idle processing callback, or an empty function for none
 //!
 //! @return		@c true if the event handler ended the loop, or @c false if the loop ended because the SDL events
 //!             subsystem is not initialized, so that no event can arrive.
 
-bool eventLoop(EventLoopEventHandler pEH /* = 0*/, EventLoopIdleCallback pIdle /* = 0*/)
+bool eventLoop(EventLoopEventHandler handler /* = {} */, EventLoopIdleCallback idle /* = {} */)
 {
     bool skipIdle = false;
 
-    if (pEH == 0)
+    if (!handler)
     {
-        pEH = defaultEventLoopEventHandler;
+        handler = defaultEventLoopEventHandler;
     }
 
     for (;;)
@@ -117,14 +117,14 @@ bool eventLoop(EventLoopEventHandler pEH /* = 0*/, EventLoopIdleCallback pIdle /
         // to be called), then block until an event arrives, otherwise just check
         // for one.
 
-        bool const waiting = (skipIdle || pIdle == 0);
+        bool const waiting = (skipIdle || !idle);
         bool const haveEvent = waiting ? event.wait() : event.poll();
 
         if (haveEvent)
         {
             // Call the event handler. If it returns false, then we should exit.
 
-            if (!(*pEH)(event))
+            if (!handler(event))
             {
                 return true;
             }
@@ -153,7 +153,7 @@ bool eventLoop(EventLoopEventHandler pEH /* = 0*/, EventLoopIdleCallback pIdle /
             // called -- set 'skipIdle' so it won't be called again until after
             // another message is processed.
 
-            skipIdle = !(*pIdle)();
+            skipIdle = !idle();
         }
     }
 }

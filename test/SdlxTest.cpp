@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <string>
 #include <thread>
@@ -843,4 +844,62 @@ TEST_F(EventLoopTest, IdleCallbackReturningFalseIsNotCalledAgainUntilNextEvent)
 
     EXPECT_EQ(g_idleCalls, 2);
     EXPECT_EQ(g_events, 2); // the delayed event and the quit event
+}
+
+static_assert(std::is_same_v<Sdlx::EventLoopEventHandler, std::function<bool(Sdlx::Event const &)>>);
+static_assert(std::is_same_v<Sdlx::EventLoopIdleCallback, std::function<bool()>>);
+
+TEST_F(EventLoopTest, HandlerCanBeACapturingLambda)
+{
+    int handled = 0;
+    pushEvent(SDL_EVENT_USER);
+    pushEvent(SDL_EVENT_USER);
+    pushEvent(SDL_EVENT_QUIT);
+
+    EXPECT_TRUE(Sdlx::eventLoop([&handled](Sdlx::Event const &event) {
+        ++handled;
+        return event.type() != SDL_EVENT_QUIT;
+    }));
+
+    EXPECT_EQ(handled, 3);
+}
+
+TEST_F(EventLoopTest, IdleCallbackCanBeACapturingLambda)
+{
+    int idleCalls = 0;
+
+    EXPECT_TRUE(Sdlx::eventLoop({}, [&idleCalls] {
+        if (++idleCalls == 2)
+        {
+            pushEvent(SDL_EVENT_QUIT);
+        }
+        return true;
+    }));
+
+    EXPECT_EQ(idleCalls, 2);
+}
+
+TEST_F(EventLoopTest, EmptyFunctionsUseTheDefaults)
+{
+    Sdlx::EventLoopEventHandler handler;
+    Sdlx::EventLoopIdleCallback idle;
+    pushEvent(SDL_EVENT_QUIT);
+
+    EXPECT_TRUE(Sdlx::eventLoop(handler, idle));
+}
+
+TEST(EventLoopWithoutEventsTest, ReturnsFalseWithCapturingCallbacks)
+{
+    ASSERT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);
+    int calls = 0;
+
+    EXPECT_FALSE(Sdlx::eventLoop([&calls](Sdlx::Event const &) {
+        ++calls;
+        return true;
+    }, [&calls] {
+        ++calls;
+        return true;
+    }));
+
+    EXPECT_EQ(calls, 0);
 }

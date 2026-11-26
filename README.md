@@ -33,6 +33,10 @@ Sdlx is early in its SDL3 port. What exists today:
   modes; static functions for the video drivers, the system theme and the screen saver (`Video`); and pixel formats
   (`PixelFormat`, an `SDL_PixelFormat` held by value) with their names, masks, details and color mapping.
   `Window::getAll`, `Window::fromID`, `Window::getGrabbed` and `Renderer::fromWindow` return borrowed handles.
+- Keyboard and mouse input through static functions (`Keyboard`, `Mouse`): devices, focus, key and button state,
+  modifiers, key names, warping, capture and the relative motion transform, with relative mouse mode and
+  `Window::warpMouse` on `Window`. Text input is started by a guard, `Window::TextInput`, and stops when the last
+  guard on its window ends.
 - Renderers (`Renderer`) and textures (`Texture`) that can be destroyed in any order: a `Texture` reads as empty
   once its renderer, or the renderer's window, is destroyed, and a `Renderer` reads as empty once its window is. A
   renderer for a window holds the video subsystem; a software `Renderer` keeps its `Surface` alive. `Renderer::borrow`
@@ -47,7 +51,7 @@ Sdlx is early in its SDL3 port. What exists today:
   `Renderer` makes for itself, and a GPU `Renderer` keeps alive the `GPUDevice` it was given. A window claimed by a
   device releases the claim before Sdlx destroys it.
 - Image loading into a `Surface`, with optional color keying (`loadSurface`, `loadColorKeyedSurface`), via SDL3_image.
-- A simple event loop with idle processing (`eventLoop`).
+- A simple event loop with idle processing (`eventLoop`), whose handler and idle callback are `std::function`s.
 - RAII wrappers for `SDL_Surface` (`Surface`), `SDL_Palette` (`Palette`), `SDL_Window` (`Window`), `SDL_Renderer`
   (`Renderer`), `SDL_Texture` (`Texture`), `SDL_Cursor` (`Cursor`), `SDL_GPUDevice` (`GPUDevice`),
   `SDL_GPUTexture` (`GPUTexture`), `SDL_GPUBuffer` (`GPUBuffer`), `SDL_GPUTransferBuffer` (`GPUTransferBuffer`),
@@ -63,7 +67,8 @@ Sdlx is early in its SDL3 port. What exists today:
   state destroyed while current is cleared from its renderer first, and a `Renderer` destroys its states before it is
   destroyed.
 - An RAII wrapper for OpenGL contexts (`SDL_GLContext`, `GLContext`), with SDL's OpenGL functions.
-- A value wrapper for `SDL_Event` (`Event`), with the event queue functions.
+- A value wrapper for `SDL_Event` (`Event`), with the event queue functions, and registrations that own a
+  `std::function`: event watches (`EventWatch`) and a scoped event filter (`EventFilter`).
 - 2D sprites and time-based sprite animation (`Sprite`, `AnimatedSprite`) that blit from a sheet `Surface`. A sprite
   keeps its sheet alive, and an `AnimatedSprite` shares its animation group through a `std::shared_ptr`.
 

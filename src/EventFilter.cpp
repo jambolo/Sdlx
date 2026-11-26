@@ -1,0 +1,106 @@
+#include "EventFilter.h"
+
+#include <memory>
+#include <new>
+#include <utility>
+
+namespace Sdlx
+{
+
+namespace
+{
+
+using Registration = detail::CallbackRegistration<bool(SDL_Event *)>;
+
+} // namespace
+
+bool SDLCALL EventFilter::trampoline(void *userdata, SDL_Event *event) noexcept
+{
+    std::shared_ptr<void> callable = detail::findCallback(userdata);
+    if (!callable)
+    {
+        // An ended filter lets the event through (the registration's own trampoline would drop it)
+        return true;
+    }
+    return (*static_cast<Registration::Function *>(callable.get()))(event);
+}
+
+EventFilter::EventFilter(Function function) noexcept
+{
+    if (!function)
+    {
+        SDL_InvalidParamError("function");
+        return;
+    }
+
+    try
+    {
+        registration_ =
+            Registration([function = std::move(function)](SDL_Event *event) { return function(Event(*event)); });
+    }
+    catch (std::bad_alloc const &)
+    {
+        SDL_OutOfMemory();
+        return;
+    }
+
+    if (!registration_)
+    {
+        return;
+    }
+
+    SDL_GetEventFilter(&previousFilter_, &previousUserdata_);
+    SDL_SetEventFilter(&EventFilter::trampoline, registration_.userdata());
+}
+
+EventFilter::EventFilter(EventFilter &&other) noexcept
+    : registration_(std::move(other.registration_)),
+      previousFilter_(std::exchange(other.previousFilter_, nullptr)),
+      previousUserdata_(std::exchange(other.previousUserdata_, nullptr))
+{
+}
+
+EventFilter &EventFilter::operator=(EventFilter &&other) noexcept
+{
+    if (this != &other)
+    {
+        reset();
+        registration_ = std::move(other.registration_);
+        previousFilter_ = std::exchange(other.previousFilter_, nullptr);
+        previousUserdata_ = std::exchange(other.previousUserdata_, nullptr);
+    }
+    return *this;
+}
+
+EventFilter::~EventFilter()
+{
+    reset();
+}
+
+void EventFilter::reset() noexcept
+{
+    if (registration_)
+    {
+        SDL_EventFilter current = nullptr;
+        void *currentUserdata = nullptr;
+        SDL_GetEventFilter(&current, &currentUserdata);
+        if (current == &EventFilter::trampoline && currentUserdata == registration_.userdata())
+        {
+            // Still the current filter
+            if (previousFilter_ == &EventFilter::trampoline && !detail::findCallback(previousUserdata_))
+            {
+                // What it replaced is an EventFilter that has ended
+                SDL_SetEventFilter(nullptr, nullptr);
+            }
+            else
+            {
+                SDL_SetEventFilter(previousFilter_, previousUserdata_);
+            }
+        }
+        registration_.unregister();
+    }
+    previousFilter_ = nullptr;
+    previousUserdata_ = nullptr;
+}
+
+} // namespace Sdlx

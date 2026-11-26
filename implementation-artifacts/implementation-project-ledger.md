@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 17
+- current-milestone: 18
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -25,7 +25,7 @@
 | 14 | Retrofit GPURenderState | done | milestone/14-retrofit-gpu-render-state | cd1b3a2 | archive/implementation-m14; GPURenderState built from Renderer const & and tracked by a token registry on the renderer's ObjectState; a state destroyed while current is cleared first; Renderer::destroy runs the registry's pre-destroy step (clears current, destroys live states); setGPURenderState refuses another renderer's state; release leaves the state current; states of a renderer SDL destroyed another way are dropped (small leak); new behavior tested only on Windows (DXIL shader; skips on Vulkan); pre-existing: RendererLifetimeHold.CreateWithWindowFailsWithoutVideo fails under SDL_VIDEO_DRIVER=windows |
 | 15 | IOStream and stream overloads | done | milestone/15-iostream | 7398277 | archive/implementation-m15; IOStream (move-only owner, file/memory/const memory/owned buffer/dynamic factories, borrow) and IOStreamInterface wrap all 48 SDL_iostream.h functions; 10 Surface stream overloads; every IOStream && overload calls SDL with closeio=false and closes the stream itself (SDL_SaveBMP_IO leaves it open on early failure; user decision); saveFile guards an empty stream (SDL_SaveFile_IO returns true for NULL; user decision); dynamic() and borrow document post-SDL_Quit property loss (user decision); SDL_LoadWAV_IO and SDL_AddGamepadMappingsFromIO deferred to M18/M21; open: SDL_SaveFile_IO also returns true for null data with size>0 (not guarded) |
 | 16 | Video completion | done | milestone/16-video-completion | 4ae3446 | archive/implementation-m16; Display (ID value class), Video (static), PixelFormat (value class) added; Window::getDisplay returns Display; Window::getAll/fromID/getGrabbed return borrowed Windows; Surface pixel-conversion/premultiply statics, Renderer drivers/fromWindow/drawDebugTextFormat/Metal/Vulkan, GPUTexture format statics; SDL_video/pixels/surface/render/gpu fully wrapped (EGL/GDK stay excluded); Sdlx guards SDL 3.4.20 mishandled params: negative sizes/pitch in pixel conversion, invalid GPU texture formats (release assert), null debug-text format (crash); dummy-driver screensaver returns false but changes the setting (documented) |
-| 17 | Input and events | pending |  |  |  |
+| 17 | Input and events | done | milestone/17-input-events | 56fb667 | archive/implementation-m17; Keyboard (static; scancode/name guards since SDL checks compile out under SDL_DISABLE_INVALID_PARAMS; setScancodeName hands SDL never-freed copies), Window::TextInput (per-window guard count in ObjectState), Mouse (static) plus Window relative mode/warpMouse (refuses empty window), EventWatch, scoped EventFilter (restores the replaced filter only if still current; passes events once its function is gone), eventLoop over std::function with its return rule kept; SDL_keyboard/mouse/events fully wrapped; note: three workers left never-ending poll loops (grep for 'tests passed' on tail-trimmed output), killed by the user |
 | 18 | AudioStream | pending |  |  |  |
 | 19 | AudioDevice | pending |  |  |  |
 | 20 | Joystick and VirtualJoystick | pending |  |  |  |
@@ -124,3 +124,9 @@
 | 16 | phase 3 done | decomposer: 103929 tokens, 19 tool uses, 125.0 s; supervisor: 62277 tokens, 20 tool uses, 472.3 s |
 | 16 | evaluated | milestone DoD PASS 7/7; roadmap complete |
 | 16 | merged | squash 4ae3446 on develop; tag archive/implementation-m16 |
+| 17 | planned | planner: 394567 tokens, 88 tool uses, 1479.5 s |
+| 17 | phase 1 done | decomposer: 141532 tokens, 24 tool uses, 369.9 s; supervisor: 83425 tokens, 22 tool uses, 1460.7 s |
+| 17 | phase 2 done | decomposer: 200408 tokens, 28 tool uses, 519.4 s; supervisor: 72821 tokens, 22 tool uses, 2319.1 s |
+| 17 | phase 3 done | decomposer: 88058 tokens, 24 tool uses, 211.5 s; supervisor: 56967 tokens, 15 tool uses, 184.4 s |
+| 17 | evaluated | milestone DoD PASS 8/8; roadmap complete |
+| 17 | merged | squash 56fb667 on develop; tag archive/implementation-m17 |

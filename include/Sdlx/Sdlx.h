@@ -5,6 +5,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <functional>
+
 //! SDL3 extension library.
 namespace Sdlx
 {
@@ -16,16 +18,19 @@ namespace Sdlx
 //! The result is empty on failure; call SDL_GetError for the reason.
 [[nodiscard]] Surface loadColorKeyedSurface(char const *filename, SDL_Color key);
 
-//! Idle processing callback.
-typedef bool (*EventLoopIdleCallback)();
+//! Idle processing callback. It returns false to stop being called until the loop has handled another event.
+using EventLoopIdleCallback = std::function<bool()>;
 
 //! Event loop event handler. It returns false to end the loop.
 //!
 //! @note   The strings in some events belong to SDL and are freed when the loop gets the next event (see Event).
-typedef bool (*EventLoopEventHandler)(Event const &event);
+using EventLoopEventHandler = std::function<bool(Event const &event)>;
 
-//! Handle events until a SDL_EVENT_QUIT event is received. Returns false if the SDL events subsystem is not
-//! initialized.
-bool eventLoop(EventLoopEventHandler pEH = 0, EventLoopIdleCallback pIdle = 0);
+//! Handles events until the handler returns false; the default handler does so at SDL_EVENT_QUIT. Returns false if
+//! the SDL events subsystem is not initialized.
+//!
+//! @param	handler		The event handler, or an empty function for the default
+//! @param	idle		The idle callback, called when there is no event to handle, or an empty function for none
+bool eventLoop(EventLoopEventHandler handler = {}, EventLoopIdleCallback idle = {});
 
 } // namespace Sdlx

@@ -3,6 +3,7 @@
 #include "Memory.h"
 
 #include <algorithm>
+#include <memory>
 #include <new>
 #include <utility>
 
@@ -191,6 +192,19 @@ std::vector<Uint8> Window::getICCProfile() const
     return profile;
 }
 
+bool Window::warpMouse(float x, float y)
+{
+    SDL_Window *window = get();
+    if (window == nullptr)
+    {
+        // SDL_WarpMouseInWindow(nullptr, ...) warps the mouse in the window that has mouse focus,
+        // so an empty Window refuses.
+        return SDL_InvalidParamError("window");
+    }
+    SDL_WarpMouseInWindow(window, x, y);
+    return true;
+}
+
 // Runs the pre-destroy steps of every window below this one, deepest first. Windows without a state block are left
 // alone. If the depth list can't be allocated the pass is skipped.
 void Window::runDescendantSteps() noexcept
@@ -258,6 +272,131 @@ void Window::destroy() noexcept
     window_ = nullptr;
     state_.reset();
     hold_.reset();
+}
+
+namespace
+{
+
+// Its ADDRESS is the key under which a window's TextInput count is attached to the window's ObjectState.
+char const g_textInputCountKey = 0;
+
+// Gets or creates the window's guard count; nullptr on failure (the SDL error is set)
+std::shared_ptr<int> textInputCount(detail::ObjectState &state) noexcept
+{
+    auto count = std::static_pointer_cast<int>(state.attached(&g_textInputCountKey));
+    if (!count)
+    {
+        try
+        {
+            count = std::make_shared<int>(0);
+        }
+        catch (std::bad_alloc const &)
+        {
+            SDL_OutOfMemory();
+            return nullptr;
+        }
+        state.attach(&g_textInputCountKey, count);
+        if (state.attached(&g_textInputCountKey) != count)
+        {
+            SDL_OutOfMemory();
+            return nullptr;
+        }
+    }
+    return count;
+}
+
+} // namespace
+
+Window::TextInput::TextInput(Window &window) noexcept
+{
+    SDL_Window *w = window.get();
+    std::shared_ptr<int> count;
+    if (w != nullptr)
+    {
+        // The count is attached before SDL's start, so a failure here leaves text input untouched
+        count = textInputCount(*window.state_);
+        if (!count)
+        {
+            return;
+        }
+    }
+    // SDL gets w even when it is nullptr, so that it sets the error
+    if (!SDL_StartTextInput(w))
+    {
+        return;
+    }
+    ++*count;
+    window_ = w;
+    state_ = window.state_;
+    count_ = std::move(count);
+}
+
+Window::TextInput::TextInput(Window &window, Properties const &props) noexcept
+{
+    SDL_Window *w = window.get();
+    std::shared_ptr<int> count;
+    if (w != nullptr)
+    {
+        // The count is attached before SDL's start, so a failure here leaves text input untouched
+        count = textInputCount(*window.state_);
+        if (!count)
+        {
+            return;
+        }
+    }
+    // SDL gets w even when it is nullptr, so that it sets the error
+    if (!SDL_StartTextInputWithProperties(w, props.get()))
+    {
+        return;
+    }
+    ++*count;
+    window_ = w;
+    state_ = window.state_;
+    count_ = std::move(count);
+}
+
+Window::TextInput::TextInput(TextInput &&other) noexcept
+    : window_(std::exchange(other.window_, nullptr)), state_(std::move(other.state_)), count_(std::move(other.count_))
+{
+}
+
+Window::TextInput &Window::TextInput::operator=(TextInput &&other) noexcept
+{
+    if (this != &other)
+    {
+        end();
+        window_ = std::exchange(other.window_, nullptr);
+        state_ = std::move(other.state_);
+        count_ = std::move(other.count_);
+    }
+    return *this;
+}
+
+Window::TextInput::~TextInput()
+{
+    end();
+}
+
+SDL_Window *Window::TextInput::get() const noexcept
+{
+    return state_ && state_->alive() ? window_ : nullptr;
+}
+
+Window::TextInput::operator bool() const noexcept
+{
+    return get() != nullptr;
+}
+
+void Window::TextInput::end() noexcept
+{
+    // Text input stops only with the last guard; a destroyed window gets no SDL call
+    if (get() != nullptr && --*count_ == 0)
+    {
+        SDL_StopTextInput(get());
+    }
+    window_ = nullptr;
+    state_.reset();
+    count_.reset();
 }
 
 } // namespace Sdlx

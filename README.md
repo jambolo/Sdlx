@@ -37,6 +37,9 @@ Sdlx is early in its SDL3 port. What exists today:
   modifiers, key names, warping, capture and the relative motion transform, with relative mouse mode and
   `Window::warpMouse` on `Window`. Text input is started by a guard, `Window::TextInput`, and stops when the last
   guard on its window ends.
+- Audio streams (`AudioStream`) that convert audio between formats and queue it, with no audio device needed: get
+  and put callbacks that are `std::function`s, no-copy puts with a completion callable, and a scoped lock
+  (`AudioStream::Lock`). Static functions load WAV data from a file or an `IOStream`, mix and convert samples.
 - Renderers (`Renderer`) and textures (`Texture`) that can be destroyed in any order: a `Texture` reads as empty
   once its renderer, or the renderer's window, is destroyed, and a `Renderer` reads as empty once its window is. A
   renderer for a window holds the video subsystem; a software `Renderer` keeps its `Surface` alive. `Renderer::borrow`

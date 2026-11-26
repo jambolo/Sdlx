@@ -99,6 +99,9 @@ SDL resources and abstractions over SDL's C API.
 - **EventWatch** (`EventWatch.h`) and **EventFilter** (`EventFilter.h`): registrations that own a `std::function`.
   An `EventWatch` sees every event added to the queue; an `EventFilter` decides which events are queued, and
   restores the filter it replaced when it ends.
+- **AudioStream** (`AudioStream.h`): a move-only owner of an `SDL_AudioStream`, which converts audio between
+  formats and queues it, with get and put callbacks that own a `std::function`, no-copy puts with a completion
+  callable, a scoped lock (`AudioStream::Lock`), and static functions that load WAV data and mix and convert samples.
 - **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner

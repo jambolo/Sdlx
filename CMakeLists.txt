@@ -142,6 +142,7 @@ add_library(${PROJECT_NAME})
 add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
 set(PUBLIC_HEADERS
+    include/Sdlx/AudioStream.h
     include/Sdlx/Cursor.h
     include/Sdlx/Display.h
     include/Sdlx/GLContext.h
@@ -182,6 +183,7 @@ set(PUBLIC_HEADERS
 )
 
 set(SOURCES
+    src/AudioStream.cpp
     src/Cursor.cpp
     src/Display.cpp
     src/GLContext.cpp

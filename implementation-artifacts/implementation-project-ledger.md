@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 18
+- current-milestone: 19
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -26,7 +26,7 @@
 | 15 | IOStream and stream overloads | done | milestone/15-iostream | 7398277 | archive/implementation-m15; IOStream (move-only owner, file/memory/const memory/owned buffer/dynamic factories, borrow) and IOStreamInterface wrap all 48 SDL_iostream.h functions; 10 Surface stream overloads; every IOStream && overload calls SDL with closeio=false and closes the stream itself (SDL_SaveBMP_IO leaves it open on early failure; user decision); saveFile guards an empty stream (SDL_SaveFile_IO returns true for NULL; user decision); dynamic() and borrow document post-SDL_Quit property loss (user decision); SDL_LoadWAV_IO and SDL_AddGamepadMappingsFromIO deferred to M18/M21; open: SDL_SaveFile_IO also returns true for null data with size>0 (not guarded) |
 | 16 | Video completion | done | milestone/16-video-completion | 4ae3446 | archive/implementation-m16; Display (ID value class), Video (static), PixelFormat (value class) added; Window::getDisplay returns Display; Window::getAll/fromID/getGrabbed return borrowed Windows; Surface pixel-conversion/premultiply statics, Renderer drivers/fromWindow/drawDebugTextFormat/Metal/Vulkan, GPUTexture format statics; SDL_video/pixels/surface/render/gpu fully wrapped (EGL/GDK stay excluded); Sdlx guards SDL 3.4.20 mishandled params: negative sizes/pitch in pixel conversion, invalid GPU texture formats (release assert), null debug-text format (crash); dummy-driver screensaver returns false but changes the setting (documented) |
 | 17 | Input and events | done | milestone/17-input-events | 56fb667 | archive/implementation-m17; Keyboard (static; scancode/name guards since SDL checks compile out under SDL_DISABLE_INVALID_PARAMS; setScancodeName hands SDL never-freed copies), Window::TextInput (per-window guard count in ObjectState), Mouse (static) plus Window relative mode/warpMouse (refuses empty window), EventWatch, scoped EventFilter (restores the replaced filter only if still current; passes events once its function is gone), eventLoop over std::function with its return rule kept; SDL_keyboard/mouse/events fully wrapped; note: three workers left never-ending poll loops (grep for 'tests passed' on tail-trimmed output), killed by the user |
-| 18 | AudioStream | pending |  |  |  |
+| 18 | AudioStream | done | milestone/18-audio-stream | cd13d6d | archive/implementation-m18; AudioStream: move-only converter/queue owner (no observation yet; M19 adds it), get/put callbacks on the state block cleared before destroy, putDataNoCopy (raw and std::vector) with one-shot completion, AudioStream::Lock, statics loadWAV (path, IOStream &, IOStream && closing itself per the M15 rule), mix, convertSamples, getFormatName, getSilenceValue; borrow neither owns nor observes (@warning); Sdlx guards SDL 3.4.20 defects: SDL_MixAudio null buffers, mono putPlanarData with 0 channels or null buffer, channel-map setters on an empty stream; 31 of 58 SDL_audio.h functions wrapped, the 27 device functions left for M19 |
 | 19 | AudioDevice | pending |  |  |  |
 | 20 | Joystick and VirtualJoystick | pending |  |  |  |
 | 21 | Gamepad | pending |  |  |  |
@@ -130,3 +130,9 @@
 | 17 | phase 3 done | decomposer: 88058 tokens, 24 tool uses, 211.5 s; supervisor: 56967 tokens, 15 tool uses, 184.4 s |
 | 17 | evaluated | milestone DoD PASS 8/8; roadmap complete |
 | 17 | merged | squash 56fb667 on develop; tag archive/implementation-m17 |
+| 18 | planned | planner: 345800 tokens, 72 tool uses, 1281.8 s |
+| 18 | phase 1 done | decomposer: 144925 tokens, 16 tool uses, 325.7 s; supervisor: 72679 tokens, 34 tool uses, 1506.5 s |
+| 18 | phase 2 done | decomposer: 171719 tokens, 24 tool uses, 444.6 s; supervisor: 56300 tokens, 7 tool uses, 353.7 s (handed back early with RESULT failed while the 2.1 worker ran in the background); 2.1 worker reported directly: 64752 tokens, 39 tool uses, 492.2 s; supervisor resume: 85929 tokens, 18 tool uses, 1747.7 s |
+| 18 | phase 3 done | decomposer: 91438 tokens, 21 tool uses, 156.6 s; supervisor: 68141 tokens, 20 tool uses, 474.3 s |
+| 18 | evaluated | milestone DoD PASS 4/4; roadmap complete |
+| 18 | merged | squash cd13d6d on develop; tag archive/implementation-m18 |

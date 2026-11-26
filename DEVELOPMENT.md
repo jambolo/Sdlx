@@ -84,6 +84,13 @@ SDL resources and abstractions over SDL's C API.
   dynamic memory stream, or an `IOStreamInterface`, an abstract base class that SDL deletes when it closes the
   stream), with reads, writes, seeks, the typed little- and big-endian reads and writes, and whole-file loads and
   saves. A function that takes an `IOStream &&` closes the stream after it, even if it fails.
+- **Display** (`Display.h`): an `SDL_DisplayID` held by value, with static functions that list the displays and find
+  the one at a point or rectangle, and member functions for a display's name, bounds, orientation, content scale,
+  properties and display modes, which it returns as copies. SDL rejects the ID of a display that is gone, so a
+  `Display` needs no observation. `Window::getDisplay` returns one.
+- **Video** (`Video.h`): static functions for the video drivers, the system theme and the screen saver.
+- **PixelFormat** (`PixelFormat.h`): an `SDL_PixelFormat` held by value, with its name, masks and details and the
+  mapping between pixel values and colors.
 - **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner

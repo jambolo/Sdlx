@@ -14,10 +14,32 @@ SDL_GPUTextureCreateInfo withoutProperties(SDL_GPUTextureCreateInfo info) noexce
     return info;
 }
 
+// SDL raises a release assertion for any format outside this range.
+bool knownFormat(SDL_GPUTextureFormat format) noexcept
+{
+    if (static_cast<int>(format) >= static_cast<int>(SDL_GPU_TEXTUREFORMAT_A8_UNORM) &&
+        static_cast<int>(format) <= static_cast<int>(SDL_GPU_TEXTUREFORMAT_ASTC_12x12_FLOAT))
+    {
+        return true;
+    }
+    return SDL_InvalidParamError("format");
+}
+
 } // anonymous namespace
 
 namespace Sdlx
 {
+
+Uint32 GPUTexture::getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept
+{
+    return knownFormat(format) ? SDL_GPUTextureFormatTexelBlockSize(format) : 0;
+}
+
+Uint32 GPUTexture::calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width, Uint32 height,
+                                       Uint32 depthOrLayerCount) noexcept
+{
+    return knownFormat(format) ? SDL_CalculateGPUTextureFormatSize(format, width, height, depthOrLayerCount) : 0;
+}
 
 GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTextureCreateInfo const &info) : info_{}
 {

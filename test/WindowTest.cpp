@@ -965,3 +965,100 @@ TEST_F(WindowLifetimeHold, LibraryRunsStepsBeforeQuit)
     w.reset();
     EXPECT_EQ(runs, 1);
 }
+
+namespace
+{
+class WindowLookup : public ::testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+        {
+            GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
+        }
+        initialized_ = true;
+    }
+
+    void TearDown() override
+    {
+        if (initialized_)
+        {
+            SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        }
+    }
+
+  private:
+    bool initialized_ = false;
+};
+} // namespace
+
+TEST(WindowLookupWithoutVideo, FailsWithoutVideo)
+{
+    // No earlier test in the process may leave video up; this suite runs after the file's other suites when the
+    // executable runs as one process.
+    SDL_Quit();
+    ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
+    EXPECT_TRUE(Window::getAll().empty());
+    EXPECT_FALSE(Window::fromID(1));
+    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
+    EXPECT_FALSE(Window::getGrabbed());
+}
+
+TEST_F(WindowLookup, GetAllReturnsBorrowedWindows)
+{
+    Window a("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Window b("test", 64, 48, SDL_WINDOW_HIDDEN);
+    ASSERT_TRUE(a);
+    ASSERT_TRUE(b);
+    std::vector<Window> all = Window::getAll();
+    EXPECT_TRUE(std::any_of(all.begin(), all.end(), [&](Window const &w) { return w.get() == a.get(); }));
+    EXPECT_TRUE(std::any_of(all.begin(), all.end(), [&](Window const &w) { return w.get() == b.get(); }));
+    for (Window const &w : all)
+    {
+        EXPECT_FALSE(w.owns());
+    }
+    all.clear();
+    EXPECT_TRUE(a);
+    EXPECT_TRUE(b);
+}
+
+TEST_F(WindowLookup, FromIDFindsTheWindow)
+{
+    Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    ASSERT_TRUE(w);
+    Window f = Window::fromID(w.getID());
+    EXPECT_EQ(f.get(), w.get());
+    EXPECT_FALSE(f.owns());
+    EXPECT_FALSE(Window::fromID(0));
+    EXPECT_STREQ(SDL_GetError(), "Invalid window ID");
+    SDL_WindowID id = w.getID();
+    w.reset();
+    EXPECT_FALSE(Window::fromID(id));
+    EXPECT_STREQ(SDL_GetError(), "Invalid window ID");
+}
+
+TEST_F(WindowLookup, GetGrabbedReturnsTheGrabbingWindow)
+{
+    EXPECT_FALSE(Window::getGrabbed());
+    Window w("test", 64, 48, 0);
+    ASSERT_TRUE(w);
+    EXPECT_TRUE(w.setKeyboardGrab(true));
+    Window g = Window::getGrabbed();
+    EXPECT_EQ(g.get(), w.get());
+    EXPECT_FALSE(g.owns());
+    EXPECT_TRUE(w.setKeyboardGrab(false));
+    EXPECT_FALSE(Window::getGrabbed());
+}
+
+TEST_F(WindowLookup, BorrowedLookupsEmptyWhenTheWindowIsDestroyed)
+{
+    Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    ASSERT_TRUE(w);
+    Window f = Window::fromID(w.getID());
+    EXPECT_TRUE(f);
+    w.reset();
+    EXPECT_FALSE(f);
+    EXPECT_EQ(f.get(), nullptr);
+}

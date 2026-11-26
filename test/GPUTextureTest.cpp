@@ -418,3 +418,44 @@ TEST_F(GPUResourceLifetime, TextureGetDeviceSharesTheDevice)
     GPUTexture empty;
     EXPECT_FALSE(empty.getDevice());
 }
+
+TEST(GPUTextureFormatTest, TexelBlockSizes)
+{
+    EXPECT_EQ(GPUTexture::getFormatTexelBlockSize(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM), 4u);
+    EXPECT_EQ(GPUTexture::getFormatTexelBlockSize(SDL_GPU_TEXTUREFORMAT_D16_UNORM), 2u);
+    EXPECT_EQ(GPUTexture::getFormatTexelBlockSize(SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM), 8u);
+    EXPECT_EQ(GPUTexture::getFormatTexelBlockSize(SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT), 16u);
+    EXPECT_EQ(GPUTexture::getFormatTexelBlockSize(SDL_GPU_TEXTUREFORMAT_ASTC_12x12_FLOAT), 16u);
+}
+
+TEST(GPUTextureFormatTest, CalculatesSizes)
+{
+    EXPECT_EQ(GPUTexture::calculateFormatSize(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, 4, 2, 1), 32u);
+    EXPECT_EQ(GPUTexture::calculateFormatSize(SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM, 8, 8, 1), 32u);
+    EXPECT_EQ(GPUTexture::calculateFormatSize(SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM, 5, 5, 1), 32u);
+    EXPECT_EQ(GPUTexture::calculateFormatSize(SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM, 8, 8, 3), 96u);
+}
+
+TEST(GPUTextureFormatTest, ConvertsPixelFormats)
+{
+    EXPECT_EQ(GPUTexture::getFormatFromPixelFormat(SDL_PIXELFORMAT_RGBA32), SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    EXPECT_EQ(GPUTexture::getFormatFromPixelFormat(SDL_PIXELFORMAT_RGBX32), SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    EXPECT_EQ(GPUTexture::getFormatFromPixelFormat(SDL_PIXELFORMAT_BGRA32), SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM);
+    EXPECT_EQ(GPUTexture::getFormatFromPixelFormat(SDL_PIXELFORMAT_INDEX8), SDL_GPU_TEXTUREFORMAT_INVALID);
+    EXPECT_EQ(GPUTexture::getPixelFormatFromFormat(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM), SDL_PIXELFORMAT_RGBA32);
+    EXPECT_EQ(GPUTexture::getPixelFormatFromFormat(SDL_GPU_TEXTUREFORMAT_D16_UNORM), SDL_PIXELFORMAT_UNKNOWN);
+}
+
+TEST(GPUTextureFormatTest, RefusesAnInvalidFormat)
+{
+    auto const past = static_cast<SDL_GPUTextureFormat>(static_cast<int>(SDL_GPU_TEXTUREFORMAT_ASTC_12x12_FLOAT) + 1);
+    SDL_ClearError();
+    EXPECT_EQ(GPUTexture::getFormatTexelBlockSize(SDL_GPU_TEXTUREFORMAT_INVALID), 0u);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'format' is invalid");
+    SDL_ClearError();
+    EXPECT_EQ(GPUTexture::getFormatTexelBlockSize(past), 0u);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'format' is invalid");
+    SDL_ClearError();
+    EXPECT_EQ(GPUTexture::calculateFormatSize(SDL_GPU_TEXTUREFORMAT_INVALID, 4, 4, 1), 0u);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'format' is invalid");
+}

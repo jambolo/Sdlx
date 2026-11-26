@@ -1,5 +1,7 @@
 #include "Renderer.h"
+#include "Memory.h"
 
+#include <cstdarg>
 #include <utility>
 
 namespace Sdlx
@@ -21,6 +23,26 @@ bool isLeftover(bool owner, SDL_Renderer *renderer, std::shared_ptr<detail::Obje
 Renderer::Renderer(Window const &window, char const *name)
 {
     adopt(SDL_CreateRenderer(window.get(), name), Surface());
+}
+
+bool Renderer::drawDebugTextFormat(float x, float y, char const *fmt, ...)
+{
+    // SDL_RenderDebugTextFormat dereferences a null format
+    if (fmt == nullptr)
+    {
+        return SDL_InvalidParamError("fmt");
+    }
+    va_list args;
+    va_start(args, fmt);
+    char *text = nullptr;
+    int const length = SDL_vasprintf(&text, fmt, args);
+    va_end(args);
+    SdlPtr<char> owner(text);
+    if (length < 0)
+    {
+        return false;
+    }
+    return SDL_RenderDebugTextFormat(get(), x, y, "%s", owner.get());
 }
 
 Renderer::Renderer(Surface const &surface)

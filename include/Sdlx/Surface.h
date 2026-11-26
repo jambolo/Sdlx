@@ -649,6 +649,64 @@ class Surface
 
     //! @}
 
+    //! @name Pixel conversion
+    //! These convert and premultiply blocks of pixels in caller memory, without a surface. They return false on
+    //! failure; call SDL_GetError for the reason.
+    //! @{
+
+    //! Converts a block of pixels from one format to another. A negative width, height or pitch is refused with
+    //! `Parameter 'width' is invalid` (or height, src_pitch, dst_pitch) before SDL is called, because SDL checks none
+    //! of them and its copy loops overrun or never end. A null buffer or zero pitch is refused by SDL.
+    //!
+    //! @param	width,height	The size of the block in pixels
+    //! @param	srcFormat		The format of the source pixels
+    //! @param	src				The source pixels
+    //! @param	srcPitch		The bytes per row of the source
+    //! @param	dstFormat		The format of the destination pixels
+    //! @param	dst				The destination pixels
+    //! @param	dstPitch		The bytes per row of the destination
+    //! @return True on success, false on failure
+    //! @warning src and dst must hold `height` rows of their pitch; SDL can't check buffer sizes.
+    static bool convertPixels(int width, int height, SDL_PixelFormat srcFormat, void const *src, int srcPitch, SDL_PixelFormat dstFormat, void *dst, int dstPitch) noexcept;
+
+    //! Converts a block of pixels from one format and colorspace to another. A negative width, height or pitch is
+    //! refused with `Parameter 'width' is invalid` (or height, src_pitch, dst_pitch) before SDL is called, because SDL
+    //! checks none of them and its copy loops overrun or never end. A null buffer or zero pitch is refused by SDL.
+    //!
+    //! @param	width,height	The size of the block in pixels
+    //! @param	srcFormat		The format of the source pixels
+    //! @param	srcColorspace	The colorspace of the source, or SDL_COLORSPACE_UNKNOWN for the format's default
+    //! @param	srcProperties	Extra properties for the source, or an empty Properties
+    //! @param	src				The source pixels
+    //! @param	srcPitch		The bytes per row of the source
+    //! @param	dstFormat		The format of the destination pixels
+    //! @param	dstColorspace	The colorspace of the destination, or SDL_COLORSPACE_UNKNOWN for the format's default
+    //! @param	dstProperties	Extra properties for the destination, or an empty Properties
+    //! @param	dst				The destination pixels
+    //! @param	dstPitch		The bytes per row of the destination
+    //! @return True on success, false on failure
+    //! @warning src and dst must hold `height` rows of their pitch; SDL can't check buffer sizes.
+    static bool convertPixelsAndColorspace(int width, int height, SDL_PixelFormat srcFormat, SDL_Colorspace srcColorspace, Properties const &srcProperties, void const *src, int srcPitch, SDL_PixelFormat dstFormat, SDL_Colorspace dstColorspace, Properties const &dstProperties, void *dst, int dstPitch) noexcept;
+
+    //! Premultiplies the alpha of a block of pixels. src and dst may be the same buffer. A negative width, height or
+    //! pitch is refused with `Parameter 'width' is invalid` (or height, src_pitch, dst_pitch) before SDL is called,
+    //! because SDL checks none of them and its copy loops overrun or never end. A null buffer or zero pitch is refused
+    //! by SDL.
+    //!
+    //! @param	width,height	The size of the block in pixels
+    //! @param	srcFormat		The format of the source pixels
+    //! @param	src				The source pixels
+    //! @param	srcPitch		The bytes per row of the source
+    //! @param	dstFormat		The format of the destination pixels
+    //! @param	dst				The destination pixels
+    //! @param	dstPitch		The bytes per row of the destination
+    //! @param	linear			True to premultiply in linear space
+    //! @return True on success, false on failure
+    //! @warning src and dst must hold `height` rows of their pitch; SDL can't check buffer sizes.
+    static bool premultiplyAlpha(int width, int height, SDL_PixelFormat srcFormat, void const *src, int srcPitch, SDL_PixelFormat dstFormat, void *dst, int dstPitch, bool linear) noexcept;
+
+    //! @}
+
     //! @name Loading and saving
     //! These wrap SDL's own BMP and PNG functions; they don't use SDL3_image. A load function returns a Surface that
     //! owns nothing on failure, and a save function returns false; call SDL_GetError for the reason.

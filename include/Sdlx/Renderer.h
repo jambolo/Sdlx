@@ -101,6 +101,12 @@ class Renderer
     //! @warning   The renderer must be live (not destroyed, not created before an SDL_Quit).
     [[nodiscard]] static Renderer borrow(SDL_Renderer *renderer) noexcept;
 
+    //! Returns a borrowed Renderer for the window's renderer. It is empty if the window has no renderer or is empty. It
+    //! never destroys the renderer, holds nothing, and reads as empty once the renderer is destroyed.
+    //!
+    //! @param	window	The window
+    [[nodiscard]] static Renderer fromWindow(Window const &window) noexcept { return Renderer::borrow(SDL_GetRenderer(window.get())); }
+
     //! Destructor.
     ~Renderer();
 
@@ -172,6 +178,21 @@ class Renderer
     //! @param	renderer		Receives the renderer. Its old renderer, if any, is destroyed.
     static bool createWithWindow(char const *title, int width, int height, SDL_WindowFlags flags, Window &window,
                                  Renderer &renderer);
+
+    //! @name Drivers
+    //! These wrap the SDL functions that tell which rendering drivers are built in, before a renderer is created.
+    //! @{
+
+    //! Returns the number of rendering drivers built into SDL, including "software".
+    static int getNumDrivers() noexcept { return SDL_GetNumRenderDrivers(); }
+
+    //! Returns the name of a rendering driver built into SDL, such as "software", or nullptr if the index is out of
+    //! range.
+    //!
+    //! @param	index	The index of the driver, from 0 to getNumDrivers() - 1
+    static char const *getDriverName(int index) noexcept { return SDL_GetRenderDriver(index); }
+
+    //! @}
 
     //! @name Textures
     //! These create textures that belong to this renderer. Each returns a Texture that owns nothing on failure (for
@@ -537,6 +558,24 @@ class Renderer
         return SDL_GetRenderVSync(get(), &vsync);
     }
 
+    //! Returns the CAMetalLayer of a Metal renderer, as a `void *`. It is nullptr if this isn't a Metal renderer (no
+    //! error is set) or if no renderer is owned. It flushes pending drawing first.
+    void *getMetalLayer() { return SDL_GetRenderMetalLayer(get()); }
+
+    //! Returns the id<MTLRenderCommandEncoder> of a Metal renderer, as a `void *`. It is nullptr if this isn't a Metal
+    //! renderer (no error is set), if no renderer is owned, or when Metal gives no drawable. It flushes pending
+    //! drawing first.
+    void *getMetalCommandEncoder() { return SDL_GetRenderMetalCommandEncoder(get()); }
+
+    //! Adds Vulkan semaphores for this frame's rendering. It returns false with `That operation is not supported` if
+    //! this isn't a Vulkan renderer.
+    //!
+    //! @param	waitStageMask		The VkPipelineStageFlags of the wait
+    //! @param	waitSemaphore		A VkSemaphore (as Sint64) to wait on before rendering
+    //! @param	signalSemaphore		A VkSemaphore (as Sint64) to signal after rendering
+    //! @warning    This is not safe to call from two threads at once.
+    bool addVulkanSemaphores(Uint32 waitStageMask, Sint64 waitSemaphore, Sint64 signalSemaphore) { return SDL_AddVulkanRenderSemaphores(get(), waitStageMask, waitSemaphore, signalSemaphore); }
+
     //! @}
 
     //! @name Drawing
@@ -746,6 +785,13 @@ class Renderer
     {
         return SDL_RenderDebugText(get(), x, y, text);
     }
+
+    //! Formats text like printf and draws it like drawDebugText. It refuses a null format (`Parameter 'fmt' is
+    //! invalid`) because SDL_RenderDebugTextFormat dereferences it.
+    //!
+    //! @param	x,y		The location of the top-left corner of the text
+    //! @param	fmt		A printf-style format (not null), followed by its arguments
+    bool drawDebugTextFormat(float x, float y, SDL_PRINTF_FORMAT_STRING char const *fmt, ...) SDL_PRINTF_VARARG_FUNC(4);
 
     //! @}
 

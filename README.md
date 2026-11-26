@@ -29,6 +29,10 @@ Sdlx is early in its SDL3 port. What exists today:
 - Windows (`Window`) that hold the video subsystem and read as empty once SDL destroys their window, with its
   parent or at `SDL_Quit`, with `Window::borrow` for a window that something else owns. `getParent`, `getSurface`
   and `Event::getWindow` return borrowed handles.
+- Displays (`Display`, an `SDL_DisplayID` held by value) with their bounds, orientation, content scale and display
+  modes; static functions for the video drivers, the system theme and the screen saver (`Video`); and pixel formats
+  (`PixelFormat`, an `SDL_PixelFormat` held by value) with their names, masks, details and color mapping.
+  `Window::getAll`, `Window::fromID`, `Window::getGrabbed` and `Renderer::fromWindow` return borrowed handles.
 - Renderers (`Renderer`) and textures (`Texture`) that can be destroyed in any order: a `Texture` reads as empty
   once its renderer, or the renderer's window, is destroyed, and a `Renderer` reads as empty once its window is. A
   renderer for a window holds the video subsystem; a software `Renderer` keeps its `Surface` alive. `Renderer::borrow`

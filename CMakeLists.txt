@@ -143,6 +143,7 @@ add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
 set(PUBLIC_HEADERS
     include/Sdlx/Cursor.h
+    include/Sdlx/Display.h
     include/Sdlx/GLContext.h
     include/Sdlx/Event.h
     include/Sdlx/GPUBuffer.h
@@ -164,6 +165,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Lifetime.h
     include/Sdlx/Memory.h
     include/Sdlx/Palette.h
+    include/Sdlx/PixelFormat.h
     include/Sdlx/Properties.h
     include/Sdlx/Renderer.h
     include/Sdlx/Sdlx.h
@@ -171,11 +173,13 @@ set(PUBLIC_HEADERS
     include/Sdlx/Subsystem.h
     include/Sdlx/Surface.h
     include/Sdlx/Texture.h
+    include/Sdlx/Video.h
     include/Sdlx/Window.h
 )
 
 set(SOURCES
     src/Cursor.cpp
+    src/Display.cpp
     src/GLContext.cpp
     src/Event.cpp
     src/GPUBuffer.cpp
@@ -197,6 +201,7 @@ set(SOURCES
     src/Lifetime.cpp
     src/Memory.cpp
     src/Palette.cpp
+    src/PixelFormat.cpp
     src/Properties.cpp
     src/Renderer.cpp
     src/Sdlx.cpp
@@ -204,6 +209,7 @@ set(SOURCES
     src/Subsystem.cpp
     src/Surface.cpp
     src/Texture.cpp
+    src/Video.cpp
     src/Window.cpp
 )
 

@@ -8,6 +8,60 @@
 namespace Sdlx
 {
 
+namespace
+{
+
+// SDL checks none of these and its copy loops overrun or never end.
+bool validBlock(int width, int height, int srcPitch, int dstPitch) noexcept
+{
+    if (width < 0)
+    {
+        return SDL_InvalidParamError("width");
+    }
+    if (height < 0)
+    {
+        return SDL_InvalidParamError("height");
+    }
+    if (srcPitch < 0)
+    {
+        return SDL_InvalidParamError("src_pitch");
+    }
+    if (dstPitch < 0)
+    {
+        return SDL_InvalidParamError("dst_pitch");
+    }
+    return true;
+}
+
+} // anonymous namespace
+
+bool Surface::convertPixels(int width, int height, SDL_PixelFormat srcFormat, void const *src, int srcPitch,
+                            SDL_PixelFormat dstFormat, void *dst, int dstPitch) noexcept
+{
+    if (!validBlock(width, height, srcPitch, dstPitch))
+        return false;
+    return SDL_ConvertPixels(width, height, srcFormat, src, srcPitch, dstFormat, dst, dstPitch);
+}
+
+bool Surface::convertPixelsAndColorspace(int width, int height, SDL_PixelFormat srcFormat,
+                                         SDL_Colorspace srcColorspace, Properties const &srcProperties,
+                                         void const *src, int srcPitch, SDL_PixelFormat dstFormat,
+                                         SDL_Colorspace dstColorspace, Properties const &dstProperties, void *dst,
+                                         int dstPitch) noexcept
+{
+    if (!validBlock(width, height, srcPitch, dstPitch))
+        return false;
+    return SDL_ConvertPixelsAndColorspace(width, height, srcFormat, srcColorspace, srcProperties.get(), src, srcPitch, dstFormat, dstColorspace, dstProperties.get(), dst, dstPitch);
+}
+
+bool Surface::premultiplyAlpha(int width, int height, SDL_PixelFormat srcFormat, void const *src, int srcPitch,
+                               SDL_PixelFormat dstFormat, void *dst, int dstPitch, bool linear) noexcept
+{
+    if (!validBlock(width, height, srcPitch, dstPitch))
+        return false;
+    return SDL_PremultiplyAlpha(width, height, srcFormat, src, srcPitch, dstFormat, dst, dstPitch, linear);
+}
+
 Surface::Surface(SDL_Surface *surface) noexcept
 {
     if (surface != nullptr)

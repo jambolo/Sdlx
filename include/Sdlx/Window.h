@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Display.h"
 #include "Lifetime.h"
 #include "Properties.h"
 #include "Surface.h"
@@ -68,6 +69,21 @@ class Window
     //! @param	window	The window to observe. It may be nullptr.
     //! @warning   The window must be live (not destroyed, not created before an SDL_Quit).
     [[nodiscard]] static Window borrow(SDL_Window *window) noexcept;
+
+    //! Lists every window as borrowed Windows. A borrowed Window never destroys the window, holds no video and reads
+    //! as empty once SDL destroys the window. The list is empty without video or on failure.
+    [[nodiscard]] static std::vector<Window> getAll() noexcept;
+
+    //! Finds a window by its ID. The result is borrowed: it never destroys the window, holds no video and reads as
+    //! empty once SDL destroys the window. It is empty for 0, an unknown or destroyed window ID (`Invalid window ID`)
+    //! or without video.
+    //!
+    //! @param	id	The window ID.
+    [[nodiscard]] static Window fromID(SDL_WindowID id) noexcept { return Window::borrow(SDL_GetWindowFromID(id)); }
+
+    //! Returns the window holding a mouse or keyboard grab, or an empty Window if none (no error is set). The result
+    //! is borrowed: it never destroys the window, holds no video and reads as empty once SDL destroys the window.
+    [[nodiscard]] static Window getGrabbed() noexcept { return Window::borrow(SDL_GetGrabbedWindow()); }
 
     //! Destructor. Destroys the window if this Window owns it and SDL has not already destroyed it.
     ~Window();
@@ -409,8 +425,9 @@ class Window
     //! on failure (for example, when the Window is empty); call SDL_GetError for the reason.
     //! @{
 
-    //! Returns the display that contains the center of the window, or 0 on failure.
-    SDL_DisplayID getDisplay() const { return SDL_GetDisplayForWindow(get()); }
+    //! Returns the display that contains the center of the window, or an empty Display on failure (for example,
+    //! when the Window is empty).
+    Display getDisplay() const { return Display(SDL_GetDisplayForWindow(get())); }
 
     //! Returns the number of pixels per screen coordinate, or 0 on failure.
     float getPixelDensity() const { return SDL_GetWindowPixelDensity(get()); }

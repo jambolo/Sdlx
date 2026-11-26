@@ -143,6 +143,43 @@ class GPUTexture
     //!         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET usage.
     void generateMipmaps(GPUCommandBuffer &commandBuffer);
 
+    //! @name Texture formats
+    //! These describe texture formats. They need no device.
+    //! @{
+
+    //! Returns the bytes per texel block of a format: per texel for uncompressed formats. It returns 0 with
+    //! `Parameter 'format' is invalid` for SDL_GPU_TEXTUREFORMAT_INVALID or a value past the formats SDL 3.4 defines,
+    //! because SDL raises a release assertion for them (a format added by a newer SDL is refused until Sdlx moves the
+    //! bound).
+    //!
+    //! @param	format	The texture format
+    static Uint32 getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept;
+
+    //! Returns the bytes needed for a texture of a format, size and depth or layer count. It returns 0 with
+    //! `Parameter 'format' is invalid` for SDL_GPU_TEXTUREFORMAT_INVALID or a value past the formats SDL 3.4 defines,
+    //! because SDL raises a release assertion for them (a format added by a newer SDL is refused until Sdlx moves the
+    //! bound).
+    //!
+    //! @param	format				The texture format
+    //! @param	width,height		The size in texels
+    //! @param	depthOrLayerCount	The depth or the layer count
+    //! @note   The product can overflow Uint32.
+    static Uint32 calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width, Uint32 height, Uint32 depthOrLayerCount) noexcept;
+
+    //! Returns the texture format matching a pixel format, or SDL_GPU_TEXTUREFORMAT_INVALID if there is none. No error
+    //! is set.
+    //!
+    //! @param	format	The pixel format
+    static SDL_GPUTextureFormat getFormatFromPixelFormat(SDL_PixelFormat format) noexcept { return SDL_GetGPUTextureFormatFromPixelFormat(format); }
+
+    //! Returns the pixel format matching a texture format, or SDL_PIXELFORMAT_UNKNOWN if there is none. No error is
+    //! set.
+    //!
+    //! @param	format	The texture format
+    static SDL_PixelFormat getPixelFormatFromFormat(SDL_GPUTextureFormat format) noexcept { return SDL_GetPixelFormatFromGPUTextureFormat(format); }
+
+    //! @}
+
   private:
     friend class GPUCommandBuffer;
 

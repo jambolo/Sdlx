@@ -1,0 +1,68 @@
+# implementation-m16 — Ledger
+
+Single source of truth for execution state. Sections are owned by different agents —
+the planner seeds Plan + Phases; the decomposer fills Steps per phase; the supervisor
+updates Steps and appends Revisions.
+
+## Plan
+- plan-name: implementation-m16
+- current-phase: done
+- working-branch: milestone/16-video-completion
+- starting-commit: 36674071f4ab8f307c335ce4945ccb759973878e
+- default-branch: master
+- artifacts-dir: implementation-artifacts
+
+## Phases
+| Phase | Status  | Notes |
+|------:|---------|-------|
+| 1     | complete | Display, Video and window lookups (SDL_video.h) |
+| 2     | complete | PixelFormat, Surface pixel statics, Renderer, GPUTexture formats; first WSL GCC check |
+| 3     | complete | Documentation and final gates |
+
+## Steps
+| id | phase | status | files | commit | tokens | tool_uses | wall_s | retries |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1.1 | 1 | done | CMakeLists.txt, implementation-artifacts/implementation-m16-1.1-report.md, include/Sdlx/Display.h, include/Sdlx/Window.h, src/Display.cpp, test/DisplayTest.cpp | 22e84f6007bb | 41569 | 12 | 297 | 0 |
+| 1.2 | 1 | done | CMakeLists.txt, implementation-artifacts/implementation-m16-1.2-report.md, include/Sdlx/Video.h, src/Video.cpp, test/VideoTest.cpp | f483da6e6aea | 27200 | 8 | 509 | 0 |
+| 1.3 | 1 | done | implementation-artifacts/implementation-m16-1.3-report.md, include/Sdlx/Window.h, src/Window.cpp, test/WindowTest.cpp | b36bbcfc4eb6 | 31626 | 18 | 496 | 0 |
+| 2.1 | 2 | done | CMakeLists.txt, implementation-artifacts/implementation-m16-2.1-report.md, include/Sdlx/PixelFormat.h, src/PixelFormat.cpp, test/PixelFormatTest.cpp | 3c5648a82df4 | 42698 | 15 | 416 | 0 |
+| 2.2 | 2 | done | implementation-artifacts/implementation-m16-2.2-report.md, include/Sdlx/GPUTexture.h, include/Sdlx/Surface.h, src/GPUTexture.cpp, src/Surface.cpp, test/GPUTextureTest.cpp, test/SurfaceTest.cpp | 5221d25f13c2 | 44690 | 19 | 433 | 0 |
+| 2.3 | 2 | done | implementation-artifacts/implementation-m16-2.3-report.md, include/Sdlx/Renderer.h, src/Renderer.cpp, test/RendererTest.cpp | d8d003029184 | 43506 | 31 | 573 | 0 |
+| 2.4 | 2 | done | implementation-artifacts/implementation-m16-2.4-report.md | 725f89141425 | 20521 | 6 | 129 | 0 |
+| 3.1 | 3 | done | CLAUDE.md, implementation-artifacts/implementation-m16-3.1-report.md | 1cbbd654b8df | 16070 | 6 | 18 | 0 |
+| 3.2 | 3 | done | DEVELOPMENT.md, implementation-artifacts/implementation-m16-3.2-report.md | a53de95c3a6b | 15249 | 6 | 16 | 0 |
+| 3.3 | 3 | done | README.md, implementation-artifacts/implementation-m16-3.3-report.md | 48688791a356 | 15056 | 6 | 16 | 0 |
+<!-- decomposer appends one row per step (id | phase | pending | files | blank...) and a
+     "Phase <N> notes" paragraph below the table: dependency graph, couplings, bootstrap
+     facts, emergent contracts. step-merge.sh fills status, files, commit, and the cost
+     columns tokens | tool_uses | wall_s | retries per step -->
+
+### Phase 1 notes
+- graph: strict chain 1.1 -> 1.2 -> 1.3, one step per wave. All three compile (GATE RULE: never two compiling steps in one wave; build-and-test.sh foreground only, never concurrent). 1.1 and 1.2 both edit CMakeLists.txt; 1.1 and 1.3 both edit include/Sdlx/Window.h. Base checks: 1.2 checks include/Sdlx/Display.h exists, `Display getDisplay() const { return Display(SDL_GetDisplayForWindow(get())); }` in Window.h and `    src/Display.cpp` in CMakeLists.txt; 1.3 checks include/Sdlx/Video.h exists, `    src/Video.cpp` in CMakeLists.txt and `Display getDisplay() const` in Window.h.
+- split: each step owns its library code AND its tests (no separate test steps: fewer fresh SDL3 compiles; the worker may fix its own library code to match the contract, but SDL disagreeing with the brief's SDL facts is a finding reported as fail, never a weakened test). 1.1 = contract D + W-0 + W-3 + Display CMake entries + T-DIS (14). 1.2 = contract V + Video CMake entries + T-VID (6). 1.3 = W-1 + W-2 + T-WIN (5), placed last and alone because WindowLookup.GetGrabbedReturnsTheGrabbingWindow relies on an inferred SDL path (V7); if it fails as a finding, 1.1 and 1.2 are already merged and only 1.3 needs a revision/escalation. Fresh trees C:/Users/John/sb/m16-1.1, m16-1.2, m16-1.3 (each compiles SDL3 - minutes).
+- acceptance per step: verbatim line greps of the contract declarations (Display.h via heredoc, -F substring; Video.h and Window.h lookups via -xF exact lines on CR-stripped text), CMake list positions via `grep -A1 -xF` on CR-stripped CMakeLists.txt, `git diff --numstat 3667407 -- CMakeLists.txt` = `2 0` (1.1) / `4 0` (1.2), Window.h numstat vs start `4 2` (1.1) and deletions 2 (1.3), SDL_video.h missing list exact (1.1: 9 names; 1.2: SDL_GetGrabbedWindow SDL_GetWindowFromID; 1.3: exit 0), TEST counts 14 / 6 / 55, GTEST_SKIP counts 2 / 1 / 15, full Windows gate in the step tree, ctest -N exact-name lists (14 / 6 / 5), ctest totals >= 1085 / 1091 / 1096, awk skip/fail/ran counters (ran 14, ran 6, WindowLookup* 0/0/5), one-process runs (1.1: Display + Window; 1.2: Video; 1.3: Window + Display + Video), comm check of existing Window tests = 0 (1.3). Every acceptance prints `ACCEPTANCE PASS` as its only stdout on success. Workers are told not to run clang-format (single-line greps).
+- calibrated at decomposition (HEAD b70d3e2, 1071 tests): SDL_video.h has 23 missing (list matches brief); grep -A1 of `    include/Sdlx/Cursor.h` yields GLContext.h now (Display.h after 1.1); CMakeLists.txt numstat vs start empty; WindowTest.cpp 50 TESTs, 14 GTEST_SKIP, comm check 0; src/Window.cpp has 1 `SDL_GetWindows(&count)`; no ctest name starts with Display/Video/WindowLookup; no code calls Window::getDisplay. Heredoc/grep stages of 1.1, 1.2 and 1.3 dry-run green on synthetic headers built from the contract lines; all three acceptance scripts pass `bash -n` after lib.sh step_block extraction.
+- expected after phase 1: ctest total 1096 (1071 + 25); DisplayTest 14, VideoTest 6, WindowTest 55 TESTs; SDL_video.h fully wrapped; 32 test executables.
+- bootstrap: none.
+- emergent contracts for phase 2: Display, Video and the Window lookups exactly as brief contracts D, V, W. Phase 1 never runs GCC: GCC-only warnings in phase 1's files (Display.h/.cpp, Video.h/.cpp, Window.h/.cpp, DisplayTest.cpp, VideoTest.cpp, WindowTest.cpp) surface first in phase 2's WSL gate and need a fix step owning those files there. The primary WSL tree (Sdlx-b7bddcd4) has no Sdlx_DisplayTest/Sdlx_VideoTest until a check-linux.sh run on the primary.
+
+### Phase 2 notes
+- graph: strict chain 2.1 -> 2.2 -> 2.3 -> 2.4, one step per wave. All four compile (GATE RULE: never two compiling steps in one wave; build-and-test.sh and check-linux.sh foreground only, never concurrent). Scopes are disjoint except 2.4, which owns all 21 milestone C++ files (phase 1 files included) and so must run alone after 2.3. Base checks: 2.2 = include/Sdlx/PixelFormat.h exists + `    src/PixelFormat.cpp` in CMakeLists.txt; 2.3 = `static bool convertPixels(` in Surface.h + `TEST(GPUTextureFormatTest, RefusesAnInvalidFormat)` in GPUTextureTest.cpp; 2.4 = `bool drawDebugTextFormat(` in Renderer.h + `TEST_F(RendererWithWindowTest, FromWindowIsEmptyWithoutARenderer)` + test/PixelFormatTest.cpp exists.
+- split: 2.1 = contract P + PixelFormat CMake entries + T-PIX (13). 2.2 = contract S (D4 validBlock guard) + contract G (D5 knownFormat guard) + T-SUR (6) + T-GPU (4) - folded into one step to save a fresh SDL3 compile; both are small guarded statics. 2.3 = contract R (D6 null-fmt guard, SDL_PRINTF_VARARG_FUNC(4)) + T-REN (6). 2.4 = WSL GCC gate-and-fix step (M15 2.3 pattern): runs check-linux.sh from its worktree (fresh WSL tree keyed by worktree path; first run compiles SDL3 in WSL and may need reruns after the 600 s timeout), fixes only GCC compile diagnostics in its 21 files (no pragmas, flags, CMake, signature or assertion changes), reports any WSL run-time test failure as a finding (status fail). Its commit holds only the report when nothing needs fixing; it reruns the Windows gate (tree C:/Users/John/sb/m16-2.4) only if include/src/test differ from the commit that added implementation-m16-2.3-report.md. Fresh Windows trees C:/Users/John/sb/m16-2.1, m16-2.2, m16-2.3.
+- acceptance style: declarations are checked on whitespace-normalized text (CR stripped, newlines/tabs -> space, runs squeezed, `{ }` -> `{}`), so a line wrapped after a comma or an inline body moved to Microsoft-style lines still matches; the DoD's single-line substrings (`static Renderer fromWindow(Window const &window) noexcept`, `drawDebugTextFormat(float x, float y, SDL_PRINTF_FORMAT_STRING char const *fmt, ...)`, `SDL_PRINTF_VARARG_FUNC(4)`, `static bool convertPixels(` etc.) are checked raw. Placement via first-occurrence line order (ord). Guard literal counts (Surface width/height/src_pitch/dst_pitch 1 each, GPUTexture format 1, Renderer fmt 1), validBlock check order, TEST counts (13; 131/24; 62), GTEST_SKIP counts (0; 4/3; 5; total 30 across the 21 files in 2.4), comm check vs 3667407 = 0, tests never name the raw SDL conversion/format helpers, coverage (2.1: video+pixels; 2.2: +surface+gpu; 2.3/2.4: all five exit 0), full Windows gate, ctest -N exact-name lists (13 / 10 / 6), totals >= 1109 / 1119 / 1125, awk skipped/failed/ran counters (none skipped), one-process runs. Every acceptance prints `ACCEPTANCE PASS` as its only stdout on success. Workers told not to run clang-format.
+- calibrated at decomposition (HEAD 983e5a1, 1096 tests, 32 executables): missing lists match the brief (pixels 8, surface 3, render 7, gpu 4; video 0); CMakeLists.txt numstat vs start `4 0`; `    include/Sdlx/Palette.h` / `    src/Palette.cpp` are followed by Properties now; TEST counts Window 55, Renderer 56, Surface 125, GPUTexture 20, Display 14, Video 6; GTEST_SKIP 15/5/4/3/2/1 (total 30); pragma count 0 in the 21 files; no InvalidParamError("width"/"height"/"src_pitch"/"dst_pitch") in Surface.cpp, none in GPUTexture.cpp, no ("fmt") in Renderer.cpp; test files name none of SDL_ConvertPixels/SDL_PremultiplyAlpha(/SDL_GPUTextureFormatTexelBlockSize/SDL_CalculateGPUTextureFormatSize/SDL_RenderDebugTextFormat; WSL key formula reproduces Sdlx-b7bddcd4 for the primary. The static (pre-build) stages of all four acceptance scripts dry-ran green in a scratch worktree on synthetic edits (wrapped and unwrapped variants), and negative edits fail them; all four pass `bash -n` after lib.sh step_block extraction.
+- expected after phase 2: ctest total 1125 (1096 + 29); PixelFormatTest 13, RendererTest 62, SurfaceTest 131, GPUTextureTest 24 TESTs; all five headers fully wrapped; 33 test executables.
+- bootstrap: none.
+- supervisor DoD note: the phase DoD's WSL one-process item uses the PRIMARY WSL tree (Sdlx-b7bddcd4), which has no Sdlx_DisplayTest/Sdlx_VideoTest/Sdlx_PixelFormatTest until check-linux.sh runs on the primary; run the DoD's check-linux.sh item before that item (dod-run order already does).
+- emergent contracts for phase 3: PixelFormat, Surface statics, Renderer additions and GPUTexture statics exactly as brief contracts P, S, R, G; DOC-C2 text describes the guards. If 2.4 changes C++ files, phase 3's "only the milestone's files changed" DoD still holds (all 21 are milestone files).
+
+### Phase 3 notes
+- graph: 3.1 (CLAUDE.md: DOC-C1 + DOC-C2), 3.2 (DEVELOPMENT.md: DOC-D1), 3.3 (README.md: DOC-R1) all run in parallel in one wave; depends_on [] each; scopes pairwise disjoint. None builds anything (GATE RULE unaffected). No gate step: the WSL GCC gate passed in step 2.4 and phase 3 changes no C++ file; the supervisor's phase DoD run (build-and-test.sh, then check-linux.sh, then the WSL one-process item; foreground, one after the other, never concurrent) covers both gates. If a final gate fails, that is a new fix step on the phase 1/2 files via revision.
+- tier lite, route mechanical: each step carries its DOC text as tagged lines (`|C1O|`, `|C1N|`, `|C2|`, `|D1|`, `|R1|`) inside its own actions block, and a one-line perl command reads the tagged lines from the step file in the worktree (implementation-artifacts/implementation-m16-<id>.md, LF or CRLF) and applies them in raw mode with CRLF, dying with no write if a tag count or anchor count is not exactly 1 (a second run dies: C1 count 0 / anchor count 0). The worker never retypes the text. Anchors: C2 after the line containing "(`SDL_iostream.h`):** " before "- **Memory and callback helpers"; D1 after "even if it fails." before "- **Lifetime kernel** (`Lifetime.h`)"; R1 after "and `Event::getWindow` return borrowed handles." before "- Renderers (`Renderer`) and textures (`Texture`)".
+- acceptance per step: `echo <LF-normalised line count> <LF-normalised md5> <CR count>` = CLAUDE.md `62 ca8e189c0eee07b0ada2b66b180f99b7 62`, DEVELOPMENT.md `565 a5511d035148d8be0438bf717aed241a 565`, README.md `156 a0b96b19e996269658aab821c617c1ef 156`.
+- calibrated at decomposition (HEAD ab43da2; docs 152/61/558 lines, all CRLF): DOC blocks re-extracted from the brief with an independent awk script reproduce the same md5s; the phase DoD's "Documentation updated" (all `-`-leading patterns already carry `-e`), line counts (156 62 565), CR counts (156 62 565), >120-column count (2) and "Headers are listed and documented" items pass on the edited copies. Each step's perl command, pulled from its actions, was run on copies of the current docs with LF and CRLF copies of the step file; all three acceptances pass. No brief/roadmap defect found.
+- bootstrap: none.
+- emergent contracts: none (final phase).
+
+## Revisions
+<!-- supervisor appends: phase | failed step | revision note | outcome -->

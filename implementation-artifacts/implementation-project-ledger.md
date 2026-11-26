@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 16
+- current-milestone: 17
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -24,7 +24,7 @@
 | 13 | Retrofit GPU command buffer, passes and mapping | done | milestone/13-retrofit-gpu-commands | 48f01cb | archive/implementation-m13; GPUCommandBuffer tracks its one open pass via a shared state block and per-pass tokens (SDL embeds one pass of each kind per buffer, and pools buffers); passes are built from GPUCommandBuffer &; blit, swapchain acquisition, generateMipmaps(GPUCommandBuffer &), submit, cancel and destruction end the open pass; swapchain functions fill a borrowed GPUTexture & (owns() added) that empties when the buffer finishes; GPUTransferBuffer::Map tracked (isMapped), wrapper upload/download refuse a mapped buffer; singular wrapper bind overloads; cancel after swapchain acquisition still only documented; known nit: 125-column comment in GPUCopyPass.h |
 | 14 | Retrofit GPURenderState | done | milestone/14-retrofit-gpu-render-state | cd1b3a2 | archive/implementation-m14; GPURenderState built from Renderer const & and tracked by a token registry on the renderer's ObjectState; a state destroyed while current is cleared first; Renderer::destroy runs the registry's pre-destroy step (clears current, destroys live states); setGPURenderState refuses another renderer's state; release leaves the state current; states of a renderer SDL destroyed another way are dropped (small leak); new behavior tested only on Windows (DXIL shader; skips on Vulkan); pre-existing: RendererLifetimeHold.CreateWithWindowFailsWithoutVideo fails under SDL_VIDEO_DRIVER=windows |
 | 15 | IOStream and stream overloads | done | milestone/15-iostream | 7398277 | archive/implementation-m15; IOStream (move-only owner, file/memory/const memory/owned buffer/dynamic factories, borrow) and IOStreamInterface wrap all 48 SDL_iostream.h functions; 10 Surface stream overloads; every IOStream && overload calls SDL with closeio=false and closes the stream itself (SDL_SaveBMP_IO leaves it open on early failure; user decision); saveFile guards an empty stream (SDL_SaveFile_IO returns true for NULL; user decision); dynamic() and borrow document post-SDL_Quit property loss (user decision); SDL_LoadWAV_IO and SDL_AddGamepadMappingsFromIO deferred to M18/M21; open: SDL_SaveFile_IO also returns true for null data with size>0 (not guarded) |
-| 16 | Video completion | pending |  |  |  |
+| 16 | Video completion | done | milestone/16-video-completion | 4ae3446 | archive/implementation-m16; Display (ID value class), Video (static), PixelFormat (value class) added; Window::getDisplay returns Display; Window::getAll/fromID/getGrabbed return borrowed Windows; Surface pixel-conversion/premultiply statics, Renderer drivers/fromWindow/drawDebugTextFormat/Metal/Vulkan, GPUTexture format statics; SDL_video/pixels/surface/render/gpu fully wrapped (EGL/GDK stay excluded); Sdlx guards SDL 3.4.20 mishandled params: negative sizes/pitch in pixel conversion, invalid GPU texture formats (release assert), null debug-text format (crash); dummy-driver screensaver returns false but changes the setting (documented) |
 | 17 | Input and events | pending |  |  |  |
 | 18 | AudioStream | pending |  |  |  |
 | 19 | AudioDevice | pending |  |  |  |
@@ -118,3 +118,9 @@
 | 15 | phase 3 done | decomposer (needs-amendment: doc DoD greps with leading - patterns): 69283 tokens, 14 tool uses, 74.1 s; planner amendment: 32746 tokens, 7 tool uses, 30.7 s; decomposer: 96647 tokens, 20 tool uses, 193.9 s; supervisor: 65190 tokens, 19 tool uses, 433.9 s |
 | 15 | evaluated | milestone DoD PASS 6/6; roadmap complete |
 | 15 | merged | squash 7398277 on develop; tag archive/implementation-m15 |
+| 16 | planned | planner: 343461 tokens, 86 tool uses, 1200.9 s |
+| 16 | phase 1 done | decomposer: 170469 tokens, 32 tool uses, 464.0 s; supervisor: 67593 tokens, 30 tool uses, 1863.9 s |
+| 16 | phase 2 done | decomposer: 199778 tokens, 35 tool uses, 664.8 s; supervisor: 97496 tokens, 43 tool uses, 2218.6 s |
+| 16 | phase 3 done | decomposer: 103929 tokens, 19 tool uses, 125.0 s; supervisor: 62277 tokens, 20 tool uses, 472.3 s |
+| 16 | evaluated | milestone DoD PASS 7/7; roadmap complete |
+| 16 | merged | squash 4ae3446 on develop; tag archive/implementation-m16 |

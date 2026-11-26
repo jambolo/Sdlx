@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstring>
 #include <type_traits>
 #include <utility>
 
@@ -1081,4 +1082,112 @@ TEST_F(RendererLifetimeHold, BorrowTakesNoHold)
     video.reset();
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     EXPECT_FALSE(b);
+}
+
+TEST(RendererDriverTest, ListsTheBuiltInDrivers)
+{
+    int const n = Renderer::getNumDrivers();
+    ASSERT_GT(n, 0);
+    bool foundSoftware = false;
+    for (int i = 0; i < n; ++i)
+    {
+        char const *name = Renderer::getDriverName(i);
+        ASSERT_NE(name, nullptr);
+        if (std::strcmp(name, "software") == 0)
+        {
+            foundSoftware = true;
+        }
+    }
+    EXPECT_TRUE(foundSoftware);
+    EXPECT_EQ(Renderer::getDriverName(-1), nullptr);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'index' is invalid");
+    EXPECT_EQ(Renderer::getDriverName(n), nullptr);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'index' is invalid");
+}
+
+TEST_F(RendererWithSurfaceTest, DrawsFormattedDebugText)
+{
+    Surface a(SIZE, SIZE, SDL_PIXELFORMAT_RGBA32);
+    Surface b(SIZE, SIZE, SDL_PIXELFORMAT_RGBA32);
+    Renderer ra(a);
+    ASSERT_TRUE(ra);
+    Renderer rb(b);
+    ASSERT_TRUE(rb);
+    for (Renderer *r : {&ra, &rb})
+    {
+        EXPECT_TRUE(r->setDrawColor(0, 0, 0, 255));
+        EXPECT_TRUE(r->clear());
+        EXPECT_TRUE(r->setDrawColor(255, 255, 255, 255));
+    }
+    EXPECT_TRUE(ra.drawDebugTextFormat(0.0f, 0.0f, "%d", 7));
+    EXPECT_TRUE(rb.drawDebugText(0.0f, 0.0f, "7"));
+    EXPECT_TRUE(ra.flush());
+    EXPECT_TRUE(rb.flush());
+    bool anyLit = false;
+    for (int y = 0; y < SIZE; ++y)
+    {
+        for (int x = 0; x < SIZE; ++x)
+        {
+            Uint8 ar = 0, ag = 0, ab = 0, aa = 0, br = 0, bg = 0, bb = 0, ba = 0;
+            ASSERT_TRUE(a.readPixel(x, y, ar, ag, ab, aa));
+            ASSERT_TRUE(b.readPixel(x, y, br, bg, bb, ba));
+            EXPECT_EQ(ar, br);
+            EXPECT_EQ(ag, bg);
+            EXPECT_EQ(ab, bb);
+            EXPECT_EQ(aa, ba);
+            if (ar != 0 || ag != 0 || ab != 0)
+            {
+                anyLit = true;
+            }
+        }
+    }
+    EXPECT_TRUE(anyLit);
+}
+
+TEST_F(RendererWithSurfaceTest, FormattedDebugTextRefusesANullFormat)
+{
+    Renderer r(target_);
+    ASSERT_TRUE(r);
+    EXPECT_FALSE(r.drawDebugTextFormat(0.0f, 0.0f, nullptr));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'fmt' is invalid");
+    EXPECT_FALSE(Renderer().drawDebugTextFormat(0.0f, 0.0f, "%d", 1));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'renderer' is invalid");
+}
+
+TEST_F(RendererWithSurfaceTest, MetalAndVulkanPassThroughsFailOnSoftware)
+{
+    Renderer r(target_);
+    ASSERT_TRUE(r);
+    SDL_SetError("unchanged");
+    EXPECT_EQ(r.getMetalLayer(), nullptr);
+    EXPECT_EQ(r.getMetalCommandEncoder(), nullptr);
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+    EXPECT_FALSE(r.addVulkanSemaphores(0, 0, 0));
+    EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
+    Renderer empty;
+    EXPECT_EQ(empty.getMetalLayer(), nullptr);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'renderer' is invalid");
+    EXPECT_FALSE(empty.addVulkanSemaphores(0, 0, 0));
+}
+
+TEST_F(RendererWithWindowTest, FromWindowFindsTheRenderer)
+{
+    Window window("test", 64, 48, SDL_WINDOW_HIDDEN);
+    ASSERT_TRUE(window);
+    Renderer r(window);
+    ASSERT_TRUE(r);
+    Renderer f = Renderer::fromWindow(window);
+    EXPECT_EQ(f.get(), r.get());
+    EXPECT_FALSE(f.owns());
+    r.reset();
+    EXPECT_FALSE(f);
+    EXPECT_FALSE(Renderer::fromWindow(window));
+}
+
+TEST_F(RendererWithWindowTest, FromWindowIsEmptyWithoutARenderer)
+{
+    Window window("test", 64, 48, SDL_WINDOW_HIDDEN);
+    ASSERT_TRUE(window);
+    EXPECT_FALSE(Renderer::fromWindow(window));
+    EXPECT_FALSE(Renderer::fromWindow(Window()));
 }

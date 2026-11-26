@@ -2061,3 +2061,84 @@ TEST(SurfaceStreamSdlBehavior, SaveBMPIOLeavesTheStreamOpenWhenTheSurfaceIsInval
     SDL_CloseIO(raw);
     EXPECT_EQ(log->closes, 1);
 }
+
+TEST(SurfacePixelsTest, ConvertPixelsChangesTheFormat)
+{
+    Uint32 src[2] = {0xFF112233u, 0x80445566u};
+    Uint32 dst[2] = {0, 0};
+    EXPECT_TRUE(Surface::convertPixels(2, 1, SDL_PIXELFORMAT_ARGB8888, src, 8, SDL_PIXELFORMAT_ABGR8888, dst, 8));
+    EXPECT_EQ(dst[0], 0xFF332211u);
+    EXPECT_EQ(dst[1], 0x80665544u);
+}
+
+TEST(SurfacePixelsTest, ConvertPixelsCopiesRowsOfTheSameFormat)
+{
+    Uint32 src[6] = {1, 2, 99, 3, 4, 99};
+    Uint32 dst[4] = {0, 0, 0, 0};
+    EXPECT_TRUE(Surface::convertPixels(2, 2, SDL_PIXELFORMAT_ARGB8888, src, 12, SDL_PIXELFORMAT_ARGB8888, dst, 8));
+    EXPECT_EQ(dst[0], 1u);
+    EXPECT_EQ(dst[1], 2u);
+    EXPECT_EQ(dst[2], 3u);
+    EXPECT_EQ(dst[3], 4u);
+}
+
+TEST(SurfacePixelsTest, ConvertPixelsAndColorspace)
+{
+    Uint32 src[2] = {0xFF112233u, 0x80445566u};
+    Uint32 dst[2] = {0, 0};
+    EXPECT_TRUE(Surface::convertPixelsAndColorspace(2, 1, SDL_PIXELFORMAT_ARGB8888, SDL_COLORSPACE_SRGB,
+                                                    Sdlx::Properties(), src, 8, SDL_PIXELFORMAT_ABGR8888,
+                                                    SDL_COLORSPACE_UNKNOWN, Sdlx::Properties(), dst, 8));
+    EXPECT_EQ(dst[0], 0xFF332211u);
+    EXPECT_EQ(dst[1], 0x80665544u);
+}
+
+TEST(SurfacePixelsTest, PremultiplyAlpha)
+{
+    Uint32 src[3] = {0x80FF4020u, 0xFF102030u, 0x00FFFFFFu};
+    Uint32 dst[3] = {0, 0, 0};
+    EXPECT_TRUE(Surface::premultiplyAlpha(3, 1, SDL_PIXELFORMAT_ARGB8888, src, 12, SDL_PIXELFORMAT_ARGB8888, dst, 12,
+                                          false));
+    EXPECT_EQ(dst[0], 0x80802010u);
+    EXPECT_EQ(dst[1], 0xFF102030u);
+    EXPECT_EQ(dst[2], 0x00000000u);
+}
+
+TEST(SurfacePixelsTest, RefusesNegativeSizesAndPitches)
+{
+    Uint32 src[1] = {0xFF112233u};
+    Uint32 dst[1] = {0xDEADBEEFu};
+    SDL_PixelFormat const f = SDL_PIXELFORMAT_ARGB8888;
+    SDL_ClearError();
+    EXPECT_FALSE(Surface::convertPixels(-1, 1, f, src, 4, f, dst, 4));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'width' is invalid");
+    EXPECT_FALSE(Surface::convertPixels(1, -1, f, src, 4, f, dst, 4));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'height' is invalid");
+    EXPECT_FALSE(Surface::convertPixels(1, 1, f, src, -4, f, dst, 4));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'src_pitch' is invalid");
+    EXPECT_FALSE(Surface::convertPixels(1, 1, f, src, 4, f, dst, -4));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'dst_pitch' is invalid");
+    EXPECT_FALSE(Surface::convertPixelsAndColorspace(-1, 1, f, SDL_COLORSPACE_UNKNOWN, Sdlx::Properties(), src, 4, f,
+                                                     SDL_COLORSPACE_UNKNOWN, Sdlx::Properties(), dst, 4));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'width' is invalid");
+    EXPECT_FALSE(Surface::premultiplyAlpha(1, -1, f, src, 4, f, dst, 4, false));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'height' is invalid");
+    EXPECT_EQ(dst[0], 0xDEADBEEFu);
+}
+
+TEST(SurfacePixelsTest, SDLRefusesNullBuffersAndZeroPitch)
+{
+    Uint32 src[1] = {0xFF112233u};
+    Uint32 dst[1] = {0};
+    SDL_PixelFormat const f = SDL_PIXELFORMAT_ARGB8888;
+    EXPECT_FALSE(Surface::convertPixels(1, 1, f, nullptr, 4, f, dst, 4));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'src' is invalid");
+    EXPECT_FALSE(Surface::convertPixels(1, 1, f, src, 4, f, nullptr, 4));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'dst' is invalid");
+    EXPECT_FALSE(Surface::convertPixels(1, 1, f, src, 0, f, dst, 4));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'src_pitch' is invalid");
+    EXPECT_FALSE(Surface::convertPixels(1, 1, f, src, 4, f, dst, 0));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'dst_pitch' is invalid");
+    EXPECT_FALSE(Surface::premultiplyAlpha(1, 1, f, nullptr, 4, f, dst, 4, false));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'src' is invalid");
+}

@@ -105,6 +105,12 @@ Window Window::borrow(SDL_Window *window) noexcept
     return Window(window, std::move(state), detail::SubsystemHold());
 }
 
+std::vector<Window> Window::getAll() noexcept
+{
+    int count = 0;
+    return detail::takeArray(SDL_GetWindows(&count), count, [](SDL_Window *window) { return Window::borrow(window); });
+}
+
 Window::~Window()
 {
     destroy();

@@ -43,6 +43,9 @@ Sdlx is early in its SDL3 port. What exists today:
   `std::function`s, no-copy puts with a completion callable, and a scoped lock (`AudioStream::Lock`). `openDevice`
   makes a stream that owns its device. A stream reads as empty once audio quit destroys it. Static functions load
   WAV data from a file or an `IOStream`, mix and convert samples.
+- Joysticks (`Joystick`) that hold the joystick subsystem and read as empty once SDL closes them. Static functions
+  enumerate joysticks and query them by ID, `Joystick::Lock` is a scoped lock, and virtual joysticks
+  (`VirtualJoystick`) take `std::function` callbacks.
 - Renderers (`Renderer`) and textures (`Texture`) that can be destroyed in any order: a `Texture` reads as empty
   once its renderer, or the renderer's window, is destroyed, and a `Renderer` reads as empty once its window is. A
   renderer for a window holds the video subsystem; a software `Renderer` keeps its `Surface` alive. `Renderer::borrow`

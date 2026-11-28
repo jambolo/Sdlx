@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 20
+- current-milestone: 21
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -28,7 +28,7 @@
 | 17 | Input and events | done | milestone/17-input-events | 56fb667 | archive/implementation-m17; Keyboard (static; scancode/name guards since SDL checks compile out under SDL_DISABLE_INVALID_PARAMS; setScancodeName hands SDL never-freed copies), Window::TextInput (per-window guard count in ObjectState), Mouse (static) plus Window relative mode/warpMouse (refuses empty window), EventWatch, scoped EventFilter (restores the replaced filter only if still current; passes events once its function is gone), eventLoop over std::function with its return rule kept; SDL_keyboard/mouse/events fully wrapped; note: three workers left never-ending poll loops (grep for 'tests passed' on tail-trimmed output), killed by the user |
 | 18 | AudioStream | done | milestone/18-audio-stream | cd13d6d | archive/implementation-m18; AudioStream: move-only converter/queue owner (no observation yet; M19 adds it), get/put callbacks on the state block cleared before destroy, putDataNoCopy (raw and std::vector) with one-shot completion, AudioStream::Lock, statics loadWAV (path, IOStream &, IOStream && closing itself per the M15 rule), mix, convertSamples, getFormatName, getSilenceValue; borrow neither owns nor observes (@warning); Sdlx guards SDL 3.4.20 defects: SDL_MixAudio null buffers, mono putPlanarData with 0 channels or null buffer, channel-map setters on an empty stream; 31 of 58 SDL_audio.h functions wrapped, the 27 device functions left for M19 |
 | 19 | AudioDevice | done | milestone/19-audio-device | 4580a11 | archive/implementation-m19; AudioDevice: move-only owner of a logical device ID holding audio (no observation: IDs never reused), static open, statics for drivers/devices/formats/channel maps, owner-only postmix callback cleared before close, bind/unbind one stream or a vector (all or nothing); AudioStream::openDevice owns its device and holds audio (getDevice/pauseDevice/resumeDevice/isDevicePaused); AudioStream observed only when audio was up at take time, via new kernel query ObjectState::wasDestroyed() (planner decision: SDL_Quit sweeps surviving streams' properties, so streams made without audio or with auto-cleanup false keep working); SDL_audio.h fully wrapped; revisions 1.7/1.8 fixed GCC -Werror=self-move and a most-vexing parse in AudioDevice.cpp that only check-linux caught; first phase DoD run killed for low memory, re-run after the user freed memory; 1.3 tests keep redundant Subsystem audio holds |
-| 20 | Joystick and VirtualJoystick | pending |  |  |  |
+| 20 | Joystick and VirtualJoystick | done | milestone/20-joystick | 8650dd1 | archive/implementation-m20; Joystick: move-only owner of one counted open, observed, holds the joystick subsystem, opened with static Joystick::open(id) (an ID constructor would make Joystick(0) ambiguous), borrow, enumeration/query statics, Joystick::Lock; VirtualJoystick: RAII attach/detach holding an open Joystick for its device (SDL's setters need one), callables keyed in the registry and removed by SDL's Cleanup (and by Sdlx when attach fails), only supplied callback slots installed, release() keeps the callables until SDL detaches; Sdlx guards unchecked negative indexes (SDL's ball getter writes out of bounds) and SDL_SendJoystickEffect/SendJoystickVirtualSensorData args; SDL_joystick.h fully wrapped; finding: SDL 3.4.20 virtual joysticks never copy nballs (SDL_virtualjoystick.c:578-580), so balls read 0 and tests assert that observed behavior (brief fact F9 wrong for balls; not escalated, not reported upstream); gamepad-type virtual devices get player index 0, tests use WHEEL; 1.3/1.4 cost figures lost to the stalled supervisor |
 | 21 | Gamepad | pending |  |  |  |
 | 22 | Timer | pending |  |  |  |
 
@@ -140,3 +140,7 @@
 | 19 | phase 1 done | decomposer: 112081 tokens, 25 tool uses, 354.2 s; supervisor: 69053 tokens, 28 tool uses, 2409.7 s (returned needs-human: phase DoD killed for low memory); supervisor resume: 64660 tokens, 21 tool uses, 1210.7 s (2 revisions, steps 1.7 and 1.8) |
 | 19 | evaluated | milestone DoD PASS 6/6; roadmap complete |
 | 19 | merged | squash 4580a11 on develop; tag archive/implementation-m19 |
+| 20 | planned | planner: 140760 tokens, 40 tool uses, 509.3 s |
+| 20 | phase 1 done | decomposer: 104921 tokens, 25 tool uses, 378.5 s; supervisor: 48607 tokens, 9 tool uses, 718.7 s at its last interim report, then killed by the harness watchdog (no progress for 600 s) after merging 1.1 and 1.2; supervisor resume (after the user cleared idle MSBuild nodes): 72281 tokens, 33 tool uses, 1642.0 s (verified 1.3/1.4 from existing worktrees, ran 1.5/1.6, phase DoD 7/7; no revisions) |
+| 20 | evaluated | milestone DoD PASS 7/7; roadmap complete |
+| 20 | merged | squash 8650dd1 on develop; tag archive/implementation-m20 |

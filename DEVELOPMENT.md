@@ -106,6 +106,12 @@ SDL resources and abstractions over SDL's C API.
   formats and queues it, can own an `AudioDevice`'s logical device (`openDevice`), reads as empty once audio quit
   destroys it, with get and put callbacks that own a `std::function`, no-copy puts with a completion
   callable, a scoped lock (`AudioStream::Lock`), and static functions that load WAV data and mix and convert samples.
+- **Joystick** (`Joystick.h`): a move-only owner of an `SDL_Joystick`, which holds the joystick subsystem, reads as
+  empty once SDL closes it at joystick quit, makes its own argument checks with SDL's messages, and has borrowed
+  handles that hold nothing, static functions that enumerate and query by ID, and a scoped lock (`Joystick::Lock`).
+- **VirtualJoystick** (`VirtualJoystick.h`): a virtual joystick that attaches in its constructor and detaches in its
+  destructor, opens its own device, and owns its `std::function` callbacks, which SDL frees through its Cleanup
+  callback; only callbacks with a callable are given to SDL.
 - **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner

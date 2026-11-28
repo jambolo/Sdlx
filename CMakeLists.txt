@@ -165,6 +165,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/GPUTexture.h
     include/Sdlx/GPUTransferBuffer.h
     include/Sdlx/IOStream.h
+    include/Sdlx/Joystick.h
     include/Sdlx/Keyboard.h
     include/Sdlx/Library.h
     include/Sdlx/Lifetime.h
@@ -180,6 +181,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Surface.h
     include/Sdlx/Texture.h
     include/Sdlx/Video.h
+    include/Sdlx/VirtualJoystick.h
     include/Sdlx/Window.h
 )
 
@@ -207,6 +209,7 @@ set(SOURCES
     src/GPUTexture.cpp
     src/GPUTransferBuffer.cpp
     src/IOStream.cpp
+    src/Joystick.cpp
     src/Keyboard.cpp
     src/Library.cpp
     src/Lifetime.cpp
@@ -222,6 +225,7 @@ set(SOURCES
     src/Surface.cpp
     src/Texture.cpp
     src/Video.cpp
+    src/VirtualJoystick.cpp
     src/Window.cpp
 )
 

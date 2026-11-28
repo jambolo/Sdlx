@@ -81,6 +81,8 @@ Sdlx is early in its SDL3 port. What exists today:
 - An RAII wrapper for OpenGL contexts (`SDL_GLContext`, `GLContext`), with SDL's OpenGL functions.
 - A value wrapper for `SDL_Event` (`Event`), with the event queue functions, and registrations that own a
   `std::function`: event watches (`EventWatch`) and a scoped event filter (`EventFilter`).
+- Callback timers (`Timer`) that own a `std::function`, run it on SDL's timer thread in milliseconds or nanoseconds,
+  can be ended from inside their own callback, and read as empty after `SDL_Quit`.
 - 2D sprites and time-based sprite animation (`Sprite`, `AnimatedSprite`) that blit from a sheet `Surface`. A sprite
   keeps its sheet alive, and an `AnimatedSprite` shares its animation group through a `std::shared_ptr`.
 

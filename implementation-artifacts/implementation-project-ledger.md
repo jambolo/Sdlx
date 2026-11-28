@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 22
+- current-milestone: done
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -30,7 +30,7 @@
 | 19 | AudioDevice | done | milestone/19-audio-device | 4580a11 | archive/implementation-m19; AudioDevice: move-only owner of a logical device ID holding audio (no observation: IDs never reused), static open, statics for drivers/devices/formats/channel maps, owner-only postmix callback cleared before close, bind/unbind one stream or a vector (all or nothing); AudioStream::openDevice owns its device and holds audio (getDevice/pauseDevice/resumeDevice/isDevicePaused); AudioStream observed only when audio was up at take time, via new kernel query ObjectState::wasDestroyed() (planner decision: SDL_Quit sweeps surviving streams' properties, so streams made without audio or with auto-cleanup false keep working); SDL_audio.h fully wrapped; revisions 1.7/1.8 fixed GCC -Werror=self-move and a most-vexing parse in AudioDevice.cpp that only check-linux caught; first phase DoD run killed for low memory, re-run after the user freed memory; 1.3 tests keep redundant Subsystem audio holds |
 | 20 | Joystick and VirtualJoystick | done | milestone/20-joystick | 8650dd1 | archive/implementation-m20; Joystick: move-only owner of one counted open, observed, holds the joystick subsystem, opened with static Joystick::open(id) (an ID constructor would make Joystick(0) ambiguous), borrow, enumeration/query statics, Joystick::Lock; VirtualJoystick: RAII attach/detach holding an open Joystick for its device (SDL's setters need one), callables keyed in the registry and removed by SDL's Cleanup (and by Sdlx when attach fails), only supplied callback slots installed, release() keeps the callables until SDL detaches; Sdlx guards unchecked negative indexes (SDL's ball getter writes out of bounds) and SDL_SendJoystickEffect/SendJoystickVirtualSensorData args; SDL_joystick.h fully wrapped; finding: SDL 3.4.20 virtual joysticks never copy nballs (SDL_virtualjoystick.c:578-580), so balls read 0 and tests assert that observed behavior (brief fact F9 wrong for balls; not escalated, not reported upstream); gamepad-type virtual devices get player index 0, tests use WHEEL; 1.3/1.4 cost figures lost to the stalled supervisor |
 | 21 | Gamepad | done | milestone/21-gamepad | cd11282 | archive/implementation-m21; Gamepad: copyable, each copy reopens by ID and holds its own SDL open, session check, holds the gamepad subsystem, Gamepad::share(raw), borrow/fromID/fromPlayerIndex record the session and hold nothing (like Cursor::borrow), getJoystick returns a borrowed Joystick; every member refuses an empty handle itself (SDL checks compile out under SDL_DISABLE_INVALID_PARAMS), plus null/negative guards in getSensorData, sendEffect and the mapping functions; addMappingsFromFile has char const * / IOStream & / IOStream && overloads; all 73 SDL_gamepad.h functions wrapped (Apple SF Symbols pair returns empty off Apple); tests use raw SDL_AttachVirtualJoystick where getJoystick must read empty (VirtualJoystick keeps its own open), player index 7, a distinct GUID per mapping; verification run one build at a time after concurrent builds ran out of memory |
-| 22 | Timer | pending |  |  |  |
+| 22 | Timer | done | milestone/22-timer | b592730 | archive/implementation-m22; Timer: move-only registration owning a std::function, Timer(interval, fn) for SDL_AddTimer and tagged Timer(Timer::NANOSECONDS, interval, fn) for SDL_AddTimerNS (tag avoids lambda ambiguity, as Surface::COPY_PIXELS), callable registered before the add and kept alive by the registry through a call in progress, session check (empty after SDL_Quit, no SDL call), shared stop flag so ending a timer whose callable returned 0 skips SDL_RemoveTimer ("Timer not found"), move zeroes the source ID; no adopt/release/borrow (a raw ID carries no callable); SDL_timer.h wrapped or excluded; one build at a time, no retries |
 
 ## Events
 <!-- lead-developer appends: milestone | event (planned / phase N done / evaluated /
@@ -149,3 +149,8 @@
 | 21 | phase 1 done | decomposer: 124521 tokens, 33 tool uses, 426.8 s; supervisor: 53302 tokens, 10 tool uses, 713.1 s (returned needs-human: both concurrent wave-1 verifications killed for low memory); supervisor resume (user-approved one build at a time): 63365 tokens, 28 tool uses, 1896.0 s (no retries or revisions; phase DoD 10/10) |
 | 21 | evaluated | milestone DoD PASS 6/6; roadmap complete |
 | 21 | merged | squash cd11282 on develop; tag archive/implementation-m21 |
+| 22 | planned | planner: 116393 tokens, 26 tool uses, 369.4 s |
+| 22 | phase 1 done | decomposer: 76979 tokens, 16 tool uses, 200.7 s; supervisor: 68080 tokens, 28 tool uses, 1589.0 s (one build at a time; no retries or revisions; phase DoD 9/9) |
+| 22 | evaluated | milestone DoD PASS 5/5; roadmap complete |
+| 22 | merged | squash b592730 on develop; tag archive/implementation-m22 |
+| project | DoD | automated items PASS 5/5 on develop b592730; manual item "CI is green" (push develop, CI on ubuntu-latest and windows-latest, lint-and-format on a pull request) pending the user |

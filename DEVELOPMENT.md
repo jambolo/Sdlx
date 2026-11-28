@@ -116,6 +116,8 @@ SDL resources and abstractions over SDL's C API.
   the gamepad subsystem, reads as empty once `SDL_Quit` runs, makes its own argument checks with SDL's messages, and
   has borrowed handles that hold nothing, `getJoystick` returning a borrowed `Joystick`, and static functions that
   enumerate, query by ID and manage mappings.
+- **Timer** (`Timer.h`): a move-only registration of a millisecond or nanosecond callback timer that owns its
+  `std::function`, registers it before the add call, never waits when it ends, and reads as empty after `SDL_Quit`.
 - **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner

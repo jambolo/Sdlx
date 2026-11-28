@@ -181,6 +181,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Subsystem.h
     include/Sdlx/Surface.h
     include/Sdlx/Texture.h
+    include/Sdlx/Timer.h
     include/Sdlx/Video.h
     include/Sdlx/VirtualJoystick.h
     include/Sdlx/Window.h
@@ -226,6 +227,7 @@ set(SOURCES
     src/Subsystem.cpp
     src/Surface.cpp
     src/Texture.cpp
+    src/Timer.cpp
     src/Video.cpp
     src/VirtualJoystick.cpp
     src/Window.cpp

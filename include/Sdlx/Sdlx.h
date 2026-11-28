@@ -7,7 +7,7 @@
 
 #include <functional>
 
-//! SDL3 extension library.
+//! SDL3 C++ extension library.
 namespace Sdlx
 {
 

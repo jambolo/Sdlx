@@ -1,5 +1,7 @@
 #include "GPUCommandBuffer.h"
 
+#include "GPUCommandBufferState.h"
+
 #include <new>
 #include <utility>
 

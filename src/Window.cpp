@@ -1,6 +1,7 @@
 #include "Window.h"
 
-#include "Memory.h"
+#include "Lifetime.h"
+#include "Take.h"
 
 #include <algorithm>
 #include <memory>
@@ -131,6 +132,16 @@ Window &Window::operator=(Window &&other) noexcept
         swap(moved);
     }
     return *this;
+}
+
+SDL_Window *Window::get() const noexcept
+{
+    return state_ != nullptr && state_->alive() ? window_ : nullptr;
+}
+
+bool Window::owns() const noexcept
+{
+    return get() != nullptr && detail::heldFlags(hold_) != 0;
 }
 
 SDL_Window *Window::release() noexcept

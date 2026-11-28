@@ -1,5 +1,7 @@
 #include "IOStream.h"
 
+#include "Lifetime.h"
+
 #include <cstring>
 #include <new>
 #include <utility>
@@ -284,6 +286,11 @@ IOStream &IOStream::operator=(IOStream &&other) noexcept
         swap(moved);
     }
     return *this;
+}
+
+SDL_IOStream *IOStream::get() const noexcept
+{
+    return state_ != nullptr ? (state_->alive() ? stream_ : nullptr) : stream_;
 }
 
 SDL_IOStream *IOStream::release() noexcept

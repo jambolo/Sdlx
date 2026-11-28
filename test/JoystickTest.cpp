@@ -1,7 +1,8 @@
 // Tests Joystick and Joystick::Lock; runs headless with virtual joysticks.
 
 #include <Sdlx/Joystick.h>
-#include <Sdlx/Lifetime.h>
+
+#include "Lifetime.h"
 
 #include <SDL3/SDL.h>
 

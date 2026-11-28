@@ -1,5 +1,6 @@
 #include "Texture.h"
 
+#include "Lifetime.h"
 #include "Renderer.h"
 
 #include <cassert>
@@ -104,6 +105,11 @@ Texture &Texture::operator=(Texture &&other) noexcept
         swap(moved);
     }
     return *this;
+}
+
+SDL_Texture *Texture::get() const noexcept
+{
+    return rendererState_ != nullptr && rendererState_->alive() ? texture_ : nullptr;
 }
 
 SDL_Texture *Texture::release() noexcept

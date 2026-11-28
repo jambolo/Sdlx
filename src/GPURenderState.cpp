@@ -1,5 +1,7 @@
 #include "GPURenderState.h"
 
+#include "GPURenderStateRegistry.h"
+#include "Lifetime.h"
 #include "Renderer.h"
 
 #include <functional>

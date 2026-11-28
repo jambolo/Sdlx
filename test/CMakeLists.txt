@@ -27,12 +27,14 @@ function(sdlx_add_test test_name source_file)
         )
     endif()
 
-    target_link_libraries(${test_name} 
-        PRIVATE 
+    target_link_libraries(${test_name}
+        PRIVATE
             ${PROJECT_NAME}::${PROJECT_NAME}
             GTest::gtest
             GTest::gtest_main
     )
+    # The library's internal headers (Lifetime.h, Callbacks.h, Take.h), for the tests that check internals
+    target_include_directories(${test_name} PRIVATE ${PROJECT_SOURCE_DIR}/src)
     # On Windows, copy the DLLs that the test depends on (if any) next to it, so that it can run. This must come before
     # gtest_discover_tests, which runs the test after it is built.
     if(WIN32)

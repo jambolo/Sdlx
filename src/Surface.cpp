@@ -1,6 +1,7 @@
 #include "Surface.h"
 
-#include "Memory.h"
+#include "Lifetime.h"
+#include "Take.h"
 
 #include <cassert>
 #include <utility>
@@ -186,6 +187,15 @@ Surface &Surface::operator=(Surface &&other) noexcept
         swap(moved);
     }
     return *this;
+}
+
+SDL_Surface *Surface::get() const noexcept
+{
+    if (state_ != nullptr)
+    {
+        return state_->alive() ? surface_ : nullptr;
+    }
+    return detail::isCurrentSession(session_) ? surface_ : nullptr;
 }
 
 SDL_Surface *Surface::release() noexcept

@@ -81,3 +81,6 @@ CMakeUserPresets.json
 
 # Doxygen output (cmake -DSdlx_DOXYGEN_OUTPUT_DIRECTORY=docs writes docs/html)
 docs/html/
+
+# Claude Code local files
+.claude/

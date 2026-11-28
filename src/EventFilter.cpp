@@ -1,5 +1,7 @@
 #include "EventFilter.h"
 
+#include "Callbacks.h"
+
 #include <memory>
 #include <new>
 #include <utility>
@@ -50,7 +52,7 @@ EventFilter::EventFilter(Function function) noexcept
     }
 
     SDL_GetEventFilter(&previousFilter_, &previousUserdata_);
-    SDL_SetEventFilter(&EventFilter::trampoline, registration_.userdata());
+    SDL_SetEventFilter(&EventFilter::trampoline, registration_.get());
 }
 
 EventFilter::EventFilter(EventFilter &&other) noexcept
@@ -84,7 +86,7 @@ void EventFilter::reset() noexcept
         SDL_EventFilter current = nullptr;
         void *currentUserdata = nullptr;
         SDL_GetEventFilter(&current, &currentUserdata);
-        if (current == &EventFilter::trampoline && currentUserdata == registration_.userdata())
+        if (current == &EventFilter::trampoline && currentUserdata == registration_.get())
         {
             // Still the current filter
             if (previousFilter_ == &EventFilter::trampoline && !detail::findCallback(previousUserdata_))
@@ -97,7 +99,7 @@ void EventFilter::reset() noexcept
                 SDL_SetEventFilter(previousFilter_, previousUserdata_);
             }
         }
-        registration_.unregister();
+        registration_.reset(); // Unregisters the callable
     }
     previousFilter_ = nullptr;
     previousUserdata_ = nullptr;

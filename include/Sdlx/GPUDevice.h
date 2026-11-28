@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Lifetime.h"
 #include "Properties.h"
 #include "Window.h"
 
@@ -10,6 +9,13 @@
 
 namespace Sdlx
 {
+
+namespace detail
+{
+class ObjectState;
+template <typename T> struct SharedBlock;
+struct SubsystemHoldState;
+} // namespace detail
 
 class GPUBuffer;
 class GPUCommandBuffer;
@@ -30,7 +36,7 @@ class GPUTransferBuffer;
 //! else owns.
 //!
 //! An owner holds the SDL video subsystem: the creating constructors initialize video if needed, and video quits
-//! with the last hold. Keep a Subsystem or Library at application scope.
+//! with the last hold. Keep a Subsystem or Session at application scope.
 //!
 //! After SDL_Quit every copy reads as empty and makes no destroy call, so the device leaks.
 //!
@@ -107,7 +113,7 @@ class GPUDevice
     //! @warning   Ownership passes to the caller for EVERY copy: other copies keep using the pointer and none
     //!            destroys it, so call SDL_DestroyGPUDevice only after they are all gone.
     //! @warning   Letting go of the video hold may quit video, which unloads the Vulkan loader the device needs; keep
-    //!            a Subsystem or Library.
+    //!            a Subsystem or Session.
     //! @warning   The pointer from a borrowed GPUDevice carries no ownership.
     SDL_GPUDevice *release() noexcept;
 
@@ -205,14 +211,14 @@ class GPUDevice
     //! @{
 
     //! Claims a window, creating a swapchain for it, so the device can draw to it. The claim is released before Sdlx
-    //! destroys the window (also a child destroyed with its parent through Sdlx, and before SDL_Quit when a Library
+    //! destroys the window (also a child destroyed with its parent through Sdlx, and before SDL_Quit when a Session
     //! ends). The window keeps a copy of this GPUDevice, so the device lives until releaseWindow or the window's
     //! destruction. Claiming twice needs two releaseWindow calls.
     //!
     //! @param	window	The window to claim
     //! @note   The swapchain uses SDL_GPU_SWAPCHAINCOMPOSITION_SDR and SDL_GPU_PRESENTMODE_VSYNC; call
     //!         setSwapchainParameters to change them. Call this only on the thread that created the window.
-    //! @warning    A window destroyed by a raw SDL_DestroyWindow, or by SDL_Quit without a Library, skips the step and
+    //! @warning    A window destroyed by a raw SDL_DestroyWindow, or by SDL_Quit without a Session, skips the step and
     //!             the swapchain leaks.
     bool claimWindow(Window const &window);
 
@@ -354,9 +360,9 @@ class GPUDevice
     //! @}
 
   private:
-    detail::SubsystemHold hold_;                 //!< Owner: the video hold, declared before shared_ so it goes last.
-    detail::Shared<SDL_GPUDevice> shared_;       //!< Owner: the share of the device.
-    SDL_GPUDevice *borrowed_ = nullptr;          //!< Borrowed: the observed device.
+    std::shared_ptr<detail::SubsystemHoldState> hold_;           //!< Owner: the video hold; outlives shared_.
+    std::shared_ptr<detail::SharedBlock<SDL_GPUDevice>> shared_; //!< Owner: the share of the device.
+    SDL_GPUDevice *borrowed_ = nullptr;                          //!< Borrowed: the observed device.
     std::shared_ptr<detail::ObjectState> state_; //!< Borrowed: the device's state block, through its properties.
 };
 

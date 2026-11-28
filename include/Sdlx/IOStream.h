@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include "Lifetime.h"
 #include "Memory.h"
 #include "Properties.h"
 
@@ -15,6 +14,11 @@
 
 namespace Sdlx
 {
+
+namespace detail
+{
+class ObjectState;
+} // namespace detail
 
 //! The operations of a custom I/O stream. Subclass it, override what the stream supports, and open it with
 //! IOStream::open.
@@ -179,7 +183,7 @@ class IOStream
     //! Returns the stream, or nullptr if the IOStream is empty or a borrowed stream is gone.
     //!
     //! @warning   The returned pointer is borrowed. Do not close it.
-    SDL_IOStream *get() const noexcept { return state_ != nullptr ? (state_->alive() ? stream_ : nullptr) : stream_; }
+    SDL_IOStream *get() const noexcept;
 
     //! Returns true if this IOStream owns its stream.
     bool owns() const noexcept { return stream_ != nullptr && state_ == nullptr; }

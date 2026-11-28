@@ -1,14 +1,20 @@
 #pragma once
 
-#include "Lifetime.h"
 #include "Window.h"
 
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <memory>
 
 namespace Sdlx
 {
+
+namespace detail
+{
+class SubsystemHold;
+struct SubsystemHoldState;
+} // namespace detail
 
 //! A wrapper for an OpenGL context (SDL_GLContext, which points to an SDL_GLContextState), either owning it or
 //! borrowing it.
@@ -19,7 +25,7 @@ namespace Sdlx
 //! getCurrent) refers to a context someone else owns; it never destroys the context and holds no video subsystem.
 //!
 //! An owner holds the SDL video subsystem. The window constructor needs a live window, which already has video up;
-//! keep a Subsystem or Library at application scope so that video quits only when you mean it to.
+//! keep a Subsystem or Session at application scope so that video quits only when you mean it to.
 //!
 //! Every GLContext records the SDL session it was taken in. After SDL_Quit every GLContext reads as empty: get() is
 //! nullptr and the destructor does nothing. SDL doesn't destroy contexts when video quits, and can't destroy one
@@ -79,19 +85,16 @@ class GLContext
     //! Returns the context, or nullptr if there is none or SDL has quit since it was taken.
     //!
     //! @note   The returned context is borrowed. Do not call SDL_GL_DestroyContext on it.
-    SDL_GLContext get() const noexcept
-    {
-        return context_ != nullptr && detail::isCurrentSession(session_) ? context_ : nullptr;
-    }
+    SDL_GLContext get() const noexcept;
 
     //! Returns true if this GLContext owns its context, and so destroys it; false if it is empty or borrowed.
-    bool owns() const noexcept { return get() != nullptr && static_cast<bool>(hold_); }
+    bool owns() const noexcept;
 
     //! Releases the context and returns it, or nullptr if there is none. The GLContext is left empty.
     //!
     //! @note   Ownership is transferred. The caller must call SDL_GL_DestroyContext on the returned context.
     //! @warning   If this GLContext held the last video hold, video quits and the context can no longer be destroyed.
-    //!            Keep a Subsystem or Library, or the context's Window.
+    //!            Keep a Subsystem or Session, or the context's Window.
     //! @warning   The context from a borrowed handle carries no ownership; don't destroy it.
     SDL_GLContext release() noexcept;
 
@@ -224,7 +227,7 @@ class GLContext
 
     SDL_GLContext context_ = nullptr; //!< The context; nullptr if empty.
     std::uint64_t session_ = 0;       //!< The session the context was taken in; 0 if empty.
-    detail::SubsystemHold hold_;      //!< Owner only: the video hold; empty for a borrowed handle.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< Owner only: the video hold; empty for a borrowed handle.
 };
 
 } // namespace Sdlx

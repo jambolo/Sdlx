@@ -1,7 +1,7 @@
-#include "Library.h"
+#include "Session.h"
 
+#include "Callbacks.h"
 #include "Lifetime.h"
-#include "Memory.h"
 
 #include <new>
 #include <string>
@@ -10,7 +10,7 @@
 namespace Sdlx
 {
 
-Library::Library(SDL_InitFlags flags) noexcept
+Session::Session(SDL_InitFlags flags) noexcept
 {
     std::uint64_t session = detail::currentSession();
     if (session == 0)
@@ -24,7 +24,7 @@ Library::Library(SDL_InitFlags flags) noexcept
     session_ = session;
 }
 
-Library::~Library()
+Session::~Session()
 {
     if (!detail::isCurrentSession(session_))
     {
@@ -35,17 +35,17 @@ Library::~Library()
     detail::runDeferredReleases();
 }
 
-Library::operator bool() const noexcept
+Session::operator bool() const noexcept
 {
     return detail::isCurrentSession(session_);
 }
 
-bool Library::setAppMetadata(char const *name, char const *version, char const *identifier) noexcept
+bool Session::setAppMetadata(char const *name, char const *version, char const *identifier) noexcept
 {
     return SDL_SetAppMetadata(name, version, identifier);
 }
 
-bool Library::setAppMetadataProperty(char const *name, char const *value) noexcept
+bool Session::setAppMetadataProperty(char const *name, char const *value) noexcept
 {
     if (name == nullptr)
     {
@@ -55,7 +55,7 @@ bool Library::setAppMetadataProperty(char const *name, char const *value) noexce
     return SDL_SetAppMetadataProperty(name, value);
 }
 
-std::string Library::getAppMetadataProperty(char const *name) noexcept
+std::string Session::getAppMetadataProperty(char const *name) noexcept
 {
     if (name == nullptr)
     {
@@ -74,12 +74,12 @@ std::string Library::getAppMetadataProperty(char const *name) noexcept
     }
 }
 
-bool Library::isMainThread() noexcept
+bool Session::isMainThread() noexcept
 {
     return SDL_IsMainThread();
 }
 
-bool Library::runOnMainThread(std::function<void()> callback, bool waitComplete) noexcept
+bool Session::runOnMainThread(std::function<void()> callback, bool waitComplete) noexcept
 {
     detail::OneShotCallback<void()> record(std::move(callback));
     if (!record)

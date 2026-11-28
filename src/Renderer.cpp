@@ -1,5 +1,7 @@
 #include "Renderer.h"
-#include "Memory.h"
+
+#include "GPURenderStateRegistry.h"
+#include "Lifetime.h"
 
 #include <cstdarg>
 #include <utility>
@@ -13,9 +15,9 @@ namespace
 // A window renderer whose state died while its video hold (and so the session) is current: only the destruction of its
 // window can do that, and SDL left the SDL_Renderer allocated.
 bool isLeftover(bool owner, SDL_Renderer *renderer, std::shared_ptr<detail::ObjectState> const &state,
-                detail::SubsystemHold const &hold) noexcept
+                std::shared_ptr<detail::SubsystemHoldState> const &hold) noexcept
 {
-    return owner && renderer != nullptr && state != nullptr && !state->alive() && static_cast<bool>(hold);
+    return owner && renderer != nullptr && state != nullptr && !state->alive() && detail::heldFlags(hold) != 0;
 }
 
 } // namespace
@@ -147,6 +149,11 @@ Renderer &Renderer::operator=(Renderer &&other) noexcept
         swap(moved);
     }
     return *this;
+}
+
+SDL_Renderer *Renderer::get() const noexcept
+{
+    return state_ != nullptr && state_->alive() ? renderer_ : nullptr;
 }
 
 SDL_Renderer *Renderer::release() noexcept

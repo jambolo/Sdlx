@@ -1,5 +1,7 @@
 #include "EventWatch.h"
 
+#include "Callbacks.h"
+
 #include <new>
 #include <utility>
 
@@ -39,9 +41,9 @@ EventWatch::EventWatch(Function function) noexcept
         return;
     }
 
-    if (!SDL_AddEventWatch(Registration::trampoline, registration_.userdata()))
+    if (!SDL_AddEventWatch(Registration::trampoline, registration_.get()))
     {
-        registration_.unregister();
+        registration_.reset(); // Unregisters the callable
     }
 }
 
@@ -64,8 +66,8 @@ void EventWatch::reset() noexcept
 {
     if (registration_)
     {
-        SDL_RemoveEventWatch(Registration::trampoline, registration_.userdata());
-        registration_.unregister();
+        SDL_RemoveEventWatch(Registration::trampoline, registration_.get());
+        registration_.reset(); // Unregisters the callable
     }
 }
 

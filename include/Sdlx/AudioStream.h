@@ -3,7 +3,6 @@
 #pragma once
 
 #include "IOStream.h"
-#include "Lifetime.h"
 #include "Memory.h"
 #include "Properties.h"
 
@@ -15,6 +14,12 @@
 
 namespace Sdlx
 {
+
+namespace detail
+{
+class ObjectState;
+struct SubsystemHoldState;
+} // namespace detail
 
 //! A move-only owner of an SDL_AudioStream, which converts audio between formats (sample format, channels, frequency)
 //! and queues it. It needs no audio initialization. An owner destroys its stream, also after SDL_Quit (SDL does not
@@ -466,7 +471,7 @@ class AudioStream
     SDL_AudioStream *stream_ = nullptr;        //!< The stream, or nullptr.
     bool owns_ = false;                        //!< Whether this object destroys the stream.
     std::shared_ptr<detail::ObjectState> state_; //!< Observes the stream; nullptr if audio was not initialized.
-    detail::SubsystemHold hold_;               //!< Keeps audio up for a stream made by openDevice.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< Keeps audio up for a stream made by openDevice.
     mutable std::shared_ptr<LockState> locks_; //!< Created by the first Lock; shared with every Lock.
 };
 

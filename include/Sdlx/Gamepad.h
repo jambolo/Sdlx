@@ -4,17 +4,22 @@
 
 #include "IOStream.h"
 #include "Joystick.h"
-#include "Lifetime.h"
 #include "Properties.h"
 
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace Sdlx
 {
+
+namespace detail
+{
+struct SubsystemHoldState;
+} // namespace detail
 
 //! A copyable owner of one SDL open reference to a gamepad, or a borrowed handle to a gamepad someone else keeps open.
 //! Each copy of an owner holds its own SDL open reference (SDL counts them), and an owner holds the gamepad subsystem
@@ -101,10 +106,7 @@ class Gamepad
     //! Gets the gamepad.
     //!
     //! @return The gamepad, or nullptr if empty or if SDL has quit since it was taken.
-    SDL_Gamepad *get() const noexcept
-    {
-        return gamepad_ != nullptr && detail::isCurrentSession(session_) ? gamepad_ : nullptr;
-    }
+    SDL_Gamepad *get() const noexcept;
 
     //! Tells whether this object owns an open reference.
     //!
@@ -555,7 +557,7 @@ class Gamepad
     SDL_Gamepad *gamepad_ = nullptr; //!< The gamepad, or nullptr.
     std::uint64_t session_ = 0;      //!< The session the gamepad was taken in; 0 if empty.
     bool owns_ = false;              //!< Whether this object closes one reference.
-    detail::SubsystemHold hold_;     //!< Keeps the gamepad subsystem up for an owner.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< Keeps the gamepad subsystem up for an owner.
 };
 
 } // namespace Sdlx

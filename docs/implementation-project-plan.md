@@ -9,7 +9,7 @@
   2. a retrofit of every existing wrapper so that lifetimes are enforced by the library, not by documented rules;
   3. wrappers for SDL's core API: init, properties, I/O streams, video, keyboard, mouse, events, audio, joystick, gamepad, callback timers.
 - why: the port is partial (SDL 3.4.20 declares 1271 functions, Sdlx calls 365) and no lifetime between two objects is enforced today.
-- users: C++ developers building SDL3 applications. Sdlx is at version 0.1.0 and has never been tagged, so the public API may break.
+- users: C++ developers building SDL3 applications. Sdlx is at version 0.0.1 and has never been tagged, so the public API may break.
 - design reference: `docs/claude-implementation-plan-for-reference.md`. It is authoritative for design detail (class shapes, lifetime mechanisms, SDL source evidence). This file is authoritative for milestone boundaries, order and Definitions of Done.
 - terms:
   - tier, item: units of the design reference. A tier is a priority group; an item is one numbered unit of work (`0.1`, `1.3`).
@@ -59,7 +59,7 @@
 | Owner sharing an Sdlx count | yes | when the last copy goes | `GPUDevice`, `Subsystem` |
 | Borrowed handle (`X::borrow(raw)`) | as its class | never | handles returned by getters; objects SDL owns |
 | ID value | yes | not applicable | `Display` |
-| Guard | no | ends the pairing | `Surface::Lock`, `Texture::Lock`, `GPUTransferBuffer::Map`, the three GPU passes, `Window::TextInput`, `AudioStream::Lock`, `Joystick::Lock`, `Properties::Lock`, `Library` |
+| Guard | no | ends the pairing | `Surface::Lock`, `Texture::Lock`, `GPUTransferBuffer::Map`, the three GPU passes, `Window::TextInput`, `AudioStream::Lock`, `Joystick::Lock`, `Properties::Lock`, `Session` |
 | Registration | no (move-only) | unregisters | `Timer`, `EventWatch`, `VirtualJoystick` |
 | Static-only | not applicable | not applicable | `Video`, `Keyboard`, `Mouse` |
 
@@ -191,7 +191,7 @@ expect: exit 0
 cmd: cmake -DHEADERS=SDL_init.h,SDL_properties.h,SDL_iostream.h,SDL_video.h,SDL_surface.h,SDL_pixels.h,SDL_render.h,SDL_gpu.h,SDL_events.h,SDL_keyboard.h,SDL_mouse.h,SDL_audio.h,SDL_joystick.h,SDL_gamepad.h,SDL_timer.h -P tools/SdlCoverage.cmake
 expect: exit 0
 # The version is unchanged
-cmd: grep -c 'VERSION 0.1.0' CMakeLists.txt
+cmd: grep -c 'VERSION 0.0.1' CMakeLists.txt
 expect: 1
 # CI is green
 manual: Push develop and confirm the CI build-and-test job passes on ubuntu-latest and windows-latest for that commit; open a pull request and confirm the lint-and-format job passes.
@@ -398,17 +398,17 @@ manual: Push develop and confirm the CI build-and-test job passes on ubuntu-late
     Current SDL requirement: `FIND_PACKAGE_ARGS 3 CONFIG` and `find_dependency(SDL3 3 CONFIG)`. Sdlx already calls SDL 3.4 functions (`SDL_CreateAnimatedCursor`). Leave the SDL3_image requirement as it is. `FIND_PACKAGE_ARGS` must stay the last argument of `FetchContent_Declare`, after `${FETCH_SYSTEM}`, because it takes every argument after it.
     Read `include/Sdlx/Lifetime.h` and `include/Sdlx/Memory.h` for the real API names.
 
-## Milestone 5 — Library and Subsystem
+## Milestone 5 — Session and Subsystem
 
 - slug: library-subsystem
 - reference-item: 1.1
 - objective: wrap SDL's init and quit, and make "SDL has quit" something every wrapper can observe.
-- scope: `SDL_init.h` (10 functions); new classes `Library` and `Subsystem`.
+- scope: `SDL_init.h` (10 functions); new classes `Session` and `Subsystem`.
 - deliverables:
   1. `Subsystem(flags)`: copyable; copies share the kernel's hold on those subsystems;
-  2. `Library(flags)`: constructor calls `SDL_Init`; destructor runs pending pre-destroy steps, then `SDL_Quit`; not copyable, not movable;
-  3. static members of `Library`: app metadata, `isMainThread`, `runOnMainThread` taking a `std::function<void()>`;
-  4. documentation of the consequence: video quits when the last video object goes, so applications keep a `Subsystem` or `Library` at application scope.
+  2. `Session(flags)`: constructor calls `SDL_Init`; destructor runs pending pre-destroy steps, then `SDL_Quit`; not copyable, not movable;
+  3. static members of `Session`: app metadata, `isMainThread`, `runOnMainThread` taking a `std::function<void()>`;
+  4. documentation of the consequence: video quits when the last video object goes, so applications keep a `Subsystem` or `Session` at application scope.
 - depends-on: 2, 3
 - definition-of-done:
   ```dod
@@ -421,14 +421,14 @@ manual: Push develop and confirm the CI build-and-test job passes on ubuntu-late
   # SDL_init.h is fully wrapped
   cmd: cmake -DHEADERS=SDL_init.h -P tools/SdlCoverage.cmake
   expect: exit 0
-  # Library tests exist and pass
-  cmd: ctest --test-dir build -C Release -R '^Library' --no-tests=error
+  # Session tests exist and pass
+  cmd: ctest --test-dir build -C Release -R '^Session' --no-tests=error
   expect: exit 0
   # Subsystem tests exist and pass
   cmd: ctest --test-dir build -C Release -R '^Subsystem' --no-tests=error
   expect: exit 0
   # Headers are listed and documented
-  cmd: grep -q 'Library\.h' CMakeLists.txt && grep -q 'Subsystem\.h' CMakeLists.txt && grep -q 'Subsystem' README.md && grep -q 'Subsystem' CLAUDE.md
+  cmd: grep -q 'Session\.h' CMakeLists.txt && grep -q 'Subsystem\.h' CMakeLists.txt && grep -q 'Subsystem' README.md && grep -q 'Subsystem' CLAUDE.md
   expect: exit 0
   ```
 - planner-context: |

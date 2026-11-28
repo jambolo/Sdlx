@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include "Lifetime.h"
 #include "Properties.h"
 
 #include <SDL3/SDL.h>
@@ -13,6 +12,13 @@
 
 namespace Sdlx
 {
+
+namespace detail
+{
+class ObjectState;
+class SubsystemHold;
+struct SubsystemHoldState;
+} // namespace detail
 
 //! A move-only owner of one SDL open reference to a joystick, or a borrowed handle to a joystick someone else keeps
 //! open. The owner holds the joystick subsystem for as long as it owns the reference. A Joystick reads as empty once
@@ -411,7 +417,7 @@ class Joystick
     SDL_Joystick *joystick_ = nullptr;           //!< The joystick, or nullptr.
     bool owns_ = false;                          //!< Whether this object closes the reference.
     std::shared_ptr<detail::ObjectState> state_; //!< Observes the joystick.
-    detail::SubsystemHold hold_;                 //!< Keeps the joystick subsystem up for an owner.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< Keeps the joystick subsystem up for an owner.
 };
 
 } // namespace Sdlx

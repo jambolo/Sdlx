@@ -106,8 +106,8 @@ class Timer
     SDL_TimerID id_ = 0;                                                       //!< The timer ID; 0 if empty.
     std::uint64_t session_ = 0;                                                //!< The SDL session at creation.
     std::shared_ptr<std::atomic<bool>> stopped_;                               //!< True once the callable returned 0.
-    detail::CallbackRegistration<Uint32(SDL_TimerID, Uint32)> registration_;   //!< Millisecond callable; else empty.
-    detail::CallbackRegistration<Uint64(SDL_TimerID, Uint64)> registrationNS_; //!< Nanosecond callable; else empty.
+    std::shared_ptr<void> registration_;   //!< The millisecond callable's registration token; else empty.
+    std::shared_ptr<void> registrationNS_; //!< The nanosecond callable's registration token; else empty.
 };
 
 } // namespace Sdlx

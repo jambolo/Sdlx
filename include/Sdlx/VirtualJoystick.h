@@ -3,7 +3,6 @@
 #pragma once
 
 #include "Joystick.h"
-#include "Lifetime.h"
 
 #include <SDL3/SDL.h>
 
@@ -12,6 +11,11 @@
 
 namespace Sdlx
 {
+
+namespace detail
+{
+struct SubsystemHoldState;
+} // namespace detail
 
 //! A move-only registration of one virtual joystick. The constructor attaches the device and opens it; the
 //! destructor detaches it. The owner holds the joystick subsystem while the device is attached. A VirtualJoystick
@@ -172,7 +176,7 @@ class VirtualJoystick
   private:
     SDL_JoystickID id_ = 0;
     Joystick joystick_;
-    detail::SubsystemHold hold_;
+    std::shared_ptr<detail::SubsystemHoldState> hold_;
 };
 
 } // namespace Sdlx

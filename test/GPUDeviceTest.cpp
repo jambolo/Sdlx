@@ -5,9 +5,10 @@
 #include <Sdlx/GPUCommandBuffer.h>
 #include <Sdlx/GPUDevice.h>
 #include <Sdlx/GPUFence.h>
-#include <Sdlx/Lifetime.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Window.h>
+
+#include "Lifetime.h"
 
 #include <gtest/gtest.h>
 

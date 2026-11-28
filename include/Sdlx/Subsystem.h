@@ -2,18 +2,23 @@
 
 #pragma once
 
-#include "Lifetime.h"
-
 #include <SDL3/SDL.h>
+
+#include <memory>
 
 namespace Sdlx
 {
+
+namespace detail
+{
+struct SubsystemHoldState;
+} // namespace detail
 
 //! A copyable share of Sdlx's hold on a set of SDL subsystems.
 //
 //! Copies share the hold. The subsystems stay up until the last copy (or any other kernel hold on them) goes, or until
 //! SDL_Quit. A Subsystem made before SDL_Quit is from an earlier session: it reads as empty and quits nothing when it
-//! goes. Keep a Subsystem or Library at application scope: wrappers that need a subsystem hold it, and a subsystem
+//! goes. Keep a Subsystem or Session at application scope: wrappers that need a subsystem hold it, and a subsystem
 //! quits with its last hold (for example, video quits with the last window). SDL_INIT_VIDEO and the like also bring up
 //! the subsystems SDL makes them depend on (events).
 //!
@@ -81,7 +86,7 @@ class Subsystem
     static SDL_InitFlags wasInit(SDL_InitFlags flags) noexcept;
 
   private:
-    detail::SubsystemHold hold_; //!< The share of the kernel's hold.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< The share of the kernel's hold.
 };
 
 } // namespace Sdlx

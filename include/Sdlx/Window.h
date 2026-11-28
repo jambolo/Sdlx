@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Display.h"
-#include "Lifetime.h"
 #include "Properties.h"
 #include "Surface.h"
 
@@ -14,6 +13,13 @@
 namespace Sdlx
 {
 
+namespace detail
+{
+class ObjectState;
+class SubsystemHold;
+struct SubsystemHoldState;
+} // namespace detail
+
 //! A wrapper for an SDL_Window: an owner, a borrowed handle, or empty.
 //
 //! A Window is in one of three kinds. An empty Window (default-constructed, moved-from, or reset) refers to no
@@ -21,7 +27,7 @@ namespace Sdlx
 //! different window. A borrowed handle (see borrow) observes a window it never destroys and holds no video.
 //!
 //! An owner holds the SDL video subsystem: the creating constructors initialize video if needed, and video quits with
-//! the last hold, so keep a Subsystem or Library at application scope.
+//! the last hold, so keep a Subsystem or Session at application scope.
 //!
 //! Every Window observes its window, and reads as empty (get is nullptr, the destructor does nothing) once SDL
 //! destroys the window by any path: with its parent window (child windows and popups), when video quits, or at
@@ -100,17 +106,17 @@ class Window
     //! Returns the window, or nullptr if the Window is empty or SDL has destroyed the window.
     //!
     //! @note   The returned pointer is borrowed. Do not call SDL_DestroyWindow on it.
-    SDL_Window *get() const noexcept { return state_ != nullptr && state_->alive() ? window_ : nullptr; }
+    SDL_Window *get() const noexcept;
 
     //! Returns true if this Window owns its window. It is false for an empty, borrowed, dead or stale Window.
-    bool owns() const noexcept { return get() != nullptr && static_cast<bool>(hold_); }
+    bool owns() const noexcept;
 
     //! Releases the window and returns it, or nullptr if there is none. The Window is left empty.
     //!
     //! @note   The caller must destroy the returned window.
     //! @warning   A raw SDL_DestroyWindow skips the pre-destroy steps. If this Window held the last video hold (no
-    //!            Library, Subsystem or other owning Window), video quits and SDL destroys the released window: keep
-    //!            a Subsystem or Library.
+    //!            Session, Subsystem or other owning Window), video quits and SDL destroys the released window: keep
+    //!            a Subsystem or Session.
     SDL_Window *release() noexcept;
 
     //! Gains ownership of a new SDL_Window, destroying the old one if there is one.
@@ -557,7 +563,7 @@ class Window
 
     SDL_Window *window_ = nullptr;               //!< The window; nullptr if empty.
     std::shared_ptr<detail::ObjectState> state_; //!< The window's state block; nullptr if empty.
-    detail::SubsystemHold hold_;                 //!< Owner only: the video hold; empty for a borrowed handle.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< Owner only: the video hold; empty for a borrowed handle.
 };
 
 //! A guard that starts text input on a window and stops it when the last guard on the window ends.

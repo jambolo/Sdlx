@@ -8,7 +8,7 @@ namespace Sdlx
 {
 
 //! Static functions for SDL's video subsystem: the video drivers, the system theme and the screen saver. This class
-//! has only static functions, so it can't be created. Most of the functions need the video subsystem; keep a Library
+//! has only static functions, so it can't be created. Most of the functions need the video subsystem; keep a Session
 //! or a Subsystem for it.
 //!
 //! @warning    Call these functions only on the main thread.

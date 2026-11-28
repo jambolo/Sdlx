@@ -1,11 +1,9 @@
 # Sdlx Library
 
-# 3.24 is needed for FIND_PACKAGE_ARGS in FetchContent_Declare. The upper end of the range turns on the newer policies
-# when a newer CMake runs, such as CMP0168 (3.30), which fetches content without a sub-build.
 cmake_minimum_required(VERSION 3.24...4.5)
 project(Sdlx
-    VERSION 0.1.0
-    DESCRIPTION "SDL extension library"
+    VERSION 0.0.1
+    DESCRIPTION "SDL C++ extension library"
     LANGUAGES CXX
 )
 
@@ -19,8 +17,6 @@ include(CMakePackageConfigHelpers)
 #########################################################################
 
 option(BUILD_SHARED_LIBS "Build libraries as DLLs" OFF)
-
-# Certain features are enabled only when this is the main project (PROJECT_IS_TOP_LEVEL).
 
 # Set default build type if not specified. A project that uses Sdlx chooses its own build type.
 if(PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -168,8 +164,6 @@ set(PUBLIC_HEADERS
     include/Sdlx/IOStream.h
     include/Sdlx/Joystick.h
     include/Sdlx/Keyboard.h
-    include/Sdlx/Library.h
-    include/Sdlx/Lifetime.h
     include/Sdlx/Memory.h
     include/Sdlx/Mouse.h
     include/Sdlx/Palette.h
@@ -177,6 +171,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Properties.h
     include/Sdlx/Renderer.h
     include/Sdlx/Sdlx.h
+    include/Sdlx/Session.h
     include/Sdlx/Sprite.h
     include/Sdlx/Subsystem.h
     include/Sdlx/Surface.h
@@ -214,7 +209,6 @@ set(SOURCES
     src/IOStream.cpp
     src/Joystick.cpp
     src/Keyboard.cpp
-    src/Library.cpp
     src/Lifetime.cpp
     src/Memory.cpp
     src/Mouse.cpp
@@ -223,6 +217,7 @@ set(SOURCES
     src/Properties.cpp
     src/Renderer.cpp
     src/Sdlx.cpp
+    src/Session.cpp
     src/Sprite.cpp
     src/Subsystem.cpp
     src/Surface.cpp
@@ -233,16 +228,27 @@ set(SOURCES
     src/Window.cpp
 )
 
+# Internal headers: not installed, and never included by a public header. Sources include them by bare name; the tests
+# that check internals get src/ on their include path.
+set(PRIVATE_HEADERS
+    src/Callbacks.h
+    src/GPUCommandBufferState.h
+    src/GPURenderStateRegistry.h
+    src/Lifetime.h
+    src/Take.h
+)
+
 # The public headers are a file set so that install(TARGETS ... FILE_SET HEADERS) installs them
 target_sources(${PROJECT_NAME}
     PRIVATE
         ${SOURCES}
+        ${PRIVATE_HEADERS}
     PUBLIC
         FILE_SET HEADERS
         BASE_DIRS include
         FILES ${PUBLIC_HEADERS}
 )
-source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${PUBLIC_HEADERS} ${SOURCES})
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${PUBLIC_HEADERS} ${SOURCES} ${PRIVATE_HEADERS})
 
 set(PUBLIC_INCLUDE_PATHS
     $<INSTALL_INTERFACE:include>

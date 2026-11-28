@@ -1,5 +1,7 @@
-#include "Memory.h"
+#include "Callbacks.h"
+#include "Take.h"
 
+#include <cstdint>
 #include <mutex>
 #include <unordered_map>
 
@@ -116,6 +118,25 @@ bool unregisterCallback(void *key) noexcept
         r.callables.erase(it);
     }
     return true; // removed drops here, after the lock is released
+}
+
+std::shared_ptr<void> registerCallbackToken(std::shared_ptr<void> callable) noexcept
+{
+    void *key = registerCallback(std::move(callable));
+    if (key == nullptr)
+    {
+        return nullptr;
+    }
+    try
+    {
+        return std::shared_ptr<void>(key, [](void *k) noexcept { unregisterCallback(k); });
+    }
+    catch (std::bad_alloc const &)
+    {
+        // The constructor already called the deleter, which unregistered the key.
+        SDL_OutOfMemory();
+        return nullptr;
+    }
 }
 
 } // namespace Sdlx::detail

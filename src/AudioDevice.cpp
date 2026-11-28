@@ -1,5 +1,9 @@
 #include "AudioDevice.h"
 
+#include "Callbacks.h"
+#include "Lifetime.h"
+#include "Take.h"
+
 #include <new>
 #include <utility>
 
@@ -64,6 +68,11 @@ void AudioDevice::adopt(SDL_AudioDeviceID device, detail::SubsystemHold hold) no
     hold_ = std::move(hold);
 }
 
+SDL_AudioDeviceID AudioDevice::get() const noexcept
+{
+    return owns_ ? (detail::heldFlags(hold_) != 0 ? id_ : 0) : id_;
+}
+
 AudioDevice AudioDevice::borrow(SDL_AudioDeviceID device) noexcept
 {
     AudioDevice result;
@@ -106,7 +115,7 @@ void AudioDevice::destroy() noexcept
         }
         SDL_CloseAudioDevice(id);
     }
-    postmix_.unregister();
+    postmix_.reset(); // Unregisters the callable
     id_ = 0;
     owns_ = false;
     hold_.reset(); // Last: it may quit audio
@@ -119,7 +128,7 @@ SDL_AudioDeviceID AudioDevice::release() noexcept
     {
         SDL_SetAudioPostmixCallback(id, nullptr, nullptr);
     }
-    postmix_.unregister();
+    postmix_.reset(); // Unregisters the callable
     id_ = 0;
     owns_ = false;
     hold_.reset(); // Last: it may quit audio
@@ -207,7 +216,7 @@ bool AudioDevice::setPostmixCallback(PostmixCallback callback) noexcept
         {
             return false;
         }
-        postmix_.unregister();
+        postmix_.reset(); // Unregisters the callable
         return true;
     }
     PostmixRegistration::Function function(

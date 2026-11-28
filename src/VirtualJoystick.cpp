@@ -1,6 +1,7 @@
 #include "VirtualJoystick.h"
 
-#include "Memory.h"
+#include "Callbacks.h"
+#include "Lifetime.h"
 
 #include <new>
 #include <utility>
@@ -223,7 +224,7 @@ SDL_JoystickID VirtualJoystick::getID() const noexcept
 
 VirtualJoystick::operator bool() const noexcept
 {
-    return id_ != 0 && static_cast<bool>(hold_);
+    return id_ != 0 && detail::heldFlags(hold_) != 0;
 }
 
 Joystick VirtualJoystick::getJoystick() const noexcept

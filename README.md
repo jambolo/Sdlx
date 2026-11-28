@@ -14,7 +14,7 @@ aren't already installed.
 
 Sdlx is early in its SDL3 port. What exists today:
 
-- SDL initialization and shutdown: `Library`, a scope that calls `SDL_Init` and then `SDL_Quit`, with static functions
+- SDL initialization and shutdown: `Session`, a scope that calls `SDL_Init` and then `SDL_Quit`, with static functions
   for app metadata and the main thread, and `Subsystem`, a copyable hold that keeps SDL subsystems up until its last
   copy goes.
 - Property sets: `Properties`, a move-only owner of an `SDL_PropertiesID` with typed getters and setters, which the
@@ -86,9 +86,9 @@ Sdlx is early in its SDL3 port. What exists today:
 - 2D sprites and time-based sprite animation (`Sprite`, `AnimatedSprite`) that blit from a sheet `Surface`. A sprite
   keeps its sheet alive, and an `AnimatedSprite` shares its animation group through a `std::shared_ptr`.
 
-Keep a `Library` or a `Subsystem` alive for as long as the application uses SDL. A subsystem quits when the last hold
+Keep a `Session` or a `Subsystem` alive for as long as the application uses SDL. A subsystem quits when the last hold
 on it goes, so once wrappers hold the subsystems they need (video for a `Window`), a subsystem such as video would
-otherwise quit with its last object and initialize again with the next. Holds made before a `Library` ends, or before
+otherwise quit with its last object and initialize again with the next. Holds made before a `Session` ends, or before
 any `SDL_Quit`, read as empty afterwards and quit nothing.
 
 ## Requirements
@@ -112,7 +112,7 @@ include(FetchContent)
 FetchContent_Declare(
     Sdlx
     GIT_REPOSITORY https://github.com/jambolo/Sdlx.git
-    GIT_TAG        master   # or a release tag, e.g. v0.1.0
+    GIT_TAG        master   # or a release tag, e.g. v0.0.1
 )
 FetchContent_MakeAvailable(Sdlx)
 

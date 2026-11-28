@@ -4,7 +4,7 @@
 
 #include <SDL3/SDL.h>
 
-#include <Sdlx/Lifetime.h>
+#include "Lifetime.h"
 
 #include <gtest/gtest.h>
 

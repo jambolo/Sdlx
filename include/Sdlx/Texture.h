@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Lifetime.h"
 #include "Palette.h"
 #include "Properties.h"
 #include "Surface.h"
@@ -11,6 +10,11 @@
 
 namespace Sdlx
 {
+
+namespace detail
+{
+class ObjectState;
+} // namespace detail
 
 class Renderer;
 
@@ -103,10 +107,7 @@ class Texture
     //! Returns the owned texture, or nullptr if there is none or the renderer is destroyed.
     //!
     //! @note   The returned pointer is borrowed. Do not call SDL_DestroyTexture on it.
-    SDL_Texture *get() const noexcept
-    {
-        return rendererState_ != nullptr && rendererState_->alive() ? texture_ : nullptr;
-    }
+    SDL_Texture *get() const noexcept;
 
     //! Releases ownership of the owned SDL_Texture and returns it, or nullptr if there is none.
     //!

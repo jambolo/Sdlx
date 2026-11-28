@@ -13,7 +13,7 @@
 | 2 | Lifetime kernel | done | milestone/2-lifetime-kernel | 586d16f | archive/implementation-m2; no retries; deferred: failed session-property install advances the session without SDL_Quit (GitHub issue #1) |
 | 3 | Memory and callback helpers | done | milestone/3-memory-callback-helpers | 1142c8e | archive/implementation-m3; no retries; phase DoD (PASS 20/20) outlived a low-memory kill of its background shell, accepted by the user |
 | 4 | Housekeeping and design documentation | done | milestone/4-housekeeping | 60ae1e1 | archive/implementation-m4; no retries; README.md requirements do not yet mention SDL 3.4 (out of scope) |
-| 5 | Library and Subsystem | done | milestone/5-library-subsystem | c680fb1 | archive/implementation-m5; adds Sdlx::detail::runPendingPreDestroySteps to the kernel |
+| 5 | Session and Subsystem | done | milestone/5-library-subsystem | c680fb1 | archive/implementation-m5; adds Sdlx::detail::runPendingPreDestroySteps to the kernel |
 | 6 | Properties | done | milestone/6-properties | 7c655f9 | archive/implementation-m6; works around SDL 3.4.20 SDL_CopyProperties double free (cached string_storage), not reported upstream |
 | 7 | Retrofit Surface and Palette | done | milestone/7-retrofit-surface | eb3df78 | archive/implementation-m7; also removed raw setPalette overload, converted takes Palette, getImages returns vector<Surface>; Palette has no borrow (by design) |
 | 8 | Retrofit Window and Event | done | milestone/8-retrofit-window | 5d23698 | archive/implementation-m8; Window holds video and takes it before create; release() drops the hold (may let video quit); pre-destroy steps registered via kernel getObjectState, no Window API |

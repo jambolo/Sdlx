@@ -1,14 +1,20 @@
 #pragma once
 
-#include "Lifetime.h"
 #include "Surface.h"
 
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <memory>
 
 namespace Sdlx
 {
+
+namespace detail
+{
+class SubsystemHold;
+struct SubsystemHoldState;
+} // namespace detail
 
 //! A wrapper for an SDL_Cursor, either owning it or borrowing it.
 //
@@ -18,7 +24,7 @@ namespace Sdlx
 //! cursor and holds no video subsystem.
 //!
 //! An owner holds the SDL video subsystem. The creating constructors initialize video if needed, and video quits with
-//! the last hold, so keep a Subsystem or Library at application scope.
+//! the last hold, so keep a Subsystem or Session at application scope.
 //!
 //! Every Cursor records the SDL session it was taken in. SDL frees every cursor when SDL_Quit runs, so after that every
 //! Cursor reads as empty: get() is nullptr and the destructor does nothing. No destroy call is made.
@@ -101,19 +107,16 @@ class Cursor
     //! Returns the cursor, or nullptr if there is none or SDL has quit since it was taken.
     //!
     //! @note   The returned pointer is borrowed. Do not call SDL_DestroyCursor on it.
-    SDL_Cursor *get() const noexcept
-    {
-        return cursor_ != nullptr && detail::isCurrentSession(session_) ? cursor_ : nullptr;
-    }
+    SDL_Cursor *get() const noexcept;
 
     //! Returns true if this Cursor owns its cursor, and so destroys it; false if it is empty or borrowed.
-    bool owns() const noexcept { return get() != nullptr && static_cast<bool>(hold_); }
+    bool owns() const noexcept;
 
     //! Releases the cursor and returns it, or nullptr if there is none. The Cursor is left empty.
     //!
     //! @note   Ownership is transferred. The caller must call SDL_DestroyCursor on the returned pointer.
     //! @warning   If this Cursor held the last video hold, video quits and SDL frees the released cursor. Keep a
-    //!            Subsystem or Library.
+    //!            Subsystem or Session.
     //! @warning   The pointer from a borrowed handle carries no ownership; don't destroy it.
     SDL_Cursor *release() noexcept;
 
@@ -200,7 +203,7 @@ class Cursor
 
     SDL_Cursor *cursor_ = nullptr; //!< The cursor; nullptr if empty.
     std::uint64_t session_ = 0;    //!< The session the cursor was taken in; 0 if empty.
-    detail::SubsystemHold hold_;   //!< Owner only: the video hold; empty for a borrowed handle.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< Owner only: the video hold; empty for a borrowed handle.
 };
 
 } // namespace Sdlx

@@ -15,11 +15,12 @@
 #include <Sdlx/GPUDevice.h>
 #include <Sdlx/GPURenderState.h>
 #include <Sdlx/GPUShader.h>
-#include <Sdlx/Lifetime.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Surface.h>
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
+
+#include "Lifetime.h"
 
 #include <gtest/gtest.h>
 

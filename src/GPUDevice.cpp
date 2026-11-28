@@ -9,6 +9,7 @@
 #include "GPUShader.h"
 #include "GPUTexture.h"
 #include "GPUTransferBuffer.h"
+#include "Lifetime.h"
 
 #include <cstdint>
 #include <memory>
@@ -148,7 +149,7 @@ GPUDevice &GPUDevice::operator=(GPUDevice &&other) noexcept
 
 SDL_GPUDevice *GPUDevice::get() const noexcept
 {
-    if (SDL_GPUDevice *device = shared_.get())
+    if (SDL_GPUDevice *device = detail::sharedGet(shared_))
     {
         return device;
     }
@@ -157,7 +158,7 @@ SDL_GPUDevice *GPUDevice::get() const noexcept
 
 bool GPUDevice::owns() const noexcept
 {
-    return shared_.get() != nullptr;
+    return detail::sharedGet(shared_) != nullptr;
 }
 
 SDL_GPUDevice *GPUDevice::release() noexcept
@@ -165,7 +166,7 @@ SDL_GPUDevice *GPUDevice::release() noexcept
     SDL_GPUDevice *result = get();
     if (owns())
     {
-        shared_.release();
+        detail::sharedRelease(shared_);
     }
     shared_.reset();
     borrowed_ = nullptr;

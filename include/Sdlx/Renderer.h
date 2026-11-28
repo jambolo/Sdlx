@@ -3,7 +3,6 @@
 #include "Event.h"
 #include "GPUDevice.h"
 #include "GPURenderState.h"
-#include "Lifetime.h"
 #include "Properties.h"
 #include "Surface.h"
 #include "Texture.h"
@@ -16,6 +15,13 @@
 namespace Sdlx
 {
 
+namespace detail
+{
+class ObjectState;
+class SubsystemHold;
+struct SubsystemHoldState;
+} // namespace detail
+
 //! A wrapper for an SDL_Renderer, in one of three kinds: empty (it refers to no renderer), owner (it destroys its
 //! renderer with SDL_DestroyRenderer when it is destroyed or given a different renderer) or borrowed (see borrow; it
 //! observes a renderer it never destroys and holds nothing). A default-constructed or moved-from Renderer is empty.
@@ -25,7 +31,7 @@ namespace Sdlx
 //! The window and its renderer may be destroyed in either order. Once the window is destroyed the Renderer is empty,
 //! and its destructor (or reset or release) still frees what SDL left allocated.
 //!
-//! A renderer for a window holds the video subsystem; keep a Subsystem or Library at application scope. A renderer
+//! A renderer for a window holds the video subsystem; keep a Subsystem or Session at application scope. A renderer
 //! without a window (a software renderer, or an offscreen GPU renderer) takes no video hold and works with video
 //! uninitialized. A software renderer keeps its Surface alive. A GPU renderer keeps a copy of the GPUDevice it was
 //! given.
@@ -122,10 +128,7 @@ class Renderer
     //! Returns the renderer, or nullptr if the Renderer is empty or SDL destroyed the renderer.
     //!
     //! @note   The returned pointer is borrowed. Do not call SDL_DestroyRenderer on it.
-    SDL_Renderer *get() const noexcept
-    {
-        return state_ != nullptr && state_->alive() ? renderer_ : nullptr;
-    }
+    SDL_Renderer *get() const noexcept;
 
     //! Returns true if this Renderer is an owner of a live renderer. It is false for an empty, borrowed, dead or stale
     //! Renderer.
@@ -138,7 +141,7 @@ class Renderer
     //!
     //! @note   Ownership is transferred. The caller must call SDL_DestroyRenderer on the returned pointer.
     //! @warning    Letting go of the video hold may quit video, which destroys the released renderer; keep a Subsystem
-    //!             or Library. A released software renderer draws into a surface the Renderer no longer keeps
+    //!             or Session. A released software renderer draws into a surface the Renderer no longer keeps
     //!             alive, and a released GPU renderer draws with a device the Renderer no longer keeps alive.
     SDL_Renderer *release() noexcept;
 
@@ -830,7 +833,7 @@ class Renderer
 
     SDL_Renderer *renderer_ = nullptr;           //!< The renderer; nullptr if empty.
     std::shared_ptr<detail::ObjectState> state_; //!< The renderer's state block; nullptr if empty.
-    detail::SubsystemHold hold_;                 //!< Owner of a renderer with a window only: the video hold.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< Owner of a renderer with a window only: the video hold.
     Surface surface_;    //!< Owner of a renderer without a window only: the surface it draws to.
     GPUDevice device_; //!< The GPUDevice a GPU renderer was given (a copy); empty otherwise.
     bool owner_ = false; //!< True for an owner; false if empty or borrowed.

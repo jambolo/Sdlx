@@ -1,5 +1,7 @@
 #include "GLContext.h"
 
+#include "Lifetime.h"
+
 #include <utility>
 
 namespace Sdlx
@@ -101,6 +103,16 @@ GLContext &GLContext::operator=(GLContext &&other) noexcept
         swap(moved);
     }
     return *this;
+}
+
+SDL_GLContext GLContext::get() const noexcept
+{
+    return context_ != nullptr && detail::isCurrentSession(session_) ? context_ : nullptr;
+}
+
+bool GLContext::owns() const noexcept
+{
+    return get() != nullptr && detail::heldFlags(hold_) != 0;
 }
 
 SDL_GLContext GLContext::release() noexcept

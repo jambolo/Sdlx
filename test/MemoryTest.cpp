@@ -1,5 +1,8 @@
 #include <Sdlx/Memory.h>
 
+#include "Callbacks.h"
+#include "Take.h"
+
 #include <gtest/gtest.h>
 
 #include <atomic>

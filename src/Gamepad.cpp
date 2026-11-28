@@ -1,6 +1,7 @@
 #include "Gamepad.h"
 
-#include "Memory.h"
+#include "Lifetime.h"
+#include "Take.h"
 
 #include <utility>
 
@@ -182,6 +183,11 @@ Gamepad Gamepad::fromID(SDL_JoystickID id) noexcept
 Gamepad Gamepad::fromPlayerIndex(int playerIndex) noexcept
 {
     return borrow(SDL_GetGamepadFromPlayerIndex(playerIndex));
+}
+
+SDL_Gamepad *Gamepad::get() const noexcept
+{
+    return gamepad_ != nullptr && detail::isCurrentSession(session_) ? gamepad_ : nullptr;
 }
 
 SDL_Gamepad *Gamepad::release() noexcept

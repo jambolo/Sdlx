@@ -478,13 +478,18 @@ SubsystemHold::SubsystemHold(SDL_InitFlags flags) noexcept
     state_ = std::move(state);
 }
 
-SDL_InitFlags SubsystemHold::flags() const noexcept
+SDL_InitFlags heldFlags(std::shared_ptr<SubsystemHoldState> const &state) noexcept
 {
-    if (state_ == nullptr || !isCurrentSession(state_->session))
+    if (state == nullptr || !isCurrentSession(state->session))
     {
         return 0;
     }
-    return state_->flags;
+    return state->flags;
+}
+
+SDL_InitFlags SubsystemHold::flags() const noexcept
+{
+    return heldFlags(state_);
 }
 
 SubsystemHold::operator bool() const noexcept

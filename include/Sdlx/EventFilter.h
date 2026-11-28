@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include <functional>
+#include <memory>
 
 namespace Sdlx
 {
@@ -69,7 +70,7 @@ class EventFilter
     //! @param	event	The event being added
     static bool SDLCALL trampoline(void *userdata, SDL_Event *event) noexcept;
 
-    detail::CallbackRegistration<bool(SDL_Event *)> registration_; //!< The registered callable; empty if none.
+    std::shared_ptr<void> registration_; //!< The registered callable's token: get() is its userdata; empty if none.
     SDL_EventFilter previousFilter_ = nullptr;                     //!< The filter this one replaced.
     void *previousUserdata_ = nullptr;                             //!< The userdata of the filter this one replaced.
 };

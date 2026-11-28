@@ -68,12 +68,12 @@ SDL resources and abstractions over SDL's C API.
   observes its window, so it reads as empty once SDL destroys the window (with its parent, or at `SDL_Quit`), and it
   runs the pre-destroy steps of the window and its descendants before it destroys the window. `Window::borrow` makes
   a handle that observes a window without owning it.
-- **Library** (`Library.h`): a scope over SDL's initialization, neither copyable nor movable. The constructor calls
+- **Session** (`Session.h`): a scope over SDL's initialization, neither copyable nor movable. The constructor calls
   `SDL_Init`; the destructor runs every pending pre-destroy step, then `SDL_Quit`, after which every `Subsystem` and
   kernel object of that session reads as empty. Static functions wrap the app metadata, `SDL_IsMainThread` and
   `SDL_RunOnMainThread`.
 - **Subsystem** (`Subsystem.h`): a copyable share of the lifetime kernel's hold on SDL subsystems. A subsystem quits
-  when the last hold on it goes, so an application keeps a `Library` or a `Subsystem` at application scope, which
+  when the last hold on it goes, so an application keeps a `Session` or a `Subsystem` at application scope, which
   keeps video, for example, from quitting with its last window.
 - **Properties** (`Properties.h`): a move-only owner of an SDL property set (`SDL_PropertiesID`), with typed getters
   and setters, pointer properties with a cleanup function, and `Properties::Lock`, an RAII lock on the set.
@@ -118,12 +118,12 @@ SDL resources and abstractions over SDL's C API.
   enumerate, query by ID and manage mappings.
 - **Timer** (`Timer.h`): a move-only registration of a millisecond or nanosecond callback timer that owns its
   `std::function`, registers it before the add call, never waits when it ends, and reads as empty after `SDL_Quit`.
-- **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
+- **Lifetime kernel** (`src/Lifetime.h`, not installed): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner
   (`Shared<T>`). They are not for application use.
-- **Memory and callback helpers** (`Memory.h`): `SdlPtr<T>`, a `std::unique_ptr` that frees with `SDL_free`, and
-  internal `Sdlx::detail` helpers for wrappers: functions that copy SDL-allocated strings and arrays into `std::string`
+- **Memory and callback helpers** (`Memory.h`; internal `src/Take.h` and `src/Callbacks.h`): `SdlPtr<T>`, a
+  `std::unique_ptr` that frees with `SDL_free`, and internal `Sdlx::detail` helpers for wrappers: functions that copy SDL-allocated strings and arrays into `std::string`
   and `std::vector` and free the original, and records that keep a C++ callable behind an SDL C callback
   (`CallbackRegistration`, which lives until unregistered, and `OneShotCallback`, which deletes itself when SDL calls
   it).
@@ -227,8 +227,9 @@ Each mechanism is used only where a relationship between objects calls for it:
 
 ### Lifetime kernel
 
-The mechanisms are built from the lifetime kernel, `include/Sdlx/Lifetime.h`. It is in namespace `Sdlx::detail`
-and is not for application use.
+The mechanisms are built from the lifetime kernel, `src/Lifetime.h`. It is in namespace `Sdlx::detail`, is not
+installed and is not for application use. See [Internal headers](#internal-headers) for how a public header refers to
+its types.
 
 - `currentSession()` returns the number of the current SDL session, or 0 on failure. It installs a pointer property,
   `SESSION_PROPERTY`, on SDL's global properties, whose cleanup changes the number exactly when `SDL_Quit` runs.
@@ -245,7 +246,7 @@ and is not for application use.
 - `runDeferredReleases()` frees the state blocks that property cleanups handed over. `currentSession` and
   `getObjectState` call it.
 - `runPendingPreDestroySteps()` runs the pre-destroy steps still pending on every live object of the current
-  session, the most recently registered object first, and discards those of dead objects. `Library` calls it before
+  session, the most recently registered object first, and discards those of dead objects. `Session` calls it before
   `SDL_Quit`, so the steps run while SDL is intact.
 
 ### Kernel rules
@@ -287,19 +288,20 @@ Some rules can't be enforced, so they are documented with `@warning` where they 
 - Returned memory never reaches the caller as a raw pointer to free: strings come back as `std::string`, short lists
   as `std::vector` and large buffers as `SdlPtr<T>`.
 
-The helpers for these are in `include/Sdlx/Memory.h`:
+The helpers for these are in the public `include/Sdlx/Memory.h` and the internal `src/Take.h` and `src/Callbacks.h`:
 
-- `SdlPtr<T>` (namespace `Sdlx`) is a `std::unique_ptr` whose deleter, `SdlDeleter`, calls `SDL_free`.
-- `takeString`, `takeArray` and `takeStrings` (namespace `Sdlx::detail`) copy SDL-allocated memory into a
+- `SdlPtr<T>` (namespace `Sdlx`, `Memory.h`) is a `std::unique_ptr` whose deleter, `SdlDeleter`, calls `SDL_free`.
+- `takeString`, `takeArray` and `takeStrings` (namespace `Sdlx::detail`, `Take.h`) copy SDL-allocated memory into a
   `std::string` or `std::vector` and always free the original. They accept only non-const pointers, since SDL returns
   memory it keeps as const. `takeArray` takes its count by reference, so `takeArray(SDL_GetDisplays(&count), count)`
   reads the count after SDL writes it, whatever the order the arguments are evaluated in.
-- `CallbackRegistration<R(Args...)>` (namespace `Sdlx::detail`) is for a callback registered with add and remove.
+- `CallbackRegistration<R(Args...)>` (namespace `Sdlx::detail`, `Callbacks.h`) is for a callback registered with add
+  and remove.
   Pass SDL its static `trampoline` and its `userdata()`, which is a registry key, not a pointer. `unregister()`
   removes the key without waiting: a call in progress keeps the callable alive, and a call that finds no key returns
   `R{}`. `registerCallback`, `findCallback` and `unregisterCallback` are the registry underneath, for a trampoline
   of another shape.
-- `OneShotCallback<R(Args...)>` (namespace `Sdlx::detail`) is for a callback SDL calls once. Pass SDL its
+- `OneShotCallback<R(Args...)>` (namespace `Sdlx::detail`, `Callbacks.h`) is for a callback SDL calls once. Pass SDL its
   `trampoline` and `userdata()`, then `release()` it if SDL accepted it; the trampoline deletes it after the call. If
   SDL refused, let it go and it is deleted uncalled.
 
@@ -307,7 +309,7 @@ The helpers for these are in `include/Sdlx/Memory.h`:
 
 ```
 include/Sdlx/        Public headers (include as <Sdlx/Sdlx.h>)
-src/                 Implementation files
+src/                 Implementation files and internal headers (not installed)
 test/                GoogleTest tests; each .cpp becomes its own executable
 cmake/               Package config template (SdlxConfig.cmake.in)
 Doxyfile.in          Doxygen configuration, filled in by CMake
@@ -319,7 +321,30 @@ docs/sdl-exclusions.txt  SDL functions Sdlx does not wrap, or defers
 ```
 
 The source files include the headers by bare name (`#include "Sdlx.h"`). This works through the library's private
-include path, `include/Sdlx`.
+include path, `include/Sdlx`, and, for the internal headers, because they sit next to the sources.
+
+### Internal headers
+
+The internal headers are in `src/` and in the `PRIVATE_HEADERS` list of `CMakeLists.txt`: `Lifetime.h` (the lifetime
+kernel), `Callbacks.h` and `Take.h` (the memory and callback helpers), and `GPUCommandBufferState.h` and
+`GPURenderStateRegistry.h` (bookkeeping shared between GPU wrappers). They are not installed, and no public header
+includes them. The tests that check internals include them by bare name too, since `test/CMakeLists.txt` puts `src/`
+on their include path.
+
+A public header refers to an internal type only through a forward declaration in a `namespace detail { ... }` block,
+and stores it behind a pointer whose type needs no definition:
+
+- an object state block as `std::shared_ptr<detail::ObjectState>`;
+- a `SubsystemHold` as `std::shared_ptr<detail::SubsystemHoldState>`;
+- a `Shared<T>` as `std::shared_ptr<detail::SharedBlock<T>>`;
+- a `CallbackRegistration` as `std::shared_ptr<void>`, a token whose `get()` is the registry key and whose last copy
+  unregisters it.
+
+An rvalue `SubsystemHold`, `Shared<T>` or `CallbackRegistration` converts to the stored pointer, so a source file
+builds one as usual and then assigns it to the member. The stored pointer's `operator bool` does not notice a session
+change, so a source file tests a stored hold with `detail::heldFlags` and reads a stored share with
+`detail::sharedGet`. A member function that needs an internal type's definition, such as a `get()` that calls
+`ObjectState::alive` or `isCurrentSession`, is defined in the source file rather than inline in the header.
 
 ## Building
 
@@ -528,9 +553,10 @@ To wrap a family of SDL functions as a class `X`:
    without warnings with MSVC `/W4` and GCC `-Wall -Wextra -Wpedantic`.
 3. Wrap every function of the SDL family, or list it in `docs/sdl-exclusions.txt` with a reason.
    `cmake -DHEADERS=<SDL header> -P tools/SdlCoverage.cmake` must report nothing missing for the header.
-4. Give the class the [standard members](#standard-members). Use the kernel (`Lifetime.h`) for its lifetimes and the
-   helpers (`Memory.h`) for returned memory and callbacks. Store no raw pointer to another wrapped object, and use
-   `@warning` only for the rules that can't be enforced.
+4. Give the class the [standard members](#standard-members). Use the kernel (`src/Lifetime.h`) for its lifetimes and
+   the helpers (`Memory.h`, `src/Take.h`, `src/Callbacks.h`) for returned memory and callbacks, keeping them out of
+   the public header as [Internal headers](#internal-headers) describes. Store no raw pointer to another wrapped
+   object, and use `@warning` only for the rules that can't be enforced.
 5. Write `test/XTest.cpp`. Cover creation, failure, the empty object, moves and the escape hatches (`borrow`, `share`,
    `release`), as the existing tests do. Add lifetime tests, in GoogleTest suites whose names start with `XLifetime`:
    destroy objects in the wrong order and assert the result (empty, or the parent still alive), and quit SDL with the
@@ -545,7 +571,7 @@ To wrap a family of SDL functions as a class `X`:
      device, test enumeration, failure paths and the empty object.
 7. Run `bash tools/build-and-test.sh` and `bash tools/check-linux.sh`; both must pass. Format the changed files with
    clang-format, and keep clang-tidy and Doxygen free of warnings.
-8. Add the class to the `Status` list in `README.md`, to `CLAUDE.md` (replacing any note the change reverses) and,
+8. Add the class to the `Status` list in `README.md`, to `AGENTS.md` (replacing any note the change reverses) and,
    as one line, to [Architecture](#architecture) in this file.
 9. Commit one class at a time.
 

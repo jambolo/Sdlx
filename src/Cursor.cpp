@@ -1,5 +1,7 @@
 #include "Cursor.h"
 
+#include "Lifetime.h"
+
 #include <utility>
 
 namespace Sdlx
@@ -149,6 +151,16 @@ Cursor &Cursor::operator=(Cursor &&other) noexcept
         swap(moved);
     }
     return *this;
+}
+
+SDL_Cursor *Cursor::get() const noexcept
+{
+    return cursor_ != nullptr && detail::isCurrentSession(session_) ? cursor_ : nullptr;
+}
+
+bool Cursor::owns() const noexcept
+{
+    return get() != nullptr && detail::heldFlags(hold_) != 0;
 }
 
 SDL_Cursor *Cursor::release() noexcept

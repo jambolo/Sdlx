@@ -1,6 +1,7 @@
 #include "Joystick.h"
 
-#include "Memory.h"
+#include "Lifetime.h"
+#include "Take.h"
 
 #include <utility>
 

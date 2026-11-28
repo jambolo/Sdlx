@@ -2,10 +2,10 @@
 
 #include <Sdlx/AudioStream.h>
 #include <Sdlx/IOStream.h>
-#include <Sdlx/Lifetime.h>
 #include <Sdlx/Properties.h>
 
 #include "IOStreamTestInterface.h"
+#include "Lifetime.h"
 
 #include <gtest/gtest.h>
 

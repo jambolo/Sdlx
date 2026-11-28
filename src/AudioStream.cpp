@@ -1,6 +1,8 @@
 #include "AudioStream.h"
 
+#include "Callbacks.h"
 #include "Lifetime.h"
+#include "Take.h"
 
 #include <memory>
 #include <new>

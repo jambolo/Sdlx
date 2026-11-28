@@ -1,6 +1,7 @@
 #include "GPUComputePass.h"
 
 #include "GPUCommandBuffer.h"
+#include "GPUCommandBufferState.h"
 
 #include <utility>
 

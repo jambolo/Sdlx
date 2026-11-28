@@ -1,7 +1,8 @@
 // Tests Mouse and the Window mouse functions; runs headless (dummy video driver where video is needed).
-#include <Sdlx/Memory.h>
 #include <Sdlx/Mouse.h>
 #include <Sdlx/Window.h>
+
+#include "Callbacks.h"
 
 #include <gtest/gtest.h>
 

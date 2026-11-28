@@ -4,11 +4,12 @@
 // A test can tell whether a window was destroyed by looking up its ID: SDL_GetWindowFromID returns nullptr for a
 // destroyed window.
 
-#include <Sdlx/Library.h>
-#include <Sdlx/Lifetime.h>
+#include <Sdlx/Session.h>
 #include <Sdlx/Subsystem.h>
 #include <Sdlx/Surface.h>
 #include <Sdlx/Window.h>
+
+#include "Lifetime.h"
 
 #include <gtest/gtest.h>
 
@@ -938,14 +939,14 @@ TEST_F(WindowLifetimeHold, StaleHoldQuitsNothing)
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(WindowLifetimeHold, LibraryRunsStepsBeforeQuit)
+TEST_F(WindowLifetimeHold, SessionRunsStepsBeforeQuit)
 {
     int runs = 0;
     bool aliveInStep = false;
     Window w;
     {
-        Sdlx::Library lib(SDL_INIT_VIDEO);
-        if (!lib)
+        Sdlx::Session session(SDL_INIT_VIDEO);
+        if (!session)
         {
             GTEST_SKIP() << SDL_GetError();
         }

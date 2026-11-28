@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include <functional>
+#include <memory>
 
 namespace Sdlx
 {
@@ -61,7 +62,7 @@ class EventWatch
     void reset() noexcept;
 
   private:
-    detail::CallbackRegistration<bool(SDL_Event *)> registration_; //!< The registered callable; empty if none.
+    std::shared_ptr<void> registration_; //!< The registered callable's token: get() is its userdata; empty if none.
 };
 
 } // namespace Sdlx

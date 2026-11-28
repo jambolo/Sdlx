@@ -1,7 +1,6 @@
 #pragma once
 
 #include "IOStream.h"
-#include "Lifetime.h"
 #include "Palette.h"
 #include "Properties.h"
 
@@ -13,6 +12,11 @@
 
 namespace Sdlx
 {
+
+namespace detail
+{
+class ObjectState;
+} // namespace detail
 
 //! A wrapper for an SDL_Surface, in one of three kinds.
 //
@@ -137,14 +141,7 @@ class Surface
     //! borrowed surface.
     //!
     //! @note   The returned pointer is borrowed. Do not call SDL_DestroySurface on it.
-    SDL_Surface *get() const noexcept
-    {
-        if (state_ != nullptr)
-        {
-            return state_->alive() ? surface_ : nullptr;
-        }
-        return detail::isCurrentSession(session_) ? surface_ : nullptr;
-    }
+    SDL_Surface *get() const noexcept;
 
     //! Returns true if this is an owner of a reference to a surface that is still usable.
     bool owns() const noexcept { return get() != nullptr && state_ == nullptr; }

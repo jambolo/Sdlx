@@ -1,5 +1,7 @@
 #include "Subsystem.h"
 
+#include "Lifetime.h"
+
 namespace Sdlx
 {
 
@@ -9,7 +11,7 @@ Subsystem::Subsystem(SDL_InitFlags flags) noexcept : hold_(detail::SubsystemHold
 
 SDL_InitFlags Subsystem::flags() const noexcept
 {
-    return hold_.flags();
+    return detail::heldFlags(hold_);
 }
 
 Subsystem::operator bool() const noexcept

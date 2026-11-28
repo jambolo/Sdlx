@@ -1,5 +1,6 @@
 #include "Timer.h"
 
+#include "Callbacks.h"
 #include "Lifetime.h"
 
 #include <new>
@@ -161,8 +162,8 @@ void Timer::reset() noexcept
     SDL_TimerID id = std::exchange(id_, 0);
     std::uint64_t session = std::exchange(session_, 0);
     std::shared_ptr<std::atomic<bool>> stopped = std::move(stopped_);
-    Registration registration = std::move(registration_);
-    RegistrationNS registrationNS = std::move(registrationNS_);
+    Registration registration(std::move(registration_));
+    RegistrationNS registrationNS(std::move(registrationNS_));
 
     if (id != 0 && detail::isCurrentSession(session) && stopped && !stopped->load())
     {

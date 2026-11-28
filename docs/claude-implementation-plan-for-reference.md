@@ -1,6 +1,6 @@
 # Sdlx implementation plan
 
-Written 2026-11-24 against SDL 3.4.20 and Sdlx 0.1.0 (`develop`). This file is the design reference. It does not
+Written 2026-11-24 against SDL 3.4.20 and Sdlx 0.0.1 (`develop`). This file is the design reference. It does not
 track progress: tiers 0 and 1 are scheduled in `implementation-artifacts/implementation-project-plan.md` and
 tracked in `implementation-artifacts/implementation-project-ledger.md`.
 
@@ -22,7 +22,7 @@ Sdlx ports the SDL3 C API to an object-oriented C++17 API:
 Three decisions shape everything below:
 
 1. **Hybrid lifetime model** (section 2.3).
-2. **The existing API may break.** Sdlx is at 0.1.0 with no release tag. Constructors take wrappers instead of raw
+2. **The existing API may break.** Sdlx is at 0.0.1 with no release tag. Constructors take wrappers instead of raw
    parents and getters return wrappers. Raw pointers remain only as explicit escape hatches.
 3. **Nothing the C++ standard library covers is wrapped** (section 5).
 
@@ -173,7 +173,7 @@ Rules the kernel must follow. Each comes from SDL's source (appendix):
    tests do, plus **lifetime tests**: destroy in the wrong order and assert the result (empty, or parent still
    alive), and quit with the object alive where the session check applies.
 5. Tests pass headless on both CI runners (2.6). clang-format and clang-tidy are clean. Doxygen has no warnings.
-6. `README.md` Status list and `CLAUDE.md` updated, replacing any `CLAUDE.md` bullet the change reverses.
+6. `README.md` Status list and `AGENTS.md` updated, replacing any `AGENTS.md` bullet the change reverses.
    `DEVELOPMENT.md` gets one line per new component and nothing about progress.
 7. One item, or one class of a large item, per commit.
 
@@ -227,7 +227,7 @@ plan is complete when nothing is missing.
 
 | # | Item | Depends on | Size |
 |---|---|---|:-:|
-| 1.1 | `Library`, `Subsystem` | 0.1 | S |
+| 1.1 | `Session`, `Subsystem` | 0.1 | S |
 | 1.2 | `Properties` | 0.2 | M |
 | 1.3 | Retrofit: windows, 2D rendering, surfaces, helpers | 0.1, 1.1, 1.2 | L |
 | 1.4 | Retrofit: GPU | 1.3 | L |
@@ -238,13 +238,13 @@ plan is complete when nothing is missing.
 | 1.9 | `Joystick`, `VirtualJoystick`, `Gamepad` | 1.2, 1.5 | L |
 | 1.10 | `Timer` | 0.2 | S |
 
-**1.1 `Library` and `Subsystem`** (`SDL_init.h`).
+**1.1 `Session` and `Subsystem`** (`SDL_init.h`).
 - `Subsystem(flags)` is copyable; copies share Sdlx's hold on those subsystems.
-- `Library(flags)` calls `SDL_Init`; its destructor runs any pending pre-destroy steps and then `SDL_Quit`. After
+- `Session(flags)` calls `SDL_Init`; its destructor runs any pending pre-destroy steps and then `SDL_Quit`. After
   that, every wrapper of the old session is empty.
-- Statics on `Library`: app metadata, `isMainThread`, `runOnMainThread(std::function<void()>, bool wait)`.
+- Statics on `Session`: app metadata, `isMainThread`, `runOnMainThread(std::function<void()>, bool wait)`.
 - Because wrappers now hold the subsystem themselves, video quits when the last video object goes. Document "keep a
-  `Subsystem` or `Library` at application scope" so a lone window doesn't re-initialize video each time.
+  `Subsystem` or `Session` at application scope" so a lone window doesn't re-initialize video each time.
 - Tests use `SDL_INIT_EVENTS` only: quit and re-initialize in one process, and check that old holds do nothing.
 
 **1.2 `Properties`** (`SDL_properties.h`).

@@ -3,17 +3,23 @@
 #pragma once
 
 #include "AudioStream.h"
-#include "Lifetime.h"
 #include "Memory.h"
 
 #include <SDL3/SDL.h>
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace Sdlx
 {
+
+namespace detail
+{
+class SubsystemHold;
+struct SubsystemHoldState;
+} // namespace detail
 
 //! A move-only owner (or borrower) of a logical SDL_AudioDeviceID, opened with SDL_OpenAudioDevice. An empty
 //! AudioDevice (default-constructed, moved-from, released or failed to open) has no device. An owner closes its device
@@ -78,10 +84,7 @@ class AudioDevice
     //!
     //! @return The ID.
     //! @warning   The ID is borrowed. Do not call SDL_CloseAudioDevice on it.
-    SDL_AudioDeviceID get() const noexcept
-    {
-        return owns_ ? (hold_ ? id_ : 0) : id_;
-    }
+    SDL_AudioDeviceID get() const noexcept;
 
     //! Returns true if there is a device, owned or borrowed.
     explicit operator bool() const noexcept
@@ -267,10 +270,10 @@ class AudioDevice
     //! @param	hold	The audio hold
     void adopt(SDL_AudioDeviceID device, detail::SubsystemHold hold) noexcept;
 
-    SDL_AudioDeviceID id_ = 0;   //!< The logical device ID; 0 if empty.
-    bool owns_ = false;          //!< Whether this closes the device.
-    detail::SubsystemHold hold_; //!< Owner only: the audio hold.
-    detail::CallbackRegistration<void(SDL_AudioSpec const *, float *, int)> postmix_; //!< The postmix registration.
+    SDL_AudioDeviceID id_ = 0;                         //!< The logical device ID; 0 if empty.
+    bool owns_ = false;                                //!< Whether this closes the device.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< Owner only: the audio hold.
+    std::shared_ptr<void> postmix_; //!< The postmix registration's token: get() is its userdata; reset() unregisters.
 };
 
 } // namespace Sdlx

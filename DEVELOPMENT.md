@@ -112,6 +112,10 @@ SDL resources and abstractions over SDL's C API.
 - **VirtualJoystick** (`VirtualJoystick.h`): a virtual joystick that attaches in its constructor and detaches in its
   destructor, opens its own device, and owns its `std::function` callbacks, which SDL frees through its Cleanup
   callback; only callbacks with a callable are given to SDL.
+- **Gamepad** (`Gamepad.h`): a copyable owner of an `SDL_Gamepad` (each copy holds its own SDL reference), which holds
+  the gamepad subsystem, reads as empty once `SDL_Quit` runs, makes its own argument checks with SDL's messages, and
+  has borrowed handles that hold nothing, `getJoystick` returning a borrowed `Joystick`, and static functions that
+  enumerate, query by ID and manage mappings.
 - **Lifetime kernel** (`Lifetime.h`): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
   number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
   object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner

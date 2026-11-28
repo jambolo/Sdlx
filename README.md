@@ -46,6 +46,9 @@ Sdlx is early in its SDL3 port. What exists today:
 - Joysticks (`Joystick`) that hold the joystick subsystem and read as empty once SDL closes them. Static functions
   enumerate joysticks and query them by ID, `Joystick::Lock` is a scoped lock, and virtual joysticks
   (`VirtualJoystick`) take `std::function` callbacks.
+- Gamepads (`Gamepad`) whose copies share the gamepad, that hold the gamepad subsystem and read as empty after
+  `SDL_Quit`. `getJoystick` returns a borrowed `Joystick`, and static functions enumerate gamepads, query them by ID
+  and manage mappings, including from an `IOStream`.
 - Renderers (`Renderer`) and textures (`Texture`) that can be destroyed in any order: a `Texture` reads as empty
   once its renderer, or the renderer's window, is destroyed, and a `Renderer` reads as empty once its window is. A
   renderer for a window holds the video subsystem; a software `Renderer` keeps its `Surface` alive. `Renderer::borrow`

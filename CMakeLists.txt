@@ -146,6 +146,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/AudioStream.h
     include/Sdlx/Cursor.h
     include/Sdlx/Display.h
+    include/Sdlx/Gamepad.h
     include/Sdlx/GLContext.h
     include/Sdlx/Event.h
     include/Sdlx/EventFilter.h
@@ -190,6 +191,7 @@ set(SOURCES
     src/AudioStream.cpp
     src/Cursor.cpp
     src/Display.cpp
+    src/Gamepad.cpp
     src/GLContext.cpp
     src/Event.cpp
     src/EventFilter.cpp

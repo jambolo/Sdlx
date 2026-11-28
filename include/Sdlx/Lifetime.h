@@ -66,6 +66,12 @@ class ObjectState : public std::enable_shared_from_this<ObjectState>
     //! @return true if the object is alive.
     bool alive() const noexcept;
 
+    //! Tells whether the object's properties were destroyed while the block's session was still current.
+    //!
+    //! @return true once SDL (or the object's owner) destroyed the object; false while the properties exist and when
+    //!         they were destroyed only by the final properties sweep of SDL_Quit.
+    bool wasDestroyed() const noexcept;
+
     //! Returns the session the block was created in.
     //!
     //! @return The session number.
@@ -121,6 +127,7 @@ class ObjectState : public std::enable_shared_from_this<ObjectState>
     friend std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept;
 
     std::atomic<bool> alive_{true};                                      //!< False once the properties are destroyed.
+    std::atomic<bool> destroyed_{false};                                 //!< True if destroyed in a current session.
     std::uint64_t session_;                                              //!< The session the block was created in.
     mutable std::mutex mutex_;                                           //!< Guards attached_, steps_, nextStepId_.
     std::map<void const *, std::shared_ptr<void>> attached_;             //!< Attached values by key.

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "IOStream.h"
+#include "Lifetime.h"
 #include "Memory.h"
 #include "Properties.h"
 
@@ -22,8 +23,9 @@ namespace Sdlx
 //! Sdlx makes the checks SDL makes only with CHECK_PARAM itself, with SDL's messages. Failures return false, -1,
 //! -1.0f or 0.0f, an empty vector or an empty handle, with the reason in SDL_GetError.
 //!
-//! @note SDL destroys a stream created while the audio subsystem is initialized when audio quits (also at SDL_Quit),
-//! so destroy such an AudioStream first.
+//! @note An AudioStream taken while the audio subsystem is initialized (created, adopted, borrowed or reset to) reads as
+//! empty once SDL destroys the stream, at audio quit (also in SDL_Quit) or by another owner. An AudioStream created
+//! without audio, or whose stream has SDL_PROP_AUDIOSTREAM_AUTO_CLEANUP_BOOLEAN false, survives SDL_Quit.
 class AudioStream
 {
   private:
@@ -93,13 +95,31 @@ class AudioStream
     //! @param	dstSpec	The format of the data taken out, or nullptr.
     AudioStream(SDL_AudioSpec const *srcSpec, SDL_AudioSpec const *dstSpec) noexcept;
 
-    //! Wraps a stream without owning it.
+    //! Wraps a stream without owning it. If audio is initialized, the handle observes the stream and reads as empty once
+    //! SDL destroys it (at audio quit or through another owner); if the observation cannot be set up, it is empty.
     //!
-    //! @warning The stream must outlive the handle; it is never destroyed through it.
+    //! @warning Without audio initialized the stream must outlive the handle; it is never destroyed through it.
     //!
     //! @param	stream	The stream, or nullptr for an empty handle.
     //! @return A borrowed handle.
     [[nodiscard]] static AudioStream borrow(SDL_AudioStream *stream) noexcept;
+
+    //! Opens an audio device and creates a stream bound to it, paused. A playback device gets a stream that converts
+    //! from spec to the device format; a recording device, from the device format to spec. A null spec means the device
+    //! format. The stream holds the audio subsystem (initializing it if needed) until it is destroyed, reset, released
+    //! or moved over. Destroying the stream closes its device. If audio cannot be initialized, SDL fails or the callback
+    //! cannot be set, the result is empty and the reason is in SDL_GetError.
+    //!
+    //! @warning Closing the device directly (raw SDL_CloseAudioDevice, or an AudioDevice adopting getDevice()) orphans
+    //! the stream: it stays alive but is unbound.
+    //!
+    //! @param	device		The device ID, or SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK or SDL_AUDIO_DEVICE_DEFAULT_RECORDING.
+    //! @param	spec		The format of the application side of the stream, or nullptr for the device format.
+    //! @param	callback	Set as the get callback for a playback device or the put callback for a recording device,
+    //!                     or empty for none.
+    //! @return The stream, or an empty AudioStream on failure.
+    [[nodiscard]] static AudioStream openDevice(SDL_AudioDeviceID device, SDL_AudioSpec const *spec = nullptr,
+                                                Callback callback = {}) noexcept;
 
     //! Destroys the stream if this object owns it.
     ~AudioStream();
@@ -123,15 +143,16 @@ class AudioStream
 
     //! Gets the stream.
     //!
-    //! @return The stream, or nullptr if empty.
-    SDL_AudioStream *get() const noexcept { return stream_; }
+    //! @return The stream, or nullptr if empty or if SDL destroyed it (see the class note).
+    SDL_AudioStream *get() const noexcept;
 
     //! Tells whether this object destroys its stream.
     //!
     //! @return true for an owner of a stream.
     bool owns() const noexcept { return owns_ && stream_ != nullptr; }
 
-    //! Gives up the stream without destroying it.
+    //! Gives up the stream without destroying it. An AudioStream made by openDevice also drops its hold on audio:
+    //! releasing the last audio hold quits audio, which destroys the released stream (as Window::release documents).
     //!
     //! @return The stream, or nullptr if empty.
     SDL_AudioStream *release() noexcept;
@@ -330,6 +351,26 @@ class AudioStream
     //! @return true on success.
     bool setPutCallback(Callback callback) noexcept;
 
+    //! Gets the device the stream is bound to.
+    //!
+    //! @return The device ID, or 0 if the stream is unbound or empty (call SDL_GetError for the reason).
+    SDL_AudioDeviceID getDevice() const noexcept;
+
+    //! Pauses the device the stream is bound to.
+    //!
+    //! @return true on success; false if the stream is empty or unbound.
+    bool pauseDevice() noexcept;
+
+    //! Resumes the device the stream is bound to.
+    //!
+    //! @return true on success; false if the stream is empty or unbound.
+    bool resumeDevice() noexcept;
+
+    //! Tells whether the device the stream is bound to is paused.
+    //!
+    //! @return true if paused; false if not, or if the stream is empty or unbound.
+    bool isDevicePaused() const noexcept;
+
     //! Locks the stream until the returned Lock ends.
     //!
     //! @return The Lock; invalid on failure.
@@ -402,13 +443,30 @@ class AudioStream
     {
         SDL_AudioStream *stream = nullptr; //!< The locked stream; nullptr once the owner ended the locks.
         int count = 0;                     //!< Live Locks on the stream made through this handle.
+        std::shared_ptr<detail::ObjectState> state; //!< Observes the stream; nullptr if audio was not initialized.
     };
 
     //! Destroys the stream if owned, then becomes empty.
     void destroy() noexcept;
 
+    //! Takes a stream, observing it if audio is initialized; becomes empty if the observation fails (an owner then
+    //! destroys the stream).
+    //!
+    //! @param	stream	The stream, or nullptr.
+    //! @param	owns	Whether this object destroys the stream.
+    void take(SDL_AudioStream *stream, bool owns) noexcept;
+
+    //! Sets or clears the get or put callback.
+    //!
+    //! @param	put			true for the put callback, false for the get callback.
+    //! @param	callback	The callable, or empty to clear.
+    //! @return true on success.
+    bool setCallback(bool put, Callback callback) noexcept;
+
     SDL_AudioStream *stream_ = nullptr;        //!< The stream, or nullptr.
     bool owns_ = false;                        //!< Whether this object destroys the stream.
+    std::shared_ptr<detail::ObjectState> state_; //!< Observes the stream; nullptr if audio was not initialized.
+    detail::SubsystemHold hold_;               //!< Keeps audio up for a stream made by openDevice.
     mutable std::shared_ptr<LockState> locks_; //!< Created by the first Lock; shared with every Lock.
 };
 

@@ -46,9 +46,11 @@ char const g_callbackKeys[2] = {0, 0};
 
 using Registration = detail::CallbackRegistration<void(SDL_AudioStream *, int, int)>;
 
-bool setCallback(AudioStream &owner, bool put, AudioStream::Callback callback) noexcept
+} // namespace
+
+bool AudioStream::setCallback(bool put, Callback callback) noexcept
 {
-    SDL_AudioStream *s = owner.get();
+    SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
     if (s == nullptr)
     {
@@ -79,9 +81,10 @@ bool setCallback(AudioStream &owner, bool put, AudioStream::Callback callback) n
     try
     {
         registration = std::make_shared<Registration>(
-            [callback = std::move(callback)](SDL_AudioStream *stream, int additional, int total) {
-                AudioStream borrowed = AudioStream::borrow(stream);
-                callback(borrowed, additional, total);
+            [fn = std::move(callback)](SDL_AudioStream *stream, int additional, int total) {
+                AudioStream borrowed;
+                borrowed.stream_ = stream;
+                fn(borrowed, additional, total);
             });
     }
     catch (std::bad_alloc const &)
@@ -114,8 +117,6 @@ bool setCallback(AudioStream &owner, bool put, AudioStream::Callback callback) n
     return true;
 }
 
-} // namespace
-
 AudioStream::Lock::Lock(AudioStream const &stream) noexcept
 {
     SDL_AudioStream *s = stream.get();
@@ -138,6 +139,7 @@ AudioStream::Lock::Lock(AudioStream const &stream) noexcept
         }
     }
     state->stream = s;
+    state->state = stream.state_;
     if (!SDL_LockAudioStream(s))
     {
         return;
@@ -152,7 +154,10 @@ AudioStream::Lock::~Lock()
     if (state_ && state_->stream != nullptr)
     {
         --state_->count;
-        SDL_UnlockAudioStream(state_->stream);
+        if (!(state_->state && state_->state->wasDestroyed()))
+        {
+            SDL_UnlockAudioStream(state_->stream);
+        }
     }
 }
 
@@ -161,8 +166,9 @@ AudioStream::Lock::operator bool() const noexcept
     return state_ && state_->stream != nullptr;
 }
 
-AudioStream::AudioStream(SDL_AudioStream *stream) noexcept : stream_(stream), owns_(stream != nullptr)
+AudioStream::AudioStream(SDL_AudioStream *stream) noexcept
 {
+    take(stream, true);
 }
 
 AudioStream::AudioStream(SDL_AudioSpec const *srcSpec, SDL_AudioSpec const *dstSpec) noexcept
@@ -175,14 +181,43 @@ AudioStream::AudioStream(SDL_AudioSpec const *srcSpec, SDL_AudioSpec const *dstS
     {
         return;
     }
-    stream_ = SDL_CreateAudioStream(srcSpec, dstSpec);
-    owns_ = stream_ != nullptr;
+    take(SDL_CreateAudioStream(srcSpec, dstSpec), true);
+}
+
+void AudioStream::take(SDL_AudioStream *stream, bool owns) noexcept
+{
+    stream_ = stream;
+    owns_ = false;
+    state_.reset();
+    if (stream == nullptr)
+    {
+        return;
+    }
+    if (SDL_WasInit(SDL_INIT_AUDIO) != 0)
+    {
+        state_ = detail::getObjectState(SDL_GetAudioStreamProperties(stream));
+        if (!state_)
+        {
+            if (owns)
+            {
+                SDL_DestroyAudioStream(stream);
+            }
+            stream_ = nullptr;
+            return;
+        }
+    }
+    owns_ = owns;
+}
+
+SDL_AudioStream *AudioStream::get() const noexcept
+{
+    return state_ && state_->wasDestroyed() ? nullptr : stream_;
 }
 
 AudioStream AudioStream::borrow(SDL_AudioStream *stream) noexcept
 {
     AudioStream result;
-    result.stream_ = stream;
+    result.take(stream, false);
     return result;
 }
 
@@ -193,8 +228,10 @@ AudioStream::~AudioStream()
 
 AudioStream::AudioStream(AudioStream &&other) noexcept
     : stream_(std::exchange(other.stream_, nullptr)), owns_(std::exchange(other.owns_, false)),
-      locks_(std::move(other.locks_))
+      state_(std::move(other.state_)), hold_(std::move(other.hold_)), locks_(std::move(other.locks_))
 {
+    other.state_.reset();
+    other.hold_.reset();
     other.locks_.reset();
 }
 
@@ -205,6 +242,10 @@ AudioStream &AudioStream::operator=(AudioStream &&other) noexcept
         destroy();
         stream_ = std::exchange(other.stream_, nullptr);
         owns_ = std::exchange(other.owns_, false);
+        state_ = std::move(other.state_);
+        other.state_.reset();
+        hold_ = std::move(other.hold_);
+        other.hold_.reset();
         locks_ = std::move(other.locks_);
         other.locks_.reset();
     }
@@ -213,22 +254,27 @@ AudioStream &AudioStream::operator=(AudioStream &&other) noexcept
 
 SDL_AudioStream *AudioStream::release() noexcept
 {
+    SDL_AudioStream *s = get();
     owns_ = false;
     locks_.reset();
-    return std::exchange(stream_, nullptr);
+    state_.reset();
+    stream_ = nullptr;
+    hold_.reset();
+    return s;
 }
 
 void AudioStream::reset(SDL_AudioStream *stream) noexcept
 {
     destroy();
-    stream_ = stream;
-    owns_ = stream != nullptr;
+    take(stream, true);
 }
 
 void AudioStream::swap(AudioStream &other) noexcept
 {
     std::swap(stream_, other.stream_);
     std::swap(owns_, other.owns_);
+    state_.swap(other.state_);
+    hold_.swap(other.hold_);
     locks_.swap(other.locks_);
 }
 
@@ -237,11 +283,14 @@ void AudioStream::destroy() noexcept
     SDL_AudioStream *s = get();
     if (locks_)
     {
-        if (owns_ && s != nullptr)
+        if (owns_)
         {
-            for (int i = 0; i < locks_->count; ++i)
+            if (s != nullptr)
             {
-                SDL_UnlockAudioStream(s);
+                for (int i = 0; i < locks_->count; ++i)
+                {
+                    SDL_UnlockAudioStream(s);
+                }
             }
             locks_->count = 0;
             locks_->stream = nullptr;
@@ -259,6 +308,62 @@ void AudioStream::destroy() noexcept
     }
     stream_ = nullptr;
     owns_ = false;
+    state_.reset();
+    hold_.reset();
+}
+
+AudioStream AudioStream::openDevice(SDL_AudioDeviceID device, SDL_AudioSpec const *spec, Callback callback) noexcept
+{
+    AudioStream result;
+    detail::SubsystemHold hold(SDL_INIT_AUDIO);
+    if (!hold)
+    {
+        return result;
+    }
+    result.take(SDL_OpenAudioDeviceStream(device, spec, nullptr, nullptr), true);
+    if (result.stream_ == nullptr)
+    {
+        return result;
+    }
+    result.hold_ = std::move(hold);
+    if (callback)
+    {
+        bool const playback = SDL_IsAudioDevicePlayback(result.getDevice());
+        if (!result.setCallback(!playback, std::move(callback)))
+        {
+            result.reset();
+        }
+    }
+    return result;
+}
+
+SDL_AudioDeviceID AudioStream::getDevice() const noexcept
+{
+    SDL_AudioStream *s = get();
+    if (s == nullptr)
+    {
+        SDL_InvalidParamError("stream");
+        return 0;
+    }
+    return SDL_GetAudioStreamDevice(s);
+}
+
+bool AudioStream::pauseDevice() noexcept
+{
+    SDL_AudioStream *s = get();
+    return s != nullptr ? SDL_PauseAudioStreamDevice(s) : SDL_InvalidParamError("stream");
+}
+
+bool AudioStream::resumeDevice() noexcept
+{
+    SDL_AudioStream *s = get();
+    return s != nullptr ? SDL_ResumeAudioStreamDevice(s) : SDL_InvalidParamError("stream");
+}
+
+bool AudioStream::isDevicePaused() const noexcept
+{
+    SDL_AudioStream *s = get();
+    return s != nullptr ? SDL_AudioStreamDevicePaused(s) : SDL_InvalidParamError("stream");
 }
 
 Properties AudioStream::getProperties() const noexcept
@@ -576,12 +681,12 @@ bool AudioStream::clear() noexcept
 
 bool AudioStream::setGetCallback(Callback callback) noexcept
 {
-    return setCallback(*this, false, std::move(callback));
+    return setCallback(false, std::move(callback));
 }
 
 bool AudioStream::setPutCallback(Callback callback) noexcept
 {
-    return setCallback(*this, true, std::move(callback));
+    return setCallback(true, std::move(callback));
 }
 
 SdlPtr<Uint8[]> AudioStream::loadWAV(char const *path, SDL_AudioSpec &spec, Uint32 &length) noexcept

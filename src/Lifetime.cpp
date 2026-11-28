@@ -119,6 +119,11 @@ bool ObjectState::alive() const noexcept
     return alive_.load() && isCurrentSession(session_);
 }
 
+bool ObjectState::wasDestroyed() const noexcept
+{
+    return destroyed_.load();
+}
+
 std::uint64_t ObjectState::session() const noexcept
 {
     return session_;
@@ -265,6 +270,10 @@ void SDLCALL ObjectState::releaseHolder(void *, void *value)
     if (holder == nullptr)
     {
         return;
+    }
+    if (isCurrentSession(holder->state->session_))
+    {
+        holder->state->destroyed_.store(true);
     }
     holder->state->alive_.store(false);
     holder->next = g_deferred.load();

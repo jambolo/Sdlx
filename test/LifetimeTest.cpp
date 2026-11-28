@@ -629,6 +629,26 @@ class LifetimeObjectState : public ::testing::Test
     std::vector<std::shared_ptr<kernel::ObjectState>> blocks;
 };
 
+TEST_F(LifetimeObjectState, WasDestroyedDistinguishesTheQuitSweep)
+{
+    SDL_PropertiesID props = SDL_CreateProperties();
+    ASSERT_NE(props, 0u);
+    auto block = kernel::getObjectState(props);
+    ASSERT_NE(block, nullptr);
+    EXPECT_FALSE(block->wasDestroyed());
+    SDL_DestroyProperties(props);
+    EXPECT_TRUE(block->wasDestroyed());
+    EXPECT_FALSE(block->alive());
+
+    SDL_PropertiesID other = SDL_CreateProperties();
+    ASSERT_NE(other, 0u);
+    auto otherBlock = kernel::getObjectState(other);
+    ASSERT_NE(otherBlock, nullptr);
+    SDL_Quit();
+    EXPECT_FALSE(otherBlock->alive());
+    EXPECT_FALSE(otherBlock->wasDestroyed());
+}
+
 TEST_F(LifetimeObjectState, FailsForInvalidProperties)
 {
     SDL_ClearError();
@@ -1837,4 +1857,129 @@ TEST_F(LifetimeSdlBehaviorGPU, EachPassOfAKindHasOnePointer)
     EXPECT_EQ(c, d);
     SDL_EndGPUComputePass(d);
     EXPECT_TRUE(SDL_SubmitGPUCommandBuffer(cb));
+}
+
+class LifetimeSdlBehaviorAudio : public ::testing::Test
+{
+  protected:
+    void SetUp() override { SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); }
+    void TearDown() override { SDL_Quit(); }
+
+    static SDL_AudioStream *makeStream()
+    {
+        SDL_AudioSpec s{};
+        s.format = SDL_AUDIO_S16;
+        s.channels = 1;
+        s.freq = 8000;
+        return SDL_CreateAudioStream(&s, &s);
+    }
+
+    CleanupRecord record;
+};
+
+// Answer: SDL_QuitAudio destroys a stream that was created while audio was initialized.
+TEST_F(LifetimeSdlBehaviorAudio, AudioQuitDestroysStreamsCreatedWithAudio)
+{
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
+    SDL_AudioStream *stream = makeStream();
+    ASSERT_NE(stream, nullptr) << SDL_GetError();
+    ASSERT_TRUE(observe(SDL_GetAudioStreamProperties(stream), &record));
+    EXPECT_EQ(record.count, 0);
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    EXPECT_EQ(record.count, 1);
+}
+
+// Answer: A stream created while audio is down is never destroyed by SDL.
+TEST_F(LifetimeSdlBehaviorAudio, StreamCreatedWithoutAudioSurvivesAudioQuit)
+{
+    SDL_AudioStream *stream = makeStream();
+    ASSERT_NE(stream, nullptr) << SDL_GetError();
+    ASSERT_TRUE(observe(SDL_GetAudioStreamProperties(stream), &record));
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    EXPECT_EQ(record.count, 0);
+    char const data[4] = {};
+    EXPECT_TRUE(SDL_PutAudioStreamData(stream, data, sizeof data));
+    SDL_DestroyAudioStream(stream);
+}
+
+// Answer: With auto cleanup off, a stream survives SDL_Quit.
+TEST_F(LifetimeSdlBehaviorAudio, AutoCleanupFalseKeepsStreamThroughQuit)
+{
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
+    SDL_AudioStream *stream = makeStream();
+    ASSERT_NE(stream, nullptr) << SDL_GetError();
+    SDL_PropertiesID props = SDL_GetAudioStreamProperties(stream);
+    ASSERT_TRUE(SDL_SetBooleanProperty(props, SDL_PROP_AUDIOSTREAM_AUTO_CLEANUP_BOOLEAN, false));
+    SDL_Quit();
+    char const data[4] = {};
+    EXPECT_TRUE(SDL_PutAudioStreamData(stream, data, sizeof data));
+    EXPECT_GT(SDL_GetAudioStreamAvailable(stream), 0);
+    SDL_DestroyAudioStream(stream);
+}
+
+// Answer: At SDL_Quit the stream's properties are destroyed before the global properties.
+TEST_F(LifetimeSdlBehaviorAudio, StreamPropertiesDestroyedBeforeGlobalAtQuit)
+{
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
+    SDL_AudioStream *stream = makeStream();
+    ASSERT_NE(stream, nullptr) << SDL_GetError();
+    std::vector<std::string> order;
+    CleanupRecord streamRecord;
+    streamRecord.name = "stream";
+    streamRecord.order = &order;
+    CleanupRecord globalRecord;
+    globalRecord.name = "global";
+    globalRecord.order = &order;
+    ASSERT_TRUE(observe(SDL_GetAudioStreamProperties(stream), &streamRecord));
+    ASSERT_TRUE(observe(SDL_GetGlobalProperties(), &globalRecord));
+    SDL_Quit();
+    EXPECT_EQ(order, (std::vector<std::string>{"stream", "global"}));
+}
+
+// Answer: Device instance IDs are never reused, even across audio restarts.
+TEST_F(LifetimeSdlBehaviorAudio, DeviceIdsAreNeverReused)
+{
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
+    SDL_AudioDeviceID id1 = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+    ASSERT_NE(id1, 0u) << SDL_GetError();
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
+    SDL_AudioDeviceID id2 = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+    ASSERT_NE(id2, 0u) << SDL_GetError();
+    EXPECT_NE(id2, id1);
+    SDL_ClearError();
+    EXPECT_FALSE(SDL_PauseAudioDevice(id1));
+    EXPECT_STREQ(SDL_GetError(), "Invalid audio device instance ID");
+    SDL_CloseAudioDevice(id2);
+}
+
+// Answer: Closing a device unbinds its streams without destroying them.
+TEST_F(LifetimeSdlBehaviorAudio, ClosingDeviceUnbindsStreams)
+{
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
+    SDL_AudioDeviceID dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+    ASSERT_NE(dev, 0u) << SDL_GetError();
+    SDL_AudioStream *stream = makeStream();
+    ASSERT_NE(stream, nullptr) << SDL_GetError();
+    ASSERT_TRUE(observe(SDL_GetAudioStreamProperties(stream), &record));
+    ASSERT_TRUE(SDL_BindAudioStream(dev, stream)) << SDL_GetError();
+    SDL_CloseAudioDevice(dev);
+    EXPECT_EQ(record.count, 0);
+    EXPECT_EQ(SDL_GetAudioStreamDevice(stream), 0u);
+    SDL_DestroyAudioStream(stream);
+}
+
+// Answer: Destroying a stream made by SDL_OpenAudioDeviceStream closes its device.
+TEST_F(LifetimeSdlBehaviorAudio, DestroyingDeviceStreamClosesDevice)
+{
+    ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
+    SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr, nullptr, nullptr);
+    ASSERT_NE(stream, nullptr) << SDL_GetError();
+    SDL_AudioDeviceID dev = SDL_GetAudioStreamDevice(stream);
+    ASSERT_NE(dev, 0u);
+    SDL_DestroyAudioStream(stream);
+    SDL_ClearError();
+    EXPECT_FALSE(SDL_PauseAudioDevice(dev));
+    EXPECT_STREQ(SDL_GetError(), "Invalid audio device instance ID");
 }

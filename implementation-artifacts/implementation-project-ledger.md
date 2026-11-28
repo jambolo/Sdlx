@@ -4,7 +4,7 @@
 - project-name: implementation
 - artifacts-dir: implementation-artifacts
 - develop-branch: develop
-- current-milestone: 19
+- current-milestone: 20
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -27,7 +27,7 @@
 | 16 | Video completion | done | milestone/16-video-completion | 4ae3446 | archive/implementation-m16; Display (ID value class), Video (static), PixelFormat (value class) added; Window::getDisplay returns Display; Window::getAll/fromID/getGrabbed return borrowed Windows; Surface pixel-conversion/premultiply statics, Renderer drivers/fromWindow/drawDebugTextFormat/Metal/Vulkan, GPUTexture format statics; SDL_video/pixels/surface/render/gpu fully wrapped (EGL/GDK stay excluded); Sdlx guards SDL 3.4.20 mishandled params: negative sizes/pitch in pixel conversion, invalid GPU texture formats (release assert), null debug-text format (crash); dummy-driver screensaver returns false but changes the setting (documented) |
 | 17 | Input and events | done | milestone/17-input-events | 56fb667 | archive/implementation-m17; Keyboard (static; scancode/name guards since SDL checks compile out under SDL_DISABLE_INVALID_PARAMS; setScancodeName hands SDL never-freed copies), Window::TextInput (per-window guard count in ObjectState), Mouse (static) plus Window relative mode/warpMouse (refuses empty window), EventWatch, scoped EventFilter (restores the replaced filter only if still current; passes events once its function is gone), eventLoop over std::function with its return rule kept; SDL_keyboard/mouse/events fully wrapped; note: three workers left never-ending poll loops (grep for 'tests passed' on tail-trimmed output), killed by the user |
 | 18 | AudioStream | done | milestone/18-audio-stream | cd13d6d | archive/implementation-m18; AudioStream: move-only converter/queue owner (no observation yet; M19 adds it), get/put callbacks on the state block cleared before destroy, putDataNoCopy (raw and std::vector) with one-shot completion, AudioStream::Lock, statics loadWAV (path, IOStream &, IOStream && closing itself per the M15 rule), mix, convertSamples, getFormatName, getSilenceValue; borrow neither owns nor observes (@warning); Sdlx guards SDL 3.4.20 defects: SDL_MixAudio null buffers, mono putPlanarData with 0 channels or null buffer, channel-map setters on an empty stream; 31 of 58 SDL_audio.h functions wrapped, the 27 device functions left for M19 |
-| 19 | AudioDevice | pending |  |  |  |
+| 19 | AudioDevice | done | milestone/19-audio-device | 4580a11 | archive/implementation-m19; AudioDevice: move-only owner of a logical device ID holding audio (no observation: IDs never reused), static open, statics for drivers/devices/formats/channel maps, owner-only postmix callback cleared before close, bind/unbind one stream or a vector (all or nothing); AudioStream::openDevice owns its device and holds audio (getDevice/pauseDevice/resumeDevice/isDevicePaused); AudioStream observed only when audio was up at take time, via new kernel query ObjectState::wasDestroyed() (planner decision: SDL_Quit sweeps surviving streams' properties, so streams made without audio or with auto-cleanup false keep working); SDL_audio.h fully wrapped; revisions 1.7/1.8 fixed GCC -Werror=self-move and a most-vexing parse in AudioDevice.cpp that only check-linux caught; first phase DoD run killed for low memory, re-run after the user freed memory; 1.3 tests keep redundant Subsystem audio holds |
 | 20 | Joystick and VirtualJoystick | pending |  |  |  |
 | 21 | Gamepad | pending |  |  |  |
 | 22 | Timer | pending |  |  |  |
@@ -136,3 +136,7 @@
 | 18 | phase 3 done | decomposer: 91438 tokens, 21 tool uses, 156.6 s; supervisor: 68141 tokens, 20 tool uses, 474.3 s |
 | 18 | evaluated | milestone DoD PASS 4/4; roadmap complete |
 | 18 | merged | squash cd13d6d on develop; tag archive/implementation-m18 |
+| 19 | planned | planner: 168126 tokens, 46 tool uses, 665.8 s |
+| 19 | phase 1 done | decomposer: 112081 tokens, 25 tool uses, 354.2 s; supervisor: 69053 tokens, 28 tool uses, 2409.7 s (returned needs-human: phase DoD killed for low memory); supervisor resume: 64660 tokens, 21 tool uses, 1210.7 s (2 revisions, steps 1.7 and 1.8) |
+| 19 | evaluated | milestone DoD PASS 6/6; roadmap complete |
+| 19 | merged | squash 4580a11 on develop; tag archive/implementation-m19 |

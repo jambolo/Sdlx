@@ -152,6 +152,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Event.h
     include/Sdlx/EventFilter.h
     include/Sdlx/EventWatch.h
+    include/Sdlx/FileDialog.h
     include/Sdlx/Filesystem.h
     include/Sdlx/GPUBuffer.h
     include/Sdlx/GPUCommandBuffer.h
@@ -173,6 +174,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Keyboard.h
     include/Sdlx/Log.h
     include/Sdlx/Memory.h
+    include/Sdlx/MessageDialog.h
     include/Sdlx/Mouse.h
     include/Sdlx/Palette.h
     include/Sdlx/PixelFormat.h
@@ -203,6 +205,7 @@ set(SOURCES
     src/Event.cpp
     src/EventFilter.cpp
     src/EventWatch.cpp
+    src/FileDialog.cpp
     src/Filesystem.cpp
     src/GPUBuffer.cpp
     src/GPUCommandBuffer.cpp
@@ -225,6 +228,7 @@ set(SOURCES
     src/Lifetime.cpp
     src/Log.cpp
     src/Memory.cpp
+    src/MessageDialog.cpp
     src/Mouse.cpp
     src/Palette.cpp
     src/PixelFormat.cpp

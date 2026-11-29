@@ -66,8 +66,6 @@ excluded SDL_LogCritical    printf-style variadic, Log statics pass a formatted 
 excluded SDL_LogMessageV    va_list form of SDL_LogMessage, Log statics pass a formatted std::string
 
 # Deferred headers
-deferred SDL_dialog.h      2.3
-deferred SDL_messagebox.h  2.3
 deferred SDL_touch.h       2.5
 deferred SDL_pen.h         2.5
 deferred SDL_haptic.h      2.6

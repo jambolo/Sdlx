@@ -4,7 +4,7 @@
 - project-name: expansion
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 5
+- current-milestone: 6
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -13,8 +13,8 @@
 | 2 | Renderer and Surface state guards | done | milestone/2-render-state-guards | 33399db | archive/expansion-m2 |
 | 3 | Texture sprites and atlas | done | milestone/3-texture-sprites | 2f8d425 | archive/expansion-m3 |
 | 4 | Filesystem paths and clipboard | done | milestone/4-filesystem-clipboard | e638823 | archive/expansion-m4 |
-| 5 | Message and file dialogs | in-progress | milestone/5-dialogs | | |
-| 6 | GPU shader loading and pipeline builder | pending | | | |
+| 5 | Message and file dialogs | done | milestone/5-dialogs | 494682c | archive/expansion-m5 |
+| 6 | GPU shader loading and pipeline builder | in-progress | milestone/6-gpu-shaders-pipelines | | |
 | 7 | GPU uploads | pending | | | |
 | 8 | Storage | pending | | | |
 | 9 | Async I/O | pending | | | |
@@ -46,3 +46,7 @@
 | 4 | phase 1 done | decomposer: 100147 tokens, 18 tool uses, 308 s; supervisor: 59606 tokens, 18 tool uses, 2114 s + resume 48598 tokens, 7 tool uses, 196 s; 4 steps, 0 retries; Phase 1 DoD 9/9 |
 | 4 | evaluated | Milestone 4 DoD PASS 6/6 |
 | 4 | merged | e638823 on develop; archive/expansion-m4 |
+| 5 | planned | planner: 157861 tokens, 44 tool uses, 632 s; 2911f51 |
+| 5 | phase 1 done | decomposer: 114756 tokens, 27 tool uses, 290 s; supervisor: 78347 tokens, 31 tool uses, 1792 s; 3 steps, 0 retries; Phase 1 DoD 11/11 |
+| 5 | evaluated | Milestone 5 DoD PASS 6/6 |
+| 5 | merged | 494682c on develop; archive/expansion-m5 |

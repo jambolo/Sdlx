@@ -54,9 +54,18 @@ excluded SDL_CopyFile             covered by std::filesystem
 excluded SDL_GetPathInfo          covered by std::filesystem
 excluded SDL_GetCurrentDirectory  covered by std::filesystem
 
+# Printf-style loggers, Log takes a formatted std::string
+excluded SDL_Log            printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
+excluded SDL_LogTrace       printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
+excluded SDL_LogVerbose     printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
+excluded SDL_LogDebug       printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
+excluded SDL_LogInfo        printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
+excluded SDL_LogWarn        printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
+excluded SDL_LogError       printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
+excluded SDL_LogCritical    printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
+excluded SDL_LogMessageV    va_list form of SDL_LogMessage, Log statics pass a formatted std::string
+
 # Deferred headers
-deferred SDL_hints.h       2.1
-deferred SDL_log.h         2.1
 deferred SDL_clipboard.h   2.2
 deferred SDL_dialog.h      2.3
 deferred SDL_messagebox.h  2.3

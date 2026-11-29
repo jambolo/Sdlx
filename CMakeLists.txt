@@ -147,6 +147,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Display.h
     include/Sdlx/Gamepad.h
     include/Sdlx/GLContext.h
+    include/Sdlx/ErrorSaver.h
     include/Sdlx/Event.h
     include/Sdlx/EventFilter.h
     include/Sdlx/EventWatch.h
@@ -164,9 +165,11 @@ set(PUBLIC_HEADERS
     include/Sdlx/GPUShader.h
     include/Sdlx/GPUTexture.h
     include/Sdlx/GPUTransferBuffer.h
+    include/Sdlx/Hints.h
     include/Sdlx/IOStream.h
     include/Sdlx/Joystick.h
     include/Sdlx/Keyboard.h
+    include/Sdlx/Log.h
     include/Sdlx/Memory.h
     include/Sdlx/Mouse.h
     include/Sdlx/Palette.h
@@ -192,6 +195,7 @@ set(SOURCES
     src/Display.cpp
     src/Gamepad.cpp
     src/GLContext.cpp
+    src/ErrorSaver.cpp
     src/Event.cpp
     src/EventFilter.cpp
     src/EventWatch.cpp
@@ -209,10 +213,12 @@ set(SOURCES
     src/GPUShader.cpp
     src/GPUTexture.cpp
     src/GPUTransferBuffer.cpp
+    src/Hints.cpp
     src/IOStream.cpp
     src/Joystick.cpp
     src/Keyboard.cpp
     src/Lifetime.cpp
+    src/Log.cpp
     src/Memory.cpp
     src/Mouse.cpp
     src/Palette.cpp

@@ -143,6 +143,7 @@ add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 set(PUBLIC_HEADERS
     include/Sdlx/AudioDevice.h
     include/Sdlx/AudioStream.h
+    include/Sdlx/Clipboard.h
     include/Sdlx/Cursor.h
     include/Sdlx/Display.h
     include/Sdlx/Gamepad.h
@@ -151,6 +152,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Event.h
     include/Sdlx/EventFilter.h
     include/Sdlx/EventWatch.h
+    include/Sdlx/Filesystem.h
     include/Sdlx/GPUBuffer.h
     include/Sdlx/GPUCommandBuffer.h
     include/Sdlx/GPUComputePass.h
@@ -192,6 +194,7 @@ set(PUBLIC_HEADERS
 set(SOURCES
     src/AudioDevice.cpp
     src/AudioStream.cpp
+    src/Clipboard.cpp
     src/Cursor.cpp
     src/Display.cpp
     src/Gamepad.cpp
@@ -200,6 +203,7 @@ set(SOURCES
     src/Event.cpp
     src/EventFilter.cpp
     src/EventWatch.cpp
+    src/Filesystem.cpp
     src/GPUBuffer.cpp
     src/GPUCommandBuffer.cpp
     src/GPUComputePass.cpp

@@ -4,7 +4,7 @@
 - project-name: expansion
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 4
+- current-milestone: 5
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -12,8 +12,8 @@
 | 1 | Hints, log and error saver | done | milestone/1-hints-log-error | d7a4659 | archive/expansion-m1 |
 | 2 | Renderer and Surface state guards | done | milestone/2-render-state-guards | 33399db | archive/expansion-m2 |
 | 3 | Texture sprites and atlas | done | milestone/3-texture-sprites | 2f8d425 | archive/expansion-m3 |
-| 4 | Filesystem paths and clipboard | in-progress | milestone/4-filesystem-clipboard | | |
-| 5 | Message and file dialogs | pending | | | |
+| 4 | Filesystem paths and clipboard | done | milestone/4-filesystem-clipboard | e638823 | archive/expansion-m4 |
+| 5 | Message and file dialogs | in-progress | milestone/5-dialogs | | |
 | 6 | GPU shader loading and pipeline builder | pending | | | |
 | 7 | GPU uploads | pending | | | |
 | 8 | Storage | pending | | | |
@@ -41,3 +41,8 @@
 | 3 | phase 1 done | decomposer: 127203 tokens, 28 tool uses, 449 s; supervisor: 72343 tokens, 44 tool uses, 3069 s; 5 steps, 0 retries; Phase 1 DoD 14/14 |
 | 3 | evaluated | Milestone 3 DoD PASS 7/7 |
 | 3 | merged | 2f8d425 on develop; archive/expansion-m3 |
+| 4 | planned | planner: 132192 tokens, 34 tool uses, 426 s; b4780e3 |
+| 4 | escalated | supervisor phase 1: Phase 1 DoD killed by host low-memory after all 4 steps merged (workers had finished); owner chose re-run via supervisor |
+| 4 | phase 1 done | decomposer: 100147 tokens, 18 tool uses, 308 s; supervisor: 59606 tokens, 18 tool uses, 2114 s + resume 48598 tokens, 7 tool uses, 196 s; 4 steps, 0 retries; Phase 1 DoD 9/9 |
+| 4 | evaluated | Milestone 4 DoD PASS 6/6 |
+| 4 | merged | e638823 on develop; archive/expansion-m4 |

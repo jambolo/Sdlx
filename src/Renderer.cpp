@@ -1,5 +1,6 @@
 #include "Renderer.h"
 
+#include "ErrorSaver.h"
 #include "GPURenderStateRegistry.h"
 #include "Lifetime.h"
 
@@ -457,6 +458,514 @@ void Renderer::destroy() noexcept
     surface_.reset();
     device_.reset();
     hold_.reset();
+}
+
+Renderer::TargetGuard::TargetGuard() noexcept = default;
+
+Renderer::TargetGuard::TargetGuard(Renderer &renderer, Texture const &target) noexcept
+{
+    SDL_Renderer *raw = renderer.get();
+    if (raw == nullptr)
+    {
+        SDL_InvalidParamError("renderer");
+        return;
+    }
+    if (target.get() != nullptr)
+    {
+        if (SDL_GetRendererFromTexture(target.get()) != raw)
+        {
+            SDL_SetError("Texture was not created with this renderer");
+            return;
+        }
+        if (SDL_GetNumberProperty(SDL_GetTextureProperties(target.get()), SDL_PROP_TEXTURE_ACCESS_NUMBER, -1) !=
+            SDL_TEXTUREACCESS_TARGET)
+        {
+            SDL_SetError("Texture not created with SDL_TEXTUREACCESS_TARGET");
+            return;
+        }
+    }
+    Texture previous = Texture::share(SDL_GetRenderTarget(raw));
+    if (!SDL_SetRenderTarget(raw, target.get()))
+    {
+        return;
+    }
+    previous_ = std::move(previous);
+    renderer_ = Renderer::borrow(raw);
+    active_ = true;
+}
+
+void Renderer::TargetGuard::restore() noexcept
+{
+    if (active_ && renderer_.get() != nullptr)
+    {
+        ErrorSaver saver;
+        SDL_SetRenderTarget(renderer_.get(), previous_.get());
+    }
+    active_ = false;
+}
+
+Renderer::TargetGuard::~TargetGuard() { restore(); }
+
+Renderer::TargetGuard::TargetGuard(TargetGuard &&other) noexcept
+    : renderer_(std::move(other.renderer_)), previous_(std::move(other.previous_)), active_(other.active_)
+{
+    other.renderer_.reset();
+    other.previous_.reset();
+    other.active_ = false;
+}
+
+Renderer::TargetGuard &Renderer::TargetGuard::operator=(TargetGuard &&other) noexcept
+{
+    if (this != &other)
+    {
+        restore();
+        renderer_ = std::move(other.renderer_);
+        previous_ = std::move(other.previous_);
+        active_ = other.active_;
+        other.renderer_.reset();
+        other.previous_.reset();
+        other.active_ = false;
+    }
+    return *this;
+}
+
+Renderer::TargetGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
+
+void Renderer::TargetGuard::reset() noexcept
+{
+    restore();
+    renderer_.reset();
+    previous_.reset();
+}
+
+Renderer::DrawColorGuard::DrawColorGuard() noexcept = default;
+
+Renderer::DrawColorGuard::DrawColorGuard(Renderer &renderer, Uint8 r, Uint8 g, Uint8 b, Uint8 a) noexcept
+{
+    SDL_Renderer *raw = renderer.get();
+    if (raw == nullptr)
+    {
+        SDL_InvalidParamError("renderer");
+        return;
+    }
+    SDL_FColor saved{};
+    if (!SDL_GetRenderDrawColorFloat(raw, &saved.r, &saved.g, &saved.b, &saved.a))
+    {
+        return;
+    }
+    if (!SDL_SetRenderDrawColor(raw, r, g, b, a))
+    {
+        return;
+    }
+    saved_ = saved;
+    renderer_ = Renderer::borrow(raw);
+    active_ = true;
+}
+
+Renderer::DrawColorGuard::DrawColorGuard(Renderer &renderer, SDL_FColor const &color) noexcept
+{
+    SDL_Renderer *raw = renderer.get();
+    if (raw == nullptr)
+    {
+        SDL_InvalidParamError("renderer");
+        return;
+    }
+    SDL_FColor saved{};
+    if (!SDL_GetRenderDrawColorFloat(raw, &saved.r, &saved.g, &saved.b, &saved.a))
+    {
+        return;
+    }
+    if (!SDL_SetRenderDrawColorFloat(raw, color.r, color.g, color.b, color.a))
+    {
+        return;
+    }
+    saved_ = saved;
+    renderer_ = Renderer::borrow(raw);
+    active_ = true;
+}
+
+void Renderer::DrawColorGuard::restore() noexcept
+{
+    if (active_ && renderer_.get() != nullptr)
+    {
+        ErrorSaver saver;
+        SDL_SetRenderDrawColorFloat(renderer_.get(), saved_.r, saved_.g, saved_.b, saved_.a);
+    }
+    active_ = false;
+}
+
+Renderer::DrawColorGuard::~DrawColorGuard() { restore(); }
+
+Renderer::DrawColorGuard::DrawColorGuard(DrawColorGuard &&other) noexcept
+    : renderer_(std::move(other.renderer_)), saved_(other.saved_), active_(other.active_)
+{
+    other.renderer_.reset();
+    other.active_ = false;
+}
+
+Renderer::DrawColorGuard &Renderer::DrawColorGuard::operator=(DrawColorGuard &&other) noexcept
+{
+    if (this != &other)
+    {
+        restore();
+        renderer_ = std::move(other.renderer_);
+        saved_ = other.saved_;
+        active_ = other.active_;
+        other.renderer_.reset();
+        other.active_ = false;
+    }
+    return *this;
+}
+
+Renderer::DrawColorGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
+
+void Renderer::DrawColorGuard::reset() noexcept
+{
+    restore();
+    renderer_.reset();
+}
+
+Renderer::DrawBlendModeGuard::DrawBlendModeGuard() noexcept = default;
+
+Renderer::DrawBlendModeGuard::DrawBlendModeGuard(Renderer &renderer, SDL_BlendMode blendMode) noexcept
+{
+    SDL_Renderer *raw = renderer.get();
+    if (raw == nullptr)
+    {
+        SDL_InvalidParamError("renderer");
+        return;
+    }
+    if (blendMode == SDL_BLENDMODE_INVALID)
+    {
+        SDL_InvalidParamError("blendMode");
+        return;
+    }
+    SDL_BlendMode saved = SDL_BLENDMODE_NONE;
+    if (!SDL_GetRenderDrawBlendMode(raw, &saved))
+    {
+        return;
+    }
+    if (!SDL_SetRenderDrawBlendMode(raw, blendMode))
+    {
+        return;
+    }
+    saved_ = saved;
+    renderer_ = Renderer::borrow(raw);
+    active_ = true;
+}
+
+void Renderer::DrawBlendModeGuard::restore() noexcept
+{
+    if (active_ && renderer_.get() != nullptr)
+    {
+        ErrorSaver saver;
+        SDL_SetRenderDrawBlendMode(renderer_.get(), saved_);
+    }
+    active_ = false;
+}
+
+Renderer::DrawBlendModeGuard::~DrawBlendModeGuard() { restore(); }
+
+Renderer::DrawBlendModeGuard::DrawBlendModeGuard(DrawBlendModeGuard &&other) noexcept
+    : renderer_(std::move(other.renderer_)), saved_(other.saved_), active_(other.active_)
+{
+    other.renderer_.reset();
+    other.active_ = false;
+}
+
+Renderer::DrawBlendModeGuard &Renderer::DrawBlendModeGuard::operator=(DrawBlendModeGuard &&other) noexcept
+{
+    if (this != &other)
+    {
+        restore();
+        renderer_ = std::move(other.renderer_);
+        saved_ = other.saved_;
+        active_ = other.active_;
+        other.renderer_.reset();
+        other.active_ = false;
+    }
+    return *this;
+}
+
+Renderer::DrawBlendModeGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
+
+void Renderer::DrawBlendModeGuard::reset() noexcept
+{
+    restore();
+    renderer_.reset();
+}
+
+Renderer::ViewportGuard::ViewportGuard() noexcept = default;
+
+Renderer::ViewportGuard::ViewportGuard(Renderer &renderer, SDL_Rect const *rect) noexcept
+{
+    SDL_Renderer *raw = renderer.get();
+    if (raw == nullptr)
+    {
+        SDL_InvalidParamError("renderer");
+        return;
+    }
+    bool const was = SDL_RenderViewportSet(raw);
+    SDL_Rect saved{};
+    if (!SDL_GetRenderViewport(raw, &saved))
+    {
+        return;
+    }
+    if (!SDL_SetRenderViewport(raw, rect))
+    {
+        return;
+    }
+    saved_ = saved;
+    wasSet_ = was;
+    renderer_ = Renderer::borrow(raw);
+    active_ = true;
+}
+
+void Renderer::ViewportGuard::restore() noexcept
+{
+    if (active_ && renderer_.get() != nullptr)
+    {
+        ErrorSaver saver;
+        SDL_SetRenderViewport(renderer_.get(), wasSet_ ? &saved_ : nullptr);
+    }
+    active_ = false;
+}
+
+Renderer::ViewportGuard::~ViewportGuard() { restore(); }
+
+Renderer::ViewportGuard::ViewportGuard(ViewportGuard &&other) noexcept
+    : renderer_(std::move(other.renderer_)), saved_(other.saved_), wasSet_(other.wasSet_), active_(other.active_)
+{
+    other.renderer_.reset();
+    other.wasSet_ = false;
+    other.active_ = false;
+}
+
+Renderer::ViewportGuard &Renderer::ViewportGuard::operator=(ViewportGuard &&other) noexcept
+{
+    if (this != &other)
+    {
+        restore();
+        renderer_ = std::move(other.renderer_);
+        saved_ = other.saved_;
+        wasSet_ = other.wasSet_;
+        active_ = other.active_;
+        other.renderer_.reset();
+        other.wasSet_ = false;
+        other.active_ = false;
+    }
+    return *this;
+}
+
+Renderer::ViewportGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
+
+void Renderer::ViewportGuard::reset() noexcept
+{
+    restore();
+    renderer_.reset();
+}
+
+Renderer::ClipRectGuard::ClipRectGuard() noexcept = default;
+
+Renderer::ClipRectGuard::ClipRectGuard(Renderer &renderer, SDL_Rect const *rect) noexcept
+{
+    SDL_Renderer *raw = renderer.get();
+    if (raw == nullptr)
+    {
+        SDL_InvalidParamError("renderer");
+        return;
+    }
+    bool const was = SDL_RenderClipEnabled(raw);
+    SDL_Rect saved{};
+    if (!SDL_GetRenderClipRect(raw, &saved))
+    {
+        return;
+    }
+    if (!SDL_SetRenderClipRect(raw, rect))
+    {
+        return;
+    }
+    saved_ = saved;
+    wasEnabled_ = was;
+    renderer_ = Renderer::borrow(raw);
+    active_ = true;
+}
+
+void Renderer::ClipRectGuard::restore() noexcept
+{
+    if (active_ && renderer_.get() != nullptr)
+    {
+        ErrorSaver saver;
+        SDL_SetRenderClipRect(renderer_.get(), wasEnabled_ ? &saved_ : nullptr);
+    }
+    active_ = false;
+}
+
+Renderer::ClipRectGuard::~ClipRectGuard() { restore(); }
+
+Renderer::ClipRectGuard::ClipRectGuard(ClipRectGuard &&other) noexcept
+    : renderer_(std::move(other.renderer_)), saved_(other.saved_), wasEnabled_(other.wasEnabled_), active_(other.active_)
+{
+    other.renderer_.reset();
+    other.wasEnabled_ = false;
+    other.active_ = false;
+}
+
+Renderer::ClipRectGuard &Renderer::ClipRectGuard::operator=(ClipRectGuard &&other) noexcept
+{
+    if (this != &other)
+    {
+        restore();
+        renderer_ = std::move(other.renderer_);
+        saved_ = other.saved_;
+        wasEnabled_ = other.wasEnabled_;
+        active_ = other.active_;
+        other.renderer_.reset();
+        other.wasEnabled_ = false;
+        other.active_ = false;
+    }
+    return *this;
+}
+
+Renderer::ClipRectGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
+
+void Renderer::ClipRectGuard::reset() noexcept
+{
+    restore();
+    renderer_.reset();
+}
+
+Renderer::ScaleGuard::ScaleGuard() noexcept = default;
+
+Renderer::ScaleGuard::ScaleGuard(Renderer &renderer, float scaleX, float scaleY) noexcept
+{
+    SDL_Renderer *raw = renderer.get();
+    if (raw == nullptr)
+    {
+        SDL_InvalidParamError("renderer");
+        return;
+    }
+    float savedX = 1.0f;
+    float savedY = 1.0f;
+    if (!SDL_GetRenderScale(raw, &savedX, &savedY))
+    {
+        return;
+    }
+    if (!SDL_SetRenderScale(raw, scaleX, scaleY))
+    {
+        return;
+    }
+    savedX_ = savedX;
+    savedY_ = savedY;
+    renderer_ = Renderer::borrow(raw);
+    active_ = true;
+}
+
+void Renderer::ScaleGuard::restore() noexcept
+{
+    if (active_ && renderer_.get() != nullptr)
+    {
+        ErrorSaver saver;
+        SDL_SetRenderScale(renderer_.get(), savedX_, savedY_);
+    }
+    active_ = false;
+}
+
+Renderer::ScaleGuard::~ScaleGuard() { restore(); }
+
+Renderer::ScaleGuard::ScaleGuard(ScaleGuard &&other) noexcept
+    : renderer_(std::move(other.renderer_)), savedX_(other.savedX_), savedY_(other.savedY_), active_(other.active_)
+{
+    other.renderer_.reset();
+    other.active_ = false;
+}
+
+Renderer::ScaleGuard &Renderer::ScaleGuard::operator=(ScaleGuard &&other) noexcept
+{
+    if (this != &other)
+    {
+        restore();
+        renderer_ = std::move(other.renderer_);
+        savedX_ = other.savedX_;
+        savedY_ = other.savedY_;
+        active_ = other.active_;
+        other.renderer_.reset();
+        other.active_ = false;
+    }
+    return *this;
+}
+
+Renderer::ScaleGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
+
+void Renderer::ScaleGuard::reset() noexcept
+{
+    restore();
+    renderer_.reset();
+}
+
+Renderer::ColorScaleGuard::ColorScaleGuard() noexcept = default;
+
+Renderer::ColorScaleGuard::ColorScaleGuard(Renderer &renderer, float scale) noexcept
+{
+    SDL_Renderer *raw = renderer.get();
+    if (raw == nullptr)
+    {
+        SDL_InvalidParamError("renderer");
+        return;
+    }
+    float saved = 1.0f;
+    if (!SDL_GetRenderColorScale(raw, &saved))
+    {
+        return;
+    }
+    if (!SDL_SetRenderColorScale(raw, scale))
+    {
+        return;
+    }
+    saved_ = saved;
+    renderer_ = Renderer::borrow(raw);
+    active_ = true;
+}
+
+void Renderer::ColorScaleGuard::restore() noexcept
+{
+    if (active_ && renderer_.get() != nullptr)
+    {
+        ErrorSaver saver;
+        SDL_SetRenderColorScale(renderer_.get(), saved_);
+    }
+    active_ = false;
+}
+
+Renderer::ColorScaleGuard::~ColorScaleGuard() { restore(); }
+
+Renderer::ColorScaleGuard::ColorScaleGuard(ColorScaleGuard &&other) noexcept
+    : renderer_(std::move(other.renderer_)), saved_(other.saved_), active_(other.active_)
+{
+    other.renderer_.reset();
+    other.active_ = false;
+}
+
+Renderer::ColorScaleGuard &Renderer::ColorScaleGuard::operator=(ColorScaleGuard &&other) noexcept
+{
+    if (this != &other)
+    {
+        restore();
+        renderer_ = std::move(other.renderer_);
+        saved_ = other.saved_;
+        active_ = other.active_;
+        other.renderer_.reset();
+        other.active_ = false;
+    }
+    return *this;
+}
+
+Renderer::ColorScaleGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
+
+void Renderer::ColorScaleGuard::reset() noexcept
+{
+    restore();
+    renderer_.reset();
 }
 
 } // namespace Sdlx

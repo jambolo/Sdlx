@@ -1,5 +1,6 @@
 #include "Surface.h"
 
+#include "ErrorSaver.h"
 #include "Lifetime.h"
 #include "Take.h"
 
@@ -362,6 +363,67 @@ Surface::Lock::~Lock()
     {
         SDL_UnlockSurface(surface_.get());
     }
+}
+
+Surface::ClipGuard::ClipGuard() noexcept = default;
+
+Surface::ClipGuard::ClipGuard(Surface &surface, SDL_Rect const *rect) noexcept
+{
+    SDL_Surface *raw = surface.get();
+    if (raw == nullptr)
+    {
+        SDL_InvalidParamError("surface");
+        return;
+    }
+    if (!SDL_GetSurfaceClipRect(raw, &saved_))
+    {
+        return;
+    }
+    surface_ = surface;
+    // SDL returns false without an error when the rect misses the surface, but the clip rect has still changed.
+    SDL_SetSurfaceClipRect(raw, rect);
+    active_ = true;
+}
+
+void Surface::ClipGuard::restore() noexcept
+{
+    if (active_ && surface_.get() != nullptr)
+    {
+        ErrorSaver saver;
+        SDL_SetSurfaceClipRect(surface_.get(), &saved_);
+    }
+    active_ = false;
+}
+
+Surface::ClipGuard::~ClipGuard() { restore(); }
+
+Surface::ClipGuard::ClipGuard(ClipGuard &&other) noexcept
+    : surface_(std::move(other.surface_)), saved_(other.saved_), active_(other.active_)
+{
+    other.surface_.reset();
+    other.active_ = false;
+}
+
+Surface::ClipGuard &Surface::ClipGuard::operator=(ClipGuard &&other) noexcept
+{
+    if (this != &other)
+    {
+        restore();
+        surface_ = std::move(other.surface_);
+        saved_ = other.saved_;
+        active_ = other.active_;
+        other.surface_.reset();
+        other.active_ = false;
+    }
+    return *this;
+}
+
+Surface::ClipGuard::operator bool() const noexcept { return active_ && surface_.get() != nullptr; }
+
+void Surface::ClipGuard::reset() noexcept
+{
+    restore();
+    surface_.reset();
 }
 
 //! @details Wraps SDL_LoadSurface_IO. The stream is closed even if loading fails.

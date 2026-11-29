@@ -4,13 +4,13 @@
 - project-name: expansion
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 2
+- current-milestone: 3
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
 |--:|------|---------|--------|--------------|-------|
 | 1 | Hints, log and error saver | done | milestone/1-hints-log-error | d7a4659 | archive/expansion-m1 |
-| 2 | Renderer and Surface state guards | pending | | | |
+| 2 | Renderer and Surface state guards | done | milestone/2-render-state-guards | 33399db | archive/expansion-m2 |
 | 3 | Texture sprites and atlas | pending | | | |
 | 4 | Filesystem paths and clipboard | pending | | | |
 | 5 | Message and file dialogs | pending | | | |
@@ -32,3 +32,8 @@
 | 1 | phase 1 done | decomposer: 112993 tokens, 27 tool uses, 382 s; supervisor: 88798 tokens, 24 tool uses, 2227 s + resume 48788 tokens, 7 tool uses, 254 s; 6 steps, 0 retries; Phase 1 DoD 8/8 |
 | 1 | evaluated | Milestone 1 DoD PASS 6/6 |
 | 1 | merged | d7a4659 on develop; archive/expansion-m1 |
+| 2 | planned | planner: 141559 tokens, 30 tool uses, 484 s; c4a90d8; finding: SDL keeps a viewport/clip/scale per render target (plan said switching resets them), brief follows SDL |
+| 2 | escalated | supervisor phase 1: Phase 1 DoD killed by host low-memory after all 4 steps merged; owner chose re-run |
+| 2 | phase 1 done | decomposer: 100300 tokens, 22 tool uses, 284 s; supervisor: 74788 tokens, 24 tool uses, 2900 s + resume 46529 tokens, 4 tool uses, 171 s; 4 steps, 1 retry (step 01 test assertion corrected); Phase 1 DoD 7/7 |
+| 2 | evaluated | Milestone 2 DoD PASS 4/4 |
+| 2 | merged | 33399db on develop; archive/expansion-m2 |

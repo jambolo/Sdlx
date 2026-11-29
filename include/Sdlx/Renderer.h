@@ -908,6 +908,33 @@ class Renderer
 
     //! @}
 
+    //! @name State guards
+    //! Each guard saves part of the renderer's state, sets a new value and restores the saved value when it ends.
+    //! @{
+
+    //! Saves the render target, sets a new one and restores the saved one when it ends. See the class definition below.
+    class TargetGuard;
+
+    //! Saves the draw color, sets a new one and restores the saved one when it ends. See the class definition below.
+    class DrawColorGuard;
+
+    //! Saves the draw blend mode, sets a new one and restores the saved one when it ends. See the class definition below.
+    class DrawBlendModeGuard;
+
+    //! Saves the viewport, sets a new one and restores the saved one when it ends. See the class definition below.
+    class ViewportGuard;
+
+    //! Saves the clip rect, sets a new one and restores the saved one when it ends. See the class definition below.
+    class ClipRectGuard;
+
+    //! Saves the render scale, sets a new one and restores the saved one when it ends. See the class definition below.
+    class ScaleGuard;
+
+    //! Saves the color scale, sets a new one and restores the saved one when it ends. See the class definition below.
+    class ColorScaleGuard;
+
+    //! @}
+
   private:
     Renderer(SDL_Renderer *renderer, std::shared_ptr<detail::ObjectState> state, detail::SubsystemHold hold,
              Surface surface, bool owner) noexcept;
@@ -921,6 +948,436 @@ class Renderer
     Surface surface_;    // Owner of a renderer without a window only: the surface it draws to.
     GPUDevice device_; // The GPUDevice a GPU renderer was given (a copy); empty otherwise.
     bool owner_ = false; // True for an owner; false if empty or borrowed.
+};
+
+//! Saves the render target, sets a new one and restores the saved one when it ends.
+//!
+//! The guard saves the current render target (a Texture share that keeps the previous target alive; empty means the
+//! output) and sets a new one, restoring the saved target into whatever is current when the guard ends. Switching
+//! targets does not lose the output's viewport, clip rect or scale: each target keeps its own, and a fresh texture
+//! starts with a whole-target viewport, clipping off and a scale of 1.
+//!
+//! The guard holds a borrowed Renderer, never a pointer to the wrapper, so the Renderer may be moved meanwhile. It
+//! reads as false after its renderer is destroyed by any path (including SDL_Quit), and ending it then makes no SDL
+//! call. Ending a guard never changes SDL_GetError(). If a constructor fails the guard is empty and SDL_GetError()
+//! says why.
+//!
+//! @warning    Guards of one kind must end in LIFO order. If an outer guard ends before an inner one, the inner
+//!             guard's saved value is left in place afterwards.
+//! @warning    Create, use and end the guard on the main thread, as SDL requires for renderers.
+//! @note       Keep the guard in a named variable. A temporary guard ends at the end of its statement.
+class Renderer::TargetGuard
+{
+  public:
+    //! Makes an empty guard: it reads as false and restores nothing.
+    TargetGuard() noexcept;
+
+    //! Saves the renderer's target and sets a new one.
+    //!
+    //! @param	renderer	The Renderer to change. If it is empty or its renderer is gone, the guard is empty and SDL_GetError() says "Parameter 'renderer' is invalid".
+    //! @param	target	The new render target, which must be created with SDL_TEXTUREACCESS_TARGET by this renderer; an empty Texture means the output
+    TargetGuard(Renderer &renderer, Texture const &target) noexcept;
+
+    //! Restores the saved value, if the guard is active and its renderer still exists.
+    ~TargetGuard();
+
+    TargetGuard(TargetGuard const &) = delete;
+    TargetGuard &operator=(TargetGuard const &) = delete;
+
+    //! Takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    TargetGuard(TargetGuard &&other) noexcept;
+
+    //! Restores this guard's saved value, then takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    //! @return	This guard
+    TargetGuard &operator=(TargetGuard &&other) noexcept;
+
+    //! Returns true if the guard is active and its renderer still exists.
+    explicit operator bool() const noexcept;
+
+    //! Restores the saved value now, if the guard is active, and leaves the guard empty.
+    void reset() noexcept;
+
+  private:
+    //! Restores the saved value if the guard is active and its renderer still exists; SDL_GetError() is kept.
+    void restore() noexcept;
+
+    Renderer renderer_; //!< A borrowed copy of the Renderer; empty if not active.
+    Texture previous_; //!< The previous render target (a share); empty means the output.
+    bool active_ = false; //!< True if the constructor saved the state and set a new value.
+};
+
+//! Saves the draw color, sets a new one and restores the saved one when it ends.
+//!
+//! The guard saves the renderer's draw color exactly (as floats) and sets a new one. The draw color belongs to the
+//! renderer, not to a render target. The saved color is restored into whatever is current when the guard ends.
+//!
+//! The guard holds a borrowed Renderer, never a pointer to the wrapper, so the Renderer may be moved meanwhile. It
+//! reads as false after its renderer is destroyed by any path (including SDL_Quit), and ending it then makes no SDL
+//! call. Ending a guard never changes SDL_GetError(). If a constructor fails the guard is empty and SDL_GetError()
+//! says why.
+//!
+//! @warning    Guards of one kind must end in LIFO order. If an outer guard ends before an inner one, the inner
+//!             guard's saved value is left in place afterwards.
+//! @warning    Create, use and end the guard on the main thread, as SDL requires for renderers.
+//! @note       Keep the guard in a named variable. A temporary guard ends at the end of its statement.
+class Renderer::DrawColorGuard
+{
+  public:
+    //! Makes an empty guard: it reads as false and restores nothing.
+    DrawColorGuard() noexcept;
+
+    //! Saves the draw color and sets a new one from 8-bit values.
+    //!
+    //! @param	renderer	The Renderer to change. If it is empty or its renderer is gone, the guard is empty and SDL_GetError() says "Parameter 'renderer' is invalid".
+    //! @param	r	The new red value, 0 to 255
+    //! @param	g	The new green value, 0 to 255
+    //! @param	b	The new blue value, 0 to 255
+    //! @param	a	The new alpha value, 0 to 255
+    DrawColorGuard(Renderer &renderer, Uint8 r, Uint8 g, Uint8 b, Uint8 a) noexcept;
+
+    //! Saves the draw color and sets a new one from float values.
+    //!
+    //! @param	renderer	The Renderer to change. If it is empty or its renderer is gone, the guard is empty and SDL_GetError() says "Parameter 'renderer' is invalid".
+    //! @param	color	The new draw color, as floats
+    DrawColorGuard(Renderer &renderer, SDL_FColor const &color) noexcept;
+
+    //! Restores the saved value, if the guard is active and its renderer still exists.
+    ~DrawColorGuard();
+
+    DrawColorGuard(DrawColorGuard const &) = delete;
+    DrawColorGuard &operator=(DrawColorGuard const &) = delete;
+
+    //! Takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    DrawColorGuard(DrawColorGuard &&other) noexcept;
+
+    //! Restores this guard's saved value, then takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    //! @return	This guard
+    DrawColorGuard &operator=(DrawColorGuard &&other) noexcept;
+
+    //! Returns true if the guard is active and its renderer still exists.
+    explicit operator bool() const noexcept;
+
+    //! Restores the saved value now, if the guard is active, and leaves the guard empty.
+    void reset() noexcept;
+
+  private:
+    //! Restores the saved value if the guard is active and its renderer still exists; SDL_GetError() is kept.
+    void restore() noexcept;
+
+    Renderer renderer_; //!< A borrowed copy of the Renderer; empty if not active.
+    SDL_FColor saved_{}; //!< The draw color to restore.
+    bool active_ = false; //!< True if the constructor saved the state and set a new value.
+};
+
+//! Saves the draw blend mode, sets a new one and restores the saved one when it ends.
+//!
+//! The guard saves the renderer's draw blend mode and sets a new one. The blend mode belongs to the renderer, not to
+//! a render target. The saved mode is restored into whatever is current when the guard ends.
+//!
+//! The guard holds a borrowed Renderer, never a pointer to the wrapper, so the Renderer may be moved meanwhile. It
+//! reads as false after its renderer is destroyed by any path (including SDL_Quit), and ending it then makes no SDL
+//! call. Ending a guard never changes SDL_GetError(). If a constructor fails the guard is empty and SDL_GetError()
+//! says why.
+//!
+//! @warning    Guards of one kind must end in LIFO order. If an outer guard ends before an inner one, the inner
+//!             guard's saved value is left in place afterwards.
+//! @warning    Create, use and end the guard on the main thread, as SDL requires for renderers.
+//! @note       Keep the guard in a named variable. A temporary guard ends at the end of its statement.
+class Renderer::DrawBlendModeGuard
+{
+  public:
+    //! Makes an empty guard: it reads as false and restores nothing.
+    DrawBlendModeGuard() noexcept;
+
+    //! Saves the draw blend mode and sets a new one.
+    //!
+    //! @param	renderer	The Renderer to change. If it is empty or its renderer is gone, the guard is empty and SDL_GetError() says "Parameter 'renderer' is invalid".
+    //! @param	blendMode	The new blend mode; SDL_BLENDMODE_INVALID leaves the guard empty and SDL_GetError() says "Parameter 'blendMode' is invalid"
+    DrawBlendModeGuard(Renderer &renderer, SDL_BlendMode blendMode) noexcept;
+
+    //! Restores the saved value, if the guard is active and its renderer still exists.
+    ~DrawBlendModeGuard();
+
+    DrawBlendModeGuard(DrawBlendModeGuard const &) = delete;
+    DrawBlendModeGuard &operator=(DrawBlendModeGuard const &) = delete;
+
+    //! Takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    DrawBlendModeGuard(DrawBlendModeGuard &&other) noexcept;
+
+    //! Restores this guard's saved value, then takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    //! @return	This guard
+    DrawBlendModeGuard &operator=(DrawBlendModeGuard &&other) noexcept;
+
+    //! Returns true if the guard is active and its renderer still exists.
+    explicit operator bool() const noexcept;
+
+    //! Restores the saved value now, if the guard is active, and leaves the guard empty.
+    void reset() noexcept;
+
+  private:
+    //! Restores the saved value if the guard is active and its renderer still exists; SDL_GetError() is kept.
+    void restore() noexcept;
+
+    Renderer renderer_; //!< A borrowed copy of the Renderer; empty if not active.
+    SDL_BlendMode saved_ = SDL_BLENDMODE_NONE; //!< The draw blend mode to restore.
+    bool active_ = false; //!< True if the constructor saved the state and set a new value.
+};
+
+//! Saves the viewport, sets a new one and restores the saved one when it ends.
+//!
+//! The guard saves the viewport of the current render target and whether one was set, and sets a new one. When it
+//! ends, it restores the saved viewport (or the whole-target default if none was set) into whatever is current.
+//!
+//! The guard holds a borrowed Renderer, never a pointer to the wrapper, so the Renderer may be moved meanwhile. It
+//! reads as false after its renderer is destroyed by any path (including SDL_Quit), and ending it then makes no SDL
+//! call. Ending a guard never changes SDL_GetError(). If a constructor fails the guard is empty and SDL_GetError()
+//! says why.
+//!
+//! @warning    Guards of one kind must end in LIFO order. If an outer guard ends before an inner one, the inner
+//!             guard's saved value is left in place afterwards.
+//! @warning    Viewports are per render target: the output and every target texture keep their own, and
+//!             SDL_SetRenderTarget switches to the new target's values and back. The guard must end while the same
+//!             target is current as when it was made, so make a TargetGuard outside (before) it, never inside.
+//! @warning    Create, use and end the guard on the main thread, as SDL requires for renderers.
+//! @note       Keep the guard in a named variable. A temporary guard ends at the end of its statement.
+class Renderer::ViewportGuard
+{
+  public:
+    //! Makes an empty guard: it reads as false and restores nothing.
+    ViewportGuard() noexcept;
+
+    //! Saves the viewport and sets a new one.
+    //!
+    //! @param	renderer	The Renderer to change. If it is empty or its renderer is gone, the guard is empty and SDL_GetError() says "Parameter 'renderer' is invalid".
+    //! @param	rect	The new viewport; nullptr means the whole target
+    ViewportGuard(Renderer &renderer, SDL_Rect const *rect) noexcept;
+
+    //! Restores the saved value, if the guard is active and its renderer still exists.
+    ~ViewportGuard();
+
+    ViewportGuard(ViewportGuard const &) = delete;
+    ViewportGuard &operator=(ViewportGuard const &) = delete;
+
+    //! Takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    ViewportGuard(ViewportGuard &&other) noexcept;
+
+    //! Restores this guard's saved value, then takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    //! @return	This guard
+    ViewportGuard &operator=(ViewportGuard &&other) noexcept;
+
+    //! Returns true if the guard is active and its renderer still exists.
+    explicit operator bool() const noexcept;
+
+    //! Restores the saved value now, if the guard is active, and leaves the guard empty.
+    void reset() noexcept;
+
+  private:
+    //! Restores the saved value if the guard is active and its renderer still exists; SDL_GetError() is kept.
+    void restore() noexcept;
+
+    Renderer renderer_; //!< A borrowed copy of the Renderer; empty if not active.
+    SDL_Rect saved_{}; //!< The viewport to restore.
+    bool wasSet_ = false; //!< True if a viewport was set when the guard was made.
+    bool active_ = false; //!< True if the constructor saved the state and set a new value.
+};
+
+//! Saves the clip rect, sets a new one and restores the saved one when it ends.
+//!
+//! The guard saves the clip rect of the current render target and whether clipping was enabled, and sets a new
+//! one. When it ends, it restores the saved clip rect (or turns clipping off if it was off) into whatever is current.
+//!
+//! The guard holds a borrowed Renderer, never a pointer to the wrapper, so the Renderer may be moved meanwhile. It
+//! reads as false after its renderer is destroyed by any path (including SDL_Quit), and ending it then makes no SDL
+//! call. Ending a guard never changes SDL_GetError(). If a constructor fails the guard is empty and SDL_GetError()
+//! says why.
+//!
+//! @warning    Guards of one kind must end in LIFO order. If an outer guard ends before an inner one, the inner
+//!             guard's saved value is left in place afterwards.
+//! @warning    Clip rects and clipping flags are per render target: the output and every target texture keep their own, and
+//!             SDL_SetRenderTarget switches to the new target's values and back. The guard must end while the same
+//!             target is current as when it was made, so make a TargetGuard outside (before) it, never inside.
+//! @warning    Create, use and end the guard on the main thread, as SDL requires for renderers.
+//! @note       Keep the guard in a named variable. A temporary guard ends at the end of its statement.
+class Renderer::ClipRectGuard
+{
+  public:
+    //! Makes an empty guard: it reads as false and restores nothing.
+    ClipRectGuard() noexcept;
+
+    //! Saves the clip rect and sets a new one.
+    //!
+    //! @param	renderer	The Renderer to change. If it is empty or its renderer is gone, the guard is empty and SDL_GetError() says "Parameter 'renderer' is invalid".
+    //! @param	rect	The new clip rect; nullptr means clipping off
+    ClipRectGuard(Renderer &renderer, SDL_Rect const *rect) noexcept;
+
+    //! Restores the saved value, if the guard is active and its renderer still exists.
+    ~ClipRectGuard();
+
+    ClipRectGuard(ClipRectGuard const &) = delete;
+    ClipRectGuard &operator=(ClipRectGuard const &) = delete;
+
+    //! Takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    ClipRectGuard(ClipRectGuard &&other) noexcept;
+
+    //! Restores this guard's saved value, then takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    //! @return	This guard
+    ClipRectGuard &operator=(ClipRectGuard &&other) noexcept;
+
+    //! Returns true if the guard is active and its renderer still exists.
+    explicit operator bool() const noexcept;
+
+    //! Restores the saved value now, if the guard is active, and leaves the guard empty.
+    void reset() noexcept;
+
+  private:
+    //! Restores the saved value if the guard is active and its renderer still exists; SDL_GetError() is kept.
+    void restore() noexcept;
+
+    Renderer renderer_; //!< A borrowed copy of the Renderer; empty if not active.
+    SDL_Rect saved_{}; //!< The clip rect to restore.
+    bool wasEnabled_ = false; //!< True if clipping was enabled when the guard was made.
+    bool active_ = false; //!< True if the constructor saved the state and set a new value.
+};
+
+//! Saves the render scale, sets a new one and restores the saved one when it ends.
+//!
+//! The guard saves the render scale of the current render target and sets a new one. The saved scale is restored into
+//! whatever is current when the guard ends.
+//!
+//! The guard holds a borrowed Renderer, never a pointer to the wrapper, so the Renderer may be moved meanwhile. It
+//! reads as false after its renderer is destroyed by any path (including SDL_Quit), and ending it then makes no SDL
+//! call. Ending a guard never changes SDL_GetError(). If a constructor fails the guard is empty and SDL_GetError()
+//! says why.
+//!
+//! @warning    Guards of one kind must end in LIFO order. If an outer guard ends before an inner one, the inner
+//!             guard's saved value is left in place afterwards.
+//! @warning    Scales are per render target: the output and every target texture keep their own, and
+//!             SDL_SetRenderTarget switches to the new target's values and back. The guard must end while the same
+//!             target is current as when it was made, so make a TargetGuard outside (before) it, never inside.
+//! @warning    Create, use and end the guard on the main thread, as SDL requires for renderers.
+//! @note       Keep the guard in a named variable. A temporary guard ends at the end of its statement.
+class Renderer::ScaleGuard
+{
+  public:
+    //! Makes an empty guard: it reads as false and restores nothing.
+    ScaleGuard() noexcept;
+
+    //! Saves the render scale and sets a new one.
+    //!
+    //! @param	renderer	The Renderer to change. If it is empty or its renderer is gone, the guard is empty and SDL_GetError() says "Parameter 'renderer' is invalid".
+    //! @param	scaleX	The new horizontal scale
+    //! @param	scaleY	The new vertical scale
+    ScaleGuard(Renderer &renderer, float scaleX, float scaleY) noexcept;
+
+    //! Restores the saved value, if the guard is active and its renderer still exists.
+    ~ScaleGuard();
+
+    ScaleGuard(ScaleGuard const &) = delete;
+    ScaleGuard &operator=(ScaleGuard const &) = delete;
+
+    //! Takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    ScaleGuard(ScaleGuard &&other) noexcept;
+
+    //! Restores this guard's saved value, then takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    //! @return	This guard
+    ScaleGuard &operator=(ScaleGuard &&other) noexcept;
+
+    //! Returns true if the guard is active and its renderer still exists.
+    explicit operator bool() const noexcept;
+
+    //! Restores the saved value now, if the guard is active, and leaves the guard empty.
+    void reset() noexcept;
+
+  private:
+    //! Restores the saved value if the guard is active and its renderer still exists; SDL_GetError() is kept.
+    void restore() noexcept;
+
+    Renderer renderer_; //!< A borrowed copy of the Renderer; empty if not active.
+    float savedX_ = 1.0f; //!< The horizontal scale to restore.
+    float savedY_ = 1.0f; //!< The vertical scale to restore.
+    bool active_ = false; //!< True if the constructor saved the state and set a new value.
+};
+
+//! Saves the color scale, sets a new one and restores the saved one when it ends.
+//!
+//! The guard saves the renderer's color scale and sets a new one. The color scale belongs to the renderer, not to a
+//! render target. The saved scale is restored into whatever is current when the guard ends.
+//!
+//! The guard holds a borrowed Renderer, never a pointer to the wrapper, so the Renderer may be moved meanwhile. It
+//! reads as false after its renderer is destroyed by any path (including SDL_Quit), and ending it then makes no SDL
+//! call. Ending a guard never changes SDL_GetError(). If a constructor fails the guard is empty and SDL_GetError()
+//! says why.
+//!
+//! @warning    Guards of one kind must end in LIFO order. If an outer guard ends before an inner one, the inner
+//!             guard's saved value is left in place afterwards.
+//! @warning    Create, use and end the guard on the main thread, as SDL requires for renderers.
+//! @note       Keep the guard in a named variable. A temporary guard ends at the end of its statement.
+class Renderer::ColorScaleGuard
+{
+  public:
+    //! Makes an empty guard: it reads as false and restores nothing.
+    ColorScaleGuard() noexcept;
+
+    //! Saves the color scale and sets a new one.
+    //!
+    //! @param	renderer	The Renderer to change. If it is empty or its renderer is gone, the guard is empty and SDL_GetError() says "Parameter 'renderer' is invalid".
+    //! @param	scale	The new color scale
+    ColorScaleGuard(Renderer &renderer, float scale) noexcept;
+
+    //! Restores the saved value, if the guard is active and its renderer still exists.
+    ~ColorScaleGuard();
+
+    ColorScaleGuard(ColorScaleGuard const &) = delete;
+    ColorScaleGuard &operator=(ColorScaleGuard const &) = delete;
+
+    //! Takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    ColorScaleGuard(ColorScaleGuard &&other) noexcept;
+
+    //! Restores this guard's saved value, then takes over the saved state of another guard.
+    //!
+    //! @param	other	The guard to take over; it becomes empty and restores nothing
+    //! @return	This guard
+    ColorScaleGuard &operator=(ColorScaleGuard &&other) noexcept;
+
+    //! Returns true if the guard is active and its renderer still exists.
+    explicit operator bool() const noexcept;
+
+    //! Restores the saved value now, if the guard is active, and leaves the guard empty.
+    void reset() noexcept;
+
+  private:
+    //! Restores the saved value if the guard is active and its renderer still exists; SDL_GetError() is kept.
+    void restore() noexcept;
+
+    Renderer renderer_; //!< A borrowed copy of the Renderer; empty if not active.
+    float saved_ = 1.0f; //!< The color scale to restore.
+    bool active_ = false; //!< True if the constructor saved the state and set a new value.
 };
 
 } // namespace Sdlx

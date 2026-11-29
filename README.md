@@ -73,12 +73,17 @@ too.
 ```cpp
 #include <Sdlx/Sdlx.h>
 #include <Sdlx/Sprite.h>
+#include <Sdlx/TextureAtlas.h>
 
-Sdlx::Surface sheet = Sdlx::loadColorKeyedSurface("sprites.png", SDL_Color{255, 0, 255, 255});
-Sdlx::Sprite sprite(sheet, SDL_Rect{0, 0, 32, 32}, 16, 16, 100.0f, 100.0f);
-// ...
-Sdlx::Surface screen = window.getSurface(); // window is an Sdlx::Window
-sprite.draw(screen);
+// renderer is an Sdlx::Renderer
+Sdlx::TextureAtlas atlas(Sdlx::loadColorKeyedTexture(renderer, "sprites.png", SDL_Color{255, 0, 255, 255}));
+std::size_t const first = atlas.addGrid("walk", Sdlx::TextureAtlas::Grid{4, 1, 32.0f, 32.0f, 0.0f, 0.0f, 0.0f, 0.0f, SDL_FPoint{16.0f, 32.0f}});
+auto walk = Sdlx::SpriteAnimation::create(atlas, {{first, 0.1}, {first + 1, 0.1}, {first + 2, 0.1}, {first + 3, 0.1}});
+Sdlx::AnimatedSprite hero(walk);
+hero.setPosition(100.0f, 100.0f);
+// each frame:
+hero.advance(elapsedSeconds);
+hero.draw(renderer);
 ```
 
 ### Keeping SDL initialized

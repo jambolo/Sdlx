@@ -8,393 +8,420 @@
 namespace Sdlx
 {
 
-Sprite::Sprite() : x_(0), y_(0), rect_(SDL_Rect{0, 0, 0, 0}), offsetX_(0), offsetY_(0), sheet_()
+Sprite::Sprite(Texture const &texture)
 {
+    setTexture(texture);
 }
 
-//! @param	sheet			The sheet containing the sprite's image. The sprite keeps a copy, so an owned sheet stays
-//!						alive as long as the sprite.
-//! @param	rect			The location and size of the sprite's image on the sheet.
-//! @param	offsetX,offsetY	Offset to the origin of the sprite.
-//! @param	x,y				Initial location of the sprite.
-Sprite::Sprite(Surface const &sheet, SDL_Rect const &rect /* = SDL_Rect{0, 0, 0, 0}*/, int offsetX /* = 0*/,
-               int offsetY /* = 0*/, float x /* = 0*/, float y /* = 0*/)
-    : x_(x), y_(y), rect_(rect), offsetX_(offsetX), offsetY_(offsetY), sheet_(sheet)
+Sprite::Sprite(TextureAtlas const &atlas, std::size_t region)
 {
+    setRegion(atlas, region);
 }
 
-//! @details Wraps SDL_BlitSurface. The position is rounded to the nearest pixel. A sprite with an empty rect_ draws
-//! the whole sheet.
-//! @param	dst		The surface to draw on.
-//! @return	True on success, or false on failure (for example, when the sheet or dst is empty, as every Surface made
-//!			before an SDL_Quit is afterwards); call SDL_GetError for the reason.
-bool Sprite::draw(Surface &dst) const
+Sprite::Sprite(TextureAtlas const &atlas, std::string_view name)
 {
-    // Use floor, not a cast, so that negative positions also round to the nearest pixel.
-    SDL_Rect position = {int(std::floor(x_ - offsetX_ + 0.5f)), int(std::floor(y_ - offsetY_ + 0.5f)), 0, 0};
-    SDL_Rect const *pRect = (rect_.w > 0 && rect_.h > 0) ? &rect_ : nullptr;
-
-    return dst.blit(sheet_, pRect, &position);
+    setRegion(atlas, name);
 }
 
-AnimatedSprite::AnimatedSprite()
-    : animations_(), currentAnimation_(0), currentFrame_(0), time_(0.0f), frameTime_(0.0f), direction_(DIR_FORWARD)
+void Sprite::setTexture(Texture const &texture)
 {
+    texture_ = texture;
+    source_.reset();
+    origin_ = SDL_FPoint{0.0f, 0.0f};
 }
 
-//! @param	sheet			The sheet containing the sprite's animation frames. The sprite keeps a copy, so an owned
-//!						sheet stays alive as long as the sprite.
-//! @param	animations		The sprite's animations; not nullptr. The group is shared: the sprite keeps it alive, and
-//!						other sprites may use it too.
-//! @param	x,y				Initial location of the sprite.
-//! @note	The sprite starts on the first frame of the first animation, as if playAnimation(0) had been called.
-AnimatedSprite::AnimatedSprite(Surface const &sheet, std::shared_ptr<AnimationGroup const> animations,
-                               float x /* = 0*/, float y /* = 0*/)
-    : Sprite(sheet, SDL_Rect{0, 0, 0, 0}, 0, 0, x, y), animations_(std::move(animations)), currentAnimation_(0),
-      currentFrame_(0), time_(0.0f), frameTime_(0.0f), direction_(DIR_FORWARD)
+bool Sprite::setRegion(TextureAtlas const &atlas, std::size_t region)
 {
-    assert(animations_ != nullptr);
-
-    updateImage();
-}
-
-//! @details The initial frame depends on the direction of play.
-//! @param	index			Which animation to play.
-//! @param	direction		Which direction to play the animation.
-//! @note	This function does nothing if the sprite has no animation group (it was default-constructed) or the group
-//!			has no such animation.
-void AnimatedSprite::playAnimation(int index, Direction direction /* = DIR_FORWARD*/)
-{
-    assert(animations_ != nullptr);
-    if (animations_ == nullptr)
+    TextureAtlas::Region const *r = atlas.getRegion(region);
+    if (!r)
     {
-        return;
+        SDL_SetError("Invalid atlas region");
+        return false;
     }
-
-    assert(index >= 0 && index < int(animations_->animations.size()));
-    if (index < 0 || index >= int(animations_->animations.size()))
-    {
-        return;
-    }
-
-    Animation::FrameList const &frames = animations_->animations[index].frames; // Convenience
-
-    currentAnimation_ = index;
-    direction_ = direction;
-    currentFrame_ = (direction == DIR_FORWARD || frames.empty()) ? 0 : int(frames.size()) - 1;
-    time_ = 0.0f;
-    frameTime_ = 0.0f;
-
-    updateImage();
+    setSource(atlas.getTexture(), r->rect, r->origin);
+    return true;
 }
 
-//! @details The animation is updated to reflect the new time.
-//! @param	time	The new time in seconds.
-//! @note   If the mode is ping-pong, then the initial direction is assumed to be forward.
-//! @note   This function does nothing if the sprite has no animation group (it was default-constructed) or the group
-//!         has no animations.
-void AnimatedSprite::setTime(float time)
+bool Sprite::setRegion(TextureAtlas const &atlas, std::string_view name)
 {
-    assert(animations_ != nullptr);
-
-    Animation const *pAnimation = currentAnimation();
-    if (pAnimation == 0)
+    TextureAtlas::Region const *r = atlas.getRegion(name);
+    if (!r)
     {
-        return;
+        SDL_SetError("Unknown atlas region '%.*s'", static_cast<int>(name.size()), name.data());
+        return false;
     }
-
-    if (pAnimation->mode == Animation::MODE_PINGPONG)
-    {
-        direction_ = DIR_FORWARD;
-    }
-
-    playAnimation(currentAnimation_, direction_);
-    advanceTime(time);
+    setSource(atlas.getTexture(), r->rect, r->origin);
+    return true;
 }
 
-//! @param	elapsed		The elapsed time in seconds (must be finite and >= 0).
-//! @note	A looping or ping-pong animation whose frames have no duration stays on its current frame, and so does an
-//!			animation with no frames.
-//! @note	This function does nothing if the sprite has no animation group (it was default-constructed) or the group
-//!			has no animations.
-void AnimatedSprite::advanceTime(float elapsed)
+void Sprite::setSource(Texture const &texture, SDL_FRect const &rect, SDL_FPoint origin)
 {
-    assert(animations_ != nullptr);
+    texture_ = texture;
+    source_ = rect;
+    origin_ = origin;
+}
 
-    Animation const *pAnimation = currentAnimation();
-    if (pAnimation == 0)
+Texture const &Sprite::getTexture() const noexcept
+{
+    return texture_;
+}
+
+std::optional<SDL_FRect> Sprite::getSourceRect() const noexcept
+{
+    return source_;
+}
+
+void Sprite::setPosition(float x, float y) noexcept
+{
+    position_ = SDL_FPoint{x, y};
+}
+
+SDL_FPoint Sprite::getPosition() const noexcept
+{
+    return position_;
+}
+
+void Sprite::setOrigin(float x, float y) noexcept
+{
+    origin_ = SDL_FPoint{x, y};
+}
+
+SDL_FPoint Sprite::getOrigin() const noexcept
+{
+    return origin_;
+}
+
+bool Sprite::setScale(float x, float y) noexcept
+{
+    if (!std::isfinite(x) || !std::isfinite(y) || !(x > 0.0f) || !(y > 0.0f))
     {
-        return;
+        return false;
     }
+    scale_ = SDL_FPoint{x, y};
+    return true;
+}
 
-    assert(elapsed >= 0.0f && std::isfinite(elapsed));
+SDL_FPoint Sprite::getScale() const noexcept
+{
+    return scale_;
+}
 
-    Animation const &animation = *pAnimation;              // Convenience
-    Animation::FrameList const &frames = animation.frames; // Convenience
+void Sprite::setRotation(double degrees) noexcept
+{
+    rotation_ = degrees;
+}
 
-    // Nothing to do if no time has passed. This also rejects a NaN or infinite
-    // time, which would never be used up by the loop below.
+double Sprite::getRotation() const noexcept
+{
+    return rotation_;
+}
 
-    if (!(elapsed > 0.0f) || !std::isfinite(elapsed))
+void Sprite::setFlip(SDL_FlipMode flip) noexcept
+{
+    flip_ = flip;
+}
+
+SDL_FlipMode Sprite::getFlip() const noexcept
+{
+    return flip_;
+}
+
+void Sprite::setColorMod(float r, float g, float b) noexcept
+{
+    color_.r = r;
+    color_.g = g;
+    color_.b = b;
+}
+
+void Sprite::setAlphaMod(float alpha) noexcept
+{
+    color_.a = alpha;
+}
+
+SDL_FColor Sprite::getColorMod() const noexcept
+{
+    return color_;
+}
+
+bool Sprite::draw(Renderer &renderer) const
+{
+    if (!renderer.get())
     {
-        return;
+        return SDL_InvalidParamError("renderer");
     }
+    if (!texture_.get())
+    {
+        return SDL_InvalidParamError("texture");
+    }
+    if (SDL_GetRendererFromTexture(texture_.get()) != renderer.get())
+    {
+        return SDL_SetError("Texture was not created with this renderer");
+    }
+    SDL_FRect src{0.0f, 0.0f, 0.0f, 0.0f};
+    if (source_)
+    {
+        src = *source_;
+    }
+    else if (!texture_.getSize(src.w, src.h))
+    {
+        return false;
+    }
+    float const ox = (flip_ & SDL_FLIP_HORIZONTAL) ? src.w - origin_.x : origin_.x;
+    float const oy = (flip_ & SDL_FLIP_VERTICAL) ? src.h - origin_.y : origin_.y;
+    SDL_FPoint const pivot{ox * scale_.x, oy * scale_.y};
+    SDL_FRect const dst{position_.x - pivot.x, position_.y - pivot.y, src.w * scale_.x, src.h * scale_.y};
 
-    // With no frames, there is nothing to step through
+    float oldR = 1.0f;
+    float oldG = 1.0f;
+    float oldB = 1.0f;
+    float oldA = 1.0f;
+    texture_.getColorModFloat(oldR, oldG, oldB);
+    texture_.getAlphaModFloat(oldA);
+    texture_.setColorModFloat(color_.r, color_.g, color_.b);
+    texture_.setAlphaModFloat(color_.a);
+    bool const result = renderer.drawTextureRotated(texture_, &src, &dst, rotation_, &pivot, flip_);
+    texture_.setColorModFloat(oldR, oldG, oldB);
+    texture_.setAlphaModFloat(oldA);
+    return result;
+}
 
+SpriteAnimation::SpriteAnimation(TextureAtlas const &atlas, std::vector<Frame> const &frames, Mode mode)
+    : mode_(mode)
+    , frames_(frames)
+    , duration_(0.0)
+    , cycle_(0.0)
+    , texture_(atlas.getTexture())
+{
+    regions_.reserve(frames_.size());
+    starts_.reserve(frames_.size());
+    for (Frame const &frame : frames_)
+    {
+        regions_.push_back(*atlas.getRegion(frame.region));
+        starts_.push_back(duration_);
+        duration_ += frame.duration;
+    }
+    cycle_ = duration_;
+    if (mode_ == Mode::PING_PONG && frames_.size() >= 2)
+    {
+        cycle_ = 2.0 * duration_ - frames_.front().duration - frames_.back().duration;
+    }
+}
+
+std::shared_ptr<SpriteAnimation const> SpriteAnimation::create(TextureAtlas const &atlas,
+                                                               std::vector<Frame> const &frames, Mode mode)
+{
     if (frames.empty())
     {
-        time_ += elapsed;
-        return;
+        SDL_SetError("Animation has no frames");
+        return nullptr;
     }
-
-    // The animation group is shared, and whoever holds it non-const can change
-    // it, so the frame list may have been replaced with a shorter one since the
-    // current frame was set. In that case, continue from the start of the
-    // nearest frame that exists.
-
-    if (currentFrame_ < 0 || currentFrame_ >= int(frames.size()))
+    for (Frame const &frame : frames)
     {
-        currentFrame_ = (currentFrame_ < 0) ? 0 : int(frames.size()) - 1;
-        frameTime_ = 0.0f;
+        if (frame.region >= atlas.getRegionCount())
+        {
+            SDL_SetError("Invalid atlas region");
+            return nullptr;
+        }
+        if (!std::isfinite(frame.duration) || frame.duration < 0.0)
+        {
+            SDL_SetError("Invalid frame duration");
+            return nullptr;
+        }
     }
-
-    float e = elapsed + frameTime_;
-
-    // A looping or ping-pong animation repeats, so only the time within the
-    // current repetition matters. Dropping the whole repetitions bounds the
-    // loop below, even when the elapsed time is too large for subtracting a
-    // frame's duration to change it. A ping-pong animation repeats after playing
-    // forward and then backward.
-
-    if (animation.mode != Animation::MODE_ONCE)
-    {
-        float period = 0.0f;
-        for (Frame const &f : frames)
-        {
-            period += f.time;
-        }
-        if (animation.mode == Animation::MODE_PINGPONG)
-        {
-            period *= 2.0f;
-        }
-
-        // If the frames have no duration, then time cannot move the animation
-        // (and the loop below would never end).
-
-        if (!(period > 0.0f))
-        {
-            time_ += elapsed;
-            return;
-        }
-
-        e = std::fmod(elapsed, period) + frameTime_;
-    }
-
-    // Set the initial parameters based on the current direction
-
-    int step;
-    int first;
-    int last;
-
-    if (direction_ == DIR_FORWARD)
-    {
-        step = +1;
-        first = 0;
-        last = int(frames.size()) - 1;
-    }
-    else
-    {
-        step = -1;
-        first = int(frames.size()) - 1;
-        last = 0;
-    }
-
-    // Step through the animation until the correct frame is reached. When done,
-    // 'e' is the time spent in the current frame.
-
-    for (;;)
-    {
-        float currentFrameTime = frames[currentFrame_].time;
-
-        if (e < currentFrameTime)
-        {
-            break;
-        }
-
-        if (currentFrame_ * step < last * step)
-        {
-            currentFrame_ += step;
-        }
-        else if (animation.mode == Animation::MODE_LOOP)
-        {
-            currentFrame_ = first;
-        }
-        else if (animation.mode == Animation::MODE_PINGPONG)
-        {
-            direction_ = (direction_ == DIR_FORWARD) ? DIR_BACKWARD : DIR_FORWARD;
-            step = -step;
-            std::swap(first, last);
-        }
-        else
-        {
-            // MODE_ONCE: freeze at the start of the last frame
-            e = 0.0f;
-            break;
-        }
-
-        e -= currentFrameTime;
-    }
-
-    frameTime_ = e;
-
-    updateImage();
-
-    // Save the time
-
-    time_ += elapsed;
+    return std::shared_ptr<SpriteAnimation const>(new SpriteAnimation(atlas, frames, mode));
 }
 
-//! @details The frame is set as opposed to a specific time. The running time of the animation is then set to
-//! correspond to the specified frame.
-//! @param	index	The desired frame.
-//! @note	If the mode is ping-pong, then the initial direction is assumed to be forward.
-//! @note	This function does nothing if the sprite has no animation group (it was default-constructed), the group has
-//!			no animations, or the animation has no such frame.
-void AnimatedSprite::setFrame(int index)
+SpriteAnimation::Mode SpriteAnimation::getMode() const noexcept
 {
-    assert(animations_ != nullptr);
-
-    Animation const *pAnimation = currentAnimation();
-    if (pAnimation == 0)
-    {
-        return;
-    }
-
-    Animation const &animation = *pAnimation;              // Convenience
-    Animation::FrameList const &frames = animation.frames; // Convenience
-
-    assert(index >= 0 && index < int(frames.size()));
-    if (index < 0 || index >= int(frames.size()))
-    {
-        return;
-    }
-
-    time_ = 0.0f;
-
-    if (animation.mode == Animation::MODE_PINGPONG)
-    {
-        direction_ = DIR_FORWARD;
-    }
-
-    switch (direction_)
-    {
-    case DIR_FORWARD:
-        for (int i = 0; i < index; ++i)
-        {
-            time_ += frames[i].time;
-        }
-        break;
-
-    case DIR_BACKWARD:
-        for (int i = int(frames.size()) - 1; i > index; --i)
-        {
-            time_ += frames[i].time;
-        }
-        break;
-    }
-
-    currentFrame_ = index;
-    frameTime_ = 0.0f;
-
-    updateImage();
+    return mode_;
 }
 
-//! @param	elapsedTime		The time in seconds elapsed since this function was last called (must be >= 0).
-void AnimatedSprite::service(float elapsedTime)
+std::vector<SpriteAnimation::Frame> const &SpriteAnimation::getFrames() const noexcept
 {
-    assert(elapsedTime >= 0.0f);
-
-    advanceTime(elapsedTime);
+    return frames_;
 }
 
-//! @details Wraps SDL_BlitSurface. Unlike a Sprite, an animated sprite with an empty image rectangle draws nothing.
-//! That is the case when it has no animation group, or its current animation has no frames.
-//! @param	dst		The surface to draw on.
-//! @return	True on success (also when there is no image to draw), or false on failure (for example, when the sheet or
-//!			dst is empty); call SDL_GetError for the reason.
-bool AnimatedSprite::draw(Surface &dst) const
+std::size_t SpriteAnimation::getFrameCount() const noexcept
 {
-    if (rect_.w <= 0 || rect_.h <= 0)
+    return frames_.size();
+}
+
+TextureAtlas::Region const &SpriteAnimation::getFrameRegion(std::size_t index) const
+{
+    assert(index < regions_.size());
+    return regions_[index];
+}
+
+Texture const &SpriteAnimation::getTexture() const noexcept
+{
+    return texture_;
+}
+
+double SpriteAnimation::getDuration() const noexcept
+{
+    return duration_;
+}
+
+double SpriteAnimation::getCycleDuration() const noexcept
+{
+    return cycle_;
+}
+
+std::size_t SpriteAnimation::frameAt(double time) const noexcept
+{
+    std::size_t const n = frames_.size();
+    double t = time;
+    if (!(t > 0.0))
     {
-        return true;
+        t = 0.0;
     }
-
-    return Sprite::draw(dst);
-}
-
-AnimatedSprite::Animation const *AnimatedSprite::currentAnimation() const
-{
-    if (animations_ == nullptr || currentAnimation_ < 0 || currentAnimation_ >= int(animations_->animations.size()))
+    if (mode_ != Mode::ONCE && cycle_ > 0.0 && t > cycle_)
+    {
+        t = std::fmod(t, cycle_);
+    }
+    if (duration_ <= 0.0)
+    {
+        return mode_ == Mode::ONCE ? n - 1 : 0;
+    }
+    if (t < duration_)
+    {
+        return static_cast<std::size_t>(std::upper_bound(starts_.begin(), starts_.end(), t) - starts_.begin()) - 1;
+    }
+    if (mode_ == Mode::ONCE)
+    {
+        return n - 1;
+    }
+    if (mode_ == Mode::LOOP || n < 2)
     {
         return 0;
     }
-
-    return &animations_->animations[currentAnimation_];
+    double const s = starts_[n - 1] - (t - duration_);
+    auto const k = static_cast<std::size_t>(std::lower_bound(starts_.begin(), starts_.end(), s) - starts_.begin());
+    return k == 0 ? 0 : k - 1;
 }
 
-void AnimatedSprite::updateImage()
+AnimatedSprite::AnimatedSprite(std::shared_ptr<SpriteAnimation const> animation)
 {
-    // If there is no current frame, then there is no image
+    setAnimation(std::move(animation));
+}
 
-    rect_ = SDL_Rect{0, 0, 0, 0};
-    offsetX_ = 0;
-    offsetY_ = 0;
+void AnimatedSprite::setAnimation(std::shared_ptr<SpriteAnimation const> animation)
+{
+    animation_ = std::move(animation);
+    time_ = 0.0;
+    playing_ = true;
+    if (!animation_)
+    {
+        frame_ = 0;
+        setTexture(Texture{});
+        return;
+    }
+    frame_ = animation_->frameAt(0.0);
+    applyFrame();
+}
 
-    Animation const *pAnimation = currentAnimation();
-    if (pAnimation == 0 || currentFrame_ < 0 || currentFrame_ >= int(pAnimation->frames.size()))
+std::shared_ptr<SpriteAnimation const> const &AnimatedSprite::getAnimation() const noexcept
+{
+    return animation_;
+}
+
+void AnimatedSprite::play() noexcept
+{
+    playing_ = true;
+}
+
+void AnimatedSprite::pause() noexcept
+{
+    playing_ = false;
+}
+
+bool AnimatedSprite::isPlaying() const noexcept
+{
+    return playing_;
+}
+
+void AnimatedSprite::restart()
+{
+    playing_ = true;
+    if (animation_)
+    {
+        setTime(0.0);
+    }
+}
+
+void AnimatedSprite::advance(double seconds)
+{
+    if (!playing_ || !animation_ || !std::isfinite(seconds) || seconds < 0.0 || animation_->getDuration() <= 0.0)
     {
         return;
     }
+    setTime(time_ + seconds);
+}
 
-    int const imageIndex = pAnimation->frames[currentFrame_].index;
-    AnimationGroup::ImageList const &images = animations_->images; // Convenience
-
-    assert(imageIndex >= 0 && imageIndex < int(images.size()));
-    if (imageIndex < 0 || imageIndex >= int(images.size()))
+bool AnimatedSprite::seekTime(double seconds)
+{
+    if (!animation_ || !std::isfinite(seconds) || seconds < 0.0)
     {
-        return;
+        return false;
     }
-
-    AnimationGroup::Image const &image = images[imageIndex]; // Convenience
-
-    rect_ = image.rect;
-    offsetX_ = image.offsetX;
-    offsetY_ = image.offsetY;
+    setTime(seconds);
+    return true;
 }
 
-//! @param	images			The list of images used in the animations.
-//! @param	animations		The list of animations.
-AnimatedSprite::AnimationGroup::AnimationGroup(ImageList const &images, AnimationList const &animations)
-    : images(images), animations(animations)
+bool AnimatedSprite::seekFrame(std::size_t index)
 {
+    if (!animation_ || index >= animation_->getFrameCount())
+    {
+        return false;
+    }
+    double start = 0.0;
+    std::vector<SpriteAnimation::Frame> const &frames = animation_->getFrames();
+    for (std::size_t i = 0; i < index; ++i)
+    {
+        start += frames[i].duration;
+    }
+    setTime(start);
+    return true;
 }
 
-//! @details Ownership of the sprite is passed to the caller. The sprite must be deallocated using delete.
-//! @param	filename	The name of the file containing the sprite description.
-//! @return	The new sprite, or nullptr if it can't be created (always, for now, since this isn't implemented yet).
-Sprite *SpriteFactory::loadSprite([[maybe_unused]] char const *filename)
+double AnimatedSprite::getTime() const noexcept
 {
-    return 0;
+    return time_;
 }
 
-//! @details Ownership of the sprite is passed to the caller. The sprite must be deallocated using delete.
-//! @param	filename	The name of the file containing the sprite description.
-//! @return	The new animated sprite, or nullptr if it can't be created (always, for now, since this isn't implemented
-//!			yet).
-AnimatedSprite *SpriteFactory::loadAnimatedSprite([[maybe_unused]] char const *filename)
+std::size_t AnimatedSprite::getFrameIndex() const noexcept
 {
-    return 0;
+    return frame_;
+}
+
+bool AnimatedSprite::isFinished() const noexcept
+{
+    return animation_ && animation_->getMode() == SpriteAnimation::Mode::ONCE && time_ >= animation_->getDuration();
+}
+
+void AnimatedSprite::applyFrame()
+{
+    TextureAtlas::Region const &region = animation_->getFrameRegion(frame_);
+    setSource(animation_->getTexture(), region.rect, region.origin);
+}
+
+void AnimatedSprite::setTime(double time)
+{
+    double const cycle = animation_->getCycleDuration();
+    if (animation_->getMode() == SpriteAnimation::Mode::ONCE)
+    {
+        time_ = std::min(time, animation_->getDuration());
+    }
+    else
+    {
+        time_ = cycle > 0.0 ? std::fmod(time, cycle) : 0.0;
+    }
+    std::size_t const frame = animation_->frameAt(time_);
+    if (frame != frame_)
+    {
+        frame_ = frame;
+        applyFrame();
+    }
 }
 
 } // namespace Sdlx

@@ -65,6 +65,57 @@ Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
     return image;
 }
 
+//! This function loads an image file into a texture of a renderer.
+//!
+//! @param	renderer	the renderer that the texture belongs to
+//! @param	filename	name of the file to load
+//!
+//! @return		the texture, or an empty Texture on failure (call SDL_GetError)
+
+Texture loadTexture(Renderer const &renderer, char const *filename)
+{
+    if (!renderer.get())
+    {
+        SDL_InvalidParamError("renderer");
+        return Texture{};
+    }
+
+    Surface image = loadSurface(filename);
+
+    if (!image)
+    {
+        return Texture{};
+    }
+
+    return Texture(renderer, image);
+}
+
+//! This function loads an image file with a color key into a texture of a renderer.
+//!
+//! @param	renderer	the renderer that the texture belongs to
+//! @param	filename	name of the file to load
+//! @param	key			color that is treated as transparent
+//!
+//! @return		the texture, or an empty Texture on failure (call SDL_GetError)
+
+Texture loadColorKeyedTexture(Renderer const &renderer, char const *filename, SDL_Color key)
+{
+    if (!renderer.get())
+    {
+        SDL_InvalidParamError("renderer");
+        return Texture{};
+    }
+
+    Surface image = loadColorKeyedSurface(filename, key);
+
+    if (!image)
+    {
+        return Texture{};
+    }
+
+    return Texture(renderer, image);
+}
+
 //! @details Wraps SDL_WaitEvent and SDL_PollEvent (SDL_PollEvent only while there is an idle callback to call), and
 //! calls the handler and the idle callback on the calling thread. The default handler ends the loop when a
 //! SDL_EVENT_QUIT event is received. If an idle processing callback is specified, it is called whenever there are no

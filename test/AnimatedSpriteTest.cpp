@@ -1,508 +1,516 @@
-// Tests for Sdlx::Sprite (data/animation behavior) and Sdlx::AnimatedSprite.
-
+#include <Sdlx/Renderer.h>
 #include <Sdlx/Sprite.h>
 #include <Sdlx/Surface.h>
+#include <Sdlx/Texture.h>
+#include <Sdlx/TextureAtlas.h>
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <cstddef>
+#include <limits>
 #include <memory>
-#include <type_traits>
-#include <utility>
-
-using Sdlx::AnimatedSprite;
-using Animation = AnimatedSprite::Animation;
-using AnimationGroup = AnimatedSprite::AnimationGroup;
-
-static_assert(!std::is_constructible_v<Sdlx::Sprite, SDL_Surface *>);
-static_assert(std::is_constructible_v<Sdlx::Sprite, Sdlx::Surface const &, SDL_Rect const &>);
-static_assert(!std::is_constructible_v<AnimatedSprite, Sdlx::Surface const &, AnimationGroup const *>);
-static_assert(std::is_constructible_v<AnimatedSprite, Sdlx::Surface const &, std::shared_ptr<AnimationGroup>>);
-static_assert(std::is_copy_constructible_v<AnimatedSprite>);
-static_assert(std::is_same_v<decltype(std::declval<Sdlx::Sprite const &>().draw(std::declval<Sdlx::Surface &>())), bool>);
+#include <string>
+#include <vector>
 
 namespace
 {
+using Sdlx::AnimatedSprite;
+using Sdlx::Sprite;
+using Sdlx::SpriteAnimation;
+using Sdlx::TextureAtlas;
+using Frame = SpriteAnimation::Frame;
+using Mode = SpriteAnimation::Mode;
 
-// Three images on a sheet, each 10x10, with distinct offsets so the current
-// image can be identified. Animations (all three frames last one second each):
-//   0: loop, 1: once, 2: ping-pong
+constexpr double INF = std::numeric_limits<double>::infinity();
+constexpr double NAN_VALUE = std::numeric_limits<double>::quiet_NaN();
+
+// Atlas texture, 32x8: four 8x8 cells, solid red, green, blue and yellow (regions 0 to 3).
 class AnimatedSpriteTest : public ::testing::Test
 {
   protected:
     void SetUp() override
     {
-        for (int i = 0; i < 3; ++i)
+        fill(0, 255, 0, 0);
+        fill(8, 0, 255, 0);
+        fill(16, 0, 0, 255);
+        fill(24, 255, 255, 0);
+        texture = Sdlx::Texture(renderer, pixels);
+        texture.setScaleMode(SDL_SCALEMODE_NEAREST);
+        texture.setBlendMode(SDL_BLENDMODE_BLEND);
+        atlas = TextureAtlas(texture);
+        for (int i = 0; i < 4; ++i)
         {
-            group->images.push_back({SDL_Rect{i * 10, 0, 10, 10}, i, i * 2});
+            atlas.addRegion("r" + std::to_string(i), SDL_FRect{static_cast<float>(i * 8), 0.0f, 8.0f, 8.0f});
         }
-
-        Animation animation;
-        animation.frames = {{0, 1.0f}, {1, 1.0f}, {2, 1.0f}};
-
-        animation.mode = Animation::MODE_LOOP;
-        group->animations.push_back(animation);
-        animation.mode = Animation::MODE_ONCE;
-        group->animations.push_back(animation);
-        animation.mode = Animation::MODE_PINGPONG;
-        group->animations.push_back(animation);
+        clearTarget();
     }
 
-    static constexpr int LOOP = 0;
-    static constexpr int ONCE = 1;
-    static constexpr int PINGPONG = 2;
+    void fill(int x, Uint8 r, Uint8 g, Uint8 b)
+    {
+        SDL_Rect const rect{x, 0, 8, 8};
+        pixels.fillRect(&rect, pixels.mapRGBA(r, g, b, 255));
+    }
 
-    std::shared_ptr<AnimationGroup> group = std::make_shared<AnimationGroup>();
+    void clearTarget()
+    {
+        renderer.setDrawColor(0, 0, 0, 255);
+        renderer.clear();
+    }
+
+    void expectPixel(int x, int y, int r, int g, int b) const
+    {
+        Uint8 pr = 0;
+        Uint8 pg = 0;
+        Uint8 pb = 0;
+        Uint8 pa = 0;
+        ASSERT_TRUE(target.readPixel(x, y, pr, pg, pb, pa));
+        EXPECT_EQ(pr, r) << "red at " << x << "," << y;
+        EXPECT_EQ(pg, g) << "green at " << x << "," << y;
+        EXPECT_EQ(pb, b) << "blue at " << x << "," << y;
+    }
+
+    // Draws at (10,10), flushes and returns the draw result.
+    bool drawAndFlush(Sprite &sprite)
+    {
+        sprite.setPosition(10.0f, 10.0f);
+        bool const result = sprite.draw(renderer);
+        EXPECT_TRUE(renderer.flush());
+        return result;
+    }
+
+    // Frames of regions 0, 1, 2, ... with the given durations.
+    std::shared_ptr<SpriteAnimation const> make(std::vector<double> const &durations, Mode mode)
+    {
+        std::vector<Frame> frames;
+        for (std::size_t i = 0; i < durations.size(); ++i)
+        {
+            frames.push_back(Frame{i, durations[i]});
+        }
+        return SpriteAnimation::create(atlas, frames, mode);
+    }
+
+    Sdlx::Surface target{32, 32, SDL_PIXELFORMAT_RGBA32};
+    Sdlx::Surface pixels{32, 8, SDL_PIXELFORMAT_RGBA32};
+    Sdlx::Renderer renderer{target};
+    Sdlx::Texture texture;
+    TextureAtlas atlas;
 };
 
-} // anonymous namespace
+using SpriteAnimationTest = AnimatedSpriteTest;
 
-TEST(SpriteTest, DefaultConstructorZeroInitializes)
+std::string errorOf(std::shared_ptr<SpriteAnimation const> const &animation)
 {
-    Sdlx::Sprite sprite;
-
-    EXPECT_EQ(sprite.x_, 0.0f);
-    EXPECT_EQ(sprite.y_, 0.0f);
-    EXPECT_EQ(sprite.rect_.x, 0);
-    EXPECT_EQ(sprite.rect_.y, 0);
-    EXPECT_EQ(sprite.rect_.w, 0);
-    EXPECT_EQ(sprite.rect_.h, 0);
-    EXPECT_EQ(sprite.offsetX_, 0);
-    EXPECT_EQ(sprite.offsetY_, 0);
+    EXPECT_EQ(animation, nullptr);
+    return SDL_GetError();
 }
 
-TEST(SpriteTest, ConstructorStoresArguments)
+TEST_F(SpriteAnimationTest, CreateFailsWithoutFrames)
 {
-    Sdlx::Sprite sprite(Sdlx::Surface{}, SDL_Rect{1, 2, 3, 4}, 5, 6, 7.5f, 8.5f);
-
-    EXPECT_EQ(sprite.rect_.x, 1);
-    EXPECT_EQ(sprite.rect_.y, 2);
-    EXPECT_EQ(sprite.rect_.w, 3);
-    EXPECT_EQ(sprite.rect_.h, 4);
-    EXPECT_EQ(sprite.offsetX_, 5);
-    EXPECT_EQ(sprite.offsetY_, 6);
-    EXPECT_EQ(sprite.x_, 7.5f);
-    EXPECT_EQ(sprite.y_, 8.5f);
+    SDL_ClearError();
+    EXPECT_EQ(errorOf(SpriteAnimation::create(atlas, {})), "Animation has no frames");
 }
 
-TEST_F(AnimatedSpriteTest, ConstructorSetsPosition)
+TEST_F(SpriteAnimationTest, CreateFailsForInvalidRegion)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group, 3.0f, 4.0f);
-
-    EXPECT_EQ(sprite.x_, 3.0f);
-    EXPECT_EQ(sprite.y_, 4.0f);
-    EXPECT_EQ(sprite.getAnimation(), 0);
-    EXPECT_EQ(sprite.getFrame(), 0);
-    EXPECT_EQ(sprite.getTime(), 0.0f);
+    SDL_ClearError();
+    EXPECT_EQ(errorOf(SpriteAnimation::create(atlas, {Frame{0, 1.0}, Frame{atlas.getRegionCount(), 1.0}})),
+              "Invalid atlas region");
 }
 
-TEST_F(AnimatedSpriteTest, ConstructorSelectsFirstFrameOfFirstAnimation)
+TEST_F(SpriteAnimationTest, CreateFailsForInvalidDuration)
 {
-    // Make the first frame something other than image 0, whose values are mostly zero
-    group->animations[0].frames[0].index = 2;
-
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-
-    EXPECT_EQ(sprite.rect_.x, 20);
-    EXPECT_EQ(sprite.rect_.w, 10);
-    EXPECT_EQ(sprite.rect_.h, 10);
-    EXPECT_EQ(sprite.offsetX_, 2);
-    EXPECT_EQ(sprite.offsetY_, 4);
-}
-
-TEST(AnimatedSpriteEmptyGroupTest, SpriteHasNoImageAndAnimationFunctionsDoNothing)
-{
-    auto empty = std::make_shared<AnimationGroup>();
-    AnimatedSprite sprite(Sdlx::Surface{}, empty);
-
-    sprite.advanceTime(1.0f);
-    sprite.service(1.0f);
-    sprite.setTime(2.0f);
-    sprite.setFrame(1);
-
-    EXPECT_EQ(sprite.getAnimation(), 0);
-    EXPECT_EQ(sprite.getFrame(), 0);
-    EXPECT_EQ(sprite.getTime(), 0.0f);
-    EXPECT_EQ(sprite.rect_.w, 0);
-    EXPECT_EQ(sprite.rect_.h, 0);
-}
-
-TEST_F(AnimatedSpriteTest, AnimationWithNoFramesHasNoImage)
-{
-    for (int mode : {Animation::MODE_ONCE, Animation::MODE_LOOP, Animation::MODE_PINGPONG})
+    for (double const d : {-0.5, NAN_VALUE, INF, -INF})
     {
-        Animation none;
-        none.mode = Animation::Mode(mode);
-        group->animations.push_back(none);
-        int const index = int(group->animations.size()) - 1;
-
-        AnimatedSprite sprite(Sdlx::Surface{}, group);
-        sprite.playAnimation(index, AnimatedSprite::DIR_BACKWARD);
-        EXPECT_EQ(sprite.getAnimation(), index);
-        EXPECT_EQ(sprite.getFrame(), 0);
-        EXPECT_EQ(sprite.rect_.w, 0);
-
-        sprite.advanceTime(1.5f); // must not read a frame
-        EXPECT_EQ(sprite.getFrame(), 0);
-        EXPECT_FLOAT_EQ(sprite.getTime(), 1.5f);
-
-        sprite.setTime(2.5f);
-        EXPECT_EQ(sprite.getFrame(), 0);
-        EXPECT_FLOAT_EQ(sprite.getTime(), 2.5f);
-        EXPECT_EQ(sprite.rect_.w, 0);
+        SDL_ClearError();
+        EXPECT_EQ(errorOf(SpriteAnimation::create(atlas, {Frame{0, 1.0}, Frame{1, d}})), "Invalid frame duration");
     }
 }
 
-TEST_F(AnimatedSpriteTest, AdvanceTimeCopesWithAFrameListThatBecameShorter)
+TEST_F(SpriteAnimationTest, Getters)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-    sprite.advanceTime(2.5f);
-    ASSERT_EQ(sprite.getFrame(), 2);
-
-    // The group is shared, so its owner can change it under the sprite
-    group->animations[LOOP].frames = {{0, 1.0f}, {1, 1.0f}};
-
-    // Frame 2 no longer exists. The sprite continues from the start of the last
-    // frame instead of reading past the end of the list.
-    sprite.advanceTime(0.5f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-    EXPECT_EQ(sprite.rect_.x, 10);
-
-    sprite.advanceTime(0.5f);
-    EXPECT_EQ(sprite.getFrame(), 0);
+    auto const animation = make({0.5, 0.25, 1.0}, Mode::PING_PONG);
+    ASSERT_NE(animation, nullptr);
+    EXPECT_EQ(animation->getMode(), Mode::PING_PONG);
+    EXPECT_EQ(animation->getFrameCount(), 3u);
+    ASSERT_EQ(animation->getFrames().size(), 3u);
+    EXPECT_EQ(animation->getFrames()[1].region, 1u);
+    EXPECT_EQ(animation->getFrames()[1].duration, 0.25);
+    EXPECT_EQ(animation->getFrameRegion(2).name, "r2");
+    EXPECT_EQ(animation->getFrameRegion(2).rect.x, 16.0f);
+    EXPECT_EQ(animation->getTexture().get(), texture.get());
+    EXPECT_EQ(animation->getDuration(), 1.75);
+    EXPECT_EQ(animation->getCycleDuration(), 2.0 * 1.75 - 0.5 - 1.0);
+    EXPECT_EQ(make({0.5, 0.25}, Mode::LOOP)->getCycleDuration(), 0.75);
+    EXPECT_EQ(make({0.5, 0.25}, Mode::ONCE)->getCycleDuration(), 0.75);
+    EXPECT_EQ(make({0.5}, Mode::PING_PONG)->getCycleDuration(), 0.5);
 }
 
-TEST(AnimationGroupTest, MembersHaveDefaultValues)
+TEST_F(SpriteAnimationTest, LoopFrameAt)
 {
-    Animation animation;
-    EXPECT_EQ(animation.mode, Animation::MODE_ONCE);
-    EXPECT_TRUE(animation.frames.empty());
-
-    AnimatedSprite::Frame frame;
-    EXPECT_EQ(frame.index, 0);
-    EXPECT_EQ(frame.time, 0.0f);
-
-    AnimationGroup::Image image;
-    EXPECT_EQ(image.rect.x, 0);
-    EXPECT_EQ(image.rect.y, 0);
-    EXPECT_EQ(image.rect.w, 0);
-    EXPECT_EQ(image.rect.h, 0);
-    EXPECT_EQ(image.offsetX, 0);
-    EXPECT_EQ(image.offsetY, 0);
+    auto const a = make({1.0, 1.0, 1.0}, Mode::LOOP);
+    EXPECT_EQ(a->frameAt(0.5), 0u);
+    EXPECT_EQ(a->frameAt(1.5), 1u);
+    EXPECT_EQ(a->frameAt(2.5), 2u);
+    EXPECT_EQ(a->frameAt(3.0), 0u);
+    EXPECT_EQ(a->frameAt(3.5), 0u);
+    EXPECT_EQ(a->frameAt(4.5), 1u);
+    EXPECT_EQ(a->frameAt(-1.0), 0u);
+    EXPECT_EQ(a->frameAt(NAN_VALUE), 0u);
 }
 
-TEST_F(AnimatedSpriteTest, PlayAnimationForwardStartsAtFirstFrame)
+TEST_F(SpriteAnimationTest, BoundariesShowTheFrameThatStarts)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-
-    EXPECT_EQ(sprite.getAnimation(), LOOP);
-    EXPECT_EQ(sprite.getFrame(), 0);
-    EXPECT_EQ(sprite.getTime(), 0.0f);
-    EXPECT_EQ(sprite.rect_.x, 0);
-    EXPECT_EQ(sprite.offsetX_, 0);
-    EXPECT_EQ(sprite.offsetY_, 0);
+    auto const a = make({1.0, 1.0, 1.0}, Mode::LOOP);
+    EXPECT_EQ(a->frameAt(0.0), 0u);
+    EXPECT_EQ(a->frameAt(1.0), 1u);
+    EXPECT_EQ(a->frameAt(2.0), 2u);
+    EXPECT_EQ(a->frameAt(0.999999), 0u);
 }
 
-TEST_F(AnimatedSpriteTest, PlayAnimationBackwardStartsAtLastFrame)
+TEST_F(SpriteAnimationTest, OnceHoldsLastFrame)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP, AnimatedSprite::DIR_BACKWARD);
-
-    EXPECT_EQ(sprite.getFrame(), 2);
-    EXPECT_EQ(sprite.rect_.x, 20);
-    EXPECT_EQ(sprite.offsetX_, 2);
-    EXPECT_EQ(sprite.offsetY_, 4);
+    auto const a = make({1.0, 1.0, 1.0}, Mode::ONCE);
+    EXPECT_EQ(a->frameAt(2.5), 2u);
+    EXPECT_EQ(a->frameAt(3.0), 2u);
+    EXPECT_EQ(a->frameAt(1e9), 2u);
 }
 
-TEST_F(AnimatedSpriteTest, AdvanceWithinFrameDoesNotChangeFrame)
+TEST_F(SpriteAnimationTest, PingPongOrderDoesNotDoubleEnds)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-    sprite.advanceTime(0.5f);
-
-    EXPECT_EQ(sprite.getFrame(), 0);
-    EXPECT_FLOAT_EQ(sprite.getTime(), 0.5f);
+    auto const a = make({1.0, 1.0, 1.0}, Mode::PING_PONG);
+    EXPECT_EQ(a->getCycleDuration(), 4.0);
+    std::vector<std::size_t> const expected{0, 1, 2, 1, 0, 1, 2, 1, 0};
+    for (std::size_t i = 0; i < expected.size(); ++i)
+    {
+        EXPECT_EQ(a->frameAt(static_cast<double>(i) + 0.5), expected[i]) << "step " << i;
+    }
+    EXPECT_EQ(a->frameAt(4.0), 0u);
 }
 
-TEST_F(AnimatedSpriteTest, AdvanceZeroDoesNothing)
+TEST_F(SpriteAnimationTest, PingPongTwoFramesAndOneFrame)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-    sprite.advanceTime(0.0f);
-
-    EXPECT_EQ(sprite.getFrame(), 0);
-    EXPECT_EQ(sprite.getTime(), 0.0f);
+    auto const two = make({1.0, 1.0}, Mode::PING_PONG);
+    EXPECT_EQ(two->getCycleDuration(), two->getDuration());
+    std::vector<std::size_t> const expected{0, 1, 0, 1};
+    for (std::size_t i = 0; i < expected.size(); ++i)
+    {
+        EXPECT_EQ(two->frameAt(static_cast<double>(i) + 0.5), expected[i]) << "step " << i;
+    }
+    auto const one = make({1.0}, Mode::PING_PONG);
+    EXPECT_EQ(one->frameAt(0.5), 0u);
+    EXPECT_EQ(one->frameAt(1.0), 0u);
+    EXPECT_EQ(one->frameAt(7.5), 0u);
 }
 
-TEST_F(AnimatedSpriteTest, AdvanceCrossesFramesAndUpdatesImage)
+TEST_F(SpriteAnimationTest, ZeroDurationFramesAreSkipped)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-    sprite.advanceTime(1.5f);
-
-    EXPECT_EQ(sprite.getFrame(), 1);
-    EXPECT_EQ(sprite.rect_.x, 10);
-    EXPECT_EQ(sprite.offsetX_, 1);
-    EXPECT_EQ(sprite.offsetY_, 2);
-    EXPECT_FLOAT_EQ(sprite.getTime(), 1.5f);
+    auto const a = make({1.0, 0.0, 1.0}, Mode::LOOP);
+    EXPECT_EQ(a->frameAt(0.5), 0u);
+    EXPECT_EQ(a->frameAt(1.0), 2u);
+    EXPECT_EQ(a->frameAt(1.5), 2u);
+    auto const b = make({0.0, 1.0}, Mode::LOOP);
+    EXPECT_EQ(b->frameAt(0.0), 1u);
+    EXPECT_EQ(b->frameAt(0.5), 1u);
+    auto const c = make({1.0, 0.0, 1.0}, Mode::PING_PONG);
+    EXPECT_EQ(c->frameAt(0.5), 0u);
+    EXPECT_EQ(c->frameAt(1.5), 2u);
+    EXPECT_EQ(c->frameAt(2.5), 0u);
 }
 
-TEST_F(AnimatedSpriteTest, AdvanceExactlyToFrameBoundary)
+TEST_F(SpriteAnimationTest, ZeroLengthAnimation)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-
-    // The time spent in the new frame must be zero, so half a second more stays
-    // in the same frame.
-    sprite.advanceTime(0.5f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-    sprite.advanceTime(0.5f);
-    EXPECT_EQ(sprite.getFrame(), 2);
+    EXPECT_EQ(make({0.0, 0.0}, Mode::LOOP)->frameAt(5.0), 0u);
+    EXPECT_EQ(make({0.0, 0.0}, Mode::PING_PONG)->frameAt(5.0), 0u);
+    EXPECT_EQ(make({0.0, 0.0}, Mode::ONCE)->frameAt(0.0), 1u);
 }
 
-TEST_F(AnimatedSpriteTest, PartialAdvancesAccumulate)
+TEST_F(AnimatedSpriteTest, AdvanceFollowsLoop)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-
-    sprite.advanceTime(0.75f);
-    EXPECT_EQ(sprite.getFrame(), 0);
-    sprite.advanceTime(0.75f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-    EXPECT_FLOAT_EQ(sprite.getTime(), 1.5f);
+    AnimatedSprite sprite(make({0.5, 0.5, 0.5}, Mode::LOOP));
+    EXPECT_EQ(sprite.getFrameIndex(), 0u);
+    sprite.advance(0.625);
+    EXPECT_EQ(sprite.getFrameIndex(), 1u);
+    EXPECT_EQ(sprite.getTime(), 0.625);
+    sprite.advance(0.5);
+    EXPECT_EQ(sprite.getFrameIndex(), 2u);
+    sprite.advance(0.5);
+    EXPECT_EQ(sprite.getTime(), 0.125);
+    EXPECT_EQ(sprite.getFrameIndex(), 0u);
+    EXPECT_FALSE(sprite.isFinished());
 }
 
-TEST_F(AnimatedSpriteTest, LoopWrapsToFirstFrame)
+TEST_F(AnimatedSpriteTest, OnceFinishes)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-    sprite.advanceTime(3.5f);
-
-    EXPECT_EQ(sprite.getFrame(), 0);
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 1);
+    AnimatedSprite sprite(make({0.5, 0.5}, Mode::ONCE));
+    sprite.advance(0.75);
+    EXPECT_EQ(sprite.getFrameIndex(), 1u);
+    EXPECT_FALSE(sprite.isFinished());
+    sprite.advance(5.0);
+    EXPECT_TRUE(sprite.isFinished());
+    EXPECT_EQ(sprite.getTime(), 1.0);
+    EXPECT_EQ(sprite.getFrameIndex(), 1u);
+    sprite.advance(5.0);
+    EXPECT_EQ(sprite.getFrameIndex(), 1u);
 }
 
-TEST_F(AnimatedSpriteTest, BackwardLoopWrapsToLastFrame)
+TEST_F(AnimatedSpriteTest, PingPongAdvance)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP, AnimatedSprite::DIR_BACKWARD);
-
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 0);
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 2);
+    AnimatedSprite sprite(make({0.5, 0.5, 0.5}, Mode::PING_PONG));
+    std::vector<std::size_t> const expected{1, 2, 1, 0, 1, 2};
+    sprite.advance(0.25);
+    EXPECT_EQ(sprite.getFrameIndex(), 0u);
+    for (std::size_t const frame : expected)
+    {
+        sprite.advance(0.5);
+        EXPECT_EQ(sprite.getFrameIndex(), frame) << "time " << sprite.getTime();
+    }
 }
 
-TEST_F(AnimatedSpriteTest, OnceFreezesOnLastFrame)
+TEST_F(AnimatedSpriteTest, ZeroLengthAnimationDoesNotHang)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(ONCE);
-
-    sprite.advanceTime(2.5f);
-    EXPECT_EQ(sprite.getFrame(), 2);
-
-    sprite.advanceTime(100.0f);
-    EXPECT_EQ(sprite.getFrame(), 2);
-    EXPECT_EQ(sprite.rect_.x, 20);
+    AnimatedSprite loop(make({0.0, 0.0}, Mode::LOOP));
+    loop.advance(10.0);
+    EXPECT_EQ(loop.getFrameIndex(), 0u);
+    EXPECT_FALSE(loop.isFinished());
+    AnimatedSprite pingPong(make({0.0, 0.0}, Mode::PING_PONG));
+    pingPong.advance(10.0);
+    EXPECT_EQ(pingPong.getFrameIndex(), 0u);
+    AnimatedSprite once(make({0.0, 0.0}, Mode::ONCE));
+    once.advance(10.0);
+    EXPECT_EQ(once.getFrameIndex(), 1u);
+    EXPECT_TRUE(once.isFinished());
 }
 
-TEST_F(AnimatedSpriteTest, PingPongReversesAtTheEnds)
+TEST_F(AnimatedSpriteTest, HugeStepIsConstantTime)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(PINGPONG);
-
-    sprite.advanceTime(2.0f);
-    EXPECT_EQ(sprite.getFrame(), 2);
-
-    // The last frame plays once more as the direction reverses, then the
-    // animation steps backward.
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 2);
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 0);
-
-    // ...and reverses again at the start.
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 0);
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 1);
+    AnimatedSprite sprite(make({0.25, 0.25, 0.25, 0.25}, Mode::LOOP));
+    sprite.advance(1e6 + 0.375);
+    EXPECT_EQ(sprite.getTime(), std::fmod(1e6 + 0.375, 1.0));
+    EXPECT_EQ(sprite.getTime(), 0.375);
+    EXPECT_EQ(sprite.getFrameIndex(), 1u);
 }
 
-TEST_F(AnimatedSpriteTest, SetTimeJumpsToAbsoluteTime)
+TEST_F(AnimatedSpriteTest, InvalidStepsAndSeeksAreIgnored)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-    sprite.advanceTime(2.5f);
-
-    sprite.setTime(1.25f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-    EXPECT_FLOAT_EQ(sprite.getTime(), 1.25f);
+    AnimatedSprite sprite(make({0.5, 0.5, 0.5}, Mode::LOOP));
+    sprite.advance(0.75);
+    for (double const v : {-1.0, NAN_VALUE, INF, -INF})
+    {
+        sprite.advance(v);
+        EXPECT_FALSE(sprite.seekTime(v));
+        EXPECT_EQ(sprite.getTime(), 0.75);
+        EXPECT_EQ(sprite.getFrameIndex(), 1u);
+    }
 }
 
-TEST_F(AnimatedSpriteTest, SetFrameSetsFrameAndTime)
+TEST_F(AnimatedSpriteTest, PlayPauseRestart)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-
-    sprite.setFrame(2);
-    EXPECT_EQ(sprite.getFrame(), 2);
-    EXPECT_FLOAT_EQ(sprite.getTime(), 2.0f);
-    EXPECT_EQ(sprite.rect_.x, 20);
-    EXPECT_EQ(sprite.offsetY_, 4);
-
-    // Playback continues from the start of the selected frame.
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 0);
+    AnimatedSprite sprite(make({0.5, 0.5}, Mode::ONCE));
+    EXPECT_TRUE(sprite.isPlaying());
+    sprite.pause();
+    EXPECT_FALSE(sprite.isPlaying());
+    sprite.advance(0.75);
+    EXPECT_EQ(sprite.getTime(), 0.0);
+    sprite.play();
+    sprite.advance(0.75);
+    EXPECT_EQ(sprite.getFrameIndex(), 1u);
+    sprite.advance(1.0);
+    ASSERT_TRUE(sprite.isFinished());
+    sprite.play();
+    EXPECT_TRUE(sprite.isFinished());
+    EXPECT_EQ(sprite.getFrameIndex(), 1u);
+    sprite.pause();
+    sprite.restart();
+    EXPECT_TRUE(sprite.isPlaying());
+    EXPECT_FALSE(sprite.isFinished());
+    EXPECT_EQ(sprite.getTime(), 0.0);
+    EXPECT_EQ(sprite.getFrameIndex(), 0u);
 }
 
-TEST_F(AnimatedSpriteTest, SetFrameBackwardCountsFramesAfterIt)
+TEST_F(AnimatedSpriteTest, SeekTimeAndSeekFrame)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP, AnimatedSprite::DIR_BACKWARD);
+    AnimatedSprite sprite(make({0.5, 0.25, 0.5}, Mode::LOOP));
+    EXPECT_TRUE(sprite.seekTime(0.625));
+    EXPECT_EQ(sprite.getTime(), 0.625);
+    EXPECT_EQ(sprite.getFrameIndex(), 1u);
+    EXPECT_TRUE(sprite.seekTime(1.5));
+    EXPECT_EQ(sprite.getTime(), 0.25);
+    EXPECT_TRUE(sprite.seekFrame(2));
+    EXPECT_EQ(sprite.getTime(), 0.75);
+    EXPECT_EQ(sprite.getFrameIndex(), 2u);
+    EXPECT_FALSE(sprite.seekFrame(3));
+    EXPECT_EQ(sprite.getFrameIndex(), 2u);
+    EXPECT_EQ(sprite.getTime(), 0.75);
 
-    sprite.setFrame(0); // must terminate
-    EXPECT_EQ(sprite.getFrame(), 0);
-    EXPECT_FLOAT_EQ(sprite.getTime(), 2.0f);
+    AnimatedSprite once(make({0.5, 0.5}, Mode::ONCE));
+    EXPECT_TRUE(once.seekTime(9.0));
+    EXPECT_EQ(once.getTime(), 1.0);
+    EXPECT_TRUE(once.isFinished());
+
+    AnimatedSprite none;
+    EXPECT_FALSE(none.seekTime(0.5));
+    EXPECT_FALSE(none.seekFrame(0));
 }
 
-TEST_F(AnimatedSpriteTest, ServiceAdvancesTime)
+TEST_F(AnimatedSpriteTest, DrawsCurrentFrame)
 {
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-    sprite.service(1.25f);
-
-    EXPECT_EQ(sprite.getFrame(), 1);
-    EXPECT_FLOAT_EQ(sprite.getTime(), 1.25f);
+    AnimatedSprite sprite(make({0.5, 0.5, 0.5}, Mode::LOOP));
+    ASSERT_TRUE(drawAndFlush(sprite));
+    expectPixel(14, 14, 255, 0, 0);
+    clearTarget();
+    sprite.advance(0.625);
+    ASSERT_TRUE(drawAndFlush(sprite));
+    expectPixel(14, 14, 0, 255, 0);
+    clearTarget();
+    sprite.advance(0.5);
+    ASSERT_TRUE(drawAndFlush(sprite));
+    expectPixel(14, 14, 0, 0, 255);
 }
 
-TEST_F(AnimatedSpriteTest, LoopWithZeroDurationFramesStaysOnCurrentFrame)
+TEST_F(AnimatedSpriteTest, FrameRegionOriginIsApplied)
 {
-    Animation still;
-    still.mode = Animation::MODE_LOOP;
-    still.frames = {{1, 0.0f}};
-    group->animations.push_back(still);
-
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(3);
-    sprite.service(0.016f); // must terminate
-
-    EXPECT_EQ(sprite.getFrame(), 0);
-    EXPECT_EQ(sprite.rect_.x, 10);
-    EXPECT_FLOAT_EQ(sprite.getTime(), 0.016f);
+    TextureAtlas withOrigins(texture);
+    withOrigins.addRegion("a", SDL_FRect{0.0f, 0.0f, 8.0f, 8.0f}, SDL_FPoint{4.0f, 4.0f});
+    withOrigins.addRegion("b", SDL_FRect{8.0f, 0.0f, 8.0f, 8.0f}, SDL_FPoint{0.0f, 0.0f});
+    AnimatedSprite sprite(SpriteAnimation::create(withOrigins, {Frame{0, 0.5}, Frame{1, 0.5}}));
+    ASSERT_TRUE(drawAndFlush(sprite));
+    expectPixel(6, 6, 255, 0, 0);
+    expectPixel(13, 13, 255, 0, 0);
+    expectPixel(5, 5, 0, 0, 0);
+    expectPixel(14, 14, 0, 0, 0);
+    clearTarget();
+    sprite.advance(0.75);
+    ASSERT_TRUE(drawAndFlush(sprite));
+    expectPixel(10, 10, 0, 255, 0);
+    expectPixel(17, 17, 0, 255, 0);
+    expectPixel(9, 9, 0, 0, 0);
+    expectPixel(6, 6, 0, 0, 0);
 }
 
-TEST_F(AnimatedSpriteTest, PingPongWithZeroDurationFramesStaysOnCurrentFrame)
-{
-    Animation still;
-    still.mode = Animation::MODE_PINGPONG;
-    still.frames = {{0, 0.0f}, {2, 0.0f}};
-    group->animations.push_back(still);
-
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(3);
-    sprite.advanceTime(5.0f); // must terminate
-
-    EXPECT_EQ(sprite.getFrame(), 0);
-    EXPECT_EQ(sprite.rect_.x, 0);
-    EXPECT_FLOAT_EQ(sprite.getTime(), 5.0f);
-}
-
-// Subtracting a frame's duration from a float as large as 1e9 does not change
-// it, so these would never return if the time were used up one frame at a time.
-
-TEST_F(AnimatedSpriteTest, VeryLargeAdvanceOfLoopLandsOnTheRightFrame)
-{
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-
-    // 333,333,333 whole loops of 3 seconds, and 1 second more
-    sprite.advanceTime(1.0e9f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 2);
-}
-
-TEST_F(AnimatedSpriteTest, VeryLargeAdvanceOfPingPongLandsOnTheRightFrame)
-{
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(PINGPONG);
-
-    // 166,666,666 whole round trips of 6 seconds, and 4 seconds more. A round
-    // trip is frames 0 1 2 2 1 0, so the animation is on frame 1, going backward.
-    sprite.advanceTime(1.0e9f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 0);
-}
-
-TEST_F(AnimatedSpriteTest, AdvancingByWholeLoopsKeepsThePositionInTheFrame)
-{
-    AnimatedSprite sprite(Sdlx::Surface{}, group);
-    sprite.playAnimation(LOOP);
-    sprite.advanceTime(1.5f);
-
-    sprite.advanceTime(3000.0f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-
-    // Still half a second into frame 1
-    sprite.advanceTime(0.25f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-    sprite.advanceTime(0.25f);
-    EXPECT_EQ(sprite.getFrame(), 2);
-}
-
-// A default-constructed sprite has no animation group. Its animation functions
-// assert in a debug build, so the release behavior (do nothing) can be tested
-// only when asserts are disabled.
-
-#if defined(NDEBUG)
-
-TEST(AnimatedSpriteWithoutGroupTest, AnimationFunctionsDoNothing)
+TEST_F(AnimatedSpriteTest, DefaultSpriteIsEmpty)
 {
     AnimatedSprite sprite;
-
-    sprite.playAnimation(1);
-    sprite.advanceTime(1.0f);
-    sprite.service(1.0f);
-    sprite.setTime(2.0f);
-    sprite.setFrame(1);
-
-    EXPECT_EQ(sprite.getAnimation(), 0);
-    EXPECT_EQ(sprite.getFrame(), 0);
-    EXPECT_EQ(sprite.getTime(), 0.0f);
-    EXPECT_EQ(sprite.rect_.w, 0);
-    EXPECT_EQ(sprite.rect_.h, 0);
+    SDL_ClearError();
+    EXPECT_FALSE(sprite.draw(renderer));
+    EXPECT_EQ(std::string(SDL_GetError()), "Parameter 'texture' is invalid");
+    EXPECT_EQ(sprite.getFrameIndex(), 0u);
+    EXPECT_FALSE(sprite.isFinished());
+    EXPECT_EQ(sprite.getAnimation(), nullptr);
+    sprite.advance(1.0);
+    EXPECT_EQ(sprite.getTime(), 0.0);
 }
 
-#endif // defined(NDEBUG)
-
-TEST_F(AnimatedSpriteTest, AnimationGroupIsSharedBetweenSprites)
+TEST_F(AnimatedSpriteTest, SetAnimationNullptrClears)
 {
-    AnimatedSprite a(Sdlx::Surface{}, group);
-    AnimatedSprite b(Sdlx::Surface{}, group);
-    a.playAnimation(LOOP);
-    b.playAnimation(LOOP);
-
-    a.advanceTime(1.0f);
-    EXPECT_EQ(a.getFrame(), 1);
-    EXPECT_EQ(b.getFrame(), 0);
+    AnimatedSprite sprite(make({0.5, 0.5}, Mode::LOOP));
+    sprite.setPosition(3.0f, 4.0f);
+    sprite.advance(0.75);
+    sprite.setAnimation(nullptr);
+    EXPECT_EQ(sprite.getAnimation(), nullptr);
+    EXPECT_EQ(sprite.getTime(), 0.0);
+    EXPECT_EQ(sprite.getFrameIndex(), 0u);
+    EXPECT_EQ(sprite.getTexture().get(), nullptr);
+    EXPECT_EQ(sprite.getPosition().x, 3.0f);
+    EXPECT_FALSE(sprite.draw(renderer));
 }
 
-TEST(AnimationGroupTest, ConstructorCopiesLists)
+TEST_F(AnimatedSpriteTest, SetAnimationResetsTimeAndPlaying)
 {
-    AnimationGroup::ImageList images = {{SDL_Rect{0, 0, 1, 1}, 0, 0}};
-    AnimationGroup::AnimationList animations(2);
-
-    AnimationGroup group(images, animations);
-
-    EXPECT_EQ(group.images.size(), 1u);
-    EXPECT_EQ(group.animations.size(), 2u);
+    AnimatedSprite sprite(make({0.5, 0.5}, Mode::LOOP));
+    sprite.advance(0.75);
+    sprite.pause();
+    sprite.setAnimation(make({0.5, 0.5, 0.5}, Mode::LOOP));
+    EXPECT_EQ(sprite.getTime(), 0.0);
+    EXPECT_EQ(sprite.getFrameIndex(), 0u);
+    EXPECT_TRUE(sprite.isPlaying());
 }
+
+TEST_F(AnimatedSpriteTest, DrawThroughSpriteReference)
+{
+    AnimatedSprite animated(make({0.5, 0.5}, Mode::LOOP));
+    animated.advance(0.75);
+    Sprite &sprite = animated;
+    ASSERT_TRUE(drawAndFlush(sprite));
+    expectPixel(14, 14, 0, 255, 0);
+}
+
+TEST_F(AnimatedSpriteTest, CopiesShareTheAnimation)
+{
+    auto const animation = make({0.5, 0.5}, Mode::LOOP);
+    long const before = animation.use_count();
+    AnimatedSprite a(animation);
+    EXPECT_EQ(animation.use_count(), before + 1);
+    AnimatedSprite b = a;
+    EXPECT_EQ(animation.use_count(), before + 2);
+    EXPECT_EQ(a.getAnimation(), b.getAnimation());
+    b.advance(0.75);
+    EXPECT_EQ(a.getFrameIndex(), 0u);
+    EXPECT_EQ(b.getFrameIndex(), 1u);
+}
+
+class SpriteLifetimeAnimated : public AnimatedSpriteTest
+{
+  protected:
+    void TearDown() override { SDL_Quit(); }
+};
+
+TEST_F(SpriteLifetimeAnimated, AnimationOutlivesAtlasAndTexture)
+{
+    std::shared_ptr<SpriteAnimation const> animation;
+    {
+        Sdlx::Texture local(renderer, pixels);
+        local.setScaleMode(SDL_SCALEMODE_NEAREST);
+        TextureAtlas localAtlas(local);
+        localAtlas.addRegion("a", SDL_FRect{0.0f, 0.0f, 8.0f, 8.0f});
+        localAtlas.addRegion("b", SDL_FRect{8.0f, 0.0f, 8.0f, 8.0f});
+        animation = SpriteAnimation::create(localAtlas, {Frame{0, 0.5}, Frame{1, 0.5}});
+    }
+    ASSERT_NE(animation, nullptr);
+    EXPECT_EQ(animation->getFrameRegion(1).name, "b");
+    AnimatedSprite sprite(animation);
+    sprite.advance(0.75);
+    ASSERT_TRUE(drawAndFlush(sprite));
+    expectPixel(14, 14, 0, 255, 0);
+}
+
+TEST_F(SpriteLifetimeAnimated, SpriteKeepsAnimationAlive)
+{
+    std::weak_ptr<SpriteAnimation const> watch;
+    {
+        AnimatedSprite sprite;
+        {
+            auto animation = make({0.5, 0.5}, Mode::LOOP);
+            watch = animation;
+            sprite.setAnimation(animation);
+        }
+        EXPECT_FALSE(watch.expired());
+        AnimatedSprite copy = sprite;
+        sprite = AnimatedSprite();
+        EXPECT_FALSE(watch.expired());
+    }
+    EXPECT_TRUE(watch.expired());
+}
+
+TEST_F(SpriteLifetimeAnimated, DrawFailsAfterRendererReset)
+{
+    {
+        AnimatedSprite sprite(make({0.5, 0.5}, Mode::LOOP));
+        renderer.reset();
+        EXPECT_FALSE(sprite.draw(renderer));
+    }
+    atlas = TextureAtlas();
+}
+
+TEST_F(SpriteLifetimeAnimated, DrawFailsAfterQuit)
+{
+    auto animation = make({0.5, 0.5}, Mode::LOOP);
+    AnimatedSprite sprite(animation);
+    SDL_Quit();
+    EXPECT_FALSE(sprite.draw(renderer));
+    sprite = AnimatedSprite();
+    animation.reset();
+    atlas = TextureAtlas();
+}
+
+} // namespace

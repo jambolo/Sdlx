@@ -4,15 +4,15 @@
 - project-name: expansion
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 3
+- current-milestone: 4
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
 |--:|------|---------|--------|--------------|-------|
 | 1 | Hints, log and error saver | done | milestone/1-hints-log-error | d7a4659 | archive/expansion-m1 |
 | 2 | Renderer and Surface state guards | done | milestone/2-render-state-guards | 33399db | archive/expansion-m2 |
-| 3 | Texture sprites and atlas | pending | | | |
-| 4 | Filesystem paths and clipboard | pending | | | |
+| 3 | Texture sprites and atlas | done | milestone/3-texture-sprites | 2f8d425 | archive/expansion-m3 |
+| 4 | Filesystem paths and clipboard | in-progress | milestone/4-filesystem-clipboard | | |
 | 5 | Message and file dialogs | pending | | | |
 | 6 | GPU shader loading and pipeline builder | pending | | | |
 | 7 | GPU uploads | pending | | | |
@@ -37,3 +37,7 @@
 | 2 | phase 1 done | decomposer: 100300 tokens, 22 tool uses, 284 s; supervisor: 74788 tokens, 24 tool uses, 2900 s + resume 46529 tokens, 4 tool uses, 171 s; 4 steps, 1 retry (step 01 test assertion corrected); Phase 1 DoD 7/7 |
 | 2 | evaluated | Milestone 2 DoD PASS 4/4 |
 | 2 | merged | 33399db on develop; archive/expansion-m2 |
+| 3 | planned | planner: 149454 tokens, 35 tool uses, 608 s; 71415ef |
+| 3 | phase 1 done | decomposer: 127203 tokens, 28 tool uses, 449 s; supervisor: 72343 tokens, 44 tool uses, 3069 s; 5 steps, 0 retries; Phase 1 DoD 14/14 |
+| 3 | evaluated | Milestone 3 DoD PASS 7/7 |
+| 3 | merged | 2f8d425 on develop; archive/expansion-m3 |

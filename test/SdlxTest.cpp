@@ -1,9 +1,8 @@
-// Tests for the helpers in Sdlx.h and for Sprite::draw. These run headless:
+// Tests for the helpers in Sdlx.h. These run headless:
 // they use in-memory surfaces and the SDL event queue, and never create a
 // window.
 
 #include <Sdlx/Sdlx.h>
-#include <Sdlx/Sprite.h>
 #include <Sdlx/Surface.h>
 
 #include <gtest/gtest.h>
@@ -321,365 +320,142 @@ TEST(LoadColorKeyedSurfaceTest, ReturnsAnOwner)
 }
 
 /********************************************************************************************************************/
-/* Sprite::draw */
+/* Texture loading */
 /********************************************************************************************************************/
 
 namespace
 {
 
-// An 8x8 sheet: the left half is red and the right half is green
-class SpriteDrawTest : public ::testing::Test
+// Clears the target to opaque black, draws the whole texture at (0, 0) as 4x2 pixels, and flushes
+void drawOnBlack(Sdlx::Renderer &renderer, Sdlx::Texture const &texture)
 {
-  protected:
-    void SetUp() override
-    {
-        sheet = Sdlx::Surface(newSurface(8, 8, RED));
-        ASSERT_TRUE(sheet);
-        fill(sheet.get(), SDL_Rect{4, 0, 4, 8}, GREEN);
-        dst = Sdlx::Surface(newSurface(32, 32, BLACK));
-        ASSERT_TRUE(dst);
-    }
-
-    Sdlx::Surface sheet;
-    Sdlx::Surface dst;
-};
-
-} // anonymous namespace
-
-TEST_F(SpriteDrawTest, DrawsSubRegionAtPositionMinusOffset)
-{
-    Sdlx::Sprite sprite(sheet, SDL_Rect{4, 0, 4, 8}, 1, 1, 10.0f, 10.0f);
-    EXPECT_TRUE(sprite.draw(dst));
-
-    // Drawn at (9, 9), size 4x8
-    EXPECT_EQ(at(dst.get(), 9, 9), GREEN);
-    EXPECT_EQ(at(dst.get(), 12, 16), GREEN);
-    EXPECT_EQ(at(dst.get(), 8, 9), BLACK);
-    EXPECT_EQ(at(dst.get(), 13, 9), BLACK);
-    EXPECT_EQ(at(dst.get(), 9, 8), BLACK);
-    EXPECT_EQ(at(dst.get(), 9, 17), BLACK);
-}
-
-TEST_F(SpriteDrawTest, EmptyRectDrawsWholeSheet)
-{
-    Sdlx::Sprite sprite(sheet, SDL_Rect{0, 0, 0, 0}, 0, 0, 2.0f, 3.0f);
-    EXPECT_TRUE(sprite.draw(dst));
-
-    EXPECT_EQ(at(dst.get(), 2, 3), RED);
-    EXPECT_EQ(at(dst.get(), 5, 3), RED);
-    EXPECT_EQ(at(dst.get(), 6, 3), GREEN);
-    EXPECT_EQ(at(dst.get(), 9, 10), GREEN);
-    EXPECT_EQ(at(dst.get(), 10, 10), BLACK);
-}
-
-TEST_F(SpriteDrawTest, PositionIsRoundedToNearestPixel)
-{
-    Sdlx::Sprite down(sheet, SDL_Rect{0, 0, 0, 0}, 0, 0, 10.4f, 10.4f);
-    EXPECT_TRUE(down.draw(dst));
-    EXPECT_EQ(at(dst.get(), 10, 10), RED);
-    EXPECT_EQ(at(dst.get(), 9, 10), BLACK);
-
-    Sdlx::Surface other(newSurface(32, 32, BLACK));
-    Sdlx::Sprite up(sheet, SDL_Rect{0, 0, 0, 0}, 0, 0, 10.6f, 10.6f);
-    EXPECT_TRUE(up.draw(other));
-    EXPECT_EQ(at(other.get(), 11, 11), RED);
-    EXPECT_EQ(at(other.get(), 10, 10), BLACK);
-}
-
-TEST_F(SpriteDrawTest, NegativePositionIsRoundedToNearestPixel)
-{
-    // -1.2 rounds to -1, so the first column and row of the sheet are clipped
-    Sdlx::Sprite up(sheet, SDL_Rect{0, 0, 0, 0}, 0, 0, -1.2f, -1.2f);
-    EXPECT_TRUE(up.draw(dst));
-    EXPECT_EQ(at(dst.get(), 2, 0), RED);
-    EXPECT_EQ(at(dst.get(), 3, 0), GREEN);
-    EXPECT_EQ(at(dst.get(), 6, 6), GREEN);
-    EXPECT_EQ(at(dst.get(), 7, 0), BLACK);
-    EXPECT_EQ(at(dst.get(), 0, 7), BLACK);
-
-    // -1.6 rounds to -2
-    Sdlx::Surface other(newSurface(32, 32, BLACK));
-    Sdlx::Sprite down(sheet, SDL_Rect{0, 0, 0, 0}, 0, 0, -1.6f, -1.6f);
-    EXPECT_TRUE(down.draw(other));
-    EXPECT_EQ(at(other.get(), 1, 0), RED);
-    EXPECT_EQ(at(other.get(), 2, 0), GREEN);
-    EXPECT_EQ(at(other.get(), 5, 5), GREEN);
-    EXPECT_EQ(at(other.get(), 6, 0), BLACK);
-    EXPECT_EQ(at(other.get(), 0, 6), BLACK);
-}
-
-TEST_F(SpriteDrawTest, NewAnimatedSpriteDrawsItsFirstFrameNotTheWholeSheet)
-{
-    auto group = std::make_shared<Sdlx::AnimatedSprite::AnimationGroup>();
-    group->images.push_back({SDL_Rect{0, 0, 4, 8}, 0, 0}); // red
-    group->images.push_back({SDL_Rect{4, 0, 4, 8}, 0, 0}); // green
-    Sdlx::AnimatedSprite::Animation animation;
-    animation.frames = {{0, 1.0f}, {1, 1.0f}};
-    group->animations.push_back(animation);
-
-    // Drawn without calling playAnimation
-    Sdlx::AnimatedSprite sprite(sheet, group, 4.0f, 4.0f);
-    EXPECT_TRUE(sprite.draw(dst));
-
-    EXPECT_EQ(at(dst.get(), 4, 4), RED);
-    EXPECT_EQ(at(dst.get(), 7, 4), RED);
-    EXPECT_EQ(at(dst.get(), 8, 4), BLACK); // the green half of the sheet is not drawn
-}
-
-TEST_F(SpriteDrawTest, AnimatedSpriteWithoutAnImageDrawsNothing)
-{
-    // A plain Sprite with an empty rectangle draws the whole sheet. An animated
-    // sprite with no current image must not.
-    auto empty = std::make_shared<Sdlx::AnimatedSprite::AnimationGroup>();
-    Sdlx::AnimatedSprite sprite(sheet, empty, 4.0f, 4.0f);
-    EXPECT_TRUE(sprite.draw(dst));
-
-    EXPECT_EQ(at(dst.get(), 4, 4), BLACK);
-    EXPECT_EQ(at(dst.get(), 8, 4), BLACK);
-
-    // The same through a pointer to the base class
-    Sdlx::Sprite const &base = sprite;
-    EXPECT_TRUE(base.draw(dst));
-
-    EXPECT_EQ(at(dst.get(), 4, 4), BLACK);
-}
-
-TEST_F(SpriteDrawTest, AnimatedSpriteDrawsCurrentFrame)
-{
-    auto group = std::make_shared<Sdlx::AnimatedSprite::AnimationGroup>();
-    group->images.push_back({SDL_Rect{0, 0, 4, 8}, 0, 0}); // red
-    group->images.push_back({SDL_Rect{4, 0, 4, 8}, 0, 0}); // green
-    Sdlx::AnimatedSprite::Animation animation;
-    animation.mode = Sdlx::AnimatedSprite::Animation::MODE_LOOP;
-    animation.frames = {{0, 1.0f}, {1, 1.0f}};
-    group->animations.push_back(animation);
-
-    Sdlx::AnimatedSprite sprite(sheet, group, 4.0f, 4.0f);
-    sprite.playAnimation(0);
-    EXPECT_TRUE(sprite.draw(dst));
-    EXPECT_EQ(at(dst.get(), 4, 4), RED);
-
-    sprite.advanceTime(1.0f);
-    EXPECT_TRUE(sprite.draw(dst));
-    EXPECT_EQ(at(dst.get(), 4, 4), GREEN);
-}
-
-/********************************************************************************************************************/
-/* Sprite lifetimes */
-/********************************************************************************************************************/
-
-namespace
-{
-
-class SpriteLifetime : public ::testing::Test
-{
-  protected:
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
-};
-
-// An owner 8x8 sheet: the left half is red and the right half is green
-Sdlx::Surface newSheet()
-{
-    Sdlx::Surface sheet(newSurface(8, 8, RED));
-    fill(sheet.get(), SDL_Rect{4, 0, 4, 8}, GREEN);
-    return sheet;
-}
-
-// Two images (red, green) and one looping animation over both
-std::shared_ptr<Sdlx::AnimatedSprite::AnimationGroup> newGroup()
-{
-    auto group = std::make_shared<Sdlx::AnimatedSprite::AnimationGroup>();
-    group->images.push_back({SDL_Rect{0, 0, 4, 8}, 0, 0});
-    group->images.push_back({SDL_Rect{4, 0, 4, 8}, 0, 0});
-    Sdlx::AnimatedSprite::Animation animation;
-    animation.mode = Sdlx::AnimatedSprite::Animation::MODE_LOOP;
-    animation.frames = {{0, 1.0f}, {1, 1.0f}};
-    group->animations.push_back(animation);
-    return group;
+    ASSERT_TRUE(renderer.setDrawColor(BLACK.r, BLACK.g, BLACK.b, 255)) << SDL_GetError();
+    ASSERT_TRUE(renderer.clear()) << SDL_GetError();
+    SDL_FRect dst = {0.0f, 0.0f, 4.0f, 2.0f};
+    ASSERT_TRUE(renderer.drawTexture(texture, nullptr, &dst)) << SDL_GetError();
+    ASSERT_TRUE(renderer.flush()) << SDL_GetError();
 }
 
 } // anonymous namespace
 
-TEST_F(SpriteLifetime, SpriteKeepsItsSheetAlive)
+TEST(LoadTextureTest, LoadsBmp)
 {
-    Sdlx::Surface sheet = newSheet();
-    SDL_Surface *raw = sheet.get();
-    Sdlx::Surface watch = Sdlx::Surface::borrow(raw);
-    {
-        Sdlx::Sprite sprite(sheet);
-        EXPECT_EQ(raw->refcount, 2);
-        sheet.reset();
-        EXPECT_EQ(raw->refcount, 1);
-        EXPECT_TRUE(watch);
-
-        Sdlx::Surface dst(newSurface(16, 16, BLACK));
-        EXPECT_TRUE(sprite.draw(dst));
-        EXPECT_EQ(at(dst.get(), 0, 0), RED);
-    }
-    EXPECT_FALSE(watch);
-}
-
-TEST_F(SpriteLifetime, CopiesOfASpriteShareTheSheet)
-{
-    Sdlx::Surface sheet = newSheet();
-    Sdlx::Sprite a(sheet);
-    EXPECT_EQ(sheet->refcount, 2);
-    {
-        Sdlx::Sprite b = a;
-        EXPECT_EQ(sheet->refcount, 3);
-        Sdlx::Sprite c;
-        c = a;
-        EXPECT_EQ(sheet->refcount, 4);
-    }
-    EXPECT_EQ(sheet->refcount, 2);
-}
-
-TEST_F(SpriteLifetime, SpriteFromABorrowedSheetDoesNotKeepItAlive)
-{
-    Sdlx::Surface sheet = newSheet();
-    Sdlx::Surface borrowed = Sdlx::Surface::borrow(sheet.get());
-    Sdlx::Sprite sprite(borrowed);
-    EXPECT_EQ(sheet->refcount, 1);
-
-    Sdlx::Surface dst1(newSurface(16, 16, BLACK));
-    EXPECT_TRUE(sprite.draw(dst1));
-    EXPECT_EQ(at(dst1.get(), 0, 0), RED);
-
-    sheet.reset();
-    Sdlx::Surface dst2(newSurface(16, 16, BLACK));
-    SDL_ClearError();
-    EXPECT_FALSE(sprite.draw(dst2));
-    EXPECT_STREQ(SDL_GetError(), "Parameter 'src' is invalid");
-    EXPECT_EQ(at(dst2.get(), 0, 0), BLACK);
-}
-
-TEST_F(SpriteLifetime, SpriteDrawsNothingAfterQuit)
-{
-    Sdlx::Surface sheet = newSheet();
-    Sdlx::Sprite sprite(sheet, SDL_Rect{0, 0, 4, 8});
-    sheet.reset();
-    SDL_Quit();
-
-    Sdlx::Surface dst(newSurface(16, 16, BLACK));
-    ASSERT_TRUE(dst) << SDL_GetError();
-    SDL_ClearError();
-    EXPECT_FALSE(sprite.draw(dst));
-    EXPECT_STREQ(SDL_GetError(), "Parameter 'src' is invalid");
-    EXPECT_EQ(at(dst.get(), 0, 0), BLACK);
-}
-
-TEST_F(SpriteLifetime, EmptySurfacesFailToDraw)
-{
-    Sdlx::Surface dst(newSurface(16, 16, BLACK));
-    Sdlx::Sprite empty;
-    SDL_ClearError();
-    EXPECT_FALSE(empty.draw(dst));
-    EXPECT_STREQ(SDL_GetError(), "Parameter 'src' is invalid");
-
-    Sdlx::Surface sheet = newSheet();
-    Sdlx::Sprite sprite(sheet);
-    Sdlx::Surface none;
-    SDL_ClearError();
-    EXPECT_FALSE(sprite.draw(none));
-    EXPECT_STREQ(SDL_GetError(), "Parameter 'dst' is invalid");
-}
-
-TEST_F(SpriteLifetime, AnimatedSpriteKeepsItsGroupAlive)
-{
-    Sdlx::Surface sheet = newSheet();
-    auto group = newGroup();
-    std::weak_ptr<Sdlx::AnimatedSprite::AnimationGroup const> watch = group;
-    {
-        Sdlx::AnimatedSprite sprite(sheet, group, 4.0f, 4.0f);
-        group.reset();
-        EXPECT_FALSE(watch.expired());
-        sprite.advanceTime(1.0f);
-        EXPECT_EQ(sprite.getFrame(), 1);
-
-        Sdlx::Surface dst(newSurface(32, 32, BLACK));
-        EXPECT_TRUE(sprite.draw(dst));
-        EXPECT_EQ(at(dst.get(), 4, 4), GREEN);
-    }
-    EXPECT_TRUE(watch.expired());
-}
-
-TEST_F(SpriteLifetime, CopiesOfAnAnimatedSpriteShareTheGroup)
-{
-    Sdlx::Surface sheet = newSheet();
-    auto group = newGroup();
-    std::weak_ptr<Sdlx::AnimatedSprite::AnimationGroup const> watch = group;
-    Sdlx::AnimatedSprite a(sheet, group);
-    EXPECT_EQ(watch.use_count(), 2);
-    Sdlx::AnimatedSprite b = a;
-    EXPECT_EQ(watch.use_count(), 3);
-
-    a.advanceTime(1.0f);
-    EXPECT_EQ(a.getFrame(), 1);
-    EXPECT_EQ(b.getFrame(), 0);
-    EXPECT_EQ(sheet->refcount, 3);
-}
-
-TEST_F(SpriteLifetime, AnimatedSpriteKeepsItsSheetAlive)
-{
-    Sdlx::Surface sheet = newSheet();
-    auto group = newGroup();
-    Sdlx::AnimatedSprite sprite(sheet, group, 4.0f, 4.0f);
-    EXPECT_EQ(sheet->refcount, 2);
-    sheet.reset();
-
-    Sdlx::Surface dst(newSurface(32, 32, BLACK));
-    EXPECT_TRUE(sprite.draw(dst));
-    EXPECT_EQ(at(dst.get(), 4, 4), RED);
-}
-
-TEST_F(SpriteLifetime, AnimatedSpriteDrawsNothingAfterQuit)
-{
-    Sdlx::Surface sheet = newSheet();
-    auto group = newGroup();
-    Sdlx::AnimatedSprite sprite(sheet, group, 4.0f, 4.0f);
-    sheet.reset();
-    SDL_Quit();
-
-    Sdlx::Surface dst(newSurface(32, 32, BLACK));
-    ASSERT_TRUE(dst) << SDL_GetError();
-    SDL_ClearError();
-    EXPECT_FALSE(sprite.draw(dst));
-    EXPECT_STREQ(SDL_GetError(), "Parameter 'src' is invalid");
-    EXPECT_EQ(at(dst.get(), 4, 4), BLACK);
-
-    sprite.advanceTime(1.0f);
-    EXPECT_EQ(sprite.getFrame(), 1);
-}
-
-TEST_F(SpriteLifetime, AnimatedSpriteWithoutAnImageMakesNoSdlCall)
-{
-    auto noAnimations = std::make_shared<Sdlx::AnimatedSprite::AnimationGroup>();
-    Sdlx::AnimatedSprite sprite(Sdlx::Surface{}, noAnimations);
-    Sdlx::Surface dst(newSurface(16, 16, BLACK));
-    SDL_SetError("unchanged");
-    EXPECT_TRUE(sprite.draw(dst));
-    EXPECT_STREQ(SDL_GetError(), "unchanged");
-}
-
-TEST_F(SpriteLifetime, LoadedSheetLivesWithItsSprite)
-{
-    SurfacePtr source(newSurface(2, 1, MAGENTA));
-    fill(source.get(), SDL_Rect{1, 0, 1, 1}, RED);
-    TempFile file("sdlx_test_sprite_sheet.bmp");
+    SurfacePtr source(newSurface(4, 2, RED));
+    fill(source.get(), SDL_Rect{2, 0, 2, 2}, GREEN);
+    TempFile file("sdlx_test_load_texture.bmp");
     ASSERT_TRUE(SDL_SaveBMP(source.get(), file.path.c_str())) << SDL_GetError();
 
-    Sdlx::Surface image = Sdlx::loadColorKeyedSurface(file.path.c_str(), SDL_Color{255, 0, 255, 255});
-    ASSERT_TRUE(image) << SDL_GetError();
-    Sdlx::Sprite sprite(image);
-    image.reset();
+    Sdlx::Surface target(8, 8, SDL_PIXELFORMAT_RGBA32);
+    Sdlx::Renderer renderer(target);
+    ASSERT_NE(renderer.get(), nullptr) << SDL_GetError();
 
-    Sdlx::Surface dst(newSurface(2, 1, BLUE));
-    EXPECT_TRUE(sprite.draw(dst));
-    EXPECT_EQ(at(dst.get(), 0, 0), BLUE);
-    EXPECT_EQ(at(dst.get(), 1, 0), RED);
+    Sdlx::Texture texture = Sdlx::loadTexture(renderer, file.path.c_str());
+    ASSERT_NE(texture.get(), nullptr) << SDL_GetError();
+    drawOnBlack(renderer, texture);
+
+    EXPECT_EQ(at(target.get(), 0, 0), RED);
+    EXPECT_EQ(at(target.get(), 1, 1), RED);
+    EXPECT_EQ(at(target.get(), 2, 0), GREEN);
+    EXPECT_EQ(at(target.get(), 3, 1), GREEN);
+    EXPECT_EQ(at(target.get(), 5, 5), BLACK);
+}
+
+TEST(LoadTextureTest, MissingFileReturnsEmptyTexture)
+{
+    Sdlx::Surface target(8, 8, SDL_PIXELFORMAT_RGBA32);
+    Sdlx::Renderer renderer(target);
+    ASSERT_NE(renderer.get(), nullptr) << SDL_GetError();
+
+    SDL_ClearError();
+    Sdlx::Texture texture = Sdlx::loadTexture(renderer, "this/file/does/not/exist.png");
+
+    EXPECT_EQ(texture.get(), nullptr);
+    EXPECT_STRNE(SDL_GetError(), "");
+}
+
+TEST(LoadTextureTest, EmptyRendererReturnsEmptyTexture)
+{
+    SurfacePtr source(newSurface(2, 1, RED));
+    TempFile file("sdlx_test_load_texture_norenderer.bmp");
+    ASSERT_TRUE(SDL_SaveBMP(source.get(), file.path.c_str())) << SDL_GetError();
+
+    Sdlx::Renderer renderer;
+    SDL_ClearError();
+    Sdlx::Texture texture = Sdlx::loadTexture(renderer, file.path.c_str());
+
+    EXPECT_EQ(texture.get(), nullptr);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'renderer' is invalid");
+}
+
+TEST(LoadTextureTest, TextureBelongsToTheRenderer)
+{
+    SurfacePtr source(newSurface(2, 1, RED));
+    TempFile file("sdlx_test_load_texture_owner.bmp");
+    ASSERT_TRUE(SDL_SaveBMP(source.get(), file.path.c_str())) << SDL_GetError();
+
+    Sdlx::Surface target(8, 8, SDL_PIXELFORMAT_RGBA32);
+    Sdlx::Renderer renderer(target);
+    ASSERT_NE(renderer.get(), nullptr) << SDL_GetError();
+
+    Sdlx::Texture texture = Sdlx::loadTexture(renderer, file.path.c_str());
+
+    ASSERT_NE(texture.get(), nullptr) << SDL_GetError();
+    EXPECT_EQ(SDL_GetRendererFromTexture(texture.get()), renderer.get());
+    EXPECT_EQ(texture.get()->refcount, 1);
+}
+
+TEST(LoadTextureColorKeyedTest, KeyedPixelsAreTransparent)
+{
+    SurfacePtr source(newSurface(4, 2, MAGENTA));
+    fill(source.get(), SDL_Rect{2, 0, 2, 2}, RED);
+    TempFile file("sdlx_test_load_texture_key.bmp");
+    ASSERT_TRUE(SDL_SaveBMP(source.get(), file.path.c_str())) << SDL_GetError();
+
+    Sdlx::Surface target(8, 8, SDL_PIXELFORMAT_RGBA32);
+    Sdlx::Renderer renderer(target);
+    ASSERT_NE(renderer.get(), nullptr) << SDL_GetError();
+
+    Sdlx::Texture texture = Sdlx::loadColorKeyedTexture(renderer, file.path.c_str(), SDL_Color{255, 0, 255, 255});
+    ASSERT_NE(texture.get(), nullptr) << SDL_GetError();
+
+    SDL_BlendMode mode = SDL_BLENDMODE_NONE;
+    ASSERT_TRUE(SDL_GetTextureBlendMode(texture.get(), &mode)) << SDL_GetError();
+    EXPECT_EQ(mode, SDL_BLENDMODE_BLEND);
+
+    drawOnBlack(renderer, texture);
+
+    EXPECT_EQ(at(target.get(), 0, 0), BLACK);
+    EXPECT_EQ(at(target.get(), 1, 1), BLACK);
+    EXPECT_EQ(at(target.get(), 2, 0), RED);
+    EXPECT_EQ(at(target.get(), 3, 1), RED);
+}
+
+TEST(LoadTextureColorKeyedTest, MissingFileReturnsEmptyTexture)
+{
+    Sdlx::Surface target(8, 8, SDL_PIXELFORMAT_RGBA32);
+    Sdlx::Renderer renderer(target);
+    ASSERT_NE(renderer.get(), nullptr) << SDL_GetError();
+
+    SDL_ClearError();
+    Sdlx::Texture texture =
+        Sdlx::loadColorKeyedTexture(renderer, "this/file/does/not/exist.png", SDL_Color{255, 0, 255, 255});
+
+    EXPECT_EQ(texture.get(), nullptr);
+    EXPECT_STRNE(SDL_GetError(), "");
+}
+
+TEST(LoadTextureColorKeyedTest, EmptyRendererReturnsEmptyTexture)
+{
+    SurfacePtr source(newSurface(2, 1, MAGENTA));
+    TempFile file("sdlx_test_load_texture_key_norenderer.bmp");
+    ASSERT_TRUE(SDL_SaveBMP(source.get(), file.path.c_str())) << SDL_GetError();
+
+    Sdlx::Renderer renderer;
+    SDL_ClearError();
+    Sdlx::Texture texture = Sdlx::loadColorKeyedTexture(renderer, file.path.c_str(), SDL_Color{255, 0, 255, 255});
+
+    EXPECT_EQ(texture.get(), nullptr);
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'renderer' is invalid");
 }
 
 /********************************************************************************************************************/

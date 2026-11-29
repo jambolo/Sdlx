@@ -4,8 +4,27 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstddef>
+#include <string>
+
 namespace Sdlx
 {
+
+//! Shader code in one format, in memory. Missing when code is nullptr or size is 0.
+struct GPUShaderBlob
+{
+    Uint8 const *code = nullptr; //!< The code; MSL is UTF-8 source text
+    std::size_t size = 0;        //!< Its size in bytes (for MSL, the source length)
+};
+
+//! The code of one shader (or compute pipeline) in several formats; any subset may be present.
+struct GPUShaderBlobs
+{
+    GPUShaderBlob spirv; //!< SPIR-V, entry point main
+    GPUShaderBlob dxil;  //!< DXIL, entry point main
+    GPUShaderBlob msl;   //!< MSL source, entry point main0
+    GPUShaderBlob dxbc;  //!< DXBC, entry point main
+};
 
 //! An owning wrapper for an SDL_GPUShader.
 //!
@@ -39,6 +58,40 @@ class GPUShader
 
     //! Takes ownership of a shader.
     GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShaderCreateInfo const &info = {}) noexcept;
+
+    //! Loads a shader from a file, in the first format the device accepts. The file is
+    //! <directory>/<name>.spv (SPIR-V), <directory>/<name>.dxil (DXIL) or <directory>/<name>.msl (MSL), chosen by
+    //! the format in that order of preference; an empty directory means the file name alone, and a directory that ends
+    //! in a slash or backslash is not given another. The entry point is main, or main0 for MSL. There is no fallback:
+    //! if the file of the first accepted format can't be read, the load fails. On failure, an empty GPUShader is
+    //! returned; call SDL_GetError for the reason.
+    //!
+    //! @param	device				The device that creates the shader
+    //! @param	directory			The directory of the shader files
+    //! @param	name				The file name without the extension
+    //! @param	stage				The stage of the shader
+    //! @param	numSamplers			The number of samplers the shader uses
+    //! @param	numStorageTextures	The number of storage textures the shader uses
+    //! @param	numStorageBuffers	The number of storage buffers the shader uses
+    //! @param	numUniformBuffers	The number of uniform buffers the shader uses
+    [[nodiscard]] static GPUShader load(GPUDevice const &device, std::string const &directory, std::string const &name,
+                                        SDL_GPUShaderStage stage, Uint32 numSamplers = 0, Uint32 numStorageTextures = 0,
+                                        Uint32 numStorageBuffers = 0, Uint32 numUniformBuffers = 0);
+
+    //! Creates a shader from code in memory, using the first blob the device accepts that is present. The order is
+    //! SPIR-V, DXIL, MSL, DXBC. The entry point is main, or main0 for MSL. On failure, an empty GPUShader is
+    //! returned; call SDL_GetError for the reason.
+    //!
+    //! @param	device				The device that creates the shader
+    //! @param	blobs				The code in each format; missing formats are skipped
+    //! @param	stage				The stage of the shader
+    //! @param	numSamplers			The number of samplers the shader uses
+    //! @param	numStorageTextures	The number of storage textures the shader uses
+    //! @param	numStorageBuffers	The number of storage buffers the shader uses
+    //! @param	numUniformBuffers	The number of uniform buffers the shader uses
+    [[nodiscard]] static GPUShader load(GPUDevice const &device, GPUShaderBlobs const &blobs, SDL_GPUShaderStage stage,
+                                        Uint32 numSamplers = 0, Uint32 numStorageTextures = 0,
+                                        Uint32 numStorageBuffers = 0, Uint32 numUniformBuffers = 0);
 
     //! Creates a GPUShader that owns nothing.
     GPUShader() noexcept;

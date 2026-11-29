@@ -250,9 +250,11 @@ parent at creation (`SDL_PROP_WINDOW_CREATE_PARENT_POINTER`; the child is destro
 `SDL_SetWindowParent` fails on it, and it doesn't support icons, popups or system cursors, so those can't be tested
 this way. The GPU tests (`GPU*Test.cpp`) also initialize the dummy video driver, because SDL
 needs video for any GPU device, and they are skipped on a machine with no usable GPU driver, which may include CI
-runners. The shader and pipeline tests embed small shaders as DXBC (compiled with the Windows SDK's `fxc`; the HLSL
-and commands are in the files) and as MSL source, so their tests that create shaders also skip on a device that
-accepts neither, such as a Vulkan device. `GPUGraphicsPipelineTest.cpp` draws a full-screen triangle into a texture
+runners. The shader and pipeline tests embed small shaders as DXBC (compiled with the Windows SDK's `fxc`), DXIL
+(`dxc`) and MSL source (the HLSL and commands are in the files), so their tests that create shaders also skip on a
+device that accepts none of them, such as a Vulkan device. The load tests (`GPUShaderLoadTest.cpp`,
+`GPUComputePipelineLoadTest.cpp`) write them to a temporary directory and load them back; there is no SPIR-V test
+shader. `GPUGraphicsPipelineTest.cpp` draws a full-screen triangle into a texture
 and checks the pixels, and `GPUComputePipelineTest.cpp` fills a storage buffer and checks its contents. The
 full-screen, red and fill shaders are shared through `test/GPUTestShaders.h`, which the pass tests also use.
 `GPURenderStateTest.cpp` draws with an offscreen GPU renderer and a custom shader, which must link with the

@@ -1,5 +1,7 @@
 #include "GPUComputePipeline.h"
 
+#include "GPUShaderLoad.h"
+
 #include <utility>
 
 namespace
@@ -52,6 +54,38 @@ GPUComputePipeline::GPUComputePipeline(GPUDevice const &device, SDL_GPUComputePi
         pipeline_ = pipeline;
         info_ = withoutPointers(info);
     }
+}
+
+GPUComputePipeline GPUComputePipeline::load(GPUDevice const &device, std::string const &directory,
+                                            std::string const &name, SDL_GPUComputePipelineCreateInfo const &info)
+{
+    detail::ShaderCode code;
+    if (!detail::loadShaderCode(device, directory, name, code))
+    {
+        return GPUComputePipeline();
+    }
+    SDL_GPUComputePipelineCreateInfo filled = info;
+    filled.code = code.code;
+    filled.code_size = code.size;
+    filled.entrypoint = code.entrypoint;
+    filled.format = code.format;
+    return GPUComputePipeline(device, filled);
+}
+
+GPUComputePipeline GPUComputePipeline::load(GPUDevice const &device, GPUShaderBlobs const &blobs,
+                                            SDL_GPUComputePipelineCreateInfo const &info)
+{
+    detail::ShaderCode code;
+    if (!detail::selectShaderCode(device, blobs, code))
+    {
+        return GPUComputePipeline();
+    }
+    SDL_GPUComputePipelineCreateInfo filled = info;
+    filled.code = code.code;
+    filled.code_size = code.size;
+    filled.entrypoint = code.entrypoint;
+    filled.format = code.format;
+    return GPUComputePipeline(device, filled);
 }
 
 GPUComputePipeline::GPUComputePipeline() noexcept : info_{} {}

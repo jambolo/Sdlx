@@ -4,7 +4,7 @@
 - project-name: expansion
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 6
+- current-milestone: 7
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -14,8 +14,8 @@
 | 3 | Texture sprites and atlas | done | milestone/3-texture-sprites | 2f8d425 | archive/expansion-m3 |
 | 4 | Filesystem paths and clipboard | done | milestone/4-filesystem-clipboard | e638823 | archive/expansion-m4 |
 | 5 | Message and file dialogs | done | milestone/5-dialogs | 494682c | archive/expansion-m5 |
-| 6 | GPU shader loading and pipeline builder | in-progress | milestone/6-gpu-shaders-pipelines | | |
-| 7 | GPU uploads | pending | | | |
+| 6 | GPU shader loading and pipeline builder | done | milestone/6-gpu-shaders-pipelines | 8fede51 | archive/expansion-m6 |
+| 7 | GPU uploads | in-progress | milestone/7-gpu-uploads | | |
 | 8 | Storage | pending | | | |
 | 9 | Async I/O | pending | | | |
 | 10 | Sensor | pending | | | |
@@ -50,3 +50,7 @@
 | 5 | phase 1 done | decomposer: 114756 tokens, 27 tool uses, 290 s; supervisor: 78347 tokens, 31 tool uses, 1792 s; 3 steps, 0 retries; Phase 1 DoD 11/11 |
 | 5 | evaluated | Milestone 5 DoD PASS 6/6 |
 | 5 | merged | 494682c on develop; archive/expansion-m5 |
+| 6 | planned | planner: 137528 tokens, 23 tool uses, 482 s; db51179; SPIR-V path untested (no SPIR-V compiler on host or WSL) |
+| 6 | phase 1 done | decomposer: 122280 tokens, 34 tool uses, 422 s; supervisor: 93690 tokens, 48 tool uses, 2961 s; 5 steps, 0 retries; Phase 1 DoD 10/10 |
+| 6 | evaluated | Milestone 6 DoD PASS 4/4 |
+| 6 | merged | 8fede51 on develop; archive/expansion-m6 |

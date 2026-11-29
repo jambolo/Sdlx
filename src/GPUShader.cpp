@@ -1,5 +1,7 @@
 #include "GPUShader.h"
 
+#include "GPUShaderLoad.h"
+
 #include <utility>
 
 namespace
@@ -49,6 +51,52 @@ GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShad
         shader_ = shader;
         info_ = withoutPointers(info);
     }
+}
+
+GPUShader GPUShader::load(GPUDevice const &device, std::string const &directory, std::string const &name,
+                          SDL_GPUShaderStage stage, Uint32 numSamplers, Uint32 numStorageTextures,
+                          Uint32 numStorageBuffers, Uint32 numUniformBuffers)
+{
+    detail::ShaderCode code;
+    if (!detail::loadShaderCode(device, directory, name, code))
+    {
+        return GPUShader();
+    }
+    SDL_GPUShaderCreateInfo info{};
+    info.code = code.code;
+    info.code_size = code.size;
+    info.entrypoint = code.entrypoint;
+    info.format = code.format;
+    info.stage = stage;
+    info.num_samplers = numSamplers;
+    info.num_storage_textures = numStorageTextures;
+    info.num_storage_buffers = numStorageBuffers;
+    info.num_uniform_buffers = numUniformBuffers;
+    info.props = 0;
+    return GPUShader(device, info);
+}
+
+GPUShader GPUShader::load(GPUDevice const &device, GPUShaderBlobs const &blobs, SDL_GPUShaderStage stage,
+                          Uint32 numSamplers, Uint32 numStorageTextures, Uint32 numStorageBuffers,
+                          Uint32 numUniformBuffers)
+{
+    detail::ShaderCode code;
+    if (!detail::selectShaderCode(device, blobs, code))
+    {
+        return GPUShader();
+    }
+    SDL_GPUShaderCreateInfo info{};
+    info.code = code.code;
+    info.code_size = code.size;
+    info.entrypoint = code.entrypoint;
+    info.format = code.format;
+    info.stage = stage;
+    info.num_samplers = numSamplers;
+    info.num_storage_textures = numStorageTextures;
+    info.num_storage_buffers = numStorageBuffers;
+    info.num_uniform_buffers = numUniformBuffers;
+    info.props = 0;
+    return GPUShader(device, info);
 }
 
 GPUShader::GPUShader() noexcept : info_{} {}

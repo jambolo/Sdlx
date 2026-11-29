@@ -162,6 +162,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/GPUDevice.h
     include/Sdlx/GPUFence.h
     include/Sdlx/GPUGraphicsPipeline.h
+    include/Sdlx/GPUGraphicsPipelineBuilder.h
     include/Sdlx/GPURenderPass.h
     include/Sdlx/GPURenderState.h
     include/Sdlx/GPUSampler.h
@@ -215,6 +216,7 @@ set(SOURCES
     src/GPUDevice.cpp
     src/GPUFence.cpp
     src/GPUGraphicsPipeline.cpp
+    src/GPUGraphicsPipelineBuilder.cpp
     src/GPURenderPass.cpp
     src/GPURenderState.cpp
     src/GPUSampler.cpp
@@ -253,6 +255,7 @@ set(PRIVATE_HEADERS
     src/Callbacks.h
     src/GPUCommandBufferState.h
     src/GPURenderStateRegistry.h
+    src/GPUShaderLoad.h
     src/Lifetime.h
     src/Take.h
 )

@@ -8,7 +8,7 @@ namespace Sdlx
 {
 
 //! An owning wrapper for an SDL_GPUShader.
-//
+//!
 //! A shader is a vertex or fragment program, compiled ahead of time in a format the device accepts (see
 //! GPUDevice::getShaderFormats). Shaders are combined into a graphics pipeline; once the pipeline is created, the
 //! shaders can be released, as SDL's own GPU tests do.
@@ -43,10 +43,13 @@ class GPUShader
     //! Creates a GPUShader that owns nothing.
     GPUShader() noexcept;
 
-    //! Destructor.
+    //! Destroys the GPUShader, releasing the owned shader if there is one.
     ~GPUShader();
 
+    //! Not allowed: a GPUShader can be moved but not copied.
     GPUShader(GPUShader const &) = delete;
+
+    //! Not allowed: a GPUShader can be moved but not copied.
     GPUShader &operator=(GPUShader const &) = delete;
 
     //! Move constructor.
@@ -62,30 +65,29 @@ class GPUShader
     //! none.
     GPUDevice getDevice() const noexcept;
 
-    //! Returns the description the shader was created with, or a description of zeros if it isn't known. Its code,
-    //! entrypoint and props fields are always nullptr or 0, since what they pointed to may no longer exist; code_size
-    //! is kept.
+    //! Returns the description the shader was created with, or a description of zeros if it isn't known.
+    //!
+    //! Its code, entrypoint and props fields are always nullptr or 0, since what they pointed to may no longer exist;
+    //! code_size is kept.
     //!
     //! @return	The description
     SDL_GPUShaderCreateInfo const &getInfo() const noexcept { return info_; }
 
     //! Releases ownership of the owned SDL_GPUShader and returns it, or nullptr if there is none.
-
     SDL_GPUShader *release() noexcept;
 
     //! Releases the owned shader, if any, leaving the GPUShader empty.
     void reset() noexcept;
 
     //! Gains ownership of a new SDL_GPUShader, releasing the old one if there is one.
-
     void reset(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShaderCreateInfo const &info = {}) noexcept;
 
     //! Exchanges the SDL_GPUShaders of two GPUShaders.
-
     void swap(GPUShader &other) noexcept;
 
-    //! Exchanges the SDL_GPUShaders of two GPUShaders. Found by argument-dependent lookup, so call it unqualified:
-    //! `using std::swap; swap(a, b);`
+    //! Exchanges the SDL_GPUShaders of two GPUShaders.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The GPUShaders to exchange
     friend void swap(GPUShader &a, GPUShader &b) noexcept { a.swap(b); }

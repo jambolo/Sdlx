@@ -541,6 +541,7 @@ SubsystemHold::operator bool() const noexcept
     return flags() != 0;
 }
 
+//! @details Wraps SDL_QuitSubSystem when the last hold of the current session on a subsystem goes.
 void SubsystemHold::reset() noexcept
 {
     state_.reset();

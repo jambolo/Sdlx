@@ -24,6 +24,29 @@ std::shared_ptr<detail::ObjectState> Texture::rendererStateOf(SDL_Texture *textu
 //!							SDL_TEXTUREACCESS_STREAMING (often, with a Lock), or SDL_TEXTUREACCESS_TARGET (by
 //!							rendering to it).
 //! @param	width,height	The size of the texture, in pixels.
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! Window window("Moving Rectangle", 1024, 768, SDL_WINDOW_RESIZABLE);
+//! Renderer renderer(window);
+//! Texture texture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 1024, 768);
+//!
+//! for (Event event; !(event.poll() && event.type() == SDL_EVENT_QUIT);)
+//! {
+//!     SDL_FRect r{static_cast<float>(SDL_rand(500)), static_cast<float>(SDL_rand(500)), 100, 50};
+//!
+//!     renderer.setTarget(texture);
+//!     renderer.setDrawColor(0x00, 0x00, 0x00, 0xFF);
+//!     renderer.clear();
+//!     renderer.drawRect(&r);
+//!     renderer.setDrawColor(0xFF, 0x00, 0x00, 0xFF);
+//!     renderer.fillRect(&r);
+//!     renderer.setTarget(Texture());
+//!     renderer.drawTexture(texture, nullptr, nullptr);
+//!     renderer.present();
+//! }
+//! @endcode
 Texture::Texture(Renderer const &renderer, SDL_PixelFormat format, SDL_TextureAccess access, int width, int height)
     : Texture(SDL_CreateTexture(renderer.get(), format, access, width, height))
 {
@@ -34,6 +57,28 @@ Texture::Texture(Renderer const &renderer, SDL_PixelFormat format, SDL_TextureAc
 //! @param	surface		The surface to copy. It is unchanged, and may be destroyed afterward.
 //! @note   The texture's format is the closest one the renderer supports to the surface's format. A surface with a
 //!         color key or alpha gives a texture with alpha.
+//!
+//! @par Example
+//! @code{.cpp}
+//! Surface surface(640, 480, SDL_PIXELFORMAT_RGBA8888);
+//! if (!surface)
+//! {
+//!     SDL_Log("Surface creation failed: %s", SDL_GetError());
+//!     return;
+//! }
+//!
+//! Texture texture(renderer, surface);
+//! if (!texture)
+//! {
+//!     SDL_Log("Texture creation failed: %s", SDL_GetError());
+//!     return;
+//! }
+//!
+//! // The surface can go now; the texture has its own copy of the pixels.
+//! surface.reset();
+//!
+//! // Use the texture in rendering; it is destroyed when it goes out of scope.
+//! @endcode
 Texture::Texture(Renderer const &renderer, Surface const &surface)
     : Texture(SDL_CreateTextureFromSurface(renderer.get(), surface.get()))
 {

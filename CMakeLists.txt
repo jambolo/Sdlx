@@ -35,6 +35,9 @@ cmake_dependent_option(${PROJECT_NAME}_BUILD_TESTS
 # too, which a project that uses Sdlx may not want.
 option(${PROJECT_NAME}_INSTALL "Generate the install and export rules for ${PROJECT_NAME}" ${PROJECT_IS_TOP_LEVEL})
 
+# The SDL3 examples, rewritten to use Sdlx. They are off by default because they are only for reading and running.
+option(${PROJECT_NAME}_BUILD_EXAMPLES "Build the ${PROJECT_NAME} examples" OFF)
+
 # Treat compiler warnings in Sdlx and its tests as errors. This is not done with CMAKE_COMPILE_WARNING_AS_ERROR, which
 # would also apply to the dependencies that are built from source.
 option(${PROJECT_NAME}_WARNINGS_AS_ERRORS "Treat compiler warnings in ${PROJECT_NAME} and its tests as errors" OFF)
@@ -372,6 +375,15 @@ else()
     if(PROJECT_IS_TOP_LEVEL)
         message(STATUS "${PROJECT_NAME}: Testing is disabled. Set ${PROJECT_NAME}_BUILD_TESTS to ON to enable.")
     endif()
+endif()
+
+#########################################################################
+# Examples                                                              #
+#########################################################################
+
+if(${PROJECT_NAME}_BUILD_EXAMPLES)
+    message(STATUS "${PROJECT_NAME}: Building examples")
+    add_subdirectory(examples)
 endif()
 
 #########################################################################

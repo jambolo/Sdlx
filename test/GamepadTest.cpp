@@ -582,6 +582,26 @@ TEST_F(GamepadTest, ReleaseAndReset)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
+TEST_F(GamepadTest, ResetToOwnGamepadKeepsIt)
+{
+    SDL_JoystickID id = attachVirtualGamepad();
+    ASSERT_NE(id, 0u) << SDL_GetError();
+    Sdlx::Gamepad g = Sdlx::Gamepad::open(id);
+    SDL_Gamepad *raw = g.get();
+    ASSERT_NE(raw, nullptr);
+
+    g.reset(raw);
+    EXPECT_EQ(g.get(), raw);
+    EXPECT_TRUE(g.owns());
+    EXPECT_EQ(SDL_GetGamepadFromID(id), raw);
+    EXPECT_TRUE(SDL_GamepadConnected(raw));
+
+    g.reset();
+    EXPECT_FALSE(g);
+    EXPECT_EQ(SDL_GetGamepadFromID(id), nullptr);
+    EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
+}
+
 TEST_F(GamepadLifetime, CopiesShareOnePointerAndEachHoldsAReference)
 {
     SDL_JoystickID id = attachVirtualGamepad();

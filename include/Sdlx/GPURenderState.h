@@ -17,7 +17,7 @@ struct GPURenderStateRegistry;
 } // namespace detail
 
 //! An owning wrapper for an SDL_GPURenderState, tracked by its renderer.
-//
+//!
 //! A GPU render state replaces the fragment shader that a GPU renderer (an SDL_Renderer that uses the "gpu" render
 //! driver; see Renderer's GPUDevice constructor) uses for its drawing, and adds samplers, storage textures, storage
 //! buffers and uniform data for the shader. It is made current with Renderer::setGPURenderState, and applies to the
@@ -54,17 +54,19 @@ class GPURenderState
     //! Creates an empty GPURenderState, which owns nothing.
     GPURenderState() noexcept = default;
 
-    //! Creates a GPU render state (see SDL_CreateGPURenderState).
+    //! Creates a GPU render state (wraps SDL_CreateGPURenderState).
     GPURenderState(Renderer const &renderer, SDL_GPURenderStateCreateInfo const &info);
 
     //! Takes ownership of a GPU render state created for a renderer, and has the renderer track it.
     GPURenderState(Renderer const &renderer, SDL_GPURenderState *state) noexcept;
 
-    //! Destroys the owned state, clearing it from its renderer first if it is current (see
+    //! Destroys the owned state, clearing it from its renderer first if it is current (wraps
     //! SDL_DestroyGPURenderState).
     ~GPURenderState();
 
+    //! Not allowed: a GPURenderState can be moved but not copied.
     GPURenderState(GPURenderState const &) = delete;
+    //! Not allowed: a GPURenderState can be moved but not copied.
     GPURenderState &operator=(GPURenderState const &) = delete;
 
     //! Move constructor.
@@ -77,6 +79,8 @@ class GPURenderState
     SDL_GPURenderState *get() const noexcept;
 
     //! Returns true if a state is owned.
+    //!
+    //! @return true if a state is owned
     explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Releases ownership of the owned SDL_GPURenderState and returns it, or nullptr if there is none.
@@ -91,14 +95,16 @@ class GPURenderState
     //! Exchanges the states of two GPURenderStates.
     void swap(GPURenderState &other) noexcept;
 
-    //! Exchanges the states of two GPURenderStates. Found by argument-dependent lookup, so call it unqualified:
-    //! `using std::swap; swap(a, b);`
+    //! Exchanges the states of two GPURenderStates.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The GPURenderStates to exchange
     friend void swap(GPURenderState &a, GPURenderState &b) noexcept { a.swap(b); }
 
-    //! Sets the data of one of the fragment shader's uniform buffers (see SDL_SetGPURenderStateFragmentUniforms). The
-    //! data is copied, and used by the drawing that follows.
+    //! Sets the data of one of the fragment shader's uniform buffers (wraps SDL_SetGPURenderStateFragmentUniforms).
+    //!
+    //! The data is copied, and used by the drawing that follows.
     //!
     //! @param	slot	The uniform buffer slot
     //! @param	data	The data

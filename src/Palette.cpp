@@ -109,8 +109,6 @@ bool Palette::getColor(int index, SDL_Color &color) const
     return true;
 }
 
-// SDL_SetPaletteColors checks only for a missing palette (without setting an error) and for a range that runs past
-// the end. A negative first or count, a first past the end, or missing colors would make it copy out of bounds.
 //! @details Wraps SDL_SetPaletteColors. Nothing is changed if no palette is owned, colors is nullptr, or first or
 //! count is negative or first is past the end. If the range runs past the end, the colors that fit are set, and false
 //! is returned.
@@ -118,6 +116,8 @@ bool Palette::getColor(int index, SDL_Color &color) const
 //! @param	first	The index of the first color to set.
 //! @param	count	The number of colors to set.
 //! @return False on failure; call SDL_GetError for the reason.
+// SDL_SetPaletteColors checks only for a missing palette (without setting an error) and for a range that runs past
+// the end. A negative first or count, a first past the end, or missing colors would make it copy out of bounds.
 bool Palette::setColors(SDL_Color const *colors, int first, int count)
 {
     if (get() == nullptr)
@@ -143,6 +143,7 @@ bool Palette::setColors(SDL_Color const *colors, int first, int count)
     return true;
 }
 
+//! @details Wraps SDL_CreatePalette and SDL_SetPaletteColors.
 //! @return The copy, or a Palette that owns nothing on failure (for example, when this Palette owns nothing); call
 //!         SDL_GetError for the reason.
 Palette Palette::clone() const

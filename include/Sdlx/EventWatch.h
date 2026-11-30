@@ -12,8 +12,10 @@
 namespace Sdlx
 {
 
-//! A registration of a callable that sees every event added to the event queue, both the events pushed with
-//! Event::push and SDL's own. It wraps SDL_AddEventWatch and SDL_RemoveEventWatch.
+//! A registration of a callable that sees every event added to the event queue.
+//!
+//! It sees both the events pushed with Event::push and SDL's own. It wraps SDL_AddEventWatch and
+//! SDL_RemoveEventWatch.
 //!
 //! The callable sees a copy of every event that the filter (if any) lets into the queue. It cannot drop events. It runs
 //! on the thread that adds the event, while SDL holds its event-watch lock.
@@ -28,13 +30,15 @@ namespace Sdlx
 class EventWatch
 {
   public:
-    //! The type of the callable. It runs on the thread that adds the event.
+    //! The type of the callable.
+    //!
+    //! It runs on the thread that adds the event.
     using Function = std::function<void(Event const &event)>;
 
     //! Creates an empty EventWatch.
     EventWatch() noexcept = default;
 
-    //! Registers a callable to see every event added to the queue (see SDL_AddEventWatch).
+    //! Registers a callable to see every event added to the queue (wraps SDL_AddEventWatch).
     explicit EventWatch(Function function) noexcept;
 
     //! An EventWatch cannot be copied.

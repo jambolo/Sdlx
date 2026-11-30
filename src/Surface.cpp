@@ -277,6 +277,7 @@ SDL_Surface *Surface::get() const noexcept
     return detail::isCurrentSession(session_) ? surface_ : nullptr;
 }
 
+//! @details Afterwards the Surface is empty.
 //! @return The surface, or nullptr if there is none.
 //! @note   For an owner, ownership is transferred: the caller must call SDL_DestroySurface on the returned pointer.
 //!         For a borrowed handle, the returned pointer carries no reference. After SDL_Quit, an owner frees its
@@ -295,7 +296,8 @@ SDL_Surface *Surface::release() noexcept
     return result;
 }
 
-//! @details Does nothing if this is an owner of the surface already.
+//! @details Wraps SDL_DestroySurface for the old reference, if this Surface is an owner. Does nothing if this is an
+//! owner of the surface already.
 //! @param	surface		The SDL_Surface to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_DestroySurface.
 //! @warning   Never pass a window's surface (SDL_GetWindowSurface); use borrow.

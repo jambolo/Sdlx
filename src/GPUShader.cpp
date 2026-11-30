@@ -53,6 +53,7 @@ GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShad
 
 GPUShader::GPUShader() noexcept : info_{} {}
 
+//! @details Wraps SDL_ReleaseGPUShader.
 GPUShader::~GPUShader()
 {
     if (SDL_GPUShader *shader = get())
@@ -107,6 +108,7 @@ SDL_GPUShader *GPUShader::release() noexcept
     return result;
 }
 
+//! @details Wraps SDL_ReleaseGPUShader.
 void GPUShader::reset() noexcept
 {
     GPUShader empty;

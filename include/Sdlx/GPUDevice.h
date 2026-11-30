@@ -28,7 +28,7 @@ class GPUTexture;
 class GPUTransferBuffer;
 
 //! A copyable share of an SDL_GPUDevice, or a borrowed view of one.
-//
+//!
 //! A GPUDevice is in one of three kinds. An empty GPUDevice has no device. An owner holds a share of a device it
 //! created or adopted; copies of an owner own the same device, and the last owner copy destroys it with
 //! SDL_DestroyGPUDevice. An SDL_GPUDevice has no reference count, and the resources created from a GPUDevice keep
@@ -62,11 +62,14 @@ class GPUDevice
     //! Borrows a GPU device without owning it.
     [[nodiscard]] static GPUDevice borrow(SDL_GPUDevice *device) noexcept;
 
-    //! Destroys the GPUDevice. The last owner copy destroys the device (SDL_DestroyGPUDevice), and then the video
-    //! hold is let go.
+    //! Destroys the GPUDevice.
+    //!
+    //! The last owner copy destroys the device (SDL_DestroyGPUDevice), and then the video hold is let go.
     ~GPUDevice() = default;
 
-    //! Copy constructor. A copy of an owner owns the same device; a copy of a borrowed GPUDevice is borrowed.
+    //! Copy constructor.
+    //!
+    //! A copy of an owner owns the same device; a copy of a borrowed GPUDevice is borrowed.
     //!
     //! @param	other	The GPUDevice to copy
     GPUDevice(GPUDevice const &other) noexcept = default;
@@ -95,7 +98,9 @@ class GPUDevice
     //! Exchanges two GPUDevices.
     void swap(GPUDevice &other) noexcept;
 
-    //! Exchanges two GPUDevices. Found by argument-dependent lookup, so call it unqualified:
+    //! Exchanges two GPUDevices.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The GPUDevices to exchange
@@ -111,8 +116,9 @@ class GPUDevice
     //! supportsShaderFormats and supportsProperties return false unless the SDL video subsystem is initialized.
     //! @{
 
-    //! Returns the number of GPU drivers built into SDL (wraps SDL_GetNumGPUDrivers). Some of them may not work on
-    //! this system.
+    //! Returns the number of GPU drivers built into SDL (wraps SDL_GetNumGPUDrivers).
+    //!
+    //! Some of them may not work on this system.
     //!
     //! @return	The number of drivers
     static int getNumDrivers() { return SDL_GetNumGPUDrivers(); }
@@ -255,8 +261,9 @@ class GPUDevice
     //! @return	true on success
     bool waitForSwapchain(Window const &window) { return SDL_WaitForGPUSwapchain(get(), window.get()); }
 
-    //! Sets the number of frames that can be rendering at once, from 1 to 3. The default is 2. Fewer frames lowers
-    //! the latency, but may lower the frame rate (wraps SDL_SetGPUAllowedFramesInFlight).
+    //! Sets the number of frames that can be rendering at once, from 1 to 3 (wraps SDL_SetGPUAllowedFramesInFlight).
+    //!
+    //! The default is 2. Fewer frames lowers the latency, but may lower the frame rate.
     //!
     //! @param	count	The number of frames. A value outside 1 to 3 is clamped, but on a device created in debug mode
     //!					it fails an SDL assertion first.

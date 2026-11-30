@@ -17,7 +17,7 @@ struct SubsystemHoldState;
 } // namespace detail
 
 //! A wrapper for an SDL_Cursor, either owning it or borrowing it.
-//
+//!
 //! A Cursor is one of three kinds. An empty Cursor (default-constructed, moved-from or reset) has no cursor. An owner
 //! owns its cursor and destroys it with SDL_DestroyCursor when the Cursor is destroyed or given a different cursor. A
 //! borrowed handle (from borrow, getCurrent or getDefault) refers to a cursor someone else owns; it never destroys the
@@ -43,13 +43,13 @@ struct SubsystemHoldState;
 class Cursor
 {
   public:
-    //! Creates a cursor from an image (see SDL_CreateColorCursor).
+    //! Creates a cursor from an image (wraps SDL_CreateColorCursor).
     Cursor(Surface const &surface, int hotX, int hotY);
 
-    //! Creates one of the system's cursors (see SDL_CreateSystemCursor).
+    //! Creates one of the system's cursors (wraps SDL_CreateSystemCursor).
     explicit Cursor(SDL_SystemCursor id);
 
-    //! Creates a black and white cursor from bitmaps (see SDL_CreateCursor).
+    //! Creates a black and white cursor from bitmaps (wraps SDL_CreateCursor).
     Cursor(Uint8 const *data, Uint8 const *mask, int width, int height, int hotX, int hotY);
 
     //! Takes ownership of a cursor.
@@ -61,10 +61,13 @@ class Cursor
     //! Destroys the cursor if this Cursor owns it.
     ~Cursor();
 
+    //! Not allowed: a Cursor can be moved but not copied.
     Cursor(Cursor const &) = delete;
+
+    //! Not allowed: a Cursor can be moved but not copied.
     Cursor &operator=(Cursor const &) = delete;
 
-    //! Move constructor. The other Cursor is left empty.
+    //! Move constructor.
     Cursor(Cursor &&other) noexcept;
 
     //! Move-assignment operator.
@@ -85,22 +88,25 @@ class Cursor
     //! Exchanges the cursors of two Cursors.
     void swap(Cursor &other) noexcept;
 
-    //! Exchanges the cursors of two Cursors. Found by argument-dependent lookup, so call it unqualified:
-    //! `using std::swap; swap(a, b);`
+    //! Exchanges the cursors of two Cursors.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The Cursors to exchange
     friend void swap(Cursor &a, Cursor &b) noexcept { a.swap(b); }
 
     //! Returns true if there is a cursor, owned or borrowed.
+    //!
+    //! @return true if there is a cursor.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
-    //! Creates an animated cursor (see SDL_CreateAnimatedCursor).
+    //! Creates an animated cursor (wraps SDL_CreateAnimatedCursor).
     [[nodiscard]] static Cursor createAnimated(SDL_CursorFrameInfo const *frames, int count, int hotX, int hotY);
 
-    //! Makes this the current cursor (see SDL_SetCursor).
+    //! Makes this the current cursor (wraps SDL_SetCursor).
     bool set() const;
 
-    //! Returns true if this is the current cursor (see SDL_GetCursor).
+    //! Returns true if this is the current cursor (wraps SDL_GetCursor).
     //!
     //! @return true if this is the current cursor.
     bool isCurrent() const noexcept
@@ -114,36 +120,38 @@ class Cursor
     //! false on failure; call SDL_GetError for the reason.
     //! @{
 
-    //! Makes the default cursor current (see SDL_SetCursor and SDL_GetDefaultCursor).
+    //! Makes the default cursor current (wraps SDL_SetCursor and SDL_GetDefaultCursor).
     //!
     //! @return true on success.
     static bool setDefault() { return SDL_SetCursor(SDL_GetDefaultCursor()); }
 
-    //! Returns a borrowed handle to the current cursor (see SDL_GetCursor). It is empty when there is none (always with video down). It
-    //! never destroys the cursor.
+    //! Returns a borrowed handle to the current cursor (wraps SDL_GetCursor).
+    //!
+    //! It is empty when there is none (always with video down). It never destroys the cursor.
     //!
     //! @return The current cursor.
     //! @warning   See borrow: the handle is not told when its cursor is destroyed.
     static Cursor getCurrent() { return borrow(SDL_GetCursor()); }
 
-    //! Returns a borrowed handle to the default cursor (see SDL_GetDefaultCursor). It is empty when there is none (always with video down). It
-    //! never destroys the cursor.
+    //! Returns a borrowed handle to the default cursor (wraps SDL_GetDefaultCursor).
+    //!
+    //! It is empty when there is none (always with video down). It never destroys the cursor.
     //!
     //! @return The default cursor.
     //! @warning   See borrow: the handle is not told when video quits.
     static Cursor getDefault() { return borrow(SDL_GetDefaultCursor()); }
 
-    //! Shows the cursor (see SDL_ShowCursor).
+    //! Shows the cursor (wraps SDL_ShowCursor).
     //!
     //! @return true on success.
     static bool show() { return SDL_ShowCursor(); }
 
-    //! Hides the cursor (see SDL_HideCursor).
+    //! Hides the cursor (wraps SDL_HideCursor).
     //!
     //! @return true on success.
     static bool hide() { return SDL_HideCursor(); }
 
-    //! Returns true if the cursor is shown (see SDL_CursorVisible).
+    //! Returns true if the cursor is shown (wraps SDL_CursorVisible).
     //!
     //! @return true if the cursor is shown.
     static bool isVisible() { return SDL_CursorVisible(); }

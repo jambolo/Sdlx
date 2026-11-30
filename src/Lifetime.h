@@ -130,7 +130,9 @@ SDL_InitFlags heldFlags(std::shared_ptr<SubsystemHoldState> const &state) noexce
 class SubsystemHold
 {
   public:
-    //! Makes an empty hold. It makes no SDL call.
+    //! Makes an empty hold.
+    //!
+    //! It makes no SDL call.
     SubsystemHold() noexcept = default;
 
     //! Takes over the shared state of a hold, as a wrapper stores it.
@@ -174,6 +176,8 @@ class SubsystemHold
     SubsystemHold &operator=(SubsystemHold &&other) noexcept = default;
 
     //! Lets go of the shares the hold took.
+    //!
+    //! Wraps SDL_QuitSubSystem when the last hold of the current session on a subsystem goes.
     ~SubsystemHold() = default;
 
     //! Returns the subsystem flags the hold keeps up.

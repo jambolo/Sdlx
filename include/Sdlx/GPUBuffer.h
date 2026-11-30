@@ -8,7 +8,7 @@ namespace Sdlx
 {
 
 //! An owning wrapper for an SDL_GPUBuffer.
-//
+//!
 //! A GPUBuffer owns at most one SDL_GPUBuffer, and keeps a copy of the GPUDevice that created it. It releases the
 //! buffer with SDL_ReleaseGPUBuffer when the GPUBuffer is destroyed or given a different buffer. SDL frees the buffer
 //! once the GPU has finished with it. A default-constructed or moved-from GPUBuffer owns nothing.
@@ -39,10 +39,13 @@ class GPUBuffer
     //! Creates a GPUBuffer that owns nothing.
     GPUBuffer() noexcept;
 
-    //! Destructor.
+    //! Destroys the GPUBuffer, releasing the owned buffer if there is one.
     ~GPUBuffer();
 
+    //! Not allowed: a GPUBuffer can be moved but not copied.
     GPUBuffer(GPUBuffer const &) = delete;
+
+    //! Not allowed: a GPUBuffer can be moved but not copied.
     GPUBuffer &operator=(GPUBuffer const &) = delete;
 
     //! Move constructor.
@@ -57,8 +60,9 @@ class GPUBuffer
     //! Returns a copy of the GPUDevice that created the buffer, or an empty GPUDevice if none.
     GPUDevice getDevice() const noexcept;
 
-    //! Returns the description the buffer was created with, or a description of zeros if it isn't known. Its props
-    //! field is always 0, since the properties may no longer exist.
+    //! Returns the description the buffer was created with, or a description of zeros if it isn't known.
+    //!
+    //! Its props field is always 0, since the properties may no longer exist.
     //!
     //! @return	The description
     SDL_GPUBufferCreateInfo const &getInfo() const noexcept { return info_; }
@@ -75,8 +79,9 @@ class GPUBuffer
     //! Exchanges the SDL_GPUBuffers of two GPUBuffers.
     void swap(GPUBuffer &other) noexcept;
 
-    //! Exchanges the SDL_GPUBuffers of two GPUBuffers. Found by argument-dependent lookup, so call it unqualified:
-    //! `using std::swap; swap(a, b);`
+    //! Exchanges the SDL_GPUBuffers of two GPUBuffers.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The GPUBuffers to exchange
     friend void swap(GPUBuffer &a, GPUBuffer &b) noexcept { a.swap(b); }

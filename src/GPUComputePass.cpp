@@ -58,7 +58,10 @@ GPUComputePass::GPUComputePass(GPUComputePass &&other) noexcept
 {
 }
 
+//! @details The pass held before, if any, is ended.
+//!
 //! @param	other	The GPUComputePass to take the pass from; it is left empty
+//! @return This GPUComputePass.
 GPUComputePass &GPUComputePass::operator=(GPUComputePass &&other) noexcept
 {
     // The moved pass takes the tracking with it, then swaps; self-move leaves the pass alone.
@@ -96,6 +99,8 @@ SDL_GPUComputePass *GPUComputePass::release() noexcept
     return result;
 }
 
+//! @details It ends the pass held before with SDL_EndGPUComputePass.
+//!
 //! @param	computePass		The compute pass to end later. It may be nullptr.
 //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPUComputePass.
 void GPUComputePass::reset(SDL_GPUComputePass *computePass /* = nullptr */) noexcept

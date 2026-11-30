@@ -53,7 +53,9 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
     //! The callable type.
     using Function = std::function<R(Args...)>;
 
-    //! Creates an empty registration. Calls no SDL function.
+    //! Creates an empty registration.
+    //!
+    //! Calls no SDL function.
     CallbackRegistration() noexcept = default;
 
     //! Registers a callable.
@@ -87,7 +89,9 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
     {
     }
 
+    //! Not copyable.
     CallbackRegistration(CallbackRegistration const &) = delete;
+    //! Not copy-assignable.
     CallbackRegistration &operator=(CallbackRegistration const &) = delete;
 
     //! Moves a registration; the source is left empty.
@@ -137,7 +141,9 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
         return token_ != nullptr;
     }
 
-    //! Unregisters the callable and becomes empty. Never waits. Safe to call from inside the callable.
+    //! Unregisters the callable and becomes empty.
+    //!
+    //! Never waits. Safe to call from inside the callable.
     void unregister() noexcept
     {
         token_.reset();
@@ -213,7 +219,9 @@ template <typename R, typename... Args> class OneShotCallback<R(Args...)>
     //! The callable type.
     using Function = std::function<R(Args...)>;
 
-    //! Creates an empty record. Calls no SDL function.
+    //! Creates an empty record.
+    //!
+    //! Calls no SDL function.
     OneShotCallback() noexcept = default;
 
     //! Creates a record holding a callable.
@@ -236,7 +244,9 @@ template <typename R, typename... Args> class OneShotCallback<R(Args...)>
         }
     }
 
+    //! Not copyable.
     OneShotCallback(OneShotCallback const &) = delete;
+    //! Not copy-assignable.
     OneShotCallback &operator=(OneShotCallback const &) = delete;
 
     //! Moves a record; the source is left empty.
@@ -299,8 +309,9 @@ template <typename R, typename... Args> class OneShotCallback<R(Args...)>
         return invoke(userdata, args...);
     }
 
-    //! Takes ownership of the record, calls the callable once and deletes the record on the calling thread. Called at
-    //! most once per record.
+    //! Takes ownership of the record, calls the callable once and deletes the record on the calling thread.
+    //!
+    //! Called at most once per record.
     //!
     //! @param	userdata	The record's address.
     //! @param	args		The arguments to pass.

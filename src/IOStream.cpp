@@ -9,6 +9,7 @@
 namespace Sdlx
 {
 
+//! @details The destructor is pure, so the class is abstract.
 IOStreamInterface::~IOStreamInterface() = default;
 
 //! @details The default finds the size by seeking: it remembers the position, seeks to the end, seeks back, and
@@ -181,6 +182,7 @@ class BufferInterface final : public IOStreamInterface
     std::size_t position_ = 0;  // The current position
 };
 
+// The SDL_IOStreamInterface functions: each forwards to the IOStreamInterface that userdata points to.
 Sint64 SDLCALL sizeTrampoline(void *userdata) noexcept
 {
     return static_cast<IOStreamInterface *>(userdata)->size();
@@ -222,6 +224,7 @@ bool SDLCALL closeTrampoline(void *userdata) noexcept
 //! @warning   Ownership is transferred. Do not call SDL_CloseIO.
 IOStream::IOStream(SDL_IOStream *stream) noexcept : stream_(stream) {}
 
+// Makes a borrowed handle that observes the stream through its state block.
 IOStream::IOStream(SDL_IOStream *stream, std::shared_ptr<detail::ObjectState> state) noexcept
     : stream_(stream), state_(std::move(state))
 {
@@ -356,6 +359,8 @@ IOStream::~IOStream()
     close();
 }
 
+//! @details The other IOStream is left empty.
+//!
 //! @param	other	The IOStream to move from
 IOStream::IOStream(IOStream &&other) noexcept
     : stream_(std::exchange(other.stream_, nullptr)), state_(std::move(other.state_))
@@ -363,8 +368,11 @@ IOStream::IOStream(IOStream &&other) noexcept
     other.state_.reset();
 }
 
+//! @details Closes the stream this IOStream owned with SDL_CloseIO, ignoring the result. The other IOStream is left
+//! empty.
+//!
 //! @param	other	The IOStream to move from
-//! @return *this.
+//! @return This IOStream.
 IOStream &IOStream::operator=(IOStream &&other) noexcept
 {
     if (this != &other)
@@ -382,6 +390,8 @@ SDL_IOStream *IOStream::get() const noexcept
     return state_ != nullptr ? (state_->alive() ? stream_ : nullptr) : stream_;
 }
 
+//! @details The IOStream is left empty and does not close the stream.
+//!
 //! @return The stream, or nullptr.
 //! @warning   The caller must close the returned stream.
 SDL_IOStream *IOStream::release() noexcept
@@ -392,6 +402,9 @@ SDL_IOStream *IOStream::release() noexcept
     return stream;
 }
 
+//! @details Wraps SDL_CloseIO for the old stream if this IOStream owned it, ignoring the result. Resetting an owner to
+//! its own stream does nothing.
+//!
 //! @param	stream	The stream to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_CloseIO.
 void IOStream::reset(SDL_IOStream *stream) noexcept

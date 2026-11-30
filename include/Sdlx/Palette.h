@@ -97,13 +97,17 @@ class Palette
     //! Exchanges the SDL_Palettes of two Palettes.
     void swap(Palette &other) noexcept;
 
-    //! Exchanges the SDL_Palettes of two Palettes. Found by argument-dependent lookup, so call it unqualified:
+    //! Exchanges the SDL_Palettes of two Palettes.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The Palettes to exchange
     friend void swap(Palette &a, Palette &b) noexcept { a.swap(b); }
 
     //! Returns true if a palette is owned.
+    //!
+    //! @return True if get is not nullptr.
     explicit operator bool() const noexcept { return palette_ != nullptr; }
 
     //! Accesses the members of the owned SDL_Palette.
@@ -126,7 +130,7 @@ class Palette
     //! Gets a color.
     bool getColor(int index, SDL_Color &color) const;
 
-    //! Sets a color.
+    //! Sets a color (wraps SDL_SetPaletteColors).
     //!
     //! @param	index	The index of the color
     //! @param	color	The color

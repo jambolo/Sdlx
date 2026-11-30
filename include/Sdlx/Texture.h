@@ -85,7 +85,9 @@ class Texture
     //! Exchanges the SDL_Textures of two Textures.
     void swap(Texture &other) noexcept;
 
-    //! Exchanges the SDL_Textures of two Textures. Found by argument-dependent lookup, so call it unqualified:
+    //! Exchanges the SDL_Textures of two Textures.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The Textures to exchange
@@ -312,7 +314,10 @@ class Texture::Lock
     //! Unlocks the texture (wraps SDL_UnlockTexture), if it was locked.
     ~Lock();
 
+    //! Not allowed: a Lock is not copied.
     Lock(Lock const &) = delete;
+
+    //! Not allowed: a Lock is not copied.
     Lock &operator=(Lock const &) = delete;
 
     //! Returns true if the lock succeeded and the renderer is not destroyed.

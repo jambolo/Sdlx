@@ -25,7 +25,8 @@ class ObjectState;
 //!
 //! SDL calls these functions on the thread that calls the IOStream function. An exception that escapes one
 //! terminates the program. close is called once, when SDL closes the stream; then SDL deletes the object.
-//! Every default behaves exactly as SDL does when the operation is not provided.
+//! Every default behaves exactly as SDL does when the operation is not provided. The functions are the operations of
+//! an SDL_IOStreamInterface, which IOStream::open passes to SDL_OpenIO.
 //!
 //! @warning    A function that throws terminates the program. Catch inside it.
 class IOStreamInterface
@@ -40,7 +41,7 @@ class IOStreamInterface
     //! An IOStreamInterface cannot be copy-assigned.
     IOStreamInterface &operator=(IOStreamInterface const &) = delete;
 
-    //! Destroys the interface. It is pure, so the class is abstract.
+    //! Destroys the interface.
     virtual ~IOStreamInterface() = 0;
 
     //! Returns the total size of the stream.
@@ -113,10 +114,10 @@ class IOStream
     //! An IOStream cannot be copy-assigned.
     IOStream &operator=(IOStream const &) = delete;
 
-    //! Moves an IOStream. The source is left empty.
+    //! Moves an IOStream.
     IOStream(IOStream &&other) noexcept;
 
-    //! Move-assigns an IOStream. The stream this IOStream owned is closed.
+    //! Move-assigns an IOStream.
     IOStream &operator=(IOStream &&other) noexcept;
 
     //! Returns the stream, or nullptr if the IOStream is empty or a borrowed stream is gone.
@@ -127,8 +128,7 @@ class IOStream
     //! @return true for an owner; false if empty or borrowed.
     bool owns() const noexcept { return stream_ != nullptr && state_ == nullptr; }
 
-    //! Releases the stream and returns it, or nullptr if there is none. The IOStream is left empty and does not close
-    //! it.
+    //! Releases the stream and returns it, or nullptr if there is none.
     SDL_IOStream *release() noexcept;
 
     //! Gains ownership of a new stream, closing the old one if there is one.

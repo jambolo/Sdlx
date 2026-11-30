@@ -28,6 +28,20 @@ void releaseKeepingError(detail::SubsystemHold &hold)
 //! @param	surface		The image. SDL copies it, so it can be destroyed afterward.
 //! @param	hotX,hotY	The point in the image that is the mouse position
 //! @note   Give the surface alternate images (see Surface::addAlternateImage) for high-density displays.
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! Surface surface = Surface::loadBMP("cursor.bmp");
+//! Cursor cursor(surface, 0, 0);
+//! if (!cursor)
+//! {
+//!     SDL_Log("Could not create the cursor: %s", SDL_GetError());
+//!     return;
+//! }
+//! cursor.set();
+//! // The cursor is destroyed when `cursor` goes out of scope.
+//! @endcode
 Cursor::Cursor(Surface const &surface, int hotX, int hotY)
 {
     detail::SubsystemHold hold(SDL_INIT_VIDEO);
@@ -48,6 +62,16 @@ Cursor::Cursor(Surface const &surface, int hotX, int hotY)
 //! example when the video driver has no system cursors, the Cursor is empty; call SDL_GetError for the reason.
 //!
 //! @param	id	The system cursor
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! Cursor cursor(SDL_SYSTEM_CURSOR_POINTER);
+//! if (cursor)
+//! {
+//!     cursor.set();
+//! }
+//! @endcode
 Cursor::Cursor(SDL_SystemCursor id)
 {
     detail::SubsystemHold hold(SDL_INIT_VIDEO);
@@ -75,6 +99,38 @@ Cursor::Cursor(SDL_SystemCursor id)
 //! @param	mask			The mask bits
 //! @param	width,height	The size of the cursor. The width must be a multiple of 8.
 //! @param	hotX,hotY		The point in the cursor that is the mouse position
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! // An 8x8 arrow: X is black, . is white and a space is transparent.
+//! static char const *const rows[8] = {"X       ", "XX      ", "X.X     ", "X..X    ",
+//!                                     "X...X   ", "X....X  ", "X.....X ", "XXXXXXXX"};
+//! Uint8 data[8] = {};
+//! Uint8 mask[8] = {};
+//! for (int row = 0; row < 8; ++row)
+//! {
+//!     for (int col = 0; col < 8; ++col)
+//!     {
+//!         data[row] = static_cast<Uint8>(data[row] << 1);
+//!         mask[row] = static_cast<Uint8>(mask[row] << 1);
+//!         if (rows[row][col] == 'X')
+//!         {
+//!             data[row] |= 1;
+//!             mask[row] |= 1;
+//!         }
+//!         else if (rows[row][col] == '.')
+//!         {
+//!             mask[row] |= 1;
+//!         }
+//!     }
+//! }
+//! Cursor cursor(data, mask, 8, 8, 0, 0);
+//! if (cursor)
+//! {
+//!     cursor.set();
+//! }
+//! @endcode
 // SDL_CreateCursor reads the bitmaps without checking them, so it crashes on nullptr.
 Cursor::Cursor(Uint8 const *data, Uint8 const *mask, int width, int height, int hotX, int hotY)
 {
@@ -166,6 +222,7 @@ Cursor Cursor::borrow(SDL_Cursor *cursor) noexcept
     return Cursor(cursor, session, detail::SubsystemHold());
 }
 
+//! @details Wraps SDL_DestroyCursor.
 Cursor::~Cursor()
 {
     if (owns())

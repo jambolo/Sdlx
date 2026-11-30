@@ -9,7 +9,9 @@
 namespace Sdlx
 {
 
-//! Frees memory with SDL_free. Use it as the deleter of a std::unique_ptr that owns SDL-allocated memory.
+//! Frees memory with SDL_free.
+//!
+//! Use it as the deleter of a std::unique_ptr that owns SDL-allocated memory.
 struct SdlDeleter
 {
     //! Frees memory with SDL_free.

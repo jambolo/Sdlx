@@ -18,6 +18,7 @@ GPUFence::GPUFence(GPUDevice const &device, SDL_GPUFence *fence) noexcept
     }
 }
 
+//! @details Wraps SDL_ReleaseGPUFence.
 GPUFence::~GPUFence()
 {
     if (SDL_GPUFence *fence = get())
@@ -69,6 +70,7 @@ SDL_GPUFence *GPUFence::release() noexcept
     return result;
 }
 
+//! @details Wraps SDL_ReleaseGPUFence.
 void GPUFence::reset() noexcept
 {
     GPUFence empty;

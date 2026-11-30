@@ -438,6 +438,26 @@ TEST_F(JoystickTest, ReleaseAndReset)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
+TEST_F(JoystickTest, ResetToOwnJoystickKeepsIt)
+{
+    SDL_JoystickID id = attachFull();
+    ASSERT_NE(id, 0u) << SDL_GetError();
+    Sdlx::Joystick j = Sdlx::Joystick::open(id);
+    SDL_Joystick *raw = j.get();
+    ASSERT_NE(raw, nullptr);
+
+    j.reset(raw);
+    EXPECT_EQ(j.get(), raw);
+    EXPECT_TRUE(j.owns());
+    EXPECT_EQ(SDL_GetJoystickFromID(id), raw);
+    EXPECT_TRUE(SDL_JoystickConnected(raw));
+
+    j.reset();
+    EXPECT_FALSE(j);
+    EXPECT_EQ(SDL_GetJoystickFromID(id), nullptr);
+    EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
+}
+
 TEST_F(JoystickTest, ReleaseThenCloseByCaller)
 {
     SDL_JoystickID id = attachFull();

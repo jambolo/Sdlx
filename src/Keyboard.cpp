@@ -57,8 +57,8 @@ bool Keyboard::isPressed(SDL_Scancode scancode) noexcept
     return SDL_GetKeyboardState(nullptr)[scancode];
 }
 
-//! @details Sdlx keeps its own copy of the name for the rest of the process, because SDL keeps the pointer, even across
-//! SDL_Quit. The names persist across SDL_Quit. A nullptr name is passed to SDL.
+//! @details Sdlx keeps its own copy of the name for the rest of the process, so the caller's string need not outlive
+//! the call. The names persist across SDL_Quit. A nullptr name is passed to SDL.
 //!
 //! @param	scancode	The scancode
 //! @param	name		The name, in UTF-8

@@ -27,7 +27,8 @@ namespace Sdlx
 //! call). After SDL_Quit, which frees every timer and waits for a call in progress, the Timer reads as empty (get()
 //! returns 0) and ends without an SDL call; a callable must not wait for the thread that calls SDL_Quit.
 //!
-//! A Timer takes no subsystem hold.
+//! A Timer wraps an SDL_TimerID made with SDL_AddTimer or SDL_AddTimerNS and removed with SDL_RemoveTimer. It takes
+//! no subsystem hold.
 //!
 //! @warning    The Timer object itself is not synchronized; when the callable ends its own Timer, no other thread may
 //!             use that Timer at the same time.
@@ -43,9 +44,12 @@ class Timer
     //! Selects the constructor that uses nanoseconds.
     struct Nanoseconds
     {
+        //! Creates the tag.
         explicit Nanoseconds() = default;
     };
-    static constexpr Nanoseconds NANOSECONDS{}; //!< The tag value: Timer t(Timer::NANOSECONDS, interval, function);
+
+    //! The tag value, as in Timer t(Timer::NANOSECONDS, interval, function).
+    static constexpr Nanoseconds NANOSECONDS{};
 
     //! Creates an empty Timer.
     Timer() noexcept = default;

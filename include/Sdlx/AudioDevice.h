@@ -51,13 +51,16 @@ class AudioDevice
     //! Returns a handle that borrows a logical device.
     [[nodiscard]] static AudioDevice borrow(SDL_AudioDeviceID device) noexcept;
 
-    //! Destructor. Closes the device if this AudioDevice owns it.
+    //! Closes the device if this AudioDevice owns it.
     ~AudioDevice();
 
+    //! Not allowed: an AudioDevice is move-only.
     AudioDevice(AudioDevice const &) = delete;
+
+    //! Not allowed: an AudioDevice is move-only.
     AudioDevice &operator=(AudioDevice const &) = delete;
 
-    //! Move constructor. The other AudioDevice is left empty.
+    //! Moves an AudioDevice, leaving the other one empty.
     AudioDevice(AudioDevice &&other) noexcept;
 
     //! Move-assignment operator.

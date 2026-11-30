@@ -101,6 +101,7 @@ GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTexture *texture,
 
 GPUTexture::GPUTexture() noexcept : info_{} {}
 
+//! @details Wraps SDL_ReleaseGPUTexture. A borrowed swapchain texture is not released.
 GPUTexture::~GPUTexture()
 {
     if (scope_ == nullptr)
@@ -138,6 +139,7 @@ SDL_GPUTexture *GPUTexture::get() const noexcept
     return device_.get() != nullptr && (scope_ == nullptr || scope_->pending) ? texture_ : nullptr;
 }
 
+//! @return	true if the texture is owned
 bool GPUTexture::owns() const noexcept
 {
     return scope_ == nullptr && get() != nullptr;
@@ -164,6 +166,7 @@ SDL_GPUTexture *GPUTexture::release() noexcept
     return result;
 }
 
+//! @details Wraps SDL_ReleaseGPUTexture for an owned texture.
 void GPUTexture::reset() noexcept
 {
     GPUTexture empty;

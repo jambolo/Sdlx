@@ -26,6 +26,31 @@ bool isLeftover(bool owner, SDL_Renderer *renderer, std::shared_ptr<detail::Obje
 //!
 //! @param	window	The window to draw to. It can have only one renderer.
 //! @param	name	The name of the rendering driver to use (see SDL_GetRenderDriver), or nullptr to let SDL choose
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! Window window("Hello World", 320, 240);
+//! Renderer renderer(window);
+//! Texture bitmapTex(renderer, Surface::loadBMP("img/hello.bmp"));
+//!
+//! bool loopShouldStop = false;
+//! while (!loopShouldStop)
+//! {
+//!     Event event;
+//!     while (event.poll())
+//!     {
+//!         if (event.type() == SDL_EVENT_QUIT)
+//!         {
+//!             loopShouldStop = true;
+//!         }
+//!     }
+//!
+//!     renderer.clear();
+//!     renderer.drawTexture(bitmapTex, nullptr, nullptr);
+//!     renderer.present();
+//! }
+//! @endcode
 Renderer::Renderer(Window const &window, char const *name)
 {
     adopt(SDL_CreateRenderer(window.get(), name), Surface());
@@ -61,6 +86,34 @@ bool Renderer::drawDebugTextFormat(float x, float y, char const *fmt, ...)
 //!
 //! @param	surface		The surface to draw to
 //! @warning    A borrowed Surface, such as a window's surface, is not kept alive.
+//!
+//! @par Example
+//! @code{.cpp}
+//! Surface surface(640, 480, SDL_PIXELFORMAT_RGBA32);
+//! Renderer renderer(surface);
+//! if (!renderer)
+//! {
+//!     SDL_Log("Renderer creation failed: %s", SDL_GetError());
+//!     return;
+//! }
+//!
+//! SDL_Rect area;
+//! renderer.getViewport(area);
+//! renderer.setDrawColor(0xFF, 0xFF, 0xFF, 0xFF);
+//! renderer.clear();
+//! renderer.setDrawColor(0, 0, 0, 0xFF);
+//! float const w = static_cast<float>(area.w) / 8;
+//! float const h = static_cast<float>(area.h) / 8;
+//! for (int row = 0; row < 8; ++row)
+//! {
+//!     for (int column = row % 2; column < 8; column += 2)
+//!     {
+//!         SDL_FRect rect{column * w, row * h, w, h};
+//!         renderer.fillRect(&rect);
+//!     }
+//! }
+//! renderer.present();
+//! @endcode
 Renderer::Renderer(Surface const &surface)
 {
     adopt(SDL_CreateSoftwareRenderer(surface.get()), surface);
@@ -169,6 +222,8 @@ Renderer Renderer::borrow(SDL_Renderer *renderer) noexcept
     return Renderer(renderer, std::move(state), detail::SubsystemHold(), Surface(), false);
 }
 
+//! @details Wraps SDL_DestroyRenderer. The GPURenderStates created from the renderer are destroyed first. A borrowed
+//! Renderer destroys nothing.
 Renderer::~Renderer()
 {
     destroy();
@@ -184,8 +239,10 @@ Renderer::Renderer(Renderer &&other) noexcept
 {
 }
 
+//! @details The renderer this Renderer owned, if any, is destroyed, and the source becomes empty.
+//!
 //! @param	other	The Renderer to move from
-//! @return *this
+//! @return This Renderer.
 // Self-move leaves the renderer alone.
 Renderer &Renderer::operator=(Renderer &&other) noexcept
 {
@@ -261,6 +318,33 @@ void Renderer::swap(Renderer &other) noexcept
 //! @param	window			Receives the window. Its old window, if any, is destroyed.
 //! @param	renderer		Receives the renderer. Its old renderer, if any, is destroyed.
 //! @return true on success; false on failure.
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! Window window;
+//! Renderer renderer;
+//! if (!Renderer::createWithWindow("Hello SDL", 320, 240, SDL_WINDOW_RESIZABLE, window, renderer))
+//! {
+//!     SDL_Log("Couldn't create window and renderer: %s", SDL_GetError());
+//!     return;
+//! }
+//!
+//! Texture texture(renderer, Surface::loadBMP("sample.bmp"));
+//! if (!texture)
+//! {
+//!     SDL_Log("Couldn't create texture from image: %s", SDL_GetError());
+//!     return;
+//! }
+//!
+//! for (Event event; !(event.poll() && event.type() == SDL_EVENT_QUIT);)
+//! {
+//!     renderer.setDrawColor(0, 0, 0, 0);
+//!     renderer.clear();
+//!     renderer.drawTexture(texture, nullptr, nullptr);
+//!     renderer.present();
+//! }
+//! @endcode
 // Starts the video subsystem first: SDL_CreateWindowAndRenderer initializes it itself, with a count nothing balances.
 // On failure, SDL destroys whatever it created.
 bool Renderer::createWithWindow(char const *title, int width, int height, SDL_WindowFlags flags, Window &window,

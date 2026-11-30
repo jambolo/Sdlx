@@ -53,6 +53,8 @@ GPUTransferBuffer::GPUTransferBuffer(GPUDevice const &device, SDL_GPUTransferBuf
 
 GPUTransferBuffer::GPUTransferBuffer() noexcept : info_{} {}
 
+//! @details Wraps SDL_ReleaseGPUTransferBuffer. A live Map is unmapped first (SDL_UnmapGPUTransferBuffer) and then
+//! reads as empty.
 GPUTransferBuffer::~GPUTransferBuffer()
 {
     unmap();

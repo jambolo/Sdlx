@@ -28,19 +28,23 @@ class PixelFormat
     [[nodiscard]] static PixelFormat forMasks(int bitsPerPixel, Uint32 redMask, Uint32 greenMask, Uint32 blueMask, Uint32 alphaMask) noexcept;
 
     //! Returns the SDL pixel format.
+    //! @return The pixel format; SDL_PIXELFORMAT_UNKNOWN for an empty PixelFormat.
     constexpr SDL_PixelFormat get() const noexcept { return format_; }
 
     //! Returns true unless the format is SDL_PIXELFORMAT_UNKNOWN.
+    //! @return True unless the format is SDL_PIXELFORMAT_UNKNOWN.
     constexpr explicit operator bool() const noexcept { return format_ != SDL_PIXELFORMAT_UNKNOWN; }
 
     //! Returns true if both have the same format.
     //! @param	a	The first PixelFormat.
     //! @param	b	The second PixelFormat.
+    //! @return True if both have the same format.
     friend constexpr bool operator==(PixelFormat a, PixelFormat b) noexcept { return a.format_ == b.format_; }
 
     //! Returns true if the formats differ.
     //! @param	a	The first PixelFormat.
     //! @param	b	The second PixelFormat.
+    //! @return True if the formats differ.
     friend constexpr bool operator!=(PixelFormat a, PixelFormat b) noexcept { return a.format_ != b.format_; }
 
     //! Returns the name of the format.

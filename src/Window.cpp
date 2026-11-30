@@ -17,6 +17,19 @@ namespace Sdlx
 //! @param	title			The title of the window, in UTF-8
 //! @param	width,height	The size of the window, in screen coordinates
 //! @param	flags			Zero or more SDL_WINDOW_* flags, combined with |
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! Window window("An SDL3 window", 640, 480, SDL_WINDOW_OPENGL);
+//! if (!window)
+//! {
+//!     SDL_Log("Could not create window: %s", SDL_GetError());
+//!     return;
+//! }
+//! eventLoop([](Event const &event) { return event.type() != SDL_EVENT_QUIT; });
+//! // The window is destroyed when `window` goes out of scope.
+//! @endcode
 // Creating constructors take the video hold first: SDL_CreateWindow initializes video itself, with a count nothing
 // balances.
 Window::Window(char const *title, int width, int height, SDL_WindowFlags flags)
@@ -43,6 +56,22 @@ Window::Window(char const *title, int width, int height, SDL_WindowFlags flags)
 //! Window is empty; call SDL_GetError for the reason.
 //!
 //! @param	props	The properties of the window
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! Properties props = Properties::create();
+//! props.setString(SDL_PROP_WINDOW_CREATE_TITLE_STRING, "My Window");
+//! props.setBoolean(SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
+//! props.setNumber(SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 640);
+//! props.setNumber(SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 480);
+//!
+//! Window window(props);
+//! if (!window)
+//! {
+//!     SDL_Log("Unable to create window: %s", SDL_GetError());
+//! }
+//! @endcode
 Window::Window(Properties const &props)
 {
     detail::SubsystemHold hold(SDL_INIT_VIDEO);
@@ -62,12 +91,13 @@ Window::Window(Properties const &props)
     adopt(window, std::move(hold));
 }
 
-//! @details Holds the video subsystem while owning the window. The Window is empty if window is nullptr or cannot be
-//! observed (the window is then destroyed).
+//! @details Holds the video subsystem while owning the window. The Window is empty if window is nullptr or on failure
+//! (the window is then destroyed).
 //!
 //! @param	window	The window to own. It may be nullptr.
 //! @warning   The window must be live (not destroyed, not created before an SDL_Quit). Ownership is transferred. Do
 //!            not call SDL_DestroyWindow.
+// It fails if the video hold can't be taken or the window can't be observed (its state block can't be found).
 Window::Window(SDL_Window *window) noexcept
 {
     if (window == nullptr)
@@ -139,6 +169,8 @@ std::vector<Window> Window::getAll() noexcept
     return detail::takeArray(SDL_GetWindows(&count), count, [](SDL_Window *window) { return Window::borrow(window); });
 }
 
+//! @details Wraps SDL_DestroyWindow. An empty or borrowed Window makes no SDL call. If this Window held the last video
+//! hold (no Session, Subsystem or other owning Window), video quits afterwards.
 Window::~Window()
 {
     destroy();
@@ -150,8 +182,9 @@ Window::Window(Window &&other) noexcept
 {
 }
 
+//! @details The window this Window owned, if any, is destroyed.
 //! @param	other	The Window to move from
-//! @return *this
+//! @return This Window.
 // Self-move leaves the window alone.
 Window &Window::operator=(Window &&other) noexcept
 {
@@ -191,6 +224,8 @@ SDL_Window *Window::release() noexcept
     return result;
 }
 
+//! @details Wraps SDL_DestroyWindow for the old window, if this Window owns it. Does nothing if this Window already
+//! owns window.
 //! @param	window	The SDL_Window to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_DestroyWindow.
 void Window::reset(SDL_Window *window /* = nullptr */) noexcept
@@ -212,7 +247,8 @@ void Window::swap(Window &other) noexcept
     hold_.swap(other.hold_);
 }
 
-//! @details On failure, the returned Window is empty; call SDL_GetError for the reason.
+//! @details Wraps SDL_CreatePopupWindow. An empty or dead Window is refused with "Parameter 'parent' is invalid". On
+//! failure, the returned Window is empty; call SDL_GetError for the reason.
 //!
 //! @param	offsetX,offsetY		The position of the popup relative to this window's origin
 //! @param	width,height		The size of the popup
@@ -231,7 +267,8 @@ Window Window::createPopup(int offsetX, int offsetY, int width, int height, SDL_
     return Window(SDL_CreatePopupWindow(get(), offsetX, offsetY, width, height, flags));
 }
 
-//! @return The ICC profile, or an empty vector on failure.
+//! @details Wraps SDL_GetWindowICCProfile. An empty or dead Window is refused with "Parameter 'window' is invalid".
+//! @return The ICC profile, or an empty vector on failure; call SDL_GetError for the reason.
 // SDL_GetWindowICCProfile checks neither the window nor the video subsystem, so it crashes on nullptr.
 std::vector<Uint8> Window::getICCProfile() const
 {
@@ -434,7 +471,7 @@ Window::TextInput::TextInput(TextInput &&other) noexcept
 }
 
 //! @param	other	The guard to move from
-//! @return *this
+//! @return This guard.
 Window::TextInput &Window::TextInput::operator=(TextInput &&other) noexcept
 {
     if (this != &other)
@@ -447,6 +484,7 @@ Window::TextInput &Window::TextInput::operator=(TextInput &&other) noexcept
     return *this;
 }
 
+//! @details The window stops text input (wraps SDL_StopTextInput) if this was the last guard on it.
 Window::TextInput::~TextInput()
 {
     end();
@@ -463,7 +501,8 @@ Window::TextInput::operator bool() const noexcept
     return get() != nullptr;
 }
 
-//! @details The window stops text input if this was the last guard on it. Does nothing if the guard is empty.
+//! @details The window stops text input (wraps SDL_StopTextInput) if this was the last guard on it. Does nothing if
+//! the guard is empty.
 void Window::TextInput::end() noexcept
 {
     // Text input stops only with the last guard; a destroyed window gets no SDL call

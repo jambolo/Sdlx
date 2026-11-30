@@ -30,6 +30,24 @@ bool SDLCALL EventFilter::trampoline(void *userdata, SDL_Event *event) noexcept
 //! @details The result is empty on failure (an empty function, or out of memory); call SDL_GetError for the reason.
 //!
 //! @param	function	The callable, which returns false to drop an event
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! Window window("Hello SDL", 640, 480);
+//!
+//! // The filter toggles `blue` when the space bar is pressed and lets every event through.
+//! Uint8 blue = 0;
+//! EventFilter filter([&blue](Event const &event) {
+//!     if (event.type() == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_SPACE)
+//!     {
+//!         blue = (blue == 0) ? 255 : 0;
+//!     }
+//!     return true;
+//! });
+//!
+//! eventLoop([](Event const &event) { return event.type() != SDL_EVENT_QUIT; });
+//! @endcode
 EventFilter::EventFilter(Function function) noexcept
 {
     if (!function)
@@ -85,6 +103,7 @@ EventFilter::~EventFilter()
     reset();
 }
 
+//! @details Wraps SDL_SetEventFilter.
 void EventFilter::reset() noexcept
 {
     if (registration_)

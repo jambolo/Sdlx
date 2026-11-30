@@ -56,6 +56,7 @@ GPUComputePipeline::GPUComputePipeline(GPUDevice const &device, SDL_GPUComputePi
 
 GPUComputePipeline::GPUComputePipeline() noexcept : info_{} {}
 
+//! @details Wraps SDL_ReleaseGPUComputePipeline.
 GPUComputePipeline::~GPUComputePipeline()
 {
     if (SDL_GPUComputePipeline *pipeline = get())
@@ -109,6 +110,7 @@ SDL_GPUComputePipeline *GPUComputePipeline::release() noexcept
     return result;
 }
 
+//! @details Wraps SDL_ReleaseGPUComputePipeline.
 void GPUComputePipeline::reset() noexcept
 {
     GPUComputePipeline empty;

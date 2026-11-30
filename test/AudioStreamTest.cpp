@@ -449,6 +449,23 @@ TEST(AudioStreamTest, ReleaseAndReset)
     EXPECT_FALSE(s);
 }
 
+TEST(AudioStreamTest, ResetToOwnStreamKeepsIt)
+{
+    Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
+    ASSERT_TRUE(s);
+    Sint16 sample = 1234;
+    ASSERT_TRUE(s.putData(&sample, 2));
+    SDL_AudioStream *raw = s.get();
+
+    s.reset(raw);
+    EXPECT_EQ(s.get(), raw);
+    EXPECT_TRUE(s.owns());
+    EXPECT_EQ(s.getAvailable(), 2);
+    Sint16 out = 0;
+    EXPECT_EQ(s.getData(&out, 2), 2);
+    EXPECT_EQ(out, sample);
+}
+
 TEST(AudioStreamTest, BorrowNeverDestroys)
 {
     Sdlx::AudioStream o(&MONO_S16, &MONO_S16);

@@ -13,14 +13,13 @@ namespace Sdlx
 {
 
 //! The mouse: devices, focus, button state and position, global warp, capture and the relative motion transform.
-//
+//!
 //! A static-only class that wraps SDL_mouse.h. Device lists and names are copies. The focus window is borrowed.
 //! getRelativeState resets the accumulated motion.
 //!
 //! @warning    Call these functions on the main thread, as SDL requires.
 //! @note       The dummy video driver supports neither capture nor warpGlobal; they fail with
 //!             "That operation is not supported".
-
 class Mouse
 {
   public:
@@ -34,37 +33,37 @@ class Mouse
     //! Not constructible: all members are static.
     Mouse() = delete;
 
-    //! Returns true if a mouse is connected (see SDL_HasMouse).
+    //! Returns true if a mouse is connected (wraps SDL_HasMouse).
     //!
     //! @return Whether a mouse is connected.
     static bool isConnected() noexcept { return SDL_HasMouse(); }
 
-    //! Returns the IDs of the connected mice (see SDL_GetMice).
+    //! Returns the IDs of the connected mice (wraps SDL_GetMice).
     [[nodiscard]] static std::vector<SDL_MouseID> getAll() noexcept;
 
-    //! Returns a copy of the name of a mouse (see SDL_GetMouseNameForID).
+    //! Returns a copy of the name of a mouse (wraps SDL_GetMouseNameForID).
     static std::string getName(SDL_MouseID id) noexcept;
 
-    //! Returns the window that has mouse focus, as a borrowed Window (see SDL_GetMouseFocus).
+    //! Returns the window that has mouse focus, as a borrowed Window (wraps SDL_GetMouseFocus).
     //!
     //! @return The window; it is empty if no window has focus.
     [[nodiscard]] static Window getFocus() noexcept { return Window::borrow(SDL_GetMouseFocus()); }
 
-    //! Returns the button state and the position relative to the focus window (see SDL_GetMouseState).
+    //! Returns the button state and the position relative to the focus window (wraps SDL_GetMouseState).
     //!
     //! @param	x	Receives the x position
     //! @param	y	Receives the y position
     //! @return The button state, as a mask of SDL_BUTTON_MASK values.
     static SDL_MouseButtonFlags getState(float &x, float &y) noexcept { return SDL_GetMouseState(&x, &y); }
 
-    //! Returns the button state and the position relative to the desktop (see SDL_GetGlobalMouseState).
+    //! Returns the button state and the position relative to the desktop (wraps SDL_GetGlobalMouseState).
     //!
     //! @param	x	Receives the x position
     //! @param	y	Receives the y position
     //! @return The button state, as a mask of SDL_BUTTON_MASK values.
     static SDL_MouseButtonFlags getGlobalState(float &x, float &y) noexcept { return SDL_GetGlobalMouseState(&x, &y); }
 
-    //! Returns the button state and the motion since the last call (see SDL_GetRelativeMouseState).
+    //! Returns the button state and the motion since the last call (wraps SDL_GetRelativeMouseState).
     //!
     //! This resets the accumulated motion.
     //!
@@ -73,7 +72,7 @@ class Mouse
     //! @return The button state, as a mask of SDL_BUTTON_MASK values.
     static SDL_MouseButtonFlags getRelativeState(float &x, float &y) noexcept { return SDL_GetRelativeMouseState(&x, &y); }
 
-    //! Moves the mouse to a position on the desktop (see SDL_WarpMouseGlobal).
+    //! Moves the mouse to a position on the desktop (wraps SDL_WarpMouseGlobal).
     //!
     //! @param	x	The x position
     //! @param	y	The y position
@@ -81,14 +80,14 @@ class Mouse
     //! @note	The dummy video driver does not support this.
     static bool warpGlobal(float x, float y) noexcept { return SDL_WarpMouseGlobal(x, y); }
 
-    //! Captures or releases the mouse (see SDL_CaptureMouse).
+    //! Captures or releases the mouse (wraps SDL_CaptureMouse).
     //!
     //! @param	enabled	True to capture the mouse, false to release it
     //! @return false on failure; call SDL_GetError for the reason.
     //! @note	The dummy video driver does not support this.
     static bool capture(bool enabled) noexcept { return SDL_CaptureMouse(enabled); }
 
-    //! Sets the relative motion transform (see SDL_SetRelativeMouseTransform).
+    //! Sets the relative motion transform (wraps SDL_SetRelativeMouseTransform).
     static bool setRelativeTransform(TransformFunction transform) noexcept;
 };
 

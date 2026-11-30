@@ -54,7 +54,10 @@ GPURenderPass::GPURenderPass(GPURenderPass &&other) noexcept
 {
 }
 
+//! @details The pass held before, if any, is ended.
+//!
 //! @param	other	The GPURenderPass to take the pass from; it is left empty
+//! @return This GPURenderPass.
 GPURenderPass &GPURenderPass::operator=(GPURenderPass &&other) noexcept
 {
     // The moved pass takes the tracking with it, then swaps; self-move leaves the pass alone.

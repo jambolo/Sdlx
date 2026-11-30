@@ -34,6 +34,7 @@ Joystick::Lock::Lock() noexcept
     SDL_LockJoysticks();
 }
 
+//! @details Wraps SDL_UnlockJoysticks.
 Joystick::Lock::~Lock()
 {
     SDL_UnlockJoysticks();
@@ -124,6 +125,7 @@ Joystick Joystick::fromPlayerIndex(int playerIndex) noexcept
     return borrow(SDL_GetJoystickFromPlayerIndex(playerIndex));
 }
 
+//! @details Wraps SDL_CloseJoystick.
 Joystick::~Joystick()
 {
     destroy();
@@ -182,9 +184,17 @@ SDL_Joystick *Joystick::release() noexcept
     return raw;
 }
 
+//! @details Does nothing if this is an owner of the joystick already.
 //! @param	joystick	The new joystick, or nullptr to become empty.
+//! @warning   Don't pass the joystick this Joystick owns with a reference of its own (from SDL_OpenJoystick); that
+//!            reference is never closed.
 void Joystick::reset(SDL_Joystick *joystick) noexcept
 {
+    // Closing first would release this Joystick's only reference and leave it adopting a freed pointer.
+    if (joystick != nullptr && owns_ && joystick == get())
+    {
+        return;
+    }
     destroy();
     if (joystick == nullptr)
     {

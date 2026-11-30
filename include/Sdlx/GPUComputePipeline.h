@@ -8,7 +8,7 @@ namespace Sdlx
 {
 
 //! An owning wrapper for an SDL_GPUComputePipeline.
-//
+//!
 //! A compute pipeline is a compute shader, compiled ahead of time in a format the device accepts (see
 //! GPUDevice::getShaderFormats), with the numbers of resources it uses and its thread group size. It is bound in a
 //! compute pass with SDL_BindGPUComputePipeline and run with SDL_DispatchGPUCompute.
@@ -48,7 +48,10 @@ class GPUComputePipeline
     //! Destroys the GPUComputePipeline, releasing the owned pipeline if there is one.
     ~GPUComputePipeline();
 
+    //! Not allowed: a GPUComputePipeline can be moved but not copied.
     GPUComputePipeline(GPUComputePipeline const &) = delete;
+
+    //! Not allowed: a GPUComputePipeline can be moved but not copied.
     GPUComputePipeline &operator=(GPUComputePipeline const &) = delete;
 
     //! Move constructor.
@@ -63,31 +66,30 @@ class GPUComputePipeline
     //! Returns a copy of the GPUDevice that created the pipeline, or an empty GPUDevice if none.
     GPUDevice getDevice() const noexcept;
 
-    //! Returns the description the pipeline was created with, or a description of zeros if it isn't known. Its code,
-    //! entrypoint and props fields are always nullptr or 0, since what they pointed to may no longer exist;
+    //! Returns the description the pipeline was created with, or a description of zeros if it isn't known.
+    //!
+    //! Its code, entrypoint and props fields are always nullptr or 0, since what they pointed to may no longer exist;
     //! code_size, the resource counts and the thread counts are kept.
     //!
     //! @return	The description
     SDL_GPUComputePipelineCreateInfo const &getInfo() const noexcept { return info_; }
 
     //! Releases ownership of the owned SDL_GPUComputePipeline and returns it, or nullptr if there is none.
-
     SDL_GPUComputePipeline *release() noexcept;
 
     //! Releases the owned pipeline, if any, leaving the GPUComputePipeline empty.
     void reset() noexcept;
 
     //! Gains ownership of a new SDL_GPUComputePipeline, releasing the old one if there is one.
-
     void reset(GPUDevice const &device, SDL_GPUComputePipeline *pipeline,
                SDL_GPUComputePipelineCreateInfo const &info = {}) noexcept;
 
     //! Exchanges the SDL_GPUComputePipelines of two GPUComputePipelines.
-
     void swap(GPUComputePipeline &other) noexcept;
 
-    //! Exchanges the SDL_GPUComputePipelines of two GPUComputePipelines. Found by argument-dependent lookup, so call it
-    //! unqualified: `using std::swap; swap(a, b);`
+    //! Exchanges the SDL_GPUComputePipelines of two GPUComputePipelines.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The GPUComputePipelines to exchange
     friend void swap(GPUComputePipeline &a, GPUComputePipeline &b) noexcept { a.swap(b); }

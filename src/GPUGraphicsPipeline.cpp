@@ -57,6 +57,7 @@ GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphic
 
 GPUGraphicsPipeline::GPUGraphicsPipeline() noexcept : info_{} {}
 
+//! @details Wraps SDL_ReleaseGPUGraphicsPipeline.
 GPUGraphicsPipeline::~GPUGraphicsPipeline()
 {
     if (SDL_GPUGraphicsPipeline *pipeline = get())
@@ -111,6 +112,7 @@ SDL_GPUGraphicsPipeline *GPUGraphicsPipeline::release() noexcept
     return result;
 }
 
+//! @details Wraps SDL_ReleaseGPUGraphicsPipeline.
 void GPUGraphicsPipeline::reset() noexcept
 {
     GPUGraphicsPipeline empty;

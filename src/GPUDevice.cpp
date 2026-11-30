@@ -118,13 +118,14 @@ GPUDevice::GPUDevice(SDL_GPUDevice *device) noexcept
     shared_ = std::move(shared);
 }
 
-//! @details The result observes the device through its properties (SDL_GetGPUDeviceProperties), and reads as empty
-//! once SDL destroys the device (for example a GPU renderer's own device, destroyed with the renderer) or after
-//! SDL_Quit. It never holds video and never destroys the device.
+//! @details The result reads as empty once SDL destroys the device (for example a GPU renderer's own device,
+//! destroyed with the renderer) or after SDL_Quit. It never holds video and never destroys the device.
 //! @param	device	The device to observe. It may be nullptr.
 //! @warning   The device must be live. A resource created from a borrowed GPUDevice does not keep the device
 //!            alive.
 //! @return	The borrowed GPUDevice
+// The result observes the device through its properties (SDL_GetGPUDeviceProperties), which SDL_DestroyGPUDevice
+// destroys.
 GPUDevice GPUDevice::borrow(SDL_GPUDevice *device) noexcept
 {
     GPUDevice result;
@@ -334,6 +335,7 @@ void GPUDevice::releaseWindow(Window const &window)
     }
 }
 
+//! @details Wraps SDL_CreateGPUBuffer.
 //! @param	info	The description of the buffer
 //! @return	The buffer, empty on failure
 GPUBuffer GPUDevice::createBuffer(SDL_GPUBufferCreateInfo const &info) const
@@ -341,6 +343,7 @@ GPUBuffer GPUDevice::createBuffer(SDL_GPUBufferCreateInfo const &info) const
     return GPUBuffer(*this, info);
 }
 
+//! @details Wraps SDL_CreateGPUTransferBuffer.
 //! @param	info	The description of the transfer buffer
 //! @return	The transfer buffer, empty on failure
 GPUTransferBuffer GPUDevice::createTransferBuffer(SDL_GPUTransferBufferCreateInfo const &info) const
@@ -348,6 +351,7 @@ GPUTransferBuffer GPUDevice::createTransferBuffer(SDL_GPUTransferBufferCreateInf
     return GPUTransferBuffer(*this, info);
 }
 
+//! @details Wraps SDL_CreateGPUSampler.
 //! @param	info	The description of the sampler
 //! @return	The sampler, empty on failure
 GPUSampler GPUDevice::createSampler(SDL_GPUSamplerCreateInfo const &info) const
@@ -355,6 +359,7 @@ GPUSampler GPUDevice::createSampler(SDL_GPUSamplerCreateInfo const &info) const
     return GPUSampler(*this, info);
 }
 
+//! @details Wraps SDL_CreateGPUShader.
 //! @param	info	The description of the shader
 //! @return	The shader, empty on failure
 GPUShader GPUDevice::createShader(SDL_GPUShaderCreateInfo const &info) const
@@ -362,6 +367,7 @@ GPUShader GPUDevice::createShader(SDL_GPUShaderCreateInfo const &info) const
     return GPUShader(*this, info);
 }
 
+//! @details Wraps SDL_CreateGPUComputePipeline.
 //! @param	info	The description of the pipeline
 //! @return	The pipeline, empty on failure
 GPUComputePipeline GPUDevice::createComputePipeline(SDL_GPUComputePipelineCreateInfo const &info) const
@@ -369,6 +375,7 @@ GPUComputePipeline GPUDevice::createComputePipeline(SDL_GPUComputePipelineCreate
     return GPUComputePipeline(*this, info);
 }
 
+//! @details Wraps SDL_CreateGPUGraphicsPipeline.
 //! @param	info	The description of the pipeline
 //! @return	The pipeline, empty on failure
 GPUGraphicsPipeline GPUDevice::createGraphicsPipeline(SDL_GPUGraphicsPipelineCreateInfo const &info) const
@@ -376,6 +383,7 @@ GPUGraphicsPipeline GPUDevice::createGraphicsPipeline(SDL_GPUGraphicsPipelineCre
     return GPUGraphicsPipeline(*this, info);
 }
 
+//! @details Wraps SDL_CreateGPUTexture.
 //! @param	info	The description of the texture
 //! @return	The texture, empty on failure
 GPUTexture GPUDevice::createTexture(SDL_GPUTextureCreateInfo const &info) const
@@ -383,8 +391,8 @@ GPUTexture GPUDevice::createTexture(SDL_GPUTextureCreateInfo const &info) const
     return GPUTexture(*this, info);
 }
 
-//! @details On failure (for example, when this GPUDevice is empty), the GPUCommandBuffer holds no buffer; call
-//! SDL_GetError for the reason.
+//! @details Wraps SDL_AcquireGPUCommandBuffer. On failure (for example, when this GPUDevice is empty), the
+//! GPUCommandBuffer holds no buffer; call SDL_GetError for the reason.
 //! @note   Submit or cancel the buffer on the thread that acquired it. If it is still pending when the
 //!         GPUCommandBuffer is destroyed, it is cancelled (or submitted, if it acquired a swapchain texture).
 //! @return	The command buffer
@@ -445,7 +453,8 @@ bool GPUDevice::queryFence(GPUFence const &fence) const
     return SDL_QueryGPUFence(device, fence.get());
 }
 
-//! @details Every fence from GPUCommandBuffer::submitAndAcquireFence must be released, or destroyed.
+//! @details Wraps SDL_ReleaseGPUFence. Every fence from GPUCommandBuffer::submitAndAcquireFence must be released, or
+//! destroyed.
 //! @param	fence	The fence. It is empty afterward.
 void GPUDevice::releaseFence(GPUFence &fence)
 {

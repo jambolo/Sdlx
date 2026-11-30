@@ -22,7 +22,7 @@ struct GPUCommandBufferState;
 } // namespace detail
 
 //! An owning wrapper for an SDL_GPUCommandBuffer.
-//
+//!
 //! A command buffer records GPU work (passes, blits, uniform data and so on), which runs when the buffer is submitted.
 //! SDL owns the buffer itself, but every acquired buffer must be either submitted or cancelled, exactly once. A
 //! GPUCommandBuffer does that: submit, submitAndAcquireFence or cancel finish it explicitly, and the destructor
@@ -54,7 +54,7 @@ struct GPUCommandBufferState;
 class GPUCommandBuffer
 {
   public:
-    //! Acquires a command buffer (see SDL_AcquireGPUCommandBuffer).
+    //! Acquires a command buffer (wraps SDL_AcquireGPUCommandBuffer).
     explicit GPUCommandBuffer(GPUDevice const &device);
 
     //! Takes over a command buffer, to finish it.
@@ -66,13 +66,15 @@ class GPUCommandBuffer
     //! Finishes the buffer, if one is held.
     ~GPUCommandBuffer();
 
+    //! Not allowed: a GPUCommandBuffer can be moved but not copied.
     GPUCommandBuffer(GPUCommandBuffer const &) = delete;
+    //! Not allowed: a GPUCommandBuffer can be moved but not copied.
     GPUCommandBuffer &operator=(GPUCommandBuffer const &) = delete;
 
     //! Move constructor.
     GPUCommandBuffer(GPUCommandBuffer &&other) noexcept;
 
-    //! Move-assignment operator. The buffer held before, if any, is finished as by the destructor.
+    //! Move-assignment operator.
     GPUCommandBuffer &operator=(GPUCommandBuffer &&other) noexcept;
 
     //! Returns the command buffer, or nullptr if there is none (or if the device is gone).
@@ -80,6 +82,8 @@ class GPUCommandBuffer
 
     //! Returns a copy of the GPUDevice the buffer was acquired from (a share), or an empty GPUDevice if there is
     //! none.
+    //!
+    //! @return The GPUDevice, or an empty GPUDevice
     GPUDevice getDevice() const noexcept { return device_; }
 
     //! Gives up the command buffer without finishing it, and returns it, or nullptr if there is none.
@@ -94,30 +98,33 @@ class GPUCommandBuffer
     //! Exchanges the command buffers of two GPUCommandBuffers.
     void swap(GPUCommandBuffer &other) noexcept;
 
-    //! Exchanges the command buffers of two GPUCommandBuffers. Found by argument-dependent lookup, so call it
-    //! unqualified: `using std::swap; swap(a, b);`
+    //! Exchanges the command buffers of two GPUCommandBuffers.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The GPUCommandBuffers to exchange
     friend void swap(GPUCommandBuffer &a, GPUCommandBuffer &b) noexcept { a.swap(b); }
 
     //! Returns true if a command buffer is held (it was acquired and hasn't been finished).
+    //!
+    //! @return true if a command buffer is held
     explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! @name Finishing
     //! Each of these finishes the buffer: afterward, the GPUCommandBuffer holds no buffer, even on failure.
     //! @{
 
-    //! Submits the buffer, so its commands run on the GPU (see SDL_SubmitGPUCommandBuffer).
+    //! Submits the buffer, so its commands run on the GPU (wraps SDL_SubmitGPUCommandBuffer).
     bool submit();
 
-    //! Submits the buffer, and returns a fence that is signaled when its commands have finished (see
+    //! Submits the buffer, and returns a fence that is signaled when its commands have finished (wraps
     //! SDL_SubmitGPUCommandBufferAndAcquireFence).
     [[nodiscard]] GPUFence submitAndAcquireFence();
 
-    //! Cancels the buffer, so none of its commands run (see SDL_CancelGPUCommandBuffer).
+    //! Cancels the buffer, so none of its commands run (wraps SDL_CancelGPUCommandBuffer).
     bool cancel();
 
-    //! Ends the pass begun through Sdlx on this buffer that is still open, if any (see SDL_EndGPURenderPass,
+    //! Ends the pass begun through Sdlx on this buffer that is still open, if any (wraps SDL_EndGPURenderPass,
     //! SDL_EndGPUCopyPass and SDL_EndGPUComputePass).
     void endPass() noexcept;
 
@@ -165,7 +172,7 @@ class GPUCommandBuffer
     //! These record commands outside of any pass, or set data used by the passes that follow.
     //! @{
 
-    //! Sets the data of one of the vertex shaders' uniform buffers, for the draws that follow in this buffer (see
+    //! Sets the data of one of the vertex shaders' uniform buffers, for the draws that follow in this buffer (wraps
     //! SDL_PushGPUVertexUniformData).
     //!
     //! @param	slot	The uniform buffer slot
@@ -176,7 +183,7 @@ class GPUCommandBuffer
         SDL_PushGPUVertexUniformData(get(), slot, data, length);
     }
 
-    //! Sets the data of one of the fragment shaders' uniform buffers, for the draws that follow in this buffer (see
+    //! Sets the data of one of the fragment shaders' uniform buffers, for the draws that follow in this buffer (wraps
     //! SDL_PushGPUFragmentUniformData).
     //!
     //! @param	slot	The uniform buffer slot
@@ -187,8 +194,8 @@ class GPUCommandBuffer
         SDL_PushGPUFragmentUniformData(get(), slot, data, length);
     }
 
-    //! Sets the data of one of the compute shaders' uniform buffers, for the dispatches that follow in this buffer (see
-    //! SDL_PushGPUComputeUniformData).
+    //! Sets the data of one of the compute shaders' uniform buffers, for the dispatches that follow in this buffer
+    //! (wraps SDL_PushGPUComputeUniformData).
     //!
     //! @param	slot	The uniform buffer slot
     //! @param	data	The data. It is copied.
@@ -198,8 +205,9 @@ class GPUCommandBuffer
         SDL_PushGPUComputeUniformData(get(), slot, data, length);
     }
 
-    //! Copies a region of one texture to a region of another, scaling and converting it (see SDL_BlitGPUTexture). It
-    //! can't be recorded in a pass, so the open tracked pass is ended first.
+    //! Copies a region of one texture to a region of another, scaling and converting it (wraps SDL_BlitGPUTexture).
+    //!
+    //! It can't be recorded in a pass, so the open tracked pass is ended first.
     //!
     //! @param	info	The source and destination regions, and how to filter, flip and load
     void blit(SDL_GPUBlitInfo const &info)
@@ -208,18 +216,19 @@ class GPUCommandBuffer
         SDL_BlitGPUTexture(get(), &info);
     }
 
-    //! Inserts a label, shown by graphics debuggers (see SDL_InsertGPUDebugLabel).
+    //! Inserts a label, shown by graphics debuggers (wraps SDL_InsertGPUDebugLabel).
     //!
     //! @param	text	The label, in UTF-8
     void insertDebugLabel(char const *text) { SDL_InsertGPUDebugLabel(get(), text); }
 
-    //! Begins a named group of commands, shown by graphics debuggers. Groups nest; end each with popDebugGroup (see
-    //! SDL_PushGPUDebugGroup).
+    //! Begins a named group of commands, shown by graphics debuggers (wraps SDL_PushGPUDebugGroup).
+    //!
+    //! Groups nest; end each with popDebugGroup.
     //!
     //! @param	name	The name, in UTF-8
     void pushDebugGroup(char const *name) { SDL_PushGPUDebugGroup(get(), name); }
 
-    //! Ends the group begun by the last pushDebugGroup (see SDL_PopGPUDebugGroup).
+    //! Ends the group begun by the last pushDebugGroup (wraps SDL_PopGPUDebugGroup).
     void popDebugGroup() { SDL_PopGPUDebugGroup(get()); }
 
     //! @}
@@ -230,11 +239,11 @@ class GPUCommandBuffer
     //! must be submitted, not cancelled; the destructor does that.
     //! @{
 
-    //! Acquires the window's next swapchain texture, if one is available now (see SDL_AcquireGPUSwapchainTexture).
+    //! Acquires the window's next swapchain texture, if one is available now (wraps SDL_AcquireGPUSwapchainTexture).
     bool acquireSwapchainTexture(Window const &window, GPUTexture &texture, Uint32 *width = nullptr,
                                  Uint32 *height = nullptr);
 
-    //! Acquires the window's next swapchain texture, waiting until one is available (see
+    //! Acquires the window's next swapchain texture, waiting until one is available (wraps
     //! SDL_WaitAndAcquireGPUSwapchainTexture).
     bool waitAndAcquireSwapchainTexture(Window const &window, GPUTexture &texture, Uint32 *width = nullptr,
                                         Uint32 *height = nullptr);

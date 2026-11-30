@@ -24,6 +24,7 @@ void releaseKeepingError(detail::SubsystemHold &hold)
     SDL_SetError("%s", buffer);
 }
 
+// The message for binding streams to a physical device ID, as SDL words it.
 char const *const physicalMessage =
     "Audio streams are bound to device ids from SDL_OpenAudioDevice, not raw physical devices";
 
@@ -35,6 +36,24 @@ char const *const physicalMessage =
 //!                 logical device ID
 //! @param	spec	The requested format, or nullptr for the device format
 //! @return The opened device, unpaused; empty on failure.
+//!
+//! @par Example
+//! @code{.cpp}
+//! SDL_AudioSpec want = {};
+//! want.format = SDL_AUDIO_F32;
+//! want.channels = 2;
+//! want.freq = 48000;
+//!
+//! AudioDevice device = AudioDevice::open(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want);
+//! if (!device)
+//! {
+//!     SDL_Log("Failed to open audio: %s", SDL_GetError());
+//!     return;
+//! }
+//! device.resume(); // Start playing.
+//! std::this_thread::sleep_for(std::chrono::seconds(5)); // Let the device play for 5 seconds.
+//! // The device is closed when `device` goes out of scope.
+//! @endcode
 AudioDevice AudioDevice::open(SDL_AudioDeviceID device, SDL_AudioSpec const *spec) noexcept
 {
     detail::SubsystemHold hold(SDL_INIT_AUDIO);
@@ -97,6 +116,7 @@ AudioDevice AudioDevice::borrow(SDL_AudioDeviceID device) noexcept
     return result;
 }
 
+//! @details Wraps SDL_CloseAudioDevice. A postmix callback is cleared first. A borrowed handle makes no SDL call.
 AudioDevice::~AudioDevice()
 {
     destroy();
@@ -109,9 +129,9 @@ AudioDevice::AudioDevice(AudioDevice &&other) noexcept
 {
 }
 
-//! @details Closes this device first if it owns one.
+//! @details Closes this device first if it owns one (wraps SDL_CloseAudioDevice). The other AudioDevice is left empty.
 //! @param	other	The device to move from.
-//! @return This.
+//! @return This AudioDevice.
 AudioDevice &AudioDevice::operator=(AudioDevice &&other) noexcept
 {
     if (this != &other)
@@ -160,6 +180,8 @@ SDL_AudioDeviceID AudioDevice::release() noexcept
     return id;
 }
 
+//! @details Wraps SDL_CloseAudioDevice for the old device if this AudioDevice owned it. Resetting an owner to its own
+//! device does nothing. If the audio subsystem can not be held, the new device is closed and the AudioDevice is empty.
 //! @param	device	The logical device ID to own. It may be 0.
 //! @warning   Ownership is transferred. Do not call SDL_CloseAudioDevice.
 void AudioDevice::reset(SDL_AudioDeviceID device) noexcept

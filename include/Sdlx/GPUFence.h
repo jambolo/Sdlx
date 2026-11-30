@@ -8,7 +8,7 @@ namespace Sdlx
 {
 
 //! An owning wrapper for an SDL_GPUFence.
-//
+//!
 //! A fence is signaled when the commands of the command buffer it was acquired with have finished on the GPU (see
 //! GPUCommandBuffer::submitAndAcquireFence). It is how the application learns that, for example, a download's data
 //! is ready to read.
@@ -40,7 +40,10 @@ class GPUFence
     //! Destroys the GPUFence, releasing the fence if there is one.
     ~GPUFence();
 
+    //! Not allowed: a GPUFence can be moved but not copied.
     GPUFence(GPUFence const &) = delete;
+
+    //! Not allowed: a GPUFence can be moved but not copied.
     GPUFence &operator=(GPUFence const &) = delete;
 
     //! Move constructor.
@@ -57,22 +60,20 @@ class GPUFence
     GPUDevice getDevice() const noexcept;
 
     //! Releases ownership of the owned SDL_GPUFence and returns it, or nullptr if there is none.
-
     SDL_GPUFence *release() noexcept;
 
     //! Releases the owned fence, if there is one, leaving the GPUFence empty.
     void reset() noexcept;
 
     //! Gains ownership of a new SDL_GPUFence, releasing the old one if there is one.
-
     void reset(GPUDevice const &device, SDL_GPUFence *fence) noexcept;
 
     //! Exchanges the SDL_GPUFences of two GPUFences.
-
     void swap(GPUFence &other) noexcept;
 
-    //! Exchanges the SDL_GPUFences of two GPUFences. Found by argument-dependent lookup, so call it unqualified:
-    //! `using std::swap; swap(a, b);`
+    //! Exchanges the SDL_GPUFences of two GPUFences.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The GPUFences to exchange
     friend void swap(GPUFence &a, GPUFence &b) noexcept { a.swap(b); }

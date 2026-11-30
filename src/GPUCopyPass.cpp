@@ -48,7 +48,10 @@ GPUCopyPass::GPUCopyPass(GPUCopyPass &&other) noexcept
 {
 }
 
+//! @details The pass held before, if any, is ended.
+//!
 //! @param	other	The GPUCopyPass to take the pass from; it is left empty
+//! @return This GPUCopyPass.
 GPUCopyPass &GPUCopyPass::operator=(GPUCopyPass &&other) noexcept
 {
     // The moved pass takes the tracking with it, then swaps; self-move leaves the pass alone.

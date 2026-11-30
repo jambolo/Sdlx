@@ -12,7 +12,7 @@
 namespace Sdlx
 {
 
-//! An SDL property set.
+//! An SDL property set (wraps SDL_PropertiesID).
 //!
 //! An owning Properties (made by create() or the adopting constructor) destroys its set; a borrowed one (borrow(),
 //! global(), every wrapper's getProperties()) never does. It works without SDL_Init. A set destroyed by its SDL object
@@ -25,9 +25,11 @@ class Properties
     struct LockState;
 
   public:
-    //! A scoped, recursive lock on a property set. The locking thread may lock again and use the set; other threads'
-    //! calls on the set wait. Destroying the owning Properties (or the one it moved into) ends the Lock first, since
-    //! SDL requires unlocking before a destroy. A Lock made through a borrowed handle ends only by its own destructor.
+    //! A scoped, recursive lock on a property set (wraps SDL_LockProperties and SDL_UnlockProperties).
+    //!
+    //! The locking thread may lock again and use the set; other threads' calls on the set wait. Destroying the owning
+    //! Properties (or the one it moved into) ends the Lock first, since SDL requires unlocking before a destroy. A Lock
+    //! made through a borrowed handle ends only by its own destructor.
     //!
     //! @warning End a Lock on the thread that made it.
     class Lock
@@ -61,7 +63,9 @@ class Properties
         std::shared_ptr<LockState> state_; // Shared with the Properties; nullptr if the lock failed.
     };
 
-    //! Makes an empty Properties. It makes no SDL call.
+    //! Makes an empty Properties.
+    //!
+    //! It makes no SDL call.
     Properties() noexcept = default;
 
     //! Adopts a property set: this object destroys it.
@@ -167,6 +171,8 @@ class Properties
     std::vector<std::string> names() const noexcept;
 
     //! Locks the set; see Lock.
+    //!
+    //! Wraps SDL_LockProperties.
     //!
     //! @return The Lock.
     [[nodiscard]] Lock lock() const & noexcept

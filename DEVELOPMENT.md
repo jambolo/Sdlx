@@ -5,132 +5,6 @@
 Sdlx is a small C++17 library in the `Sdlx` namespace, built on SDL3 and SDL3_image. It provides RAII ownership of
 SDL resources and abstractions over SDL's C API.
 
-- **Surface** (`Surface.h`): a reference-counted owner of an `SDL_Surface`, with member functions that wrap SDL's
-  surface functions. Copies share the surface. `Surface::borrow` makes a handle that never touches the count and
-  reads as empty once SDL frees the surface; use it for a surface SDL keeps, such as a window's. `Surface::Lock` is
-  an RAII lock on its pixels that holds a copy of its `Surface`.
-- **Cursor** (`Cursor.h`): a move-only owner of an `SDL_Cursor`, with static functions for the current cursor. A
-  `Cursor` holds the video subsystem, so only `SDL_Quit` can free its cursor, after which it reads as empty.
-  `Cursor::borrow` makes a handle for a cursor that something else owns, such as the default cursor.
-- **GLContext** (`GLContext.h`): a move-only owner of an OpenGL context (`SDL_GLContext`, a pointer to
-  `SDL_GLContextState`), with static functions for SDL's OpenGL attributes, swap interval, buffer swaps and library.
-  A `GLContext` holds the video subsystem and reads as empty after `SDL_Quit`, after which SDL can't destroy it.
-  `GLContext::borrow` makes a handle for a context that something else owns, such as the current one.
-- **Event** (`Event.h`): an `SDL_Event` held by value. It owns nothing, so copies are independent, but the strings in
-  some events belong to SDL and are freed the next time it pumps events. Static functions wrap the event queue.
-- **GPUDevice** (`GPUDevice.h`): a copyable owner of an `SDL_GPUDevice`, with its device-level functions (drivers,
-  windows and swapchains, command buffers, fences, format support). Copies share the device, and the last one
-  destroys it. A `GPUDevice` holds the video subsystem and reads as empty after `SDL_Quit`, when it leaks the device
-  rather than destroy it. `GPUDevice::borrow` makes a handle that observes a device without owning it, such as the
-  one a GPU `Renderer` makes for itself. `createTexture`, `createBuffer`, `createTransferBuffer`, `createSampler`,
-  `createShader`, `createGraphicsPipeline` and `createComputePipeline` return the matching wrappers. A window claimed
-  with `claimWindow` keeps a copy of its device until the claim is released or the window is destroyed.
-- **GPUTexture**, **GPUBuffer**, **GPUTransferBuffer**, **GPUSampler**, **GPUShader**, **GPUGraphicsPipeline** and
-  **GPUComputePipeline** (each in its own header): move-only owners of a GPU resource, created from a `GPUDevice`
-  that they keep a copy of, so the device lives as long as they do. Each keeps a copy of its description, since SDL
-  can't report it; the shader's and pipelines' copies have their pointers cleared. `GPUTransferBuffer::Map` is an
-  RAII mapping of a transfer buffer's memory, tracked by the transfer buffer, which unmaps it before it lets go of
-  the transfer buffer.
-- **GPURenderPass**, **GPUCopyPass** and **GPUComputePass** (each in its own header): RAII passes. The constructor
-  begins the pass on a `GPUCommandBuffer` and the destructor (or `end`) ends it; it frees nothing, since the pass
-  belongs to the command buffer. They are move-only. The command buffer tracks its open pass and ends it when another
-  pass begins or the buffer is finished, after which the pass object reads as empty. `GPURenderPass` wraps the
-  functions that set state, bind resources and draw within the pass, `GPUCopyPass` the uploads, copies and
-  downloads, and `GPUComputePass` the bindings and dispatches. Their binding, upload and download functions also
-  take wrappers.
-- **GPUCommandBuffer** (`GPUCommandBuffer.h`): a move-only owner of an acquired `SDL_GPUCommandBuffer`, which must be
-  submitted or cancelled exactly once (`GPUDevice::acquireCommandBuffer` returns one). If still pending when
-  destroyed, it is cancelled, or submitted if it acquired a swapchain texture, which SDL doesn't allow cancelling. It
-  begins the three kinds of pass, tracks the one that is open, and wraps the commands recorded outside them. Its
-  swapchain textures are borrowed `GPUTexture`s that read as empty once the buffer is finished. It keeps a copy of
-  its `GPUDevice`, because SDL can't report a command buffer's device, and `submitAndAcquireFence` needs it for the
-  fence.
-- **GPUFence** (`GPUFence.h`): a move-only owner of an `SDL_GPUFence`, with a copy of the `GPUDevice` it needs to
-  release the fence. `query` and `wait` tell when the command buffer's work has finished.
-- **GPURenderState** (`GPURenderState.h`): a move-only owner of an `SDL_GPURenderState`, a custom fragment shader
-  for a GPU renderer (an `SDL_Renderer` using the "gpu" driver; `Renderer` has a constructor for one, and
-  `createGPURenderState` and `setGPURenderState`). It is created from a `Renderer`, which tracks its states: a state
-  destroyed while current is cleared from the renderer first, and the renderer destroys its remaining states before
-  Sdlx destroys the renderer.
-- **Palette** (`Palette.h`): a reference-counted owner of an `SDL_Palette`, like `Surface`: copies share the
-  palette. Surfaces and textures add their own reference to a palette they are given.
-- **Renderer** (`Renderer.h`): a move-only owner of an `SDL_Renderer`, with member functions that wrap SDL's 2D
-  rendering functions and create `Texture`s. An `SDL_Renderer` has no reference count, so a `Renderer` can't be
-  copied. A `Renderer` observes its renderer and reads as empty once its window is destroyed, after which it still
-  frees what SDL left allocated. A renderer for a window holds video; a software renderer holds its `Surface`, and a
-  GPU renderer the `GPUDevice` it was given. `Renderer::borrow` makes a handle that observes a renderer without
-  owning it.
-- **Texture** (`Texture.h`): a reference-counted owner of an `SDL_Texture`, like `Surface`: copies share the texture.
-  A `Texture` is created from a `Renderer` and reads as empty once the renderer, or the renderer's window, is
-  destroyed. `Texture::Lock` is an RAII lock on a streaming texture's pixels that holds a share of the texture.
-- **Window** (`Window.h`): a move-only owner of an `SDL_Window`, with member functions that wrap SDL's window
-  functions. An `SDL_Window` has no reference count, so a `Window` can't be copied. A `Window` holds video and
-  observes its window, so it reads as empty once SDL destroys the window (with its parent, or at `SDL_Quit`), and it
-  runs the pre-destroy steps of the window and its descendants before it destroys the window. `Window::borrow` makes
-  a handle that observes a window without owning it.
-- **Session** (`Session.h`): a scope over SDL's initialization, neither copyable nor movable. The constructor calls
-  `SDL_Init`; the destructor runs every pending pre-destroy step, then `SDL_Quit`, after which every `Subsystem` and
-  kernel object of that session reads as empty. Static functions wrap the app metadata, `SDL_IsMainThread` and
-  `SDL_RunOnMainThread`.
-- **Subsystem** (`Subsystem.h`): a copyable share of the lifetime kernel's hold on SDL subsystems. A subsystem quits
-  when the last hold on it goes, so an application keeps a `Session` or a `Subsystem` at application scope, which
-  keeps video, for example, from quitting with its last window.
-- **Properties** (`Properties.h`): a move-only owner of an SDL property set (`SDL_PropertiesID`), with typed getters
-  and setters, pointer properties with a cleanup function, and `Properties::Lock`, an RAII lock on the set.
-  `Properties::borrow` and `Properties::global` return handles that never destroy their set; every `getProperties()`
-  returns one, because a set that belongs to an SDL object, or SDL's global set, must not be destroyed by the
-  application.
-- **IOStream** (`IOStream.h`): a move-only owner of an `SDL_IOStream` (a file, caller memory, an owned buffer, a
-  dynamic memory stream, or an `IOStreamInterface`, an abstract base class that SDL deletes when it closes the
-  stream), with reads, writes, seeks, the typed little- and big-endian reads and writes, and whole-file loads and
-  saves. A function that takes an `IOStream &&` closes the stream after it, even if it fails.
-- **Display** (`Display.h`): an `SDL_DisplayID` held by value, with static functions that list the displays and find
-  the one at a point or rectangle, and member functions for a display's name, bounds, orientation, content scale,
-  properties and display modes, which it returns as copies. SDL rejects the ID of a display that is gone, so a
-  `Display` needs no observation. `Window::getDisplay` returns one.
-- **Video** (`Video.h`): static functions for the video drivers, the system theme and the screen saver.
-- **PixelFormat** (`PixelFormat.h`): an `SDL_PixelFormat` held by value, with its name, masks and details and the
-  mapping between pixel values and colors.
-- **Keyboard** (`Keyboard.h`) and **Mouse** (`Mouse.h`): static functions for the input devices, the focus window
-  (a borrowed `Window`), the key and button state, the modifiers, key and scancode names, warping, capture and the
-  relative motion transform. They return device lists and names as copies.
-- **Window::TextInput** (`Window.h`): a guard that starts text input on a window and stops it when the last guard on
-  that window ends. It observes the window, so it does nothing once the window is gone.
-- **EventWatch** (`EventWatch.h`) and **EventFilter** (`EventFilter.h`): registrations that own a `std::function`.
-  An `EventWatch` sees every event added to the queue; an `EventFilter` decides which events are queued, and
-  restores the filter it replaced when it ends.
-- **AudioDevice** (`AudioDevice.h`): a move-only owner of a logical `SDL_AudioDeviceID`, which holds the audio
-  subsystem, pauses, resumes, sets the gain, binds streams, has an owner-only postmix callback, and has static
-  functions that list drivers and devices. Tests use the `dummy` or `disk` audio driver (`SDL_HINT_AUDIO_DRIVER`).
-- **AudioStream** (`AudioStream.h`): a move-only owner of an `SDL_AudioStream`, which converts audio between
-  formats and queues it, can own an `AudioDevice`'s logical device (`openDevice`), reads as empty once audio quit
-  destroys it, with get and put callbacks that own a `std::function`, no-copy puts with a completion
-  callable, a scoped lock (`AudioStream::Lock`), and static functions that load WAV data and mix and convert samples.
-- **Joystick** (`Joystick.h`): a move-only owner of an `SDL_Joystick`, which holds the joystick subsystem, reads as
-  empty once SDL closes it at joystick quit, makes its own argument checks with SDL's messages, and has borrowed
-  handles that hold nothing, static functions that enumerate and query by ID, and a scoped lock (`Joystick::Lock`).
-- **VirtualJoystick** (`VirtualJoystick.h`): a virtual joystick that attaches in its constructor and detaches in its
-  destructor, opens its own device, and owns its `std::function` callbacks, which SDL frees through its Cleanup
-  callback; only callbacks with a callable are given to SDL.
-- **Gamepad** (`Gamepad.h`): a copyable owner of an `SDL_Gamepad` (each copy holds its own SDL reference), which holds
-  the gamepad subsystem, reads as empty once `SDL_Quit` runs, makes its own argument checks with SDL's messages, and
-  has borrowed handles that hold nothing, `getJoystick` returning a borrowed `Joystick`, and static functions that
-  enumerate, query by ID and manage mappings.
-- **Timer** (`Timer.h`): a move-only registration of a millisecond or nanosecond callback timer that owns its
-  `std::function`, registers it before the add call, never waits when it ends, and reads as empty after `SDL_Quit`.
-- **Lifetime kernel** (`src/Lifetime.h`, not installed): internal building blocks in `Sdlx::detail` for wrapper lifetimes: a session
-  number that changes when `SDL_Quit` runs, an object state block per SDL object (reached through a property of the
-  object, so it learns when SDL destroys the object), a shared hold on SDL subsystems and a copyable shared owner
-  (`Shared<T>`). They are not for application use.
-- **Memory and callback helpers** (`Memory.h`; internal `src/Take.h` and `src/Callbacks.h`): `SdlPtr<T>`, a
-  `std::unique_ptr` that frees with `SDL_free`, and internal `Sdlx::detail` helpers for wrappers: functions that copy SDL-allocated strings and arrays into `std::string`
-  and `std::vector` and free the original, and records that keep a C++ callable behind an SDL C callback
-  (`CallbackRegistration`, which lives until unregistered, and `OneShotCallback`, which deletes itself when SDL calls
-  it).
-- **Helpers** (`Sdlx.h`): image loading through SDL3_image, which returns a `Surface`, and a simple event loop.
-- **Sprites** (`Sprite.h`): sprites drawn from a sheet `Surface`, which a sprite keeps alive, and time-based sprite
-  animation over an animation group that sprites share through a `std::shared_ptr`.
-
 The API reference, generated by Doxygen, describes what each class and function does.
 
 ### Dependencies
@@ -229,25 +103,8 @@ Each mechanism is used only where a relationship between objects calls for it:
 
 The mechanisms are built from the lifetime kernel, `src/Lifetime.h`. It is in namespace `Sdlx::detail`, is not
 installed and is not for application use. See [Internal headers](#internal-headers) for how a public header refers to
-its types.
-
-- `currentSession()` returns the number of the current SDL session, or 0 on failure. It installs a pointer property,
-  `SESSION_PROPERTY`, on SDL's global properties, whose cleanup changes the number exactly when `SDL_Quit` runs.
-  `isCurrentSession(session)` compares a recorded number with the current one and makes no SDL call.
-- `getObjectState(props)` returns the one `ObjectState` of an SDL object, creating it on first use under the pointer
-  property `STATE_PROPERTY` of the object's properties, or `nullptr` on failure. An `ObjectState` reports `alive()`
-  and `session()`, holds attached values (`attach`, `attached`, `detach`) and holds pre-destroy steps
-  (`addPreDestroyStep`, `removePreDestroyStep`, `runPreDestroySteps`, which runs them newest first, and only if the
-  object is alive).
-- `SubsystemHold(flags)` takes a share of Sdlx's single `SDL_InitSubSystem` call for each subsystem flag. Copies share
-  it. The subsystem quits when the last hold on it goes, and a hold made before `SDL_Quit` quits nothing.
-- `Shared<T>(object, destroy)` owns an object that has no SDL reference count. Copies share it, and the last copy
-  destroys it unless the session changed. `release()` disowns the object for every copy.
-- `runDeferredReleases()` frees the state blocks that property cleanups handed over. `currentSession` and
-  `getObjectState` call it.
-- `runPendingPreDestroySteps()` runs the pre-destroy steps still pending on every live object of the current
-  session, the most recently registered object first, and discards those of dead objects. `Session` calls it before
-  `SDL_Quit`, so the steps run while SDL is intact.
+its types. It provides the session number, the per-object state block, the shared subsystem hold and the shared owner
+that the mechanisms above are built from; the Doxygen comments in `src/Lifetime.h` describe each of them.
 
 ### Kernel rules
 
@@ -288,22 +145,8 @@ Some rules can't be enforced, so they are documented with `@warning` where they 
 - Returned memory never reaches the caller as a raw pointer to free: strings come back as `std::string`, short lists
   as `std::vector` and large buffers as `SdlPtr<T>`.
 
-The helpers for these are in the public `include/Sdlx/Memory.h` and the internal `src/Take.h` and `src/Callbacks.h`:
-
-- `SdlPtr<T>` (namespace `Sdlx`, `Memory.h`) is a `std::unique_ptr` whose deleter, `SdlDeleter`, calls `SDL_free`.
-- `takeString`, `takeArray` and `takeStrings` (namespace `Sdlx::detail`, `Take.h`) copy SDL-allocated memory into a
-  `std::string` or `std::vector` and always free the original. They accept only non-const pointers, since SDL returns
-  memory it keeps as const. `takeArray` takes its count by reference, so `takeArray(SDL_GetDisplays(&count), count)`
-  reads the count after SDL writes it, whatever the order the arguments are evaluated in.
-- `CallbackRegistration<R(Args...)>` (namespace `Sdlx::detail`, `Callbacks.h`) is for a callback registered with add
-  and remove.
-  Pass SDL its static `trampoline` and its `userdata()`, which is a registry key, not a pointer. `unregister()`
-  removes the key without waiting: a call in progress keeps the callable alive, and a call that finds no key returns
-  `R{}`. `registerCallback`, `findCallback` and `unregisterCallback` are the registry underneath, for a trampoline
-  of another shape.
-- `OneShotCallback<R(Args...)>` (namespace `Sdlx::detail`, `Callbacks.h`) is for a callback SDL calls once. Pass SDL its
-  `trampoline` and `userdata()`, then `release()` it if SDL accepted it; the trampoline deletes it after the call. If
-  SDL refused, let it go and it is deleted uncalled.
+The helpers for these are in the public `include/Sdlx/Memory.h` and the internal `src/Take.h` and `src/Callbacks.h`.
+Their Doxygen comments describe how to use them.
 
 ## File structure
 
@@ -571,8 +414,8 @@ To wrap a family of SDL functions as a class `X`:
      device, test enumeration, failure paths and the empty object.
 7. Run `bash tools/build-and-test.sh` and `bash tools/check-linux.sh`; both must pass. Format the changed files with
    clang-format, and keep clang-tidy and Doxygen free of warnings.
-8. Add the class to the `Status` list in `README.md`, to `AGENTS.md` (replacing any note the change reverses) and,
-   as one line, to [Architecture](#architecture) in this file.
+8. Document the class with Doxygen comments that follow the [Doxygen comment rules](#doxygen-comment-rules). Don't
+   describe its symbols in `README.md`, `AGENTS.md` or this file.
 9. Commit one class at a time.
 
 ## Documentation

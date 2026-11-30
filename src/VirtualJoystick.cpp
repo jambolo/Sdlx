@@ -171,6 +171,7 @@ VirtualJoystick::VirtualJoystick(SDL_VirtualJoystickDesc const &desc, Callbacks 
     hold_ = std::move(hold);
 }
 
+//! @details Wraps SDL_DetachVirtualJoystick.
 VirtualJoystick::~VirtualJoystick()
 {
     reset();
@@ -196,6 +197,7 @@ VirtualJoystick &VirtualJoystick::operator=(VirtualJoystick &&other) noexcept
     return *this;
 }
 
+//! @details Wraps SDL_DetachVirtualJoystick.
 void VirtualJoystick::reset() noexcept
 {
     if (*this)

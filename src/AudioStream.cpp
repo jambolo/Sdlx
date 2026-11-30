@@ -119,7 +119,8 @@ bool AudioStream::setCallback(bool put, Callback callback) noexcept
     return true;
 }
 
-//! @details If the AudioStream is empty, allocation fails or SDL refuses, the Lock is invalid.
+//! @details Wraps SDL_LockAudioStream. If the AudioStream is empty, allocation fails or SDL refuses, the Lock is
+//! invalid.
 //! @param	stream	The stream to lock; only an lvalue is accepted.
 AudioStream::Lock::Lock(AudioStream const &stream) noexcept
 {
@@ -153,6 +154,7 @@ AudioStream::Lock::Lock(AudioStream const &stream) noexcept
     state_ = std::move(state);
 }
 
+//! @details Wraps SDL_UnlockAudioStream. It makes no SDL call once SDL has destroyed the stream.
 AudioStream::Lock::~Lock()
 {
     if (state_ && state_->stream != nullptr)
@@ -171,7 +173,9 @@ AudioStream::Lock::operator bool() const noexcept
     return state_ && state_->stream != nullptr;
 }
 
-//! @details It makes no SDL call.
+//! @details The AudioStream destroys the stream with SDL_DestroyAudioStream. If audio is initialized, it observes the
+//! stream and reads as empty once SDL destroys it; if the observation cannot be set up, the stream is destroyed at once
+//! and the AudioStream is empty.
 //! @param	stream	The stream, or nullptr for an empty AudioStream.
 AudioStream::AudioStream(SDL_AudioStream *stream) noexcept
 {
@@ -238,6 +242,8 @@ AudioStream AudioStream::borrow(SDL_AudioStream *stream) noexcept
     return result;
 }
 
+//! @details Wraps SDL_DestroyAudioStream. The Locks made through this AudioStream end first, and the get and put
+//! callbacks are cleared, waiting for a call in progress. An empty or borrowed AudioStream makes no SDL call.
 AudioStream::~AudioStream()
 {
     destroy();
@@ -253,8 +259,9 @@ AudioStream::AudioStream(AudioStream &&other) noexcept
     other.locks_.reset();
 }
 
+//! @details Destroys the stream this AudioStream owned, as the destructor does (wraps SDL_DestroyAudioStream).
 //! @param	other	The AudioStream to take from.
-//! @return This object.
+//! @return This AudioStream.
 AudioStream &AudioStream::operator=(AudioStream &&other) noexcept
 {
     if (this != &other)
@@ -286,9 +293,16 @@ SDL_AudioStream *AudioStream::release() noexcept
     return s;
 }
 
+//! @details Destroys the stream this AudioStream owned, as the destructor does (wraps SDL_DestroyAudioStream), then
+//! adopts the new one as the adopting constructor does. Resetting an owner to its own stream does nothing.
 //! @param	stream	The new stream, or nullptr to become empty.
 void AudioStream::reset(SDL_AudioStream *stream) noexcept
 {
+    // Destroying the stream first would leave this AudioStream adopting a freed pointer.
+    if (stream != nullptr && owns_ && stream == get())
+    {
+        return;
+    }
     destroy();
     take(stream, true);
 }
@@ -633,7 +647,7 @@ bool AudioStream::putDataNoCopy(void const *buf, int len, CompletionCallback onC
     return true;
 }
 
-//! @details This object owns the bytes until SDL is done with them.
+//! @details Wraps SDL_PutAudioStreamDataNoCopy. The bytes are kept alive until SDL is done with them.
 //! @param	data	The audio data; empty does nothing.
 //! @return true on success.
 bool AudioStream::putDataNoCopy(std::vector<Uint8> data) noexcept

@@ -31,8 +31,10 @@ struct SubsystemHoldState;
 class Joystick
 {
   public:
-    //! A scoped, recursive lock on the joystick list. Virtual-joystick callbacks and other threads' joystick calls
-    //! wait while a Lock is held. A Lock nests on one thread and works with the subsystem down.
+    //! A scoped, recursive lock on the joystick list.
+    //!
+    //! Virtual-joystick callbacks and other threads' joystick calls wait while a Lock is held. A Lock nests on one
+    //! thread and works with the subsystem down.
     //!
     //! @warning End a Lock on the thread that made it.
     class Lock

@@ -26,9 +26,11 @@ struct SubsystemHoldState;
 class VirtualJoystick
 {
   public:
-    //! The callbacks of a virtual joystick. An empty callable is not passed to SDL, so the capability properties
-    //! and the "not supported" errors of SDL stay truthful. All callbacks run with the joystick lock held. A callable
-    //! that throws terminates the program, because the trampolines are noexcept.
+    //! The callbacks of a virtual joystick.
+    //!
+    //! An empty callable is not passed to SDL, so the capability properties and the "not supported" errors of SDL
+    //! stay truthful. All callbacks run with the joystick lock held. A callable that throws terminates the program.
+    // It terminates because the trampolines are noexcept.
     struct Callbacks
     {
         //! Runs on the thread that calls SDL_UpdateJoysticks, while the joystick is open.
@@ -37,19 +39,19 @@ class VirtualJoystick
         //! Runs on the thread that calls SDL_SetJoystickPlayerIndex, and during the attach of a gamepad-type device.
         std::function<void(int playerIndex)> setPlayerIndex;
 
-        //! Runs on the thread that calls SDL_RumbleJoystick. Returns true on success.
+        //! Runs on the thread that calls SDL_RumbleJoystick, and returns true on success.
         std::function<bool(Uint16 lowFrequency, Uint16 highFrequency)> rumble;
 
-        //! Runs on the thread that calls SDL_RumbleJoystickTriggers. Returns true on success.
+        //! Runs on the thread that calls SDL_RumbleJoystickTriggers, and returns true on success.
         std::function<bool(Uint16 left, Uint16 right)> rumbleTriggers;
 
-        //! Runs on the thread that calls SDL_SetJoystickLED. Returns true on success.
+        //! Runs on the thread that calls SDL_SetJoystickLED, and returns true on success.
         std::function<bool(Uint8 red, Uint8 green, Uint8 blue)> setLED;
 
-        //! Runs on the thread that calls SDL_SendJoystickEffect. Returns true on success.
+        //! Runs on the thread that calls SDL_SendJoystickEffect, and returns true on success.
         std::function<bool(void const *data, int size)> sendEffect;
 
-        //! Runs on the thread that calls SDL_SetGamepadSensorEnabled. Returns true on success.
+        //! Runs on the thread that calls SDL_SetGamepadSensorEnabled, and returns true on success.
         std::function<bool(bool enabled)> setSensorsEnabled;
     };
 

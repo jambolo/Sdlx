@@ -125,6 +125,7 @@ Gamepad &Gamepad::operator=(Gamepad &&other) noexcept
     return *this;
 }
 
+//! @details Wraps SDL_CloseGamepad.
 Gamepad::~Gamepad()
 {
     if (owns_ && get() != nullptr)
@@ -231,9 +232,17 @@ SDL_Gamepad *Gamepad::release() noexcept
     return raw;
 }
 
+//! @details Wraps SDL_CloseGamepad for the old reference. Does nothing if this is an owner of the gamepad already.
 //! @param	gamepad	The new gamepad, or nullptr to become empty.
+//! @warning   Don't pass the gamepad this Gamepad owns with a reference of its own (from SDL_OpenGamepad); that
+//!            reference is never closed.
 void Gamepad::reset(SDL_Gamepad *gamepad) noexcept
 {
+    // Adopting first and closing the old reference would release this Gamepad's only reference to the same pointer.
+    if (gamepad != nullptr && owns() && gamepad == get())
+    {
+        return;
+    }
     Gamepad adopted(gamepad);
     adopted.swap(*this);
 }

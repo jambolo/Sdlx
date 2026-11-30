@@ -17,10 +17,15 @@ namespace Sdlx
 //! Loads an image file and applies a color key.
 [[nodiscard]] Surface loadColorKeyedSurface(char const *filename, SDL_Color key);
 
-//! Idle processing callback. It returns false to stop being called until the loop has handled another event.
+//! Idle processing callback of eventLoop.
+//!
+//! It returns false to stop being called until the loop has handled another event. It runs on the thread that calls
+//! eventLoop.
 using EventLoopIdleCallback = std::function<bool()>;
 
-//! Event loop event handler. It returns false to end the loop.
+//! Event handler of eventLoop.
+//!
+//! It returns false to end the loop. It runs on the thread that calls eventLoop.
 //!
 //! @note   The strings in some events belong to SDL and are freed when the loop gets the next event (see Event).
 using EventLoopEventHandler = std::function<bool(Event const &event)>;

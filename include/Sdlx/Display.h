@@ -53,17 +53,20 @@ class Display
     constexpr SDL_DisplayID get() const noexcept { return id_; }
 
     //! Returns true if the ID is nonzero.
+    //! @return True if the ID is nonzero.
     //! @note It does not say whether the display is live.
     constexpr explicit operator bool() const noexcept { return id_ != 0; }
 
     //! Returns true if both have the same ID.
     //! @param	a	The first Display.
     //! @param	b	The second Display.
+    //! @return True if both have the same ID.
     friend constexpr bool operator==(Display a, Display b) noexcept { return a.id_ == b.id_; }
 
     //! Returns true if the IDs differ.
     //! @param	a	The first Display.
     //! @param	b	The second Display.
+    //! @return True if the IDs differ.
     friend constexpr bool operator!=(Display a, Display b) noexcept { return a.id_ != b.id_; }
 
     //! Returns a copy of the display's name.
@@ -95,6 +98,22 @@ class Display
     //! Returns the display's properties (wraps SDL_GetDisplayProperties).
     //! @return A borrowed Properties that never destroys the set, because SDL destroys it with the display; empty on
     //!         failure.
+    //!
+    //! @par Example
+    //! @code{.cpp}
+    //! Subsystem video(SDL_INIT_VIDEO);
+    //! for (Display const &display : Display::getAll())
+    //! {
+    //!     if (display.getProperties().getBoolean(SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN))
+    //!     {
+    //!         SDL_Log("Display with ID %" SDL_PRIu32 " has HDR enabled.", display.get());
+    //!     }
+    //!     else
+    //!     {
+    //!         SDL_Log("Display with ID %" SDL_PRIu32 " does not have HDR enabled.", display.get());
+    //!     }
+    //! }
+    //! @endcode
     Properties getProperties() const noexcept { return Properties::borrow(SDL_GetDisplayProperties(get())); }
 
     //! Gets a copy of the desktop display mode.

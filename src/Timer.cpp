@@ -140,8 +140,10 @@ Timer::Timer(Timer &&other) noexcept
 {
 }
 
+//! @details Wraps SDL_RemoveTimer for this Timer's timer, if any.
+//!
 //! @param	other	The source
-//! @return This.
+//! @return This Timer.
 Timer &Timer::operator=(Timer &&other) noexcept
 {
     if (this != &other)

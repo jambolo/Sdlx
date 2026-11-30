@@ -115,7 +115,10 @@ GPURenderState::GPURenderState(GPURenderState &&other) noexcept
     other.token_ = 0;
 }
 
+//! @details The state owned before, if any, is destroyed as by reset().
+//!
 //! @param	other	The GPURenderState to take the state from; it is left empty
+//! @return This GPURenderState.
 GPURenderState &GPURenderState::operator=(GPURenderState &&other) noexcept
 {
     if (this != &other)
@@ -162,6 +165,7 @@ SDL_GPURenderState *GPURenderState::release() noexcept
     return result;
 }
 
+//! @details Wraps SDL_DestroyGPURenderState. A state whose renderer SDL destroyed is dropped, not destroyed.
 void GPURenderState::reset() noexcept
 {
     destroy();

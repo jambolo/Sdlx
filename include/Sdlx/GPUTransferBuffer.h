@@ -11,7 +11,7 @@ namespace Sdlx
 {
 
 //! An owning wrapper for an SDL_GPUTransferBuffer.
-//
+//!
 //! A transfer buffer is memory that both the application and the GPU can reach. Data is uploaded to a GPUBuffer or
 //! GPUTexture by writing it to an upload transfer buffer and recording a copy, and downloaded the other way round.
 //!
@@ -58,7 +58,9 @@ class GPUTransferBuffer
     //! Releases the owned transfer buffer, if any, and drops the share of the device.
     ~GPUTransferBuffer();
 
+    //! Not allowed: a GPUTransferBuffer can be moved but not copied.
     GPUTransferBuffer(GPUTransferBuffer const &) = delete;
+    //! Not allowed: a GPUTransferBuffer can be moved but not copied.
     GPUTransferBuffer &operator=(GPUTransferBuffer const &) = delete;
 
     //! Move constructor.
@@ -75,29 +77,28 @@ class GPUTransferBuffer
     GPUDevice getDevice() const noexcept;
 
     //! Returns the description the transfer buffer was created with, or a description of zeros if it isn't known.
+    //!
     //! Its props field is always 0, since the properties may no longer exist.
     //!
     //! @return	The description
     SDL_GPUTransferBufferCreateInfo const &getInfo() const noexcept { return info_; }
 
     //! Releases ownership of the owned SDL_GPUTransferBuffer and returns it, or nullptr if there is none.
-
     SDL_GPUTransferBuffer *release() noexcept;
 
     //! Releases the owned transfer buffer, if any.
     void reset() noexcept;
 
     //! Gains ownership of a new SDL_GPUTransferBuffer, releasing the old one if there is one.
-
     void reset(GPUDevice const &device, SDL_GPUTransferBuffer *transferBuffer,
                SDL_GPUTransferBufferCreateInfo const &info = {}) noexcept;
 
     //! Exchanges the SDL_GPUTransferBuffers of two GPUTransferBuffers.
-
     void swap(GPUTransferBuffer &other) noexcept;
 
-    //! Exchanges the SDL_GPUTransferBuffers of two GPUTransferBuffers. Found by argument-dependent lookup, so call it
-    //! unqualified: `using std::swap; swap(a, b);`
+    //! Exchanges the SDL_GPUTransferBuffers of two GPUTransferBuffers.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The GPUTransferBuffers to exchange
     friend void swap(GPUTransferBuffer &a, GPUTransferBuffer &b) noexcept { a.swap(b); }
@@ -114,7 +115,7 @@ class GPUTransferBuffer
 
     //! A mapping of a GPUTransferBuffer's memory into the application's address space, held for the lifetime of the
     //! Map.
-    //
+    //!
     //! While a transfer buffer is mapped, its memory can be written (for an upload transfer buffer) or read (for a
     //! download transfer buffer) through data. The destructor unmaps it. A Map can't be copied or moved, and is made
     //! only by map.
@@ -133,7 +134,9 @@ class GPUTransferBuffer
         //! Unmaps the transfer buffer, if it was mapped (wraps SDL_UnmapGPUTransferBuffer).
         ~Map();
 
+        //! Not allowed: a Map can be moved but not copied.
         Map(Map const &) = delete;
+        //! Not allowed: a Map can be moved but not copied.
         Map &operator=(Map const &) = delete;
 
         //! Returns true if the Map is valid: the mapping succeeded and is still live.
@@ -164,8 +167,9 @@ class GPUTransferBuffer
         Uint32 size_ = 0;                                 // The size of the mapped memory, if known
     };
 
-    //! Maps the transfer buffer's memory, for the lifetime of the returned Map (wraps SDL_MapGPUTransferBuffer). On
-    //! failure (no transfer buffer is owned, or it is already mapped), the Map is not valid; call SDL_GetError for
+    //! Maps the transfer buffer's memory, for the lifetime of the returned Map (wraps SDL_MapGPUTransferBuffer).
+    //!
+    //! On failure (no transfer buffer is owned, or it is already mapped), the Map is not valid; call SDL_GetError for
     //! the reason.
     //!
     //! @param	cycle	true to give the transfer buffer new memory if a copy still in progress uses it, so the copy

@@ -25,9 +25,10 @@ Surface loadSurface(char const *filename)
     return Surface(IMG_Load(filename));
 }
 
-//! @details Wraps IMG_Load. All image formats supported by SDL3_image can be loaded (BMP, JPEG, PNG, GIF, TGA and
-//! more). A paletted image is converted to a 32-bit RGBA surface, so that only pixels of exactly the key color are
-//! transparent. Other images are returned in the format in which they were loaded.
+//! @details Wraps IMG_Load, SDL_ConvertSurface and SDL_SetSurfaceColorKey. All image formats supported by SDL3_image
+//! can be loaded (BMP, JPEG, PNG, GIF, TGA and more). A paletted image is converted to a 32-bit RGBA surface, so that
+//! only pixels of exactly the key color are transparent. Other images are returned in the format in which they were
+//! loaded.
 //!
 //! @param	filename	The name of the file to load
 //! @param	key			The color that is treated as transparent
@@ -64,9 +65,11 @@ Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
     return image;
 }
 
-//! @details The default handler ends the loop when a SDL_EVENT_QUIT event is received. If an idle processing
-//! callback is specified, it is called whenever there are no events to process. If the callback returns false, then
-//! it will not be called again until after the next event occurs.
+//! @details Wraps SDL_WaitEvent and SDL_PollEvent (SDL_PollEvent only while there is an idle callback to call), and
+//! calls the handler and the idle callback on the calling thread. The default handler ends the loop when a
+//! SDL_EVENT_QUIT event is received. If an idle processing callback is specified, it is called whenever there are no
+//! events to process. If the callback returns false, then it will not be called again until after the next event
+//! occurs.
 //!
 //! @param	handler		The event handler, or an empty function for the default
 //! @param	idle		The idle callback, or an empty function for none

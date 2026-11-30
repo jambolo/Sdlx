@@ -105,12 +105,15 @@ GLContext::~GLContext()
     }
 }
 
+//! @param	other	The GLContext to take the context from; it is left empty
 GLContext::GLContext(GLContext &&other) noexcept
     : context_(std::exchange(other.context_, nullptr)), session_(std::exchange(other.session_, 0)),
       hold_(std::move(other.hold_))
 {
 }
 
+//! @param	other	The GLContext to take the context from; it is left empty
+//! @return This GLContext.
 // Self-move changes nothing.
 GLContext &GLContext::operator=(GLContext &&other) noexcept
 {
@@ -129,6 +132,7 @@ SDL_GLContext GLContext::get() const noexcept
     return context_ != nullptr && detail::isCurrentSession(session_) ? context_ : nullptr;
 }
 
+//! @return true if the context is owned
 bool GLContext::owns() const noexcept
 {
     return get() != nullptr && detail::heldFlags(hold_) != 0;
@@ -184,6 +188,7 @@ bool GLContext::makeCurrent(Window const &window)
     return SDL_GL_MakeCurrent(window.get(), context);
 }
 
+//! @return true if this is the current context; false if it isn't, or there is no context
 bool GLContext::isCurrent() const
 {
     SDL_GLContext context = get();

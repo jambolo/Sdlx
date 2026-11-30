@@ -47,9 +47,12 @@ class Surface
     //! Selects the constructor that copies caller pixels.
     struct CopyPixels
     {
+        //! Creates the tag.
         explicit CopyPixels() = default;
     };
-    //! The tag value: `Surface s(Surface::COPY_PIXELS, w, h, format, pixels, pitch);`
+    //! The tag value that selects the constructor that copies caller pixels.
+    //!
+    //! Usage: `Surface s(Surface::COPY_PIXELS, w, h, format, pixels, pitch);`
     static constexpr CopyPixels COPY_PIXELS{};
 
     //! Creates a surface with its own pixel data, cleared to zero (wraps SDL_CreateSurface).
@@ -89,7 +92,7 @@ class Surface
     //! Releases the surface's reference (wraps SDL_DestroySurface), if the Surface is an owner.
     ~Surface();
 
-    //! Copies a Surface. A copy of an owner shares its SDL_Surface; a copy of a borrowed handle is borrowed.
+    //! Copies a Surface.
     Surface(Surface const &other) noexcept;
 
     //! Assigns a Surface by copying it.
@@ -108,7 +111,7 @@ class Surface
     //! @return True if the Surface owns a usable surface.
     bool owns() const noexcept { return get() != nullptr && state_ == nullptr; }
 
-    //! Releases the surface and returns it. Afterwards the Surface is empty.
+    //! Releases the surface and returns it.
     SDL_Surface *release() noexcept;
 
     //! Gains ownership of a new SDL_Surface, releasing the old one if there is one.
@@ -473,6 +476,17 @@ class Surface
     //! @param	srcRect		The rectangle to copy, or nullptr for the whole source
     //! @param	dstRect		The location in this surface (the width and height are ignored), or nullptr for (0, 0)
     //! @return True on success, false on failure; call SDL_GetError for the reason.
+    //!
+    //! @par Example
+    //! @code{.cpp}
+    //! Surface surface = Surface::loadBMP("sprite.bmp");
+    //! SDL_Rect sourceRect{0, 0, 32, 32};
+    //! Surface target(64, 64, SDL_PIXELFORMAT_RGBA32);
+    //! if (!target.blit(surface, &sourceRect, nullptr))
+    //! {
+    //!     SDL_Log("Blit failed: %s", SDL_GetError());
+    //! }
+    //! @endcode
     bool blit(Surface const &src, SDL_Rect const *srcRect, SDL_Rect const *dstRect)
     {
         return SDL_BlitSurface(src.get(), srcRect, get(), dstRect);
@@ -492,7 +506,7 @@ class Surface
     }
 
     //! Copies a rectangle of a source surface to a rectangle in this surface, scaling it to fit and converting the
-    //! format if needed.
+    //! format if needed (wraps SDL_BlitSurfaceScaled).
     //!
     //! @param	src			The source surface
     //! @param	srcRect		The rectangle to copy, or nullptr for the whole source
@@ -505,7 +519,7 @@ class Surface
     }
 
     //! Copies and scales a rectangle of a source surface to this surface, skipping the clipping and checks that
-    //! blitScaled does.
+    //! blitScaled does (wraps SDL_BlitSurfaceUncheckedScaled).
     //!
     //! @param	src			The source surface
     //! @param	srcRect		The rectangle to copy. It must not be nullptr.
@@ -600,6 +614,16 @@ class Surface
     //! @return The converted copy.
     //! @note   A surface converted to the format of the surface it will be blitted to blits faster. The copy shares
     //!         this surface's alternate images.
+    //!
+    //! @par Example
+    //! @code{.cpp}
+    //! Surface input = Surface::loadBMP("image.bmp");
+    //! Surface output = input.converted(SDL_PIXELFORMAT_RGBA32);
+    //! if (!output)
+    //! {
+    //!     SDL_Log("Conversion failed: %s", SDL_GetError());
+    //! }
+    //! @endcode
     [[nodiscard]] Surface converted(SDL_PixelFormat format) const
     {
         return Surface(SDL_ConvertSurface(get(), format));
@@ -752,6 +776,8 @@ class Surface
     [[nodiscard]] Lock lock() &;
 
     //! Deleted: a temporary Surface would be destroyed at the end of the statement, leaving the Lock dangling.
+    //!
+    //! @return Never returns; the function is deleted.
     Lock lock() && = delete;
 
   private:
@@ -784,7 +810,12 @@ class Surface::Lock
     //! Unlocks the surface, if the constructor locked it.
     ~Lock();
 
+    //! Deleted: a Lock can't be copied.
     Lock(Lock const &) = delete;
+
+    //! Deleted: a Lock can't be copied.
+    //!
+    //! @return Never returns; the function is deleted.
     Lock &operator=(Lock const &) = delete;
 
     //! Returns true if the lock succeeded.

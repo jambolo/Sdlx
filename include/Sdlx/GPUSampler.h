@@ -8,7 +8,7 @@ namespace Sdlx
 {
 
 //! An owning wrapper for an SDL_GPUSampler.
-//
+//!
 //! A sampler says how shaders read a texture: the filtering, the handling of coordinates outside the texture, and
 //! the mipmap levels used. It is bound with a texture in an SDL_GPUTextureSamplerBinding.
 //!
@@ -45,7 +45,10 @@ class GPUSampler
     //! Destroys the GPUSampler, releasing the owned sampler if there is one.
     ~GPUSampler();
 
+    //! Not allowed: a GPUSampler can be moved but not copied.
     GPUSampler(GPUSampler const &) = delete;
+
+    //! Not allowed: a GPUSampler can be moved but not copied.
     GPUSampler &operator=(GPUSampler const &) = delete;
 
     //! Move constructor.
@@ -60,8 +63,9 @@ class GPUSampler
     //! Returns a copy of the GPUDevice that created the sampler, or an empty GPUDevice if none.
     GPUDevice getDevice() const noexcept;
 
-    //! Returns the description the sampler was created with, or a description of zeros if it isn't known. Its props
-    //! field is always 0, since the properties may no longer exist.
+    //! Returns the description the sampler was created with, or a description of zeros if it isn't known.
+    //!
+    //! Its props field is always 0, since the properties may no longer exist.
     //!
     //! @return	The description
     SDL_GPUSamplerCreateInfo const &getInfo() const noexcept { return info_; }
@@ -78,8 +82,9 @@ class GPUSampler
     //! Exchanges the SDL_GPUSamplers of two GPUSamplers.
     void swap(GPUSampler &other) noexcept;
 
-    //! Exchanges the SDL_GPUSamplers of two GPUSamplers. Found by argument-dependent lookup, so call it unqualified:
-    //! `using std::swap; swap(a, b);`
+    //! Exchanges the SDL_GPUSamplers of two GPUSamplers.
+    //!
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
     //! @param	a,b		The GPUSamplers to exchange
     friend void swap(GPUSampler &a, GPUSampler &b) noexcept { a.swap(b); }

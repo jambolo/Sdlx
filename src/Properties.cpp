@@ -238,7 +238,7 @@ bool Properties::setPointer(char const *name, void *value) noexcept
 
 //! @details Wraps SDL_SetPointerPropertyWithCleanup. The cleanup runs once with the value, on the thread that
 //! replaces or clears the property or destroys the set (reset, an SDL object's destroy, SDL_Quit's final sweep), or
-//! during this call if it fails or value is NULL. It is not run if the record for it cannot be allocated: then the
+//! during this call if it fails or value is NULL. It is not run if memory for it cannot be allocated: then the
 //! callable is destroyed uncalled. copyTo() skips properties with a cleanup.
 //!
 //! @warning The cleanup must make no SDL call (it may run inside SDL_Quit) and must not destroy the last share of
@@ -386,8 +386,8 @@ void *Properties::getPointer(char const *name, void *defaultValue) const noexcep
     return SDL_GetPointerProperty(props_, name, defaultValue);
 }
 
-//! @details A string or boolean property is copied from SDL (SDL_GetStringProperty). A number is written in decimal
-//! and a float with "%f" (for example "1.500000").
+//! @details Wraps SDL_GetStringProperty for a string or boolean property, whose text is copied. A number is written
+//! in decimal and a float with "%f" (for example "1.500000").
 //!
 //! @param	name			The name.
 //! @param	defaultValue	The text to return if the property is missing or of another type; NULL means "".
@@ -533,6 +533,40 @@ bool Properties::copyTo(Properties const &destination) const noexcept
 //! which must not be changed. The order is unspecified.
 //!
 //! @return The names; empty if this is empty or on failure.
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! for (Display const &display : Display::getAll())
+//! {
+//!     Properties props = display.getProperties();
+//!     for (std::string const &name : props.names())
+//!     {
+//!         char const *n = name.c_str();
+//!         switch (props.getType(n))
+//!         {
+//!         case SDL_PROPERTY_TYPE_STRING:
+//!             SDL_Log("%s is a string property with value %s", n, props.getString(n).c_str());
+//!             break;
+//!         case SDL_PROPERTY_TYPE_NUMBER:
+//!             SDL_Log("%s is a number property with value %" SDL_PRIs64, n, props.getNumber(n));
+//!             break;
+//!         case SDL_PROPERTY_TYPE_FLOAT:
+//!             SDL_Log("%s is a float property with value %f", n, props.getFloat(n));
+//!             break;
+//!         case SDL_PROPERTY_TYPE_BOOLEAN:
+//!             SDL_Log("%s is a boolean property with value %d", n, props.getBoolean(n));
+//!             break;
+//!         case SDL_PROPERTY_TYPE_POINTER:
+//!             SDL_Log("%s is a pointer property", n);
+//!             break;
+//!         default:
+//!             SDL_Log("%s is an invalid property", n);
+//!             break;
+//!         }
+//!     }
+//! }
+//! @endcode
 std::vector<std::string> Properties::names() const noexcept
 {
     if (props_ == 0)

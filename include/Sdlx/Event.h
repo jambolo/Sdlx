@@ -10,7 +10,7 @@ namespace Sdlx
 {
 
 //! A wrapper for an SDL_Event.
-//
+//!
 //! Unlike the other wrappers, an Event owns no resource: it holds an SDL_Event by value, and copies are independent.
 //! It adds member functions that wrap SDL's functions for one event (poll, wait, push and so on), and static functions
 //! that wrap the functions for the event queue.
@@ -25,7 +25,9 @@ namespace Sdlx
 class Event
 {
   public:
-    //! Creates an event with every field 0. Its type is SDL_EVENT_FIRST, which is not a real event.
+    //! Creates an event with every field 0.
+    //!
+    //! Its type is SDL_EVENT_FIRST, which is not a real event.
     Event() noexcept : event_{} {}
 
     //! Creates an event of a type, with every other field 0.
@@ -73,16 +75,16 @@ class Event
     //! must be initialized.
     //! @{
 
-    //! Takes the next event from the queue, if there is one (see SDL_PollEvent).
+    //! Takes the next event from the queue, if there is one (wraps SDL_PollEvent).
     bool poll();
 
-    //! Takes the next event from the queue, waiting for one if necessary (see SDL_WaitEvent).
+    //! Takes the next event from the queue, waiting for one if necessary (wraps SDL_WaitEvent).
     bool wait();
 
-    //! Takes the next event from the queue, waiting up to a time for one if necessary (see SDL_WaitEventTimeout).
+    //! Takes the next event from the queue, waiting up to a time for one if necessary (wraps SDL_WaitEventTimeout).
     bool waitTimeout(Sint32 timeoutMS);
 
-    //! Adds a copy of the event to the queue (see SDL_PushEvent).
+    //! Adds a copy of the event to the queue (wraps SDL_PushEvent).
     //!
     //! If the event's timestamp is 0, it is set to the current time first.
     //!
@@ -96,7 +98,7 @@ class Event
     //! @name Information
     //! @{
 
-    //! Returns the window the event is about, as a borrowed Window (see SDL_GetWindowFromEvent).
+    //! Returns the window the event is about, as a borrowed Window (wraps SDL_GetWindowFromEvent).
     //!
     //! The Window never destroys the window, and reads as empty once SDL destroys it. It is empty if the event has no
     //! window or the window was destroyed. This never initializes video.
@@ -104,7 +106,7 @@ class Event
     //! @return The window.
     Window getWindow() const { return Window::borrow(SDL_GetWindowFromEvent(&event_)); }
 
-    //! Returns a description of the event, for logging (see SDL_GetEventDescription).
+    //! Returns a description of the event, for logging (wraps SDL_GetEventDescription).
     std::string getDescription() const;
 
     //! @}
@@ -113,14 +115,14 @@ class Event
     //! These wrap the SDL functions for the event queue as a whole. The events subsystem must be initialized.
     //! @{
 
-    //! Gathers events from the devices into the queue (see SDL_PumpEvents).
+    //! Gathers events from the devices into the queue (wraps SDL_PumpEvents).
     //!
     //! poll, wait and waitTimeout do this themselves.
     //!
     //! @note   This frees the strings of the last event SDL returned (see the class warning).
     static void pump() { SDL_PumpEvents(); }
 
-    //! Adds events to the queue, or peeks at or takes events of a range of types from it (see SDL_PeepEvents).
+    //! Adds events to the queue, or peeks at or takes events of a range of types from it (wraps SDL_PeepEvents).
     //!
     //! @param	events		The events to add, or an array to receive events. It may be nullptr to count events
     //!						when peeking.
@@ -135,33 +137,33 @@ class Event
         return SDL_PeepEvents(events, count, action, minType, maxType);
     }
 
-    //! Returns true if the queue holds an event of a type (see SDL_HasEvent).
+    //! Returns true if the queue holds an event of a type (wraps SDL_HasEvent).
     //!
     //! @param	type	The event type
     //! @return Whether the queue holds such an event.
     static bool has(Uint32 type) { return SDL_HasEvent(type); }
 
-    //! Returns true if the queue holds an event of a range of types (see SDL_HasEvents).
+    //! Returns true if the queue holds an event of a range of types (wraps SDL_HasEvents).
     //!
     //! @param	minType,maxType		The lowest and highest types
     //! @return Whether the queue holds such an event.
     static bool has(Uint32 minType, Uint32 maxType) { return SDL_HasEvents(minType, maxType); }
 
-    //! Removes the events of a type from the queue (see SDL_FlushEvent).
+    //! Removes the events of a type from the queue (wraps SDL_FlushEvent).
     //!
     //! @param	type	The event type
     //! @note   This doesn't pump events, so events that haven't been gathered yet stay. Call pump first to remove
     //!         those too.
     static void flush(Uint32 type) { SDL_FlushEvent(type); }
 
-    //! Removes the events of a range of types from the queue (see SDL_FlushEvents).
+    //! Removes the events of a range of types from the queue (wraps SDL_FlushEvents).
     //!
     //! @param	minType,maxType		The lowest and highest types
     //! @note   This doesn't pump events, so events that haven't been gathered yet stay. Call pump first to remove
     //!         those too.
     static void flush(Uint32 minType, Uint32 maxType) { SDL_FlushEvents(minType, maxType); }
 
-    //! Enables or disables the processing of a type of event (see SDL_SetEventEnabled).
+    //! Enables or disables the processing of a type of event (wraps SDL_SetEventEnabled).
     //!
     //! Disabling a type removes its events from the queue, and SDL stops generating them.
     //!
@@ -170,16 +172,29 @@ class Event
     //! @note   A disabled type only stops SDL's own events. Events sent by push or added by peep are still queued.
     static void setEnabled(Uint32 type, bool enabled) { SDL_SetEventEnabled(type, enabled); }
 
-    //! Returns true if events of a type are processed (see SDL_EventEnabled).
+    //! Returns true if events of a type are processed (wraps SDL_EventEnabled).
     //!
     //! @param	type	The event type
     //! @return Whether events of the type are processed.
     static bool isEnabled(Uint32 type) { return SDL_EventEnabled(type); }
 
-    //! Allocates consecutive event types for the application's own events (see SDL_RegisterEvents).
+    //! Allocates consecutive event types for the application's own events (wraps SDL_RegisterEvents).
     //!
     //! @param	count	The number of types
     //! @return The first type, or 0 if there aren't enough types left.
+    //!
+    //! @par Example
+    //! @code{.cpp}
+    //! Uint32 const myEventType = Event::registerEvents(1);
+    //! if (myEventType != 0)
+    //! {
+    //!     Event event(myEventType);
+    //!     event->user.code = myEventCode;
+    //!     event->user.data1 = significantData;
+    //!     event->user.data2 = someOtherData;
+    //!     event.push();
+    //! }
+    //! @endcode
     static Uint32 registerEvents(int count) { return SDL_RegisterEvents(count); }
 
     //! @}
@@ -189,7 +204,7 @@ class Event
     //! called on any thread.
     //! @{
 
-    //! Sets the callback that decides which events are added to the queue, replacing any existing one (see
+    //! Sets the callback that decides which events are added to the queue, replacing any existing one (wraps
     //! SDL_SetEventFilter).
     //!
     //! @param	filter		The callback, which returns false to drop an event, or nullptr to remove the filter
@@ -199,14 +214,14 @@ class Event
     //!         for those.
     static void setFilter(SDL_EventFilter filter, void *userdata) { SDL_SetEventFilter(filter, userdata); }
 
-    //! Gets the callback set by setFilter (see SDL_GetEventFilter).
+    //! Gets the callback set by setFilter (wraps SDL_GetEventFilter).
     //!
     //! @param	filter		Receives the callback
     //! @param	userdata	Receives the value passed to the callback
     //! @return false if there is no filter.
     static bool getFilter(SDL_EventFilter &filter, void *&userdata) { return SDL_GetEventFilter(&filter, &userdata); }
 
-    //! Adds a callback that sees every event added to the queue, after the filter (see SDL_AddEventWatch).
+    //! Adds a callback that sees every event added to the queue, after the filter (wraps SDL_AddEventWatch).
     //!
     //! The callback's return value is ignored.
     //!
@@ -215,13 +230,13 @@ class Event
     //! @return false on failure; call SDL_GetError for the reason.
     static bool addWatch(SDL_EventFilter filter, void *userdata) { return SDL_AddEventWatch(filter, userdata); }
 
-    //! Removes a callback added by addWatch (see SDL_RemoveEventWatch).
+    //! Removes a callback added by addWatch (wraps SDL_RemoveEventWatch).
     //!
     //! @param	filter		The callback
     //! @param	userdata	The value given to addWatch
     static void removeWatch(SDL_EventFilter filter, void *userdata) { SDL_RemoveEventWatch(filter, userdata); }
 
-    //! Calls a callback on each event in the queue, and removes the events for which it returns false (see
+    //! Calls a callback on each event in the queue, and removes the events for which it returns false (wraps
     //! SDL_FilterEvents).
     //!
     //! @param	filter		The callback

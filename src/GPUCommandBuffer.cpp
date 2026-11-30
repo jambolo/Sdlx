@@ -35,6 +35,8 @@ GPUCommandBuffer::GPUCommandBuffer(GPUDevice const &device, SDL_GPUCommandBuffer
     }
 }
 
+//! @details The open tracked pass, if any, is ended first. Then the buffer is cancelled (SDL_CancelGPUCommandBuffer),
+//! or submitted (SDL_SubmitGPUCommandBuffer) if a swapchain texture was acquired through this GPUCommandBuffer.
 GPUCommandBuffer::~GPUCommandBuffer()
 {
     endPass();
@@ -49,7 +51,10 @@ GPUCommandBuffer::GPUCommandBuffer(GPUCommandBuffer &&other) noexcept
 {
 }
 
+//! @details The buffer held before, if any, is finished as by the destructor.
+//!
 //! @param	other	The GPUCommandBuffer to take the buffer from; it is left empty
+//! @return This GPUCommandBuffer.
 GPUCommandBuffer &GPUCommandBuffer::operator=(GPUCommandBuffer &&other) noexcept
 {
     if (this != &other)

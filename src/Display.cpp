@@ -17,6 +17,15 @@ std::vector<Display> Display::getAll() noexcept
 
 //! @details Wraps SDL_GetDisplayName.
 //! @return The name, or "" on failure.
+//!
+//! @par Example
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! for (Display const &display : Display::getAll())
+//! {
+//!     SDL_Log("Found display named '%s'", display.getName().c_str());
+//! }
+//! @endcode
 std::string Display::getName() const noexcept
 {
     char const *name = SDL_GetDisplayName(get());

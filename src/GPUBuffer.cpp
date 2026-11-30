@@ -54,6 +54,7 @@ GPUBuffer::GPUBuffer() noexcept : info_{}
 {
 }
 
+//! @details Wraps SDL_ReleaseGPUBuffer.
 GPUBuffer::~GPUBuffer()
 {
     if (SDL_GPUBuffer *buffer = get())
@@ -108,6 +109,7 @@ SDL_GPUBuffer *GPUBuffer::release() noexcept
     return result;
 }
 
+//! @details Wraps SDL_ReleaseGPUBuffer.
 void GPUBuffer::reset() noexcept
 {
     GPUBuffer empty;

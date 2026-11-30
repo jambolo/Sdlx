@@ -46,6 +46,7 @@ GPUSampler::GPUSampler(GPUDevice const &device, SDL_GPUSampler *sampler, SDL_GPU
     }
 }
 
+//! @details Wraps SDL_ReleaseGPUSampler.
 GPUSampler::~GPUSampler()
 {
     if (SDL_GPUSampler *sampler = get())
@@ -99,6 +100,7 @@ SDL_GPUSampler *GPUSampler::release() noexcept
     return result;
 }
 
+//! @details Wraps SDL_ReleaseGPUSampler.
 void GPUSampler::reset() noexcept
 {
     GPUSampler empty;

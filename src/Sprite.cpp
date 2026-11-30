@@ -23,7 +23,8 @@ Sprite::Sprite(Surface const &sheet, SDL_Rect const &rect /* = SDL_Rect{0, 0, 0,
 {
 }
 
-//! @details The position is rounded to the nearest pixel. A sprite with an empty rect_ draws the whole sheet.
+//! @details Wraps SDL_BlitSurface. The position is rounded to the nearest pixel. A sprite with an empty rect_ draws
+//! the whole sheet.
 //! @param	dst		The surface to draw on.
 //! @return	True on success, or false on failure (for example, when the sheet or dst is empty, as every Surface made
 //!			before an SDL_Quit is afterwards); call SDL_GetError for the reason.
@@ -43,8 +44,8 @@ AnimatedSprite::AnimatedSprite()
 
 //! @param	sheet			The sheet containing the sprite's animation frames. The sprite keeps a copy, so an owned
 //!						sheet stays alive as long as the sprite.
-//! @param	animations		The sprite's animations. The group is shared: the sprite keeps it alive, and other sprites
-//!						may use it too.
+//! @param	animations		The sprite's animations; not nullptr. The group is shared: the sprite keeps it alive, and
+//!						other sprites may use it too.
 //! @param	x,y				Initial location of the sprite.
 //! @note	The sprite starts on the first frame of the first animation, as if playAnimation(0) had been called.
 AnimatedSprite::AnimatedSprite(Surface const &sheet, std::shared_ptr<AnimationGroup const> animations,
@@ -317,8 +318,8 @@ void AnimatedSprite::service(float elapsedTime)
     advanceTime(elapsedTime);
 }
 
-//! @details Unlike a Sprite, an animated sprite with an empty image rectangle draws nothing. That is the case when
-//! it has no animation group, or its current animation has no frames.
+//! @details Wraps SDL_BlitSurface. Unlike a Sprite, an animated sprite with an empty image rectangle draws nothing.
+//! That is the case when it has no animation group, or its current animation has no frames.
 //! @param	dst		The surface to draw on.
 //! @return	True on success (also when there is no image to draw), or false on failure (for example, when the sheet or
 //!			dst is empty); call SDL_GetError for the reason.
@@ -381,7 +382,7 @@ AnimatedSprite::AnimationGroup::AnimationGroup(ImageList const &images, Animatio
 
 //! @details Ownership of the sprite is passed to the caller. The sprite must be deallocated using delete.
 //! @param	filename	The name of the file containing the sprite description.
-//! @return	The new sprite.
+//! @return	The new sprite, or nullptr if it can't be created (always, for now, since this isn't implemented yet).
 Sprite *SpriteFactory::loadSprite([[maybe_unused]] char const *filename)
 {
     return 0;
@@ -389,7 +390,8 @@ Sprite *SpriteFactory::loadSprite([[maybe_unused]] char const *filename)
 
 //! @details Ownership of the sprite is passed to the caller. The sprite must be deallocated using delete.
 //! @param	filename	The name of the file containing the sprite description.
-//! @return	The new animated sprite.
+//! @return	The new animated sprite, or nullptr if it can't be created (always, for now, since this isn't implemented
+//!			yet).
 AnimatedSprite *SpriteFactory::loadAnimatedSprite([[maybe_unused]] char const *filename)
 {
     return 0;

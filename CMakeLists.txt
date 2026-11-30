@@ -141,8 +141,10 @@ add_library(${PROJECT_NAME})
 add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
 set(PUBLIC_HEADERS
+    include/Sdlx/AsyncIO.h
     include/Sdlx/AudioDevice.h
     include/Sdlx/AudioStream.h
+    include/Sdlx/Camera.h
     include/Sdlx/Clipboard.h
     include/Sdlx/Cursor.h
     include/Sdlx/Display.h
@@ -199,8 +201,10 @@ set(PUBLIC_HEADERS
 )
 
 set(SOURCES
+    src/AsyncIO.cpp
     src/AudioDevice.cpp
     src/AudioStream.cpp
+    src/Camera.cpp
     src/Clipboard.cpp
     src/Cursor.cpp
     src/Display.cpp

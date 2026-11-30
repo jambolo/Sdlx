@@ -363,6 +363,14 @@ std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept
     return result;
 }
 
+void endObservation(SDL_PropertiesID props) noexcept
+{
+    if (props != 0)
+    {
+        SDL_ClearProperty(props, STATE_PROPERTY);
+    }
+}
+
 //! @details A block registers when addPreDestroyStep adds a step while the block has no pending steps; registration
 //! ends when its steps are taken by runPreDestroySteps or by this function. Each registered block gets exactly one
 //! runPreDestroySteps call, newest-registered block first: a live block of the current session runs its steps newest

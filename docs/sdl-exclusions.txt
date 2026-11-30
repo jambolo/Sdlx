@@ -68,7 +68,6 @@ excluded SDL_LogMessageV    va_list form of SDL_LogMessage, Log statics pass a f
 # Deferred headers
 deferred SDL_touch.h       2.5
 deferred SDL_pen.h         2.5
-deferred SDL_camera.h      2.8
 deferred SDL_process.h     3.1
 deferred SDL_tray.h        3.4
 deferred SDL_hidapi.h      3.5

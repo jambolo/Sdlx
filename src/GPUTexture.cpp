@@ -2,6 +2,8 @@
 
 #include "GPUCommandBuffer.h"
 #include "GPUCommandBufferState.h"
+#include "GPUUploader.h"
+#include "Surface.h"
 
 #include <utility>
 
@@ -53,6 +55,94 @@ Uint32 GPUTexture::calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width
                                        Uint32 depthOrLayerCount) noexcept
 {
     return knownFormat(format) ? SDL_CalculateGPUTextureFormatSize(format, width, height, depthOrLayerCount) : 0;
+}
+
+GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const &surface, SDL_GPUTextureFormat format,
+                                         SDL_GPUTextureUsageFlags usage, bool mipmaps)
+{
+    if (!device)
+    {
+        SDL_SetError("Invalid GPU device");
+        return GPUTexture();
+    }
+    if (!surface || surface.get() == nullptr)
+    {
+        SDL_InvalidParamError("surface");
+        return GPUTexture();
+    }
+    SDL_GPUTextureUsageFlags const finalUsage =
+        usage | (mipmaps ? (SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET) : 0);
+    if (format == SDL_GPU_TEXTUREFORMAT_INVALID)
+    {
+        SDL_GPUTextureFormat const candidate = getFormatFromPixelFormat(surface.get()->format);
+        if (candidate != SDL_GPU_TEXTUREFORMAT_INVALID &&
+            device.textureSupportsFormat(candidate, SDL_GPU_TEXTURETYPE_2D, finalUsage))
+        {
+            format = candidate;
+        }
+        else
+        {
+            format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        }
+    }
+    SDL_PixelFormat const pixelFormat = getPixelFormatFromFormat(format);
+    if (pixelFormat == SDL_PIXELFORMAT_UNKNOWN)
+    {
+        SDL_SetError("The texture format has no matching pixel format");
+        return GPUTexture();
+    }
+    if (!device.textureSupportsFormat(format, SDL_GPU_TEXTURETYPE_2D, finalUsage))
+    {
+        SDL_SetError("The device doesn't support the texture format for this usage");
+        return GPUTexture();
+    }
+    Uint32 const w = static_cast<Uint32>(surface.get()->w);
+    Uint32 const h = static_cast<Uint32>(surface.get()->h);
+    Uint32 levels = 1;
+    if (mipmaps)
+    {
+        for (Uint32 largest = (w > h ? w : h); largest > 1; largest /= 2)
+        {
+            ++levels;
+        }
+    }
+    GPUTexture texture(device, SDL_GPUTextureCreateInfo{SDL_GPU_TEXTURETYPE_2D, format, finalUsage, w, h, 1, levels,
+                                                        SDL_GPU_SAMPLECOUNT_1, 0});
+    if (!texture)
+    {
+        return GPUTexture();
+    }
+    Surface source = (surface.get()->format == pixelFormat) ? surface : surface.converted(pixelFormat);
+    if (!source)
+    {
+        return GPUTexture();
+    }
+    Surface::Lock lock(source);
+    if (!lock)
+    {
+        return GPUTexture();
+    }
+    GPUUploader uploader(device, calculateFormatSize(format, w, h, 1));
+    if (!uploader.queueTexture(texture, SDL_GPUTextureRegion{nullptr, 0, 0, 0, 0, 0, w, h, 1}, source.get()->pixels,
+                               static_cast<Uint32>(source.get()->pitch)))
+    {
+        return GPUTexture();
+    }
+    GPUDevice sharedDevice = device; // a share; acquireCommandBuffer isn't const
+    GPUCommandBuffer commands = sharedDevice.acquireCommandBuffer();
+    if (!commands || !uploader.record(commands))
+    {
+        return GPUTexture();
+    }
+    if (levels > 1)
+    {
+        texture.generateMipmaps(commands);
+    }
+    if (!commands.submit())
+    {
+        return GPUTexture();
+    }
+    return texture;
 }
 
 //! @details Wraps SDL_CreateGPUTexture. On failure, the GPUTexture owns nothing; call SDL_GetError for the reason.

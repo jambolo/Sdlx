@@ -169,6 +169,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/GPUShader.h
     include/Sdlx/GPUTexture.h
     include/Sdlx/GPUTransferBuffer.h
+    include/Sdlx/GPUUploader.h
     include/Sdlx/Hints.h
     include/Sdlx/IOStream.h
     include/Sdlx/Joystick.h
@@ -182,6 +183,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Properties.h
     include/Sdlx/Renderer.h
     include/Sdlx/Sdlx.h
+    include/Sdlx/Sensor.h
     include/Sdlx/Session.h
     include/Sdlx/Sprite.h
     include/Sdlx/Subsystem.h
@@ -223,6 +225,7 @@ set(SOURCES
     src/GPUShader.cpp
     src/GPUTexture.cpp
     src/GPUTransferBuffer.cpp
+    src/GPUUploader.cpp
     src/Hints.cpp
     src/IOStream.cpp
     src/Joystick.cpp
@@ -237,6 +240,7 @@ set(SOURCES
     src/Properties.cpp
     src/Renderer.cpp
     src/Sdlx.cpp
+    src/Sensor.cpp
     src/Session.cpp
     src/Sprite.cpp
     src/Subsystem.cpp

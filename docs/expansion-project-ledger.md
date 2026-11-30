@@ -4,7 +4,7 @@
 - project-name: expansion
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 7
+- current-milestone: 8
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -15,8 +15,8 @@
 | 4 | Filesystem paths and clipboard | done | milestone/4-filesystem-clipboard | e638823 | archive/expansion-m4 |
 | 5 | Message and file dialogs | done | milestone/5-dialogs | 494682c | archive/expansion-m5 |
 | 6 | GPU shader loading and pipeline builder | done | milestone/6-gpu-shaders-pipelines | 8fede51 | archive/expansion-m6 |
-| 7 | GPU uploads | in-progress | milestone/7-gpu-uploads | | |
-| 8 | Storage | pending | | | |
+| 7 | GPU uploads | done | milestone/7-gpu-uploads | 94ac465 | archive/expansion-m7 |
+| 8 | Storage | in-progress | milestone/8-storage | | |
 | 9 | Async I/O | pending | | | |
 | 10 | Sensor | pending | | | |
 | 11 | Haptic | pending | | | |
@@ -54,3 +54,8 @@
 | 6 | phase 1 done | decomposer: 122280 tokens, 34 tool uses, 422 s; supervisor: 93690 tokens, 48 tool uses, 2961 s; 5 steps, 0 retries; Phase 1 DoD 10/10 |
 | 6 | evaluated | Milestone 6 DoD PASS 4/4 |
 | 6 | merged | 8fede51 on develop; archive/expansion-m6 |
+| 7 | planned | planner: 148620 tokens, 33 tool uses, 543 s; e347386; owner approved the GPUUploader raw destination-pointer exception (@warning) |
+| 7 | escalated | supervisor phase 1: Phase 1 DoD killed by host low-memory after all 4 steps merged; owner chose re-run via supervisor |
+| 7 | phase 1 done | decomposer: 120322 tokens, 23 tool uses, 355 s; supervisor: 64689 tokens, 19 tool uses, 2614 s + resume 68004 tokens, 16 tool uses, 463 s; 4 steps, 0 retries (step 02 fixed a Uint32 wrap in queueTexture); Phase 1 DoD 11/11 |
+| 7 | evaluated | Milestone 7 DoD PASS 4/4 |
+| 7 | merged | 94ac465 on develop; archive/expansion-m7 |

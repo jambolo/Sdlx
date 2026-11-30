@@ -1,5 +1,7 @@
 #include "GPUBuffer.h"
 
+#include "GPUUploader.h"
+
 #include <utility>
 
 namespace
@@ -16,6 +18,37 @@ SDL_GPUBufferCreateInfo withoutProperties(SDL_GPUBufferCreateInfo info) noexcept
 
 namespace Sdlx
 {
+
+GPUBuffer GPUBuffer::createWithData(GPUDevice const &device, SDL_GPUBufferUsageFlags usage, void const *data,
+                                    Uint32 size)
+{
+    if (!device)
+    {
+        SDL_SetError("Invalid GPU device");
+        return GPUBuffer();
+    }
+    if (size == 0)
+    {
+        SDL_InvalidParamError("size");
+        return GPUBuffer();
+    }
+    if (data == nullptr)
+    {
+        SDL_InvalidParamError("data");
+        return GPUBuffer();
+    }
+    GPUBuffer buffer(device, SDL_GPUBufferCreateInfo{usage, size, 0});
+    if (!buffer)
+    {
+        return GPUBuffer();
+    }
+    GPUUploader uploader(device, size);
+    if (!uploader.queueBuffer(buffer, 0, data, size) || !uploader.submit())
+    {
+        return GPUBuffer();
+    }
+    return buffer;
+}
 
 //! @details Wraps SDL_CreateGPUBuffer. On failure, the GPUBuffer owns nothing; call SDL_GetError for the reason.
 //! @param	device	The device that creates the buffer (see also GPUDevice::createBuffer). The GPUBuffer keeps a

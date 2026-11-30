@@ -10,6 +10,7 @@ namespace Sdlx
 {
 
 class GPUCommandBuffer;
+class Surface;
 
 namespace detail
 {
@@ -51,6 +52,25 @@ class GPUTexture
 
     //! Takes ownership of a texture.
     GPUTexture(GPUDevice const &device, SDL_GPUTexture *texture, SDL_GPUTextureCreateInfo const &info = {}) noexcept;
+
+    //! Creates a 2D texture with one layer from a surface, and uploads the pixels. On failure, the result is empty;
+    //! call SDL_GetError for the reason.
+    //!
+    //! The texture has one mip level, unless mipmaps is true: then a full chain is generated on the GPU, and the usage
+    //! gains SDL_GPU_TEXTUREUSAGE_SAMPLER and SDL_GPU_TEXTUREUSAGE_COLOR_TARGET. The surface is converted to the pixel
+    //! format matching the texture format when it differs.
+    //!
+    //! @param	device	The device that creates the texture
+    //! @param	surface	The surface to take the pixels from
+    //! @param	format	The texture format. By default it is the surface's own format when the device supports it, else
+    //!					SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM.
+    //! @param	usage	The usage flags of the texture
+    //! @param	mipmaps	True to generate a full mip chain
+    //! @note   The upload is submitted but not waited for. Command buffers acquired afterwards see the data.
+    [[nodiscard]] static GPUTexture createFromSurface(GPUDevice const &device, Surface const &surface,
+                                                      SDL_GPUTextureFormat format = SDL_GPU_TEXTUREFORMAT_INVALID,
+                                                      SDL_GPUTextureUsageFlags usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                                      bool mipmaps = false);
 
     //! Creates a GPUTexture that owns nothing.
     GPUTexture() noexcept;

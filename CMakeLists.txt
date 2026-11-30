@@ -170,6 +170,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/GPUTexture.h
     include/Sdlx/GPUTransferBuffer.h
     include/Sdlx/GPUUploader.h
+    include/Sdlx/Haptic.h
     include/Sdlx/Hints.h
     include/Sdlx/IOStream.h
     include/Sdlx/Joystick.h
@@ -186,6 +187,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Sensor.h
     include/Sdlx/Session.h
     include/Sdlx/Sprite.h
+    include/Sdlx/Storage.h
     include/Sdlx/Subsystem.h
     include/Sdlx/Surface.h
     include/Sdlx/Texture.h
@@ -226,6 +228,8 @@ set(SOURCES
     src/GPUTexture.cpp
     src/GPUTransferBuffer.cpp
     src/GPUUploader.cpp
+    src/Haptic.cpp
+    src/HapticEffect.cpp
     src/Hints.cpp
     src/IOStream.cpp
     src/Joystick.cpp
@@ -243,6 +247,7 @@ set(SOURCES
     src/Sensor.cpp
     src/Session.cpp
     src/Sprite.cpp
+    src/Storage.cpp
     src/Subsystem.cpp
     src/Surface.cpp
     src/Texture.cpp
@@ -260,6 +265,7 @@ set(PRIVATE_HEADERS
     src/GPUCommandBufferState.h
     src/GPURenderStateRegistry.h
     src/GPUShaderLoad.h
+    src/HapticState.h
     src/Lifetime.h
     src/Take.h
 )

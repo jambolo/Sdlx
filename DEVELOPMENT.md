@@ -169,8 +169,9 @@ include path, `include/Sdlx`, and, for the internal headers, because they sit ne
 ### Internal headers
 
 The internal headers are in `src/` and in the `PRIVATE_HEADERS` list of `CMakeLists.txt`: `Lifetime.h` (the lifetime
-kernel), `Callbacks.h` and `Take.h` (the memory and callback helpers), and `GPUCommandBufferState.h` and
-`GPURenderStateRegistry.h` (bookkeeping shared between GPU wrappers). They are not installed, and no public header
+kernel), `Callbacks.h` and `Take.h` (the memory and callback helpers), `GPUCommandBufferState.h` and
+`GPURenderStateRegistry.h` (bookkeeping shared between GPU wrappers), `GPUShaderLoad.h` (shader format selection)
+and `HapticState.h` (bookkeeping shared by a `Haptic` and its effects). They are not installed, and no public header
 includes them. The tests that check internals include them by bare name too, since `test/CMakeLists.txt` puts `src/`
 on their include path.
 

@@ -18,6 +18,11 @@ SDL_GPUTransferBufferCreateInfo withoutProperties(SDL_GPUTransferBufferCreateInf
 namespace Sdlx
 {
 
+//! @details Wraps SDL_CreateGPUTransferBuffer. On failure, the GPUTransferBuffer owns nothing; call SDL_GetError
+//! for the reason.
+//! @param	device	The device that creates the transfer buffer (see also GPUDevice::createTransferBuffer)
+//! @param	info	The description of the transfer buffer: SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD or
+//!					SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, and its size
 GPUTransferBuffer::GPUTransferBuffer(GPUDevice const &device, SDL_GPUTransferBufferCreateInfo const &info)
     : transferBuffer_(SDL_CreateGPUTransferBuffer(device.get(), &info)), info_{}
 {
@@ -28,6 +33,12 @@ GPUTransferBuffer::GPUTransferBuffer(GPUDevice const &device, SDL_GPUTransferBuf
     }
 }
 
+//! @param	device			The device that created the transfer buffer
+//! @param	transferBuffer	The transfer buffer to own. It may be nullptr.
+//! @param	info			The description the transfer buffer was created with, if known, for getInfo
+//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUTransferBuffer. The device must be the device
+//!            that created the transfer buffer. A non-null transferBuffer with an empty device is not kept and
+//!            leaks.
 GPUTransferBuffer::GPUTransferBuffer(GPUDevice const &device, SDL_GPUTransferBuffer *transferBuffer,
                                      SDL_GPUTransferBufferCreateInfo const &info) noexcept
     : info_{}
@@ -51,12 +62,15 @@ GPUTransferBuffer::~GPUTransferBuffer()
     }
 }
 
+//! @param	other	The GPUTransferBuffer to take the transfer buffer from
 GPUTransferBuffer::GPUTransferBuffer(GPUTransferBuffer &&other) noexcept
     : device_(std::move(other.device_)), transferBuffer_(std::exchange(other.transferBuffer_, nullptr)),
       info_(std::exchange(other.info_, SDL_GPUTransferBufferCreateInfo{})), mapState_(std::move(other.mapState_))
 {
 }
 
+//! @param	other	The GPUTransferBuffer to take the transfer buffer from
+//! @return	This GPUTransferBuffer
 GPUTransferBuffer &GPUTransferBuffer::operator=(GPUTransferBuffer &&other) noexcept
 {
     if (this != &other)
@@ -67,16 +81,24 @@ GPUTransferBuffer &GPUTransferBuffer::operator=(GPUTransferBuffer &&other) noexc
     return *this;
 }
 
+//! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUTransferBuffer on it.
+//! @return	The transfer buffer, or nullptr
 SDL_GPUTransferBuffer *GPUTransferBuffer::get() const noexcept
 {
     return device_.get() != nullptr ? transferBuffer_ : nullptr;
 }
 
+//! @return	The device
 GPUDevice GPUTransferBuffer::getDevice() const noexcept
 {
     return device_;
 }
 
+//! @note   Ownership is transferred.
+//! @warning    The caller must call SDL_ReleaseGPUTransferBuffer on the returned pointer, with the device: call
+//!             getDevice first and keep that GPUDevice until then, because release drops the transfer buffer's
+//!             share and may destroy the device.
+//! @return	The transfer buffer, or nullptr
 SDL_GPUTransferBuffer *GPUTransferBuffer::release() noexcept
 {
     unmap();
@@ -94,6 +116,12 @@ void GPUTransferBuffer::reset() noexcept
     swap(empty);
 }
 
+//! @param	device			The device that created the transfer buffer
+//! @param	transferBuffer	The transfer buffer to own. It may be nullptr.
+//! @param	info			The description the transfer buffer was created with, if known, for getInfo
+//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUTransferBuffer. The device must be the device
+//!            that created the transfer buffer. A non-null transferBuffer with an empty device is not kept and
+//!            leaks.
 void GPUTransferBuffer::reset(GPUDevice const &device, SDL_GPUTransferBuffer *transferBuffer,
                               SDL_GPUTransferBufferCreateInfo const &info /* = {} */) noexcept
 {
@@ -104,6 +132,7 @@ void GPUTransferBuffer::reset(GPUDevice const &device, SDL_GPUTransferBuffer *tr
     }
 }
 
+//! @param	other	The GPUTransferBuffer to exchange with
 void GPUTransferBuffer::swap(GPUTransferBuffer &other) noexcept
 {
     device_.swap(other.device_);
@@ -112,11 +141,13 @@ void GPUTransferBuffer::swap(GPUTransferBuffer &other) noexcept
     mapState_.swap(other.mapState_);
 }
 
+//! @return	true if the transfer buffer is mapped
 bool GPUTransferBuffer::isMapped() const noexcept
 {
     return get() != nullptr && mapState_ != nullptr && mapState_->mappedToken != 0;
 }
 
+// Unmaps the transfer buffer if a Map of it is live.
 void GPUTransferBuffer::unmap() noexcept
 {
     if (isMapped())
@@ -170,16 +201,20 @@ GPUTransferBuffer::Map::~Map()
     }
 }
 
+// Returns true if the mapping succeeded and neither unmapped nor quit since.
 bool GPUTransferBuffer::Map::live() const noexcept
 {
     return data_ != nullptr && state_ != nullptr && state_->mappedToken == token_ && device_.get() != nullptr;
 }
 
+//! @return	The mapped memory, or nullptr
 void *GPUTransferBuffer::Map::data() const noexcept
 {
     return live() ? data_ : nullptr;
 }
 
+//! @details The size comes from the transfer buffer's description.
+//! @return	The size in bytes, or 0
 Uint32 GPUTransferBuffer::Map::size() const noexcept
 {
     return live() ? size_ : 0;

@@ -34,57 +34,61 @@ class Mouse
     //! Not constructible: all members are static.
     Mouse() = delete;
 
-    //! Returns true if a mouse is connected.
+    //! Returns true if a mouse is connected (see SDL_HasMouse).
+    //!
+    //! @return Whether a mouse is connected.
     static bool isConnected() noexcept { return SDL_HasMouse(); }
 
-    //! Returns the IDs of the connected mice, or an empty list if none or on failure.
+    //! Returns the IDs of the connected mice (see SDL_GetMice).
     [[nodiscard]] static std::vector<SDL_MouseID> getAll() noexcept;
 
-    //! Returns a copy of the name of a mouse, or "" if the ID is unknown (SDL_GetError has the reason).
-    //!
-    //! @param	id	The mouse ID
+    //! Returns a copy of the name of a mouse (see SDL_GetMouseNameForID).
     static std::string getName(SDL_MouseID id) noexcept;
 
-    //! Returns the window that has mouse focus, as a borrowed Window; it is empty if no window has focus.
+    //! Returns the window that has mouse focus, as a borrowed Window (see SDL_GetMouseFocus).
+    //!
+    //! @return The window; it is empty if no window has focus.
     [[nodiscard]] static Window getFocus() noexcept { return Window::borrow(SDL_GetMouseFocus()); }
 
-    //! Returns the button state and the position relative to the focus window.
+    //! Returns the button state and the position relative to the focus window (see SDL_GetMouseState).
     //!
     //! @param	x	Receives the x position
     //! @param	y	Receives the y position
+    //! @return The button state, as a mask of SDL_BUTTON_MASK values.
     static SDL_MouseButtonFlags getState(float &x, float &y) noexcept { return SDL_GetMouseState(&x, &y); }
 
-    //! Returns the button state and the position relative to the desktop.
+    //! Returns the button state and the position relative to the desktop (see SDL_GetGlobalMouseState).
     //!
     //! @param	x	Receives the x position
     //! @param	y	Receives the y position
+    //! @return The button state, as a mask of SDL_BUTTON_MASK values.
     static SDL_MouseButtonFlags getGlobalState(float &x, float &y) noexcept { return SDL_GetGlobalMouseState(&x, &y); }
 
-    //! Returns the button state and the motion since the last call, and resets the accumulated motion.
+    //! Returns the button state and the motion since the last call (see SDL_GetRelativeMouseState).
+    //!
+    //! This resets the accumulated motion.
     //!
     //! @param	x	Receives the x motion
     //! @param	y	Receives the y motion
+    //! @return The button state, as a mask of SDL_BUTTON_MASK values.
     static SDL_MouseButtonFlags getRelativeState(float &x, float &y) noexcept { return SDL_GetRelativeMouseState(&x, &y); }
 
-    //! Moves the mouse to a position on the desktop; returns false on failure (SDL_GetError has the reason).
+    //! Moves the mouse to a position on the desktop (see SDL_WarpMouseGlobal).
     //!
     //! @param	x	The x position
     //! @param	y	The y position
+    //! @return false on failure; call SDL_GetError for the reason.
     //! @note	The dummy video driver does not support this.
     static bool warpGlobal(float x, float y) noexcept { return SDL_WarpMouseGlobal(x, y); }
 
-    //! Captures or releases the mouse; returns false on failure (SDL_GetError has the reason).
+    //! Captures or releases the mouse (see SDL_CaptureMouse).
     //!
     //! @param	enabled	True to capture the mouse, false to release it
+    //! @return false on failure; call SDL_GetError for the reason.
     //! @note	The dummy video driver does not support this.
     static bool capture(bool enabled) noexcept { return SDL_CaptureMouse(enabled); }
 
-    //! Sets the relative motion transform; an empty function clears it. Returns false on failure.
-    //!
-    //! @param	transform	The transform, or an empty function to clear it
-    //! @note	SDL refuses a transform (and clearing one) while relative mode is active; the refused callable is
-    //!         released and the current one is kept. SDL forgets the transform when video initializes or quits, and
-    //!         Sdlx keeps the callable until the next call.
+    //! Sets the relative motion transform (see SDL_SetRelativeMouseTransform).
     static bool setRelativeTransform(TransformFunction transform) noexcept;
 };
 

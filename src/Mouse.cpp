@@ -18,12 +18,15 @@ using TransformRegistration = detail::CallbackRegistration<void(Uint64, SDL_Wind
 
 } // namespace
 
+//! @return The IDs, or an empty list if there are none or on failure.
 std::vector<SDL_MouseID> Mouse::getAll() noexcept
 {
     int count = 0;
     return detail::takeArray(SDL_GetMice(&count), count);
 }
 
+//! @param	id	The mouse ID
+//! @return The name, or "" if the ID is unknown (SDL_GetError has the reason).
 std::string Mouse::getName(SDL_MouseID id) noexcept
 {
     try
@@ -38,6 +41,13 @@ std::string Mouse::getName(SDL_MouseID id) noexcept
     }
 }
 
+//! @details An empty function clears the transform.
+//!
+//! @param	transform	The transform, or an empty function to clear it
+//! @return false on failure; call SDL_GetError for the reason.
+//! @note	SDL refuses a transform (and clearing one) while relative mode is active; the refused callable is released
+//!         and the current one is kept. SDL forgets the transform when video initializes or quits, and Sdlx keeps the
+//!         callable until the next call.
 bool Mouse::setRelativeTransform(TransformFunction transform) noexcept
 {
     static std::mutex *s_mutex = new std::mutex;

@@ -591,6 +591,17 @@ Doxygen warnings.
 When CI builds the documentation on `master`, it is deployed to <https://jambolo.github.io/Sdlx>. This requires
 GitHub Pages to be enabled for the repository, with the source set to GitHub Actions.
 
+### Doxygen comment rules
+
+1. The brief description goes only in the header file. It is a single sentence ending in a period, so Doxygen
+   recognizes it as the brief description.
+2. All other Doxygen comments go in the source file when the function is implemented there. Otherwise (inline
+   functions, types, members) they are in the header file too.
+3. A comment says what the symbol is or does. It contains no implementation details.
+4. Document only public and protected symbols.
+5. Document every parameter and the return value.
+6. Functions and types that wrap SDL symbols document the SDL symbols they wrap.
+
 ## CI/CD
 
 Branches are `master`, `develop` and `release/**`.

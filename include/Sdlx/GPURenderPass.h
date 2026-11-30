@@ -40,15 +40,7 @@ struct GPUCommandBufferState;
 class GPURenderPass
 {
   public:
-    //! Begins a render pass on the buffer, ending the buffer's open pass first. On failure, the GPURenderPass holds no
-    //! pass; call SDL_GetError for the reason.
-    //!
-    //! @param	commandBuffer		The command buffer
-    //! @param	colorTargets		The color targets, with their load and store operations, or nullptr if there are
-    //!								none
-    //! @param	count				The number of color targets
-    //! @param	depthStencilTarget	The depth-stencil target, or nullptr if there is none
-    //! @note   The viewport and scissor are set to the whole of the targets.
+    //! Begins a render pass on the buffer (see SDL_BeginGPURenderPass).
     GPURenderPass(GPUCommandBuffer &commandBuffer, SDL_GPUColorTargetInfo const *colorTargets, Uint32 count,
                   SDL_GPUDepthStencilTargetInfo const *depthStencilTarget = nullptr);
 
@@ -59,7 +51,7 @@ class GPURenderPass
     //!            its command buffer: end it before another pass begins or the buffer is finished.
     explicit GPURenderPass(SDL_GPURenderPass *renderPass = nullptr) noexcept : renderPass_(renderPass) {}
 
-    //! Destructor. Ends the pass, if it is held and still open.
+    //! Ends the pass, if it is held and still open (see SDL_EndGPURenderPass).
     ~GPURenderPass();
 
     GPURenderPass(GPURenderPass const &) = delete;
@@ -72,28 +64,18 @@ class GPURenderPass
     GPURenderPass &operator=(GPURenderPass &&other) noexcept;
 
     //! Returns the render pass, or nullptr if there is none, or if its command buffer already ended it.
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_EndGPURenderPass on it.
     SDL_GPURenderPass *get() const noexcept;
 
     //! Gives up the render pass without ending it, and returns it, or nullptr if there is none.
-    //!
-    //! @warning   The duty to end the pass passes to the caller and the command buffer no longer tracks it: end it
-    //!            (SDL_EndGPURenderPass) before another pass begins on the buffer or the buffer is finished.
     SDL_GPURenderPass *release() noexcept;
 
     //! Takes over a different render pass, ending the one held before, if any.
-    //!
-    //! @param	renderPass	The render pass to end later. It may be nullptr.
-    //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPURenderPass.
     void reset(SDL_GPURenderPass *renderPass = nullptr) noexcept;
 
     //! Ends the render pass now, if there is one. The same as reset().
     void end() noexcept { reset(); }
 
     //! Exchanges the render passes of two GPURenderPasses.
-    //!
-    //! @param	other	The GPURenderPass to exchange with
     void swap(GPURenderPass &other) noexcept;
 
     //! Exchanges the render passes of two GPURenderPasses. Found by argument-dependent lookup, so call it unqualified:
@@ -109,7 +91,7 @@ class GPURenderPass
     //! These wrap the SDL functions that set the state used by the draws that follow, until the pass ends.
     //! @{
 
-    //! Binds a graphics pipeline.
+    //! Binds a graphics pipeline (see SDL_BindGPUGraphicsPipeline).
     //!
     //! @param	pipeline	The pipeline. Its target formats must match the pass's targets.
     void bindGraphicsPipeline(GPUGraphicsPipeline const &pipeline)
@@ -117,22 +99,23 @@ class GPURenderPass
         SDL_BindGPUGraphicsPipeline(get(), pipeline.get());
     }
 
-    //! Sets the viewport, the area of the targets that the drawing is mapped to.
+    //! Sets the viewport, the area of the targets that the drawing is mapped to (see SDL_SetGPUViewport).
     //!
     //! @param	viewport	The viewport
     void setViewport(SDL_GPUViewport const &viewport) { SDL_SetGPUViewport(get(), &viewport); }
 
-    //! Sets the scissor rectangle. Pixels outside it aren't drawn.
+    //! Sets the scissor rectangle. Pixels outside it aren't drawn (see SDL_SetGPUScissor).
     //!
     //! @param	scissor		The scissor rectangle, in pixels
     void setScissor(SDL_Rect const &scissor) { SDL_SetGPUScissor(get(), &scissor); }
 
-    //! Sets the constant color used by the SDL_GPU_BLENDFACTOR_CONSTANT_COLOR blend factors.
+    //! Sets the constant color used by the SDL_GPU_BLENDFACTOR_CONSTANT_COLOR blend factors (see
+    //! SDL_SetGPUBlendConstants).
     //!
     //! @param	color	The color
     void setBlendConstants(SDL_FColor color) { SDL_SetGPUBlendConstants(get(), color); }
 
-    //! Sets the reference value used by the stencil test.
+    //! Sets the reference value used by the stencil test (see SDL_SetGPUStencilReference).
     //!
     //! @param	reference	The reference value
     void setStencilReference(Uint8 reference) { SDL_SetGPUStencilReference(get(), reference); }
@@ -143,7 +126,7 @@ class GPURenderPass
     //! These wrap the SDL functions that bind resources to the bound pipeline's shaders, starting at a slot.
     //! @{
 
-    //! Binds vertex buffers.
+    //! Binds vertex buffers (see SDL_BindGPUVertexBuffers).
     //!
     //! @param	firstSlot	The first slot to bind
     //! @param	bindings	The buffers and offsets
@@ -153,7 +136,7 @@ class GPURenderPass
         SDL_BindGPUVertexBuffers(get(), firstSlot, bindings, count);
     }
 
-    //! Binds an index buffer.
+    //! Binds an index buffer (see SDL_BindGPUIndexBuffer).
     //!
     //! @param	binding		The buffer and offset
     //! @param	elementSize	The size of each index
@@ -162,7 +145,7 @@ class GPURenderPass
         SDL_BindGPUIndexBuffer(get(), &binding, elementSize);
     }
 
-    //! Binds textures and samplers to the vertex shader.
+    //! Binds textures and samplers to the vertex shader (see SDL_BindGPUVertexSamplers).
     //!
     //! @param	firstSlot	The first slot to bind
     //! @param	bindings	The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
@@ -172,7 +155,7 @@ class GPURenderPass
         SDL_BindGPUVertexSamplers(get(), firstSlot, bindings, count);
     }
 
-    //! Binds read-only storage textures to the vertex shader.
+    //! Binds read-only storage textures to the vertex shader (see SDL_BindGPUVertexStorageTextures).
     //!
     //! @param	firstSlot	The first slot to bind
     //! @param	textures	The textures, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
@@ -182,7 +165,7 @@ class GPURenderPass
         SDL_BindGPUVertexStorageTextures(get(), firstSlot, textures, count);
     }
 
-    //! Binds read-only storage buffers to the vertex shader.
+    //! Binds read-only storage buffers to the vertex shader (see SDL_BindGPUVertexStorageBuffers).
     //!
     //! @param	firstSlot	The first slot to bind
     //! @param	buffers		The buffers, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
@@ -192,7 +175,7 @@ class GPURenderPass
         SDL_BindGPUVertexStorageBuffers(get(), firstSlot, buffers, count);
     }
 
-    //! Binds textures and samplers to the fragment shader.
+    //! Binds textures and samplers to the fragment shader (see SDL_BindGPUFragmentSamplers).
     //!
     //! @param	firstSlot	The first slot to bind
     //! @param	bindings	The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
@@ -202,7 +185,7 @@ class GPURenderPass
         SDL_BindGPUFragmentSamplers(get(), firstSlot, bindings, count);
     }
 
-    //! Binds read-only storage textures to the fragment shader.
+    //! Binds read-only storage textures to the fragment shader (see SDL_BindGPUFragmentStorageTextures).
     //!
     //! @param	firstSlot	The first slot to bind
     //! @param	textures	The textures, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
@@ -212,7 +195,7 @@ class GPURenderPass
         SDL_BindGPUFragmentStorageTextures(get(), firstSlot, textures, count);
     }
 
-    //! Binds read-only storage buffers to the fragment shader.
+    //! Binds read-only storage buffers to the fragment shader (see SDL_BindGPUFragmentStorageBuffers).
     //!
     //! @param	firstSlot	The first slot to bind
     //! @param	buffers		The buffers, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
@@ -222,96 +205,28 @@ class GPURenderPass
         SDL_BindGPUFragmentStorageBuffers(get(), firstSlot, buffers, count);
     }
 
-    //! Binds a vertex buffer. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	slot	The slot to bind
-    //! @param	buffer	The buffer
-    //! @param	offset	The offset of the data in the buffer, in bytes
+    //! Binds a vertex buffer (see SDL_BindGPUVertexBuffers).
     bool bindVertexBuffer(Uint32 slot, GPUBuffer const &buffer, Uint32 offset = 0);
 
-    //! Binds an index buffer. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	buffer	The buffer
-    //! @param	elementSize	The size of each index
-    //! @param	offset	The offset of the data in the buffer, in bytes
+    //! Binds an index buffer (see SDL_BindGPUIndexBuffer).
     bool bindIndexBuffer(GPUBuffer const &buffer, SDL_GPUIndexElementSize elementSize, Uint32 offset = 0);
 
-    //! Binds a texture and sampler to the vertex shader. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	slot	The slot to bind
-    //! @param	texture	The texture, created with SDL_GPU_TEXTUREUSAGE_SAMPLER
-    //! @param	sampler	The sampler
+    //! Binds a texture and sampler to the vertex shader (see SDL_BindGPUVertexSamplers).
     bool bindVertexSampler(Uint32 slot, GPUTexture const &texture, GPUSampler const &sampler);
 
-    //! Binds a read-only storage texture to the vertex shader. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	slot	The slot to bind
-    //! @param	texture	The texture, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
+    //! Binds a read-only storage texture to the vertex shader (see SDL_BindGPUVertexStorageTextures).
     bool bindVertexStorageTexture(Uint32 slot, GPUTexture const &texture);
 
-    //! Binds a read-only storage buffer to the vertex shader. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	slot	The slot to bind
-    //! @param	buffer	The buffer, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
+    //! Binds a read-only storage buffer to the vertex shader (see SDL_BindGPUVertexStorageBuffers).
     bool bindVertexStorageBuffer(Uint32 slot, GPUBuffer const &buffer);
 
-    //! Binds a texture and sampler to the fragment shader. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	slot	The slot to bind
-    //! @param	texture	The texture, created with SDL_GPU_TEXTUREUSAGE_SAMPLER
-    //! @param	sampler	The sampler
+    //! Binds a texture and sampler to the fragment shader (see SDL_BindGPUFragmentSamplers).
     bool bindFragmentSampler(Uint32 slot, GPUTexture const &texture, GPUSampler const &sampler);
 
-    //! Binds a read-only storage texture to the fragment shader. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	slot	The slot to bind
-    //! @param	texture	The texture, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
+    //! Binds a read-only storage texture to the fragment shader (see SDL_BindGPUFragmentStorageTextures).
     bool bindFragmentStorageTexture(Uint32 slot, GPUTexture const &texture);
 
-    //! Binds a read-only storage buffer to the fragment shader. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	slot	The slot to bind
-    //! @param	buffer	The buffer, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
+    //! Binds a read-only storage buffer to the fragment shader (see SDL_BindGPUFragmentStorageBuffers).
     bool bindFragmentStorageBuffer(Uint32 slot, GPUBuffer const &buffer);
 
     //! @}
@@ -320,7 +235,7 @@ class GPURenderPass
     //! These wrap the SDL draw functions. They use the bound pipeline, bindings and state.
     //! @{
 
-    //! Draws primitives from the bound vertex buffers.
+    //! Draws primitives from the bound vertex buffers (see SDL_DrawGPUPrimitives).
     //!
     //! @param	vertexCount		The number of vertices
     //! @param	instanceCount	The number of instances
@@ -331,7 +246,7 @@ class GPURenderPass
         SDL_DrawGPUPrimitives(get(), vertexCount, instanceCount, firstVertex, firstInstance);
     }
 
-    //! Draws primitives with the bound index buffer.
+    //! Draws primitives with the bound index buffer (see SDL_DrawGPUIndexedPrimitives).
     //!
     //! @param	indexCount		The number of indices
     //! @param	instanceCount	The number of instances
@@ -344,7 +259,8 @@ class GPURenderPass
         SDL_DrawGPUIndexedPrimitives(get(), indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
     }
 
-    //! Draws primitives with parameters read from a buffer (an array of SDL_GPUIndirectDrawCommand).
+    //! Draws primitives with parameters read from a buffer, an array of SDL_GPUIndirectDrawCommand (see
+    //! SDL_DrawGPUPrimitivesIndirect).
     //!
     //! @param	buffer		The buffer, created with SDL_GPU_BUFFERUSAGE_INDIRECT
     //! @param	offset		The offset of the first command in the buffer, in bytes
@@ -354,8 +270,8 @@ class GPURenderPass
         SDL_DrawGPUPrimitivesIndirect(get(), buffer.get(), offset, drawCount);
     }
 
-    //! Draws primitives with the bound index buffer and parameters read from a buffer (an array of
-    //! SDL_GPUIndexedIndirectDrawCommand).
+    //! Draws primitives with the bound index buffer and parameters read from a buffer, an array of
+    //! SDL_GPUIndexedIndirectDrawCommand (see SDL_DrawGPUIndexedPrimitivesIndirect).
     //!
     //! @param	buffer		The buffer, created with SDL_GPU_BUFFERUSAGE_INDIRECT
     //! @param	offset		The offset of the first command in the buffer, in bytes
@@ -371,9 +287,9 @@ class GPURenderPass
     // Stops the command buffer tracking this pass, if it still does.
     void untrack() noexcept;
 
-    std::shared_ptr<detail::GPUCommandBufferState> state_; //!< Shared with the command buffer while tracked; empty otherwise
-    std::uint64_t token_ = 0;                              //!< The token the command buffer gave this pass
-    SDL_GPURenderPass *renderPass_ = nullptr;              //!< The pass to end
+    std::shared_ptr<detail::GPUCommandBufferState> state_; // Shared with the command buffer while tracked
+    std::uint64_t token_ = 0;                              // The token the command buffer gave this pass
+    SDL_GPURenderPass *renderPass_ = nullptr;              // The pass to end
 };
 
 } // namespace Sdlx

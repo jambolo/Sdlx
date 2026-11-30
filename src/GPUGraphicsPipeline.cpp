@@ -22,6 +22,11 @@ SDL_GPUGraphicsPipelineCreateInfo withoutPointers(SDL_GPUGraphicsPipelineCreateI
 namespace Sdlx
 {
 
+//! @details Wraps SDL_CreateGPUGraphicsPipeline. On failure, the GPUGraphicsPipeline owns nothing; call SDL_GetError
+//! for the reason.
+//! @param	device	The device that creates the pipeline (see also GPUDevice::createGraphicsPipeline)
+//! @param	info	The description of the pipeline. The shaders and the arrays it points to are needed only
+//!					while the pipeline is created; the shaders can be released afterward (see GPUShader).
 GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphicsPipelineCreateInfo const &info)
     : info_{}
 {
@@ -33,6 +38,11 @@ GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphic
     }
 }
 
+//! @param	device		The device that created the pipeline
+//! @param	pipeline	The pipeline to own. It may be nullptr.
+//! @param	info		The description the pipeline was created with, if known, for getInfo
+//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUGraphicsPipeline. The device must be the device
+//!            that created the pipeline; a non-null pipeline with an empty device is not kept and leaks.
 GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphicsPipeline *pipeline,
                                          SDL_GPUGraphicsPipelineCreateInfo const &info) noexcept
     : info_{}
@@ -55,13 +65,16 @@ GPUGraphicsPipeline::~GPUGraphicsPipeline()
     }
 }
 
+//! @param	other	The GPUGraphicsPipeline to take the pipeline from
 GPUGraphicsPipeline::GPUGraphicsPipeline(GPUGraphicsPipeline &&other) noexcept
     : device_(std::move(other.device_)), pipeline_(std::exchange(other.pipeline_, nullptr)),
       info_(std::exchange(other.info_, SDL_GPUGraphicsPipelineCreateInfo{}))
 {
 }
 
-// Self-move leaves the pipeline alone.
+//! @details Self-move leaves the pipeline alone.
+//! @param	other	The GPUGraphicsPipeline to take the pipeline from
+//! @return	This GPUGraphicsPipeline
 GPUGraphicsPipeline &GPUGraphicsPipeline::operator=(GPUGraphicsPipeline &&other) noexcept
 {
     if (this != &other)
@@ -72,16 +85,23 @@ GPUGraphicsPipeline &GPUGraphicsPipeline::operator=(GPUGraphicsPipeline &&other)
     return *this;
 }
 
+//! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUGraphicsPipeline on it.
+//! @return	The pipeline, or nullptr
 SDL_GPUGraphicsPipeline *GPUGraphicsPipeline::get() const noexcept
 {
     return device_.get() != nullptr ? pipeline_ : nullptr;
 }
 
+//! @return	The device
 GPUDevice GPUGraphicsPipeline::getDevice() const noexcept
 {
     return device_;
 }
 
+//! @warning   Ownership is transferred. The caller must call SDL_ReleaseGPUGraphicsPipeline on the returned
+//!            pointer, with the device: call getDevice first and keep that GPUDevice until then, because release
+//!            drops the pipeline's share and may destroy the device.
+//! @return	The pipeline, or nullptr
 SDL_GPUGraphicsPipeline *GPUGraphicsPipeline::release() noexcept
 {
     SDL_GPUGraphicsPipeline *result = get();
@@ -97,6 +117,11 @@ void GPUGraphicsPipeline::reset() noexcept
     swap(empty);
 }
 
+//! @param	device		The device that created the pipeline
+//! @param	pipeline	The pipeline to own. It may be nullptr.
+//! @param	info		The description the pipeline was created with, if known, for getInfo
+//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUGraphicsPipeline. The device must be the device
+//!            that created the pipeline; a non-null pipeline with an empty device is not kept and leaks.
 void GPUGraphicsPipeline::reset(GPUDevice const &device, SDL_GPUGraphicsPipeline *pipeline,
                                 SDL_GPUGraphicsPipelineCreateInfo const &info /* = {} */) noexcept
 {
@@ -107,6 +132,7 @@ void GPUGraphicsPipeline::reset(GPUDevice const &device, SDL_GPUGraphicsPipeline
     }
 }
 
+//! @param	other	The GPUGraphicsPipeline to exchange with
 void GPUGraphicsPipeline::swap(GPUGraphicsPipeline &other) noexcept
 {
     device_.swap(other.device_);

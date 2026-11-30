@@ -8,6 +8,10 @@
 namespace Sdlx
 {
 
+//! @details It ends the buffer's open pass first. On failure, the GPUCopyPass holds no pass; call SDL_GetError for
+//! the reason.
+//!
+//! @param	commandBuffer	The command buffer
 GPUCopyPass::GPUCopyPass(GPUCommandBuffer &commandBuffer)
 {
     commandBuffer.endPass();
@@ -37,15 +41,17 @@ GPUCopyPass::~GPUCopyPass()
     untrack();
 }
 
+//! @param	other	The GPUCopyPass to take the pass from; it is left empty
 GPUCopyPass::GPUCopyPass(GPUCopyPass &&other) noexcept
     : state_(std::move(other.state_)), token_(std::exchange(other.token_, 0)),
       copyPass_(std::exchange(other.copyPass_, nullptr))
 {
 }
 
-// The moved copy takes the tracking with it, then swaps; self-move leaves the pass alone.
+//! @param	other	The GPUCopyPass to take the pass from; it is left empty
 GPUCopyPass &GPUCopyPass::operator=(GPUCopyPass &&other) noexcept
 {
+    // The moved pass takes the tracking with it, then swaps; self-move leaves the pass alone.
     if (this != &other)
     {
         GPUCopyPass moved(std::move(other));
@@ -54,6 +60,8 @@ GPUCopyPass &GPUCopyPass::operator=(GPUCopyPass &&other) noexcept
     return *this;
 }
 
+//! @note   The returned pointer is borrowed. Do not call SDL_EndGPUCopyPass on it.
+//! @return The copy pass, or nullptr.
 SDL_GPUCopyPass *GPUCopyPass::get() const noexcept
 {
     if (state_ == nullptr)
@@ -63,6 +71,11 @@ SDL_GPUCopyPass *GPUCopyPass::get() const noexcept
     return state_->openToken == token_ && state_->device.get() != nullptr ? copyPass_ : nullptr;
 }
 
+//! @details The command buffer no longer tracks the pass.
+//!
+//! @return The copy pass, or nullptr if there is none.
+//! @warning   The duty to end the pass passes to the caller: end it (SDL_EndGPUCopyPass) before another pass begins on
+//!            the buffer or the buffer is finished.
 SDL_GPUCopyPass *GPUCopyPass::release() noexcept
 {
     SDL_GPUCopyPass *result = get();
@@ -73,6 +86,8 @@ SDL_GPUCopyPass *GPUCopyPass::release() noexcept
     return result;
 }
 
+//! @param	copyPass	The copy pass to end later. It may be nullptr.
+//! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPUCopyPass.
 void GPUCopyPass::reset(SDL_GPUCopyPass *copyPass /* = nullptr */) noexcept
 {
     if (copyPass != nullptr && copyPass == get())
@@ -83,6 +98,7 @@ void GPUCopyPass::reset(SDL_GPUCopyPass *copyPass /* = nullptr */) noexcept
     swap(taken);
 }
 
+//! @param	other	The GPUCopyPass to exchange with
 void GPUCopyPass::swap(GPUCopyPass &other) noexcept
 {
     state_.swap(other.state_);
@@ -90,6 +106,16 @@ void GPUCopyPass::swap(GPUCopyPass &other) noexcept
     std::swap(copyPass_, other.copyPass_);
 }
 
+//! @details It refuses an empty pass, an empty wrapper, or a mapped transfer buffer, and returns false (call
+//! SDL_GetError); otherwise it records the copy and returns true.
+//!
+//! @param	source				The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD)
+//! @param	sourceOffset		The offset of the data in the transfer buffer
+//! @param	destination			The buffer to fill
+//! @param	destinationOffset	The offset in the buffer to write at
+//! @param	size				The number of bytes to copy
+//! @param	cycle				true to cycle the buffer if it is in use
+//! @return true if the copy was recorded.
 bool GPUCopyPass::uploadToBuffer(GPUTransferBuffer const &source, Uint32 sourceOffset, GPUBuffer const &destination,
                                  Uint32 destinationOffset, Uint32 size, bool cycle)
 {
@@ -115,6 +141,16 @@ bool GPUCopyPass::uploadToBuffer(GPUTransferBuffer const &source, Uint32 sourceO
     return true;
 }
 
+//! @details The pointer fields of layout and region are ignored (the wrappers supply them). It refuses an empty pass,
+//! an empty wrapper, or a mapped transfer buffer, and returns false (call SDL_GetError); otherwise it records the
+//! copy and returns true.
+//!
+//! @param	source		The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD)
+//! @param	layout		The layout of the data in the transfer buffer; its transfer_buffer is ignored
+//! @param	destination	The texture to fill
+//! @param	region		The region of the texture to fill; its texture is ignored
+//! @param	cycle		true to cycle the texture if it is in use
+//! @return true if the copy was recorded.
 bool GPUCopyPass::uploadToTexture(GPUTransferBuffer const &source, SDL_GPUTextureTransferInfo const &layout,
                                   GPUTexture const &destination, SDL_GPUTextureRegion const &region, bool cycle)
 {
@@ -142,6 +178,15 @@ bool GPUCopyPass::uploadToTexture(GPUTransferBuffer const &source, SDL_GPUTextur
     return true;
 }
 
+//! @details It refuses an empty pass, an empty wrapper, or a mapped transfer buffer, and returns false (call
+//! SDL_GetError); otherwise it records the copy and returns true.
+//!
+//! @param	source				The buffer to download from
+//! @param	sourceOffset		The offset in the buffer to read at
+//! @param	size				The number of bytes to copy
+//! @param	destination			The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD)
+//! @param	destinationOffset	The offset in the transfer buffer to write at
+//! @return true if the copy was recorded.
 bool GPUCopyPass::downloadFromBuffer(GPUBuffer const &source, Uint32 sourceOffset, Uint32 size,
                                      GPUTransferBuffer const &destination, Uint32 destinationOffset)
 {
@@ -167,6 +212,15 @@ bool GPUCopyPass::downloadFromBuffer(GPUBuffer const &source, Uint32 sourceOffse
     return true;
 }
 
+//! @details The pointer fields of region and layout are ignored (the wrappers supply them). It refuses an empty pass,
+//! an empty wrapper, or a mapped transfer buffer, and returns false (call SDL_GetError); otherwise it records the
+//! copy and returns true.
+//!
+//! @param	source		The texture to download from
+//! @param	region		The region of the texture to download; its texture is ignored
+//! @param	destination	The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD)
+//! @param	layout		The layout to write the data in; its transfer_buffer is ignored
+//! @return true if the copy was recorded.
 bool GPUCopyPass::downloadFromTexture(GPUTexture const &source, SDL_GPUTextureRegion const &region,
                                       GPUTransferBuffer const &destination, SDL_GPUTextureTransferInfo const &layout)
 {

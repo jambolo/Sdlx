@@ -17,48 +17,33 @@
 namespace Sdlx::detail
 {
 
-//! Stores a callable in the process-wide callback registry under a new key. SDL is given the key as userdata instead of
-//! a pointer to the callable, so a callback that SDL runs after the callable was unregistered finds nothing.
-//!
-//! @param	callable	The callable to store.
-//! @return The key: non-null, unique and never reused in the process. nullptr if callable is nullptr
-//!         (SDL_InvalidParamError) or on allocation failure (SDL_OutOfMemory).
+//! Stores a callable in the process-wide callback registry under a new key.
 void *registerCallback(std::shared_ptr<void> callable) noexcept;
 
-//! Looks a callable up in the registry. Calls no SDL function and sets no error.
-//!
-//! @param	key		The key registerCallback returned.
-//! @return A copy of the stored pointer; nullptr if the key is not registered (including nullptr).
+//! Looks a callable up in the callback registry.
 std::shared_ptr<void> findCallback(void *key) noexcept;
 
-//! Removes a key from the registry. Never waits: a call in progress keeps the callable alive through its own copy.
-//!
-//! @param	key		The key registerCallback returned.
-//! @return true if the key was registered, false otherwise.
+//! Removes a key from the callback registry.
 bool unregisterCallback(void *key) noexcept;
 
-//! Registers a callable (as registerCallback does) and returns a token for the key: the token's get() is the key, and
-//! when the last copy of the token goes, the key is unregistered (as unregisterCallback does).
-//!
-//! @param	callable	The callable to store.
-//! @return The token; empty if callable is nullptr (SDL_InvalidParamError) or on allocation failure (SDL_OutOfMemory;
-//!         nothing stays registered).
+//! Registers a callable in the callback registry and returns a token that keeps it registered.
 std::shared_ptr<void> registerCallbackToken(std::shared_ptr<void> callable) noexcept;
 
-//! The registration of a callable that SDL calls back, identified by a registry key given to SDL as userdata. The
-//! primary template is not defined; use the R(Args...) specialization.
+//! The registration of a callable that SDL calls back, identified by a registry key given to SDL as userdata.
+//!
+//! The primary template is not defined; use the R(Args...) specialization.
 //!
 //! @tparam	Signature	The signature of the callable without the userdata parameter.
 template <typename Signature> class CallbackRegistration;
 
-//! A move-only registration of a std::function in the callback registry. The callable runs on whatever thread SDL calls
-//! from. A callable that throws terminates the program. A call may start after unregister() returned; it then finds no
-//! callable and does nothing.
+//! A move-only registration of a std::function in the callback registry.
 //!
-//! A wrapper stores its registration as the bare token (std::shared_ptr<void>, see registerCallbackToken), which its
-//! public header can name without a declaration from here: an rvalue registration converts to it, and the explicit
-//! constructor turns it back. On the token, get() is userdata(), reset() is unregister(), and operator bool is the
-//! registration's.
+//! The callable runs on whatever thread SDL calls from. A callable that throws terminates the program. A call may start
+//! after unregister() returned; it then finds no callable and does nothing.
+//!
+//! A wrapper stores its registration as the bare token (std::shared_ptr<void>, see registerCallbackToken): an rvalue
+//! registration converts to it, and the explicit constructor turns it back. On the token, get() is userdata(), reset()
+//! is unregister(), and operator bool is the registration's.
 //!
 //! @tparam	R		The return type.
 //! @tparam	Args	The parameter types after the userdata parameter.
@@ -168,7 +153,7 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
         return invoke(userdata, args...);
     }
 
-    //! Looks the callable up and calls it. The registry lock is not held during the call.
+    //! Looks the callable up and calls it.
     //!
     //! @param	userdata	The key.
     //! @param	args		The arguments to pass.
@@ -191,18 +176,21 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
     }
 
   private:
-    std::shared_ptr<void> token_; //!< The token of the registry key; nullptr if empty.
+    std::shared_ptr<void> token_; // The token of the registry key; nullptr if empty.
 };
 
-//! A one-shot callback record: a heap-allocated callable that SDL calls at most once, given to SDL as userdata. The
-//! primary template is not defined; use the R(Args...) specialization.
+//! A one-shot callback record: a heap-allocated callable that SDL calls at most once, given to SDL as userdata.
+//!
+//! The primary template is not defined; use the R(Args...) specialization.
 //!
 //! @tparam	Signature	The signature of the callable without the userdata parameter.
 template <typename Signature> class OneShotCallback;
 
-//! A move-only record owning a std::function that SDL calls once. The record's address is the userdata; the trampoline
-//! takes ownership of the record, calls the callable once and deletes the record, on the thread SDL calls from. A
-//! callable that throws terminates the program. A callable is never deleted while SDL may still call it.
+//! A move-only record owning a std::function that SDL calls once.
+//!
+//! The record's address is the userdata; the trampoline takes ownership of the record, calls the callable once and
+//! deletes the record, on the thread SDL calls from. A callable that throws terminates the program. A callable is never
+//! deleted while SDL may still call it.
 //!
 //! Usage protocol:
 //! @code
@@ -344,7 +332,7 @@ template <typename R, typename... Args> class OneShotCallback<R(Args...)>
     }
 
   private:
-    Function *record_ = nullptr; //!< The record; nullptr if empty or released.
+    Function *record_ = nullptr; // The record; nullptr if empty or released.
 };
 
 } // namespace Sdlx::detail

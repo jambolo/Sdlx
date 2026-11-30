@@ -71,6 +71,10 @@ bool registerPending(std::weak_ptr<ObjectState> block) noexcept
 }
 } // namespace
 
+//! @details The number changes exactly when SDL_Quit destroys the global properties. The function installs the session
+//! marker in the global properties if needed, and releases deferred references (see runDeferredReleases).
+//!
+//! @return The session number, or 0 on failure (call SDL_GetError for the reason).
 std::uint64_t currentSession() noexcept
 {
     runDeferredReleases();
@@ -96,11 +100,16 @@ std::uint64_t currentSession() noexcept
     return session;
 }
 
+//! @details It makes no SDL call.
+//!
+//! @param	session		The session number to test.
+//! @return true if session is nonzero and equals the current session number.
 bool isCurrentSession(std::uint64_t session) noexcept
 {
     return session != 0 && session == g_session.load();
 }
 
+//! @details It runs outside any lock, and may be called again from a destructor it triggers.
 void runDeferredReleases() noexcept
 {
     for (StateHolder *head = g_deferred.exchange(nullptr); head != nullptr; head = g_deferred.exchange(nullptr))
@@ -114,21 +123,28 @@ void runDeferredReleases() noexcept
     }
 }
 
+//! @return true if the object's properties are not destroyed and the session is current.
 bool ObjectState::alive() const noexcept
 {
     return alive_.load() && isCurrentSession(session_);
 }
 
+//! @return true once SDL (or the object's owner) destroyed the object; false while the properties exist and when they
+//!         were destroyed only by the final properties sweep of SDL_Quit.
 bool ObjectState::wasDestroyed() const noexcept
 {
     return destroyed_.load();
 }
 
+//! @return The session number.
 std::uint64_t ObjectState::session() const noexcept
 {
     return session_;
 }
 
+//! @param	key		The address that identifies the value.
+//! @param	value	The value to store.
+//! @return The value that was replaced, or nullptr if there was none or on failure (nothing is stored).
 std::shared_ptr<void> ObjectState::attach(void const *key, std::shared_ptr<void> value) noexcept
 {
     std::shared_ptr<void> old;
@@ -154,6 +170,8 @@ std::shared_ptr<void> ObjectState::attach(void const *key, std::shared_ptr<void>
     return old;
 }
 
+//! @param	key		The address that identifies the value.
+//! @return The value, or nullptr if none is attached.
 std::shared_ptr<void> ObjectState::attached(void const *key) const noexcept
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -161,6 +179,8 @@ std::shared_ptr<void> ObjectState::attached(void const *key) const noexcept
     return it != attached_.end() ? it->second : nullptr;
 }
 
+//! @param	key		The address that identifies the value.
+//! @return The removed value, or nullptr if none was attached.
 std::shared_ptr<void> ObjectState::detach(void const *key) noexcept
 {
     std::shared_ptr<void> old;
@@ -176,6 +196,8 @@ std::shared_ptr<void> ObjectState::detach(void const *key) noexcept
     return old;
 }
 
+//! @param	step	The step. It must not be empty.
+//! @return A nonzero ID, unique within the block, or 0 if step is empty or on failure.
 std::uint64_t ObjectState::addPreDestroyStep(std::function<void()> step) noexcept
 {
     if (!step)
@@ -218,6 +240,8 @@ std::uint64_t ObjectState::addPreDestroyStep(std::function<void()> step) noexcep
     return id;
 }
 
+//! @param	id	The ID addPreDestroyStep returned.
+//! @return true if the step existed.
 bool ObjectState::removePreDestroyStep(std::uint64_t id) noexcept
 {
     std::function<void()> removed;
@@ -238,6 +262,8 @@ bool ObjectState::removePreDestroyStep(std::uint64_t id) noexcept
     return found;
 }
 
+//! @details If the object is alive, each step runs once, the most recently added first, outside the lock. If it is not
+//! alive, the steps are discarded unrun.
 void ObjectState::runPreDestroySteps() noexcept
 {
     std::vector<std::pair<std::uint64_t, std::function<void()>>> steps;
@@ -282,6 +308,8 @@ void SDLCALL ObjectState::releaseHolder(void *, void *value)
     }
 }
 
+//! @param	props	The object's properties.
+//! @return The block, or nullptr on failure (call SDL_GetError for the reason).
 std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept
 {
     runDeferredReleases();
@@ -335,6 +363,12 @@ std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept
     return result;
 }
 
+//! @details A block registers when addPreDestroyStep adds a step while the block has no pending steps; registration
+//! ends when its steps are taken by runPreDestroySteps or by this function. Each registered block gets exactly one
+//! runPreDestroySteps call, newest-registered block first: a live block of the current session runs its steps newest
+//! first, a dead or stale block discards them unrun. It is a single pass: steps added during the call (by a step or
+//! another thread) may stay pending. The function holds no strong reference to any block, makes no SDL call of its own
+//! and works with no subsystem initialized.
 void runPendingPreDestroySteps() noexcept
 {
     std::vector<std::weak_ptr<ObjectState>> pending;
@@ -402,6 +436,12 @@ struct SubsystemHoldState
     std::array<std::shared_ptr<FlagBlock>, 8> blocks; // The shares, by table index.
 };
 
+//! @details A subsystem no hold of the current session has initialized is initialized with SDL_InitSubSystem. If any
+//! subsystem fails to initialize the hold is empty, what this call initialized is quit again, and the reason stays in
+//! SDL_GetError.
+//!
+//! @param	flags	The subsystem flags (AUDIO, VIDEO, JOYSTICK, HAPTIC, GAMEPAD, EVENTS, SENSOR, CAMERA). 0 gives an
+//!                 empty hold; any other bit gives an empty hold and an invalid-parameter error.
 SubsystemHold::SubsystemHold(SDL_InitFlags flags) noexcept
 {
     if (flags == 0)
@@ -478,6 +518,8 @@ SubsystemHold::SubsystemHold(SDL_InitFlags flags) noexcept
     state_ = std::move(state);
 }
 
+//! @param	state	The shared state, or nullptr.
+//! @return The flags, or 0 if state is nullptr or stale.
 SDL_InitFlags heldFlags(std::shared_ptr<SubsystemHoldState> const &state) noexcept
 {
     if (state == nullptr || !isCurrentSession(state->session))
@@ -487,11 +529,13 @@ SDL_InitFlags heldFlags(std::shared_ptr<SubsystemHoldState> const &state) noexce
     return state->flags;
 }
 
+//! @return The flags, or 0 if the hold is empty or stale.
 SDL_InitFlags SubsystemHold::flags() const noexcept
 {
     return heldFlags(state_);
 }
 
+//! @return true if flags() is not 0.
 SubsystemHold::operator bool() const noexcept
 {
     return flags() != 0;
@@ -502,6 +546,7 @@ void SubsystemHold::reset() noexcept
     state_.reset();
 }
 
+//! @param	other	The hold to exchange with.
 void SubsystemHold::swap(SubsystemHold &other) noexcept
 {
     state_.swap(other.state_);

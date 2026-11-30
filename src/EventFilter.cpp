@@ -27,6 +27,9 @@ bool SDLCALL EventFilter::trampoline(void *userdata, SDL_Event *event) noexcept
     return (*static_cast<Registration::Function *>(callable.get()))(event);
 }
 
+//! @details The result is empty on failure (an empty function, or out of memory); call SDL_GetError for the reason.
+//!
+//! @param	function	The callable, which returns false to drop an event
 EventFilter::EventFilter(Function function) noexcept
 {
     if (!function)
@@ -55,6 +58,7 @@ EventFilter::EventFilter(Function function) noexcept
     SDL_SetEventFilter(&EventFilter::trampoline, registration_.get());
 }
 
+//! @param	other	The EventFilter to move from
 EventFilter::EventFilter(EventFilter &&other) noexcept
     : registration_(std::move(other.registration_)),
       previousFilter_(std::exchange(other.previousFilter_, nullptr)),
@@ -62,6 +66,8 @@ EventFilter::EventFilter(EventFilter &&other) noexcept
 {
 }
 
+//! @param	other	The EventFilter to move from
+//! @return *this
 EventFilter &EventFilter::operator=(EventFilter &&other) noexcept
 {
     if (this != &other)

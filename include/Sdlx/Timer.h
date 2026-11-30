@@ -50,19 +50,10 @@ class Timer
     //! Creates an empty Timer.
     Timer() noexcept = default;
 
-    //! Starts a timer with an interval in milliseconds. The result is empty on failure (an empty function, out of
-    //! memory, or an SDL failure); call SDL_GetError for the reason.
-    //!
-    //! @param	interval	The time before the first call, in milliseconds
-    //! @param	function	The callable, which returns the next interval in milliseconds, or 0 to stop
+    //! Starts a timer with an interval in milliseconds.
     Timer(Uint32 interval, Function function) noexcept;
 
-    //! Starts a timer with an interval in nanoseconds. The result is empty on failure (an empty function, out of
-    //! memory, or an SDL failure); call SDL_GetError for the reason.
-    //!
-    //! @param	tag			Timer::NANOSECONDS
-    //! @param	interval	The time before the first call, in nanoseconds
-    //! @param	function	The callable, which returns the next interval in nanoseconds, or 0 to stop
+    //! Starts a timer with an interval in nanoseconds.
     Timer(Nanoseconds tag, Uint64 interval, FunctionNS function) noexcept;
 
     //! A Timer cannot be copied.
@@ -72,42 +63,32 @@ class Timer
     Timer &operator=(Timer const &) = delete;
 
     //! Moves the timer from another Timer, which becomes empty.
-    //!
-    //! @param	other	The source
     Timer(Timer &&other) noexcept;
 
     //! Ends this timer, then moves the timer from another Timer, which becomes empty.
-    //!
-    //! @param	other	The source
-    //! @return This.
     Timer &operator=(Timer &&other) noexcept;
 
-    //! Ends the timer, if any. It never waits for a call in progress.
+    //! Ends the timer, if any.
     ~Timer();
 
     //! Returns the timer ID, or 0 if the Timer is empty or SDL has quit since it was created.
-    //!
-    //! @return The timer ID, or 0.
-    //! @warning    The raw ID is valid only while the Timer is; do not remove the timer through it.
     SDL_TimerID get() const noexcept;
 
     //! Returns true if get() is not 0.
     explicit operator bool() const noexcept;
 
-    //! Ends the timer, if any. It never waits, and is safe to call from inside the callable.
+    //! Ends the timer, if any.
     void reset() noexcept;
 
     //! Swaps this Timer with another.
-    //!
-    //! @param	other	The other Timer
     void swap(Timer &other) noexcept;
 
   private:
-    SDL_TimerID id_ = 0;                                                       //!< The timer ID; 0 if empty.
-    std::uint64_t session_ = 0;                                                //!< The SDL session at creation.
-    std::shared_ptr<std::atomic<bool>> stopped_;                               //!< True once the callable returned 0.
-    std::shared_ptr<void> registration_;   //!< The millisecond callable's registration token; else empty.
-    std::shared_ptr<void> registrationNS_; //!< The nanosecond callable's registration token; else empty.
+    SDL_TimerID id_ = 0;                                                       // The timer ID; 0 if empty.
+    std::uint64_t session_ = 0;                                                // The SDL session at creation.
+    std::shared_ptr<std::atomic<bool>> stopped_;                               // True once the callable returned 0.
+    std::shared_ptr<void> registration_;   // The millisecond callable's registration token; else empty.
+    std::shared_ptr<void> registrationNS_; // The nanosecond callable's registration token; else empty.
 };
 
 } // namespace Sdlx

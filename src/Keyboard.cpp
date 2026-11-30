@@ -20,12 +20,15 @@ bool validScancode(SDL_Scancode scancode) noexcept
 
 } // namespace
 
+//! @return The IDs, or an empty list if there are none or on failure.
 std::vector<SDL_KeyboardID> Keyboard::getAll() noexcept
 {
     int count = 0;
     return detail::takeArray(SDL_GetKeyboards(&count), count);
 }
 
+//! @param	id	The keyboard ID
+//! @return The name, or "" if the ID is unknown (SDL_GetError has the reason).
 std::string Keyboard::getName(SDL_KeyboardID id) noexcept
 {
     try
@@ -40,6 +43,10 @@ std::string Keyboard::getName(SDL_KeyboardID id) noexcept
     }
 }
 
+//! @details An invalid scancode returns false.
+//!
+//! @param	scancode	The scancode of the key
+//! @return Whether the key is pressed.
 bool Keyboard::isPressed(SDL_Scancode scancode) noexcept
 {
     // Sdlx indexes the state array itself
@@ -50,6 +57,12 @@ bool Keyboard::isPressed(SDL_Scancode scancode) noexcept
     return SDL_GetKeyboardState(nullptr)[scancode];
 }
 
+//! @details Sdlx keeps its own copy of the name for the rest of the process, because SDL keeps the pointer, even across
+//! SDL_Quit. The names persist across SDL_Quit. A nullptr name is passed to SDL.
+//!
+//! @param	scancode	The scancode
+//! @param	name		The name, in UTF-8
+//! @return true on success; call SDL_GetError for the reason on failure.
 bool Keyboard::setScancodeName(SDL_Scancode scancode, char const *name) noexcept
 {
     // SDL checks this only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out, and would write past its
@@ -81,6 +94,8 @@ bool Keyboard::setScancodeName(SDL_Scancode scancode, char const *name) noexcept
     return SDL_SetScancodeName(scancode, stored);
 }
 
+//! @param	scancode	The scancode
+//! @return The name, or "" if the scancode is invalid or has none.
 std::string Keyboard::getScancodeName(SDL_Scancode scancode) noexcept
 {
     // CHECK_PARAM in SDL is compiled out by SDL_DISABLE_INVALID_PARAMS, and SDL would read past its name table
@@ -100,6 +115,10 @@ std::string Keyboard::getScancodeName(SDL_Scancode scancode) noexcept
     }
 }
 
+//! @details The name is case-insensitive.
+//!
+//! @param	name	The name
+//! @return The scancode, or SDL_SCANCODE_UNKNOWN.
 SDL_Scancode Keyboard::getScancodeFromName(char const *name) noexcept
 {
     // CHECK_PARAM in SDL is compiled out by SDL_DISABLE_INVALID_PARAMS, and SDL would pass NULL to strcasecmp
@@ -111,6 +130,8 @@ SDL_Scancode Keyboard::getScancodeFromName(char const *name) noexcept
     return SDL_GetScancodeFromName(name);
 }
 
+//! @param	key	The keycode
+//! @return The name, or "" if the keycode is invalid.
 std::string Keyboard::getKeyName(SDL_Keycode key) noexcept
 {
     // CHECK_PARAM in SDL is compiled out by SDL_DISABLE_INVALID_PARAMS, and SDL would read past its name table

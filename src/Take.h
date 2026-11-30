@@ -18,17 +18,13 @@
 namespace Sdlx::detail
 {
 
-//! Copies a string SDL returned and frees the original with one SDL_free.
-//!
-//! @param	text	The string, or nullptr. A non-null pointer is always freed.
-//! @return The copy; empty if text is nullptr (no SDL call) or on failure (SDL_OutOfMemory was called).
+//! Copies a string SDL returned and frees the original with SDL_free.
 std::string takeString(char *text) noexcept;
 
-//! Copies an array SDL returned and frees the original with one SDL_free.
+//! Copies an array SDL returned and frees the original with SDL_free.
 //!
-//! The count is taken by reference on purpose. In takeArray(SDL_GetDisplays(&count), count) the order in which the
-//! arguments are evaluated is unspecified (MSVC evaluates right to left), so a count passed by value could be read
-//! before SDL writes it. A reference is read inside the body, after SDL wrote it.
+//! The count is taken by reference on purpose, so takeArray(SDL_GetDisplays(&count), count) reads it after SDL wrote
+//! it, whatever the order in which the arguments are evaluated.
 //!
 //! @tparam	T		The element type. A const pointer does not match.
 //! @tparam	Count	An integral type.
@@ -62,7 +58,7 @@ std::vector<T> takeArray(T *items, Count const &count) noexcept
     return result;
 }
 
-//! Converts the elements of an array SDL returned into a vector and frees the original with one SDL_free.
+//! Converts the elements of an array SDL returned into a vector and frees the original with SDL_free.
 //!
 //! The count is taken by reference for the reason given at the other takeArray overload. A plain copy is shallow: a
 //! struct whose pointers point into the freed allocation (SDL_Locale) needs a converter that copies what they point
@@ -106,8 +102,9 @@ auto takeArray(T *items, Count const &count, Convert convert) noexcept
     return result;
 }
 
-//! Copies an array of strings SDL returned and frees the array with one SDL_free. The strings must be part of the same
-//! allocation. The count is taken by reference for the reason given at takeArray.
+//! Copies an array of strings SDL returned and frees the array with SDL_free.
+//!
+//! The strings must be part of the same allocation. The count is taken by reference for the reason given at takeArray.
 //!
 //! @tparam	Count	An integral type.
 //! @param	items	The array, or nullptr. A non-null pointer is always freed.
@@ -140,11 +137,7 @@ std::vector<std::string> takeStrings(char **items, Count const &count) noexcept
     return result;
 }
 
-//! Copies a NULL-terminated array of strings SDL returned and frees the array with one SDL_free.
-//!
-//! @param	items	The array, or nullptr (no SDL call). A non-null pointer is always freed.
-//! @return The copies of the entries before the first null; empty if items is nullptr or on failure (SDL_OutOfMemory
-//!         was called).
+//! Copies a NULL-terminated array of strings SDL returned and frees the array with SDL_free.
 std::vector<std::string> takeStrings(char **items) noexcept;
 
 } // namespace Sdlx::detail

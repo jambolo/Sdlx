@@ -13,7 +13,7 @@ namespace Sdlx
 {
 
 //! A registration of a callable that sees every event added to the event queue, both the events pushed with
-//! Event::push and SDL's own.
+//! Event::push and SDL's own. It wraps SDL_AddEventWatch and SDL_RemoveEventWatch.
 //!
 //! The callable sees a copy of every event that the filter (if any) lets into the queue. It cannot drop events. It runs
 //! on the thread that adds the event, while SDL holds its event-watch lock.
@@ -34,10 +34,7 @@ class EventWatch
     //! Creates an empty EventWatch.
     EventWatch() noexcept = default;
 
-    //! Registers a callable to see every event added to the queue. The result is empty on failure (an empty function,
-    //! or out of memory); call SDL_GetError for the reason.
-    //!
-    //! @param	function	The callable, which runs on the thread that adds the event
+    //! Registers a callable to see every event added to the queue (see SDL_AddEventWatch).
     explicit EventWatch(Function function) noexcept;
 
     //! An EventWatch cannot be copied.
@@ -47,6 +44,8 @@ class EventWatch
     EventWatch &operator=(EventWatch const &) = delete;
 
     //! Moves the registration from another EventWatch, which becomes empty.
+    //!
+    //! @param	other	The EventWatch to move from
     EventWatch(EventWatch &&other) noexcept = default;
 
     //! Ends this registration, then moves the registration from another EventWatch, which becomes empty.
@@ -56,13 +55,15 @@ class EventWatch
     ~EventWatch();
 
     //! Returns true if there is a registration.
+    //!
+    //! @return Whether this EventWatch holds a registration.
     explicit operator bool() const noexcept { return static_cast<bool>(registration_); }
 
-    //! Ends the registration, if any. It never waits, and is safe to call from inside the callable.
+    //! Ends the registration, if any.
     void reset() noexcept;
 
   private:
-    std::shared_ptr<void> registration_; //!< The registered callable's token: get() is its userdata; empty if none.
+    std::shared_ptr<void> registration_; // The registered callable's token: get() is its userdata; empty if none.
 };
 
 } // namespace Sdlx

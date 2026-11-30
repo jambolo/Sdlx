@@ -43,16 +43,7 @@ struct GPUCommandBufferState;
 class GPUComputePass
 {
   public:
-    //! Begins a compute pass on the buffer, ending the buffer's open pass first. On failure, the GPUComputePass holds
-    //! no pass; call SDL_GetError for the reason.
-    //!
-    //! @param	commandBuffer			The command buffer
-    //! @param	storageTextures			The textures the pipelines write (created with
-    //!									SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE), or nullptr if there are none
-    //! @param	storageTextureCount		The number of storage textures
-    //! @param	storageBuffers			The buffers the pipelines write (created with
-    //!									SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE), or nullptr if there are none
-    //! @param	storageBufferCount		The number of storage buffers
+    //! Begins a compute pass on the buffer (see SDL_BeginGPUComputePass).
     GPUComputePass(GPUCommandBuffer &commandBuffer, SDL_GPUStorageTextureReadWriteBinding const *storageTextures,
                    Uint32 storageTextureCount, SDL_GPUStorageBufferReadWriteBinding const *storageBuffers,
                    Uint32 storageBufferCount);
@@ -64,7 +55,7 @@ class GPUComputePass
     //!            its command buffer: end it before another pass begins or the buffer is finished.
     explicit GPUComputePass(SDL_GPUComputePass *computePass = nullptr) noexcept : computePass_(computePass) {}
 
-    //! Destructor. Ends the pass, if it is held and still open.
+    //! Ends the pass, if it is held and still open (see SDL_EndGPUComputePass).
     ~GPUComputePass();
 
     GPUComputePass(GPUComputePass const &) = delete;
@@ -77,28 +68,18 @@ class GPUComputePass
     GPUComputePass &operator=(GPUComputePass &&other) noexcept;
 
     //! Returns the compute pass, or nullptr if there is none, or if its command buffer already ended it.
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_EndGPUComputePass on it.
     SDL_GPUComputePass *get() const noexcept;
 
     //! Gives up the compute pass without ending it, and returns it, or nullptr if there is none.
-    //!
-    //! @warning   The duty to end the pass passes to the caller and the command buffer no longer tracks it: end it
-    //!            (SDL_EndGPUComputePass) before another pass begins on the buffer or the buffer is finished.
     SDL_GPUComputePass *release() noexcept;
 
     //! Takes over a different compute pass, ending the one held before, if any.
-    //!
-    //! @param	computePass		The compute pass to end later. It may be nullptr.
-    //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPUComputePass.
     void reset(SDL_GPUComputePass *computePass = nullptr) noexcept;
 
     //! Ends the compute pass now, if there is one. The same as reset().
     void end() noexcept { reset(); }
 
     //! Exchanges the compute passes of two GPUComputePasses.
-    //!
-    //! @param	other	The GPUComputePass to exchange with
     void swap(GPUComputePass &other) noexcept;
 
     //! Exchanges the compute passes of two GPUComputePasses. Found by argument-dependent lookup, so call it
@@ -114,7 +95,7 @@ class GPUComputePass
     //! These wrap the SDL functions that bind a pipeline and the resources its shader reads, starting at a slot.
     //! @{
 
-    //! Binds a compute pipeline.
+    //! Binds a compute pipeline (see SDL_BindGPUComputePipeline).
     //!
     //! @param	pipeline	The pipeline
     void bindComputePipeline(GPUComputePipeline const &pipeline)
@@ -122,7 +103,7 @@ class GPUComputePass
         SDL_BindGPUComputePipeline(get(), pipeline.get());
     }
 
-    //! Binds textures and samplers.
+    //! Binds textures and samplers (see SDL_BindGPUComputeSamplers).
     //!
     //! @param	firstSlot	The first slot to bind
     //! @param	bindings	The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
@@ -132,7 +113,7 @@ class GPUComputePass
         SDL_BindGPUComputeSamplers(get(), firstSlot, bindings, count);
     }
 
-    //! Binds read-only storage textures.
+    //! Binds read-only storage textures (see SDL_BindGPUComputeStorageTextures).
     //!
     //! @param	firstSlot	The first slot to bind
     //! @param	textures	The textures, created with SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ
@@ -142,7 +123,7 @@ class GPUComputePass
         SDL_BindGPUComputeStorageTextures(get(), firstSlot, textures, count);
     }
 
-    //! Binds read-only storage buffers.
+    //! Binds read-only storage buffers (see SDL_BindGPUComputeStorageBuffers).
     //!
     //! @param	firstSlot	The first slot to bind
     //! @param	buffers		The buffers, created with SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ
@@ -152,38 +133,13 @@ class GPUComputePass
         SDL_BindGPUComputeStorageBuffers(get(), firstSlot, buffers, count);
     }
 
-    //! Binds a texture and sampler. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	slot	The slot to bind
-    //! @param	texture	The texture, created with SDL_GPU_TEXTUREUSAGE_SAMPLER
-    //! @param	sampler	The sampler
+    //! Binds a texture and sampler (see SDL_BindGPUComputeSamplers).
     bool bindSampler(Uint32 slot, GPUTexture const &texture, GPUSampler const &sampler);
 
-    //! Binds a read-only storage texture. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	slot	The slot to bind
-    //! @param	texture	The texture, created with SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ
+    //! Binds a read-only storage texture (see SDL_BindGPUComputeStorageTextures).
     bool bindStorageTexture(Uint32 slot, GPUTexture const &texture);
 
-    //! Binds a read-only storage buffer. One resource at the slot.
-    //! Returns false, and sets the error (call SDL_GetError), if the pass or a wrapper is empty; otherwise
-    //! returns true once the call has been passed to SDL.
-    //!
-    //! SDL does not check the resources inside a binding on a normal device, and the backend would dereference NULL,
-    //! so this takes wrappers and refuses an empty one before any SDL call.
-    //!
-    //! @param	slot	The slot to bind
-    //! @param	buffer	The buffer, created with SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ
+    //! Binds a read-only storage buffer (see SDL_BindGPUComputeStorageBuffers).
     bool bindStorageBuffer(Uint32 slot, GPUBuffer const &buffer);
 
     //! @}
@@ -192,7 +148,8 @@ class GPUComputePass
     //! These wrap the SDL functions that run the bound pipeline.
     //! @{
 
-    //! Runs the bound pipeline on a grid of thread groups. Each group has the pipeline's thread counts.
+    //! Runs the bound pipeline on a grid of thread groups. Each group has the pipeline's thread counts (see
+    //! SDL_DispatchGPUCompute).
     //!
     //! @param	groupCountX,groupCountY,groupCountZ		The number of groups in each dimension
     void dispatch(Uint32 groupCountX, Uint32 groupCountY = 1, Uint32 groupCountZ = 1)
@@ -200,7 +157,8 @@ class GPUComputePass
         SDL_DispatchGPUCompute(get(), groupCountX, groupCountY, groupCountZ);
     }
 
-    //! Runs the bound pipeline with group counts read from a buffer (an SDL_GPUIndirectDispatchCommand).
+    //! Runs the bound pipeline with group counts read from a buffer, an SDL_GPUIndirectDispatchCommand (see
+    //! SDL_DispatchGPUComputeIndirect).
     //!
     //! @param	buffer	The buffer, created with SDL_GPU_BUFFERUSAGE_INDIRECT
     //! @param	offset	The offset of the command in the buffer, in bytes
@@ -215,9 +173,9 @@ class GPUComputePass
     // Stops the command buffer tracking this pass, if it still does.
     void untrack() noexcept;
 
-    std::shared_ptr<detail::GPUCommandBufferState> state_; //!< Shared with the command buffer while tracked; empty otherwise
-    std::uint64_t token_ = 0;                              //!< The token the command buffer gave this pass
-    SDL_GPUComputePass *computePass_ = nullptr;            //!< The pass to end
+    std::shared_ptr<detail::GPUCommandBufferState> state_; // Shared with the command buffer while tracked
+    std::uint64_t token_ = 0;                              // The token the command buffer gave this pass
+    SDL_GPUComputePass *computePass_ = nullptr;            // The pass to end
 };
 
 } // namespace Sdlx

@@ -60,6 +60,9 @@ void Joystick::take(SDL_Joystick *joystick, bool owns, detail::SubsystemHold hol
     hold_ = std::move(hold);
 }
 
+//! @details The joystick subsystem is held while the reference is owned. If that fails the reference is closed and the
+//! Joystick is empty.
+//! @param	joystick	The joystick, or nullptr for an empty Joystick.
 Joystick::Joystick(SDL_Joystick *joystick) noexcept
 {
     if (joystick == nullptr)
@@ -75,6 +78,11 @@ Joystick::Joystick(SDL_Joystick *joystick) noexcept
     take(joystick, true, std::move(hold));
 }
 
+//! @details If the ID is already open SDL returns the same joystick and counts another reference. If the subsystem
+//! cannot be initialized, the device is not connected or SDL fails, the result is empty and the reason is in
+//! SDL_GetError.
+//! @param	id	The joystick instance ID.
+//! @return The joystick, or an empty Joystick on failure.
 Joystick Joystick::open(SDL_JoystickID id) noexcept
 {
     detail::SubsystemHold hold(SDL_INIT_JOYSTICK);
@@ -92,6 +100,9 @@ Joystick Joystick::open(SDL_JoystickID id) noexcept
     return result;
 }
 
+//! @details The handle reads as empty once SDL closes the joystick.
+//! @param	joystick	The joystick, or nullptr for an empty handle.
+//! @return A borrowed handle; empty if the observation cannot be set up.
 Joystick Joystick::borrow(SDL_Joystick *joystick) noexcept
 {
     Joystick result;
@@ -99,11 +110,15 @@ Joystick Joystick::borrow(SDL_Joystick *joystick) noexcept
     return result;
 }
 
+//! @param	id	The joystick instance ID.
+//! @return A borrowed handle; empty if the joystick is not open.
 Joystick Joystick::fromID(SDL_JoystickID id) noexcept
 {
     return borrow(SDL_GetJoystickFromID(id));
 }
 
+//! @param	playerIndex	The player index.
+//! @return A borrowed handle; empty if no open joystick has that index.
 Joystick Joystick::fromPlayerIndex(int playerIndex) noexcept
 {
     return borrow(SDL_GetJoystickFromPlayerIndex(playerIndex));
@@ -114,12 +129,15 @@ Joystick::~Joystick()
     destroy();
 }
 
+//! @param	other	The Joystick to take from.
 Joystick::Joystick(Joystick &&other) noexcept
     : joystick_(std::exchange(other.joystick_, nullptr)), owns_(std::exchange(other.owns_, false)),
       state_(std::move(other.state_)), hold_(std::move(other.hold_))
 {
 }
 
+//! @param	other	The Joystick to take from.
+//! @return This object.
 Joystick &Joystick::operator=(Joystick &&other) noexcept
 {
     if (this != &other)
@@ -146,11 +164,14 @@ void Joystick::destroy() noexcept
     hold_.reset(); // Last: it may quit the subsystem
 }
 
+//! @return The joystick, or nullptr if empty or if SDL closed it.
 SDL_Joystick *Joystick::get() const noexcept
 {
     return (state_ && state_->alive()) ? joystick_ : nullptr;
 }
 
+//! @warning Releasing the last joystick hold quits the subsystem, which force-closes the released joystick.
+//! @return The joystick, or nullptr if empty.
 SDL_Joystick *Joystick::release() noexcept
 {
     SDL_Joystick *raw = get();
@@ -161,6 +182,7 @@ SDL_Joystick *Joystick::release() noexcept
     return raw;
 }
 
+//! @param	joystick	The new joystick, or nullptr to become empty.
 void Joystick::reset(SDL_Joystick *joystick) noexcept
 {
     destroy();
@@ -177,6 +199,7 @@ void Joystick::reset(SDL_Joystick *joystick) noexcept
     take(joystick, true, std::move(hold));
 }
 
+//! @param	other	The Joystick to exchange with.
 void Joystick::swap(Joystick &other) noexcept
 {
     std::swap(joystick_, other.joystick_);
@@ -185,72 +208,110 @@ void Joystick::swap(Joystick &other) noexcept
     hold_.swap(other.hold_);
 }
 
+//! @details Needs the subsystem initialized.
+//! @return true if a joystick is attached.
 bool Joystick::hasAny() noexcept
 {
     return SDL_HasJoystick();
 }
 
+//! @details Needs the subsystem initialized.
+//! @return The IDs; empty on failure.
 std::vector<SDL_JoystickID> Joystick::getAll() noexcept
 {
     int count = 0;
     return detail::takeArray(SDL_GetJoysticks(&count), count);
 }
 
+//! @details Needs the subsystem initialized.
+//! @param	id	The joystick instance ID.
+//! @return The name; empty on failure.
 std::string Joystick::getNameForID(SDL_JoystickID id) noexcept
 {
     return toString(SDL_GetJoystickNameForID(id));
 }
 
+//! @details Needs the subsystem initialized.
+//! @param	id	The joystick instance ID.
+//! @return The path; empty on failure.
 std::string Joystick::getPathForID(SDL_JoystickID id) noexcept
 {
     return toString(SDL_GetJoystickPathForID(id));
 }
 
+//! @details Needs the subsystem initialized.
+//! @param	id	The joystick instance ID.
+//! @return The player index, or -1 if unset.
 int Joystick::getPlayerIndexForID(SDL_JoystickID id) noexcept
 {
     return SDL_GetJoystickPlayerIndexForID(id);
 }
 
+//! @details Needs the subsystem initialized.
+//! @param	id	The joystick instance ID.
+//! @return The GUID; zeroed on failure.
 SDL_GUID Joystick::getGUIDForID(SDL_JoystickID id) noexcept
 {
     return SDL_GetJoystickGUIDForID(id);
 }
 
+//! @details Needs the subsystem initialized.
+//! @param	id	The joystick instance ID.
+//! @return The vendor ID, or 0 if unavailable.
 Uint16 Joystick::getVendorForID(SDL_JoystickID id) noexcept
 {
     return SDL_GetJoystickVendorForID(id);
 }
 
+//! @details Needs the subsystem initialized.
+//! @param	id	The joystick instance ID.
+//! @return The product ID, or 0 if unavailable.
 Uint16 Joystick::getProductForID(SDL_JoystickID id) noexcept
 {
     return SDL_GetJoystickProductForID(id);
 }
 
+//! @details Needs the subsystem initialized.
+//! @param	id	The joystick instance ID.
+//! @return The product version, or 0 if unavailable.
 Uint16 Joystick::getProductVersionForID(SDL_JoystickID id) noexcept
 {
     return SDL_GetJoystickProductVersionForID(id);
 }
 
+//! @details Needs the subsystem initialized.
+//! @param	id	The joystick instance ID.
+//! @return The type; SDL_JOYSTICK_TYPE_UNKNOWN on failure.
 SDL_JoystickType Joystick::getTypeForID(SDL_JoystickID id) noexcept
 {
     return SDL_GetJoystickTypeForID(id);
 }
 
+//! @details Needs the subsystem initialized.
+//! @param	id	The joystick instance ID.
+//! @return true if virtual.
 bool Joystick::isVirtual(SDL_JoystickID id) noexcept
 {
     return SDL_IsJoystickVirtual(id);
 }
 
+//! @param	guid	The GUID.
+//! @param	vendor	Receives the vendor ID, or nullptr.
+//! @param	product	Receives the product ID, or nullptr.
+//! @param	version	Receives the version, or nullptr.
+//! @param	crc16	Receives the CRC16, or nullptr.
 void Joystick::getGUIDInfo(SDL_GUID guid, Uint16 *vendor, Uint16 *product, Uint16 *version, Uint16 *crc16) noexcept
 {
     SDL_GetJoystickGUIDInfo(guid, vendor, product, version, crc16);
 }
 
+//! @param	enabled	true to enable.
 void Joystick::setEventsEnabled(bool enabled) noexcept
 {
     SDL_SetJoystickEventsEnabled(enabled);
 }
 
+//! @return true if enabled.
 bool Joystick::eventsEnabled() noexcept
 {
     return SDL_JoystickEventsEnabled();
@@ -261,6 +322,8 @@ void Joystick::update() noexcept
     SDL_UpdateJoysticks();
 }
 
+//! @details SDL owns it.
+//! @return A borrowed Properties; empty if this Joystick is empty.
 Properties Joystick::getProperties() const noexcept
 {
     SDL_Joystick *j = get();
@@ -272,6 +335,7 @@ Properties Joystick::getProperties() const noexcept
     return Properties::borrow(SDL_GetJoystickProperties(j));
 }
 
+//! @return The name; empty on failure.
 std::string Joystick::getName() const noexcept
 {
     SDL_Joystick *j = get();
@@ -283,6 +347,7 @@ std::string Joystick::getName() const noexcept
     return toString(SDL_GetJoystickName(j));
 }
 
+//! @return The path; empty on failure.
 std::string Joystick::getPath() const noexcept
 {
     SDL_Joystick *j = get();
@@ -294,6 +359,7 @@ std::string Joystick::getPath() const noexcept
     return toString(SDL_GetJoystickPath(j));
 }
 
+//! @return The serial; empty if none or on failure.
 std::string Joystick::getSerial() const noexcept
 {
     SDL_Joystick *j = get();
@@ -305,6 +371,7 @@ std::string Joystick::getSerial() const noexcept
     return toString(SDL_GetJoystickSerial(j));
 }
 
+//! @return The player index, or -1 if unset or on failure.
 int Joystick::getPlayerIndex() const noexcept
 {
     SDL_Joystick *j = get();
@@ -316,6 +383,8 @@ int Joystick::getPlayerIndex() const noexcept
     return SDL_GetJoystickPlayerIndex(j);
 }
 
+//! @param	playerIndex	The player index, or -1 to clear.
+//! @return true on success.
 bool Joystick::setPlayerIndex(int playerIndex) noexcept
 {
     SDL_Joystick *j = get();
@@ -326,6 +395,7 @@ bool Joystick::setPlayerIndex(int playerIndex) noexcept
     return SDL_SetJoystickPlayerIndex(j, playerIndex);
 }
 
+//! @return The GUID; zeroed on failure.
 SDL_GUID Joystick::getGUID() const noexcept
 {
     SDL_Joystick *j = get();
@@ -337,6 +407,7 @@ SDL_GUID Joystick::getGUID() const noexcept
     return SDL_GetJoystickGUID(j);
 }
 
+//! @return The vendor ID, or 0 if unavailable.
 Uint16 Joystick::getVendor() const noexcept
 {
     SDL_Joystick *j = get();
@@ -348,6 +419,7 @@ Uint16 Joystick::getVendor() const noexcept
     return SDL_GetJoystickVendor(j);
 }
 
+//! @return The product ID, or 0 if unavailable.
 Uint16 Joystick::getProduct() const noexcept
 {
     SDL_Joystick *j = get();
@@ -359,6 +431,7 @@ Uint16 Joystick::getProduct() const noexcept
     return SDL_GetJoystickProduct(j);
 }
 
+//! @return The product version, or 0 if unavailable.
 Uint16 Joystick::getProductVersion() const noexcept
 {
     SDL_Joystick *j = get();
@@ -370,6 +443,7 @@ Uint16 Joystick::getProductVersion() const noexcept
     return SDL_GetJoystickProductVersion(j);
 }
 
+//! @return The firmware version, or 0 if unavailable.
 Uint16 Joystick::getFirmwareVersion() const noexcept
 {
     SDL_Joystick *j = get();
@@ -381,6 +455,7 @@ Uint16 Joystick::getFirmwareVersion() const noexcept
     return SDL_GetJoystickFirmwareVersion(j);
 }
 
+//! @return The type; SDL_JOYSTICK_TYPE_UNKNOWN on failure.
 SDL_JoystickType Joystick::getType() const noexcept
 {
     SDL_Joystick *j = get();
@@ -392,6 +467,7 @@ SDL_JoystickType Joystick::getType() const noexcept
     return SDL_GetJoystickType(j);
 }
 
+//! @return true if connected.
 bool Joystick::isConnected() const noexcept
 {
     SDL_Joystick *j = get();
@@ -402,6 +478,7 @@ bool Joystick::isConnected() const noexcept
     return SDL_JoystickConnected(j);
 }
 
+//! @return The ID, or 0 on failure.
 SDL_JoystickID Joystick::getID() const noexcept
 {
     SDL_Joystick *j = get();
@@ -413,6 +490,7 @@ SDL_JoystickID Joystick::getID() const noexcept
     return SDL_GetJoystickID(j);
 }
 
+//! @return The count, or 0 on failure.
 int Joystick::getNumAxes() const noexcept
 {
     SDL_Joystick *j = get();
@@ -424,6 +502,7 @@ int Joystick::getNumAxes() const noexcept
     return SDL_GetNumJoystickAxes(j);
 }
 
+//! @return The count, or 0 on failure.
 int Joystick::getNumBalls() const noexcept
 {
     SDL_Joystick *j = get();
@@ -435,6 +514,7 @@ int Joystick::getNumBalls() const noexcept
     return SDL_GetNumJoystickBalls(j);
 }
 
+//! @return The count, or 0 on failure.
 int Joystick::getNumHats() const noexcept
 {
     SDL_Joystick *j = get();
@@ -446,6 +526,7 @@ int Joystick::getNumHats() const noexcept
     return SDL_GetNumJoystickHats(j);
 }
 
+//! @return The count, or 0 on failure.
 int Joystick::getNumButtons() const noexcept
 {
     SDL_Joystick *j = get();
@@ -457,6 +538,8 @@ int Joystick::getNumButtons() const noexcept
     return SDL_GetNumJoystickButtons(j);
 }
 
+//! @param	axis	The axis index.
+//! @return The position, or 0 on failure.
 Sint16 Joystick::getAxis(int axis) const noexcept
 {
     SDL_Joystick *j = get();
@@ -472,6 +555,9 @@ Sint16 Joystick::getAxis(int axis) const noexcept
     return SDL_GetJoystickAxis(j, axis);
 }
 
+//! @param	axis	The axis index.
+//! @param	state	Receives the initial position, or nullptr.
+//! @return true if the axis has an initial position.
 bool Joystick::getAxisInitialState(int axis, Sint16 *state) const noexcept
 {
     SDL_Joystick *j = get();
@@ -486,6 +572,11 @@ bool Joystick::getAxisInitialState(int axis, Sint16 *state) const noexcept
     return SDL_GetJoystickAxisInitialState(j, axis, state);
 }
 
+//! @details SDL resets the deltas on each call.
+//! @param	ball	The ball index.
+//! @param	dx	Receives the x change, or nullptr.
+//! @param	dy	Receives the y change, or nullptr.
+//! @return true on success.
 bool Joystick::getBall(int ball, int *dx, int *dy) noexcept
 {
     SDL_Joystick *j = get();
@@ -500,6 +591,8 @@ bool Joystick::getBall(int ball, int *dx, int *dy) noexcept
     return SDL_GetJoystickBall(j, ball, dx, dy);
 }
 
+//! @param	hat	The hat index.
+//! @return The SDL_HAT_* bits, or 0 on failure.
 Uint8 Joystick::getHat(int hat) const noexcept
 {
     SDL_Joystick *j = get();
@@ -515,6 +608,8 @@ Uint8 Joystick::getHat(int hat) const noexcept
     return SDL_GetJoystickHat(j, hat);
 }
 
+//! @param	button	The button index.
+//! @return true if pressed.
 bool Joystick::getButton(int button) const noexcept
 {
     SDL_Joystick *j = get();
@@ -529,6 +624,10 @@ bool Joystick::getButton(int button) const noexcept
     return SDL_GetJoystickButton(j, button);
 }
 
+//! @param	lowFrequency	The intensity of the low frequency motor.
+//! @param	highFrequency	The intensity of the high frequency motor.
+//! @param	durationMs	The duration in milliseconds.
+//! @return true on success.
 bool Joystick::rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 durationMs) noexcept
 {
     SDL_Joystick *j = get();
@@ -539,6 +638,10 @@ bool Joystick::rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 duration
     return SDL_RumbleJoystick(j, lowFrequency, highFrequency, durationMs);
 }
 
+//! @param	left	The intensity of the left trigger motor.
+//! @param	right	The intensity of the right trigger motor.
+//! @param	durationMs	The duration in milliseconds.
+//! @return true on success.
 bool Joystick::rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noexcept
 {
     SDL_Joystick *j = get();
@@ -549,6 +652,10 @@ bool Joystick::rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noex
     return SDL_RumbleJoystickTriggers(j, left, right, durationMs);
 }
 
+//! @param	red	The red value.
+//! @param	green	The green value.
+//! @param	blue	The blue value.
+//! @return true on success.
 bool Joystick::setLED(Uint8 red, Uint8 green, Uint8 blue) noexcept
 {
     SDL_Joystick *j = get();
@@ -559,6 +666,9 @@ bool Joystick::setLED(Uint8 red, Uint8 green, Uint8 blue) noexcept
     return SDL_SetJoystickLED(j, red, green, blue);
 }
 
+//! @param	data	The data; may be nullptr only when size is 0.
+//! @param	size	The size in bytes.
+//! @return true on success.
 bool Joystick::sendEffect(void const *data, int size) noexcept
 {
     SDL_Joystick *j = get();
@@ -577,6 +687,7 @@ bool Joystick::sendEffect(void const *data, int size) noexcept
     return SDL_SendJoystickEffect(j, data, size);
 }
 
+//! @return The state; SDL_JOYSTICK_CONNECTION_INVALID on failure.
 SDL_JoystickConnectionState Joystick::getConnectionState() const noexcept
 {
     SDL_Joystick *j = get();
@@ -588,6 +699,8 @@ SDL_JoystickConnectionState Joystick::getConnectionState() const noexcept
     return SDL_GetJoystickConnectionState(j);
 }
 
+//! @param	percent	Receives the percentage (-1 if unknown or on failure), or nullptr.
+//! @return The power state; SDL_POWERSTATE_ERROR on failure.
 SDL_PowerState Joystick::getPowerInfo(int *percent) const noexcept
 {
     SDL_Joystick *j = get();

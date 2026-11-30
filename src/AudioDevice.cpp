@@ -29,6 +29,12 @@ char const *const physicalMessage =
 
 } // namespace
 
+//! @details The audio subsystem is held first (and initialized if needed). On failure the AudioDevice is empty; call
+//! SDL_GetError for the reason.
+//! @param	device	A physical device ID, SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, SDL_AUDIO_DEVICE_DEFAULT_RECORDING or a
+//!                 logical device ID
+//! @param	spec	The requested format, or nullptr for the device format
+//! @return The opened device, unpaused; empty on failure.
 AudioDevice AudioDevice::open(SDL_AudioDeviceID device, SDL_AudioSpec const *spec) noexcept
 {
     detail::SubsystemHold hold(SDL_INIT_AUDIO);
@@ -47,6 +53,10 @@ AudioDevice AudioDevice::open(SDL_AudioDeviceID device, SDL_AudioSpec const *spe
     return result;
 }
 
+//! @details The audio subsystem is held while the device is owned. If it can not be held, the device is closed and
+//! the AudioDevice is empty.
+//! @param	device	The logical device ID to own. It may be 0.
+//! @warning   Ownership is transferred. Do not call SDL_CloseAudioDevice.
 AudioDevice::AudioDevice(SDL_AudioDeviceID device) noexcept
 {
     if (device == 0)
@@ -68,11 +78,18 @@ void AudioDevice::adopt(SDL_AudioDeviceID device, detail::SubsystemHold hold) no
     hold_ = std::move(hold);
 }
 
+//! @details The ID is 0 if there is no device or, for an owner, if SDL has quit since it was opened.
+//! @return The ID.
+//! @warning   The ID is borrowed. Do not call SDL_CloseAudioDevice on it.
 SDL_AudioDeviceID AudioDevice::get() const noexcept
 {
     return owns_ ? (detail::heldFlags(hold_) != 0 ? id_ : 0) : id_;
 }
 
+//! @details The handle never closes the device and holds no audio subsystem.
+//! @param	device	The logical device ID to borrow. It may be 0.
+//! @return The handle.
+//! @warning   The handle is not told when the device is closed.
 AudioDevice AudioDevice::borrow(SDL_AudioDeviceID device) noexcept
 {
     AudioDevice result;
@@ -85,12 +102,16 @@ AudioDevice::~AudioDevice()
     destroy();
 }
 
+//! @param	other	The device to move from.
 AudioDevice::AudioDevice(AudioDevice &&other) noexcept
     : id_(std::exchange(other.id_, 0)), owns_(std::exchange(other.owns_, false)), hold_(std::move(other.hold_)),
       postmix_(std::move(other.postmix_))
 {
 }
 
+//! @details Closes this device first if it owns one.
+//! @param	other	The device to move from.
+//! @return This.
 AudioDevice &AudioDevice::operator=(AudioDevice &&other) noexcept
 {
     if (this != &other)
@@ -121,6 +142,10 @@ void AudioDevice::destroy() noexcept
     hold_.reset(); // Last: it may quit audio
 }
 
+//! @details A postmix callback is cleared first.
+//! @return The ID; 0 if there was none.
+//! @warning   Ownership is transferred. The caller must call SDL_CloseAudioDevice on the returned ID.
+//! @warning   The ID from a borrowed handle carries no ownership; do not close it.
 SDL_AudioDeviceID AudioDevice::release() noexcept
 {
     SDL_AudioDeviceID id = get();
@@ -135,6 +160,8 @@ SDL_AudioDeviceID AudioDevice::release() noexcept
     return id;
 }
 
+//! @param	device	The logical device ID to own. It may be 0.
+//! @warning   Ownership is transferred. Do not call SDL_CloseAudioDevice.
 void AudioDevice::reset(SDL_AudioDeviceID device) noexcept
 {
     if (owns_ && device != 0 && device == id_)
@@ -146,6 +173,7 @@ void AudioDevice::reset(SDL_AudioDeviceID device) noexcept
     swap(adopted);
 }
 
+//! @param	other	The AudioDevice to exchange with
 void AudioDevice::swap(AudioDevice &other) noexcept
 {
     std::swap(id_, other.id_);
@@ -154,26 +182,32 @@ void AudioDevice::swap(AudioDevice &other) noexcept
     std::swap(postmix_, other.postmix_);
 }
 
+//! @return false on failure; call SDL_GetError for the reason.
 bool AudioDevice::pause() noexcept
 {
     return SDL_PauseAudioDevice(get());
 }
 
+//! @return false on failure; call SDL_GetError for the reason.
 bool AudioDevice::resume() noexcept
 {
     return SDL_ResumeAudioDevice(get());
 }
 
+//! @return true if the device is paused.
 bool AudioDevice::isPaused() const noexcept
 {
     return SDL_AudioDevicePaused(get());
 }
 
+//! @return The gain; -1.0f on failure.
 float AudioDevice::getGain() const noexcept
 {
     return SDL_GetAudioDeviceGain(get());
 }
 
+//! @param	gain	The gain, 0.0f or more
+//! @return false on failure (a negative gain among them); call SDL_GetError for the reason.
 bool AudioDevice::setGain(float gain) noexcept
 {
     if (gain < 0.0f)
@@ -183,26 +217,38 @@ bool AudioDevice::setGain(float gain) noexcept
     return SDL_SetAudioDeviceGain(get(), gain);
 }
 
+//! @param	spec		Receives the format
+//! @param	sampleFrames	Receives the buffer size in sample frames, or nullptr
+//! @return false on failure; call SDL_GetError for the reason.
 bool AudioDevice::getFormat(SDL_AudioSpec &spec, int *sampleFrames) const noexcept
 {
     return getFormat(get(), spec, sampleFrames);
 }
 
+//! @return The map; empty if the device uses the default order, or on failure.
 std::vector<int> AudioDevice::getChannelMap() const noexcept
 {
     return getChannelMap(get());
 }
 
+//! @return The name; empty on failure.
 std::string AudioDevice::getName() const noexcept
 {
     return getName(get());
 }
 
+//! @return true if the device is a playback device.
 bool AudioDevice::isPlayback() const noexcept
 {
     return isPlayback(get());
 }
 
+//! @details The callback sees the audio just before it goes to the hardware. It runs on the audio thread of the
+//! device with the device lock held. The buffer is interleaved F32 (spec.format is always SDL_AUDIO_F32) and may be
+//! changed. A callable that throws terminates the program. Only an owner can set a callback.
+//! @param	callback	The callback; an empty one clears the current callback
+//! @return false on failure (an empty or borrowed device among them), the old callback staying; call SDL_GetError
+//!         for the reason.
 bool AudioDevice::setPostmixCallback(PostmixCallback callback) noexcept
 {
     SDL_AudioDeviceID id = get();
@@ -235,6 +281,8 @@ bool AudioDevice::setPostmixCallback(PostmixCallback callback) noexcept
     return true;
 }
 
+//! @param	stream	The stream. An empty one makes the call fail.
+//! @return false on failure; call SDL_GetError for the reason.
 bool AudioDevice::bind(AudioStream &stream) noexcept
 {
     SDL_AudioDeviceID id = get();
@@ -245,6 +293,8 @@ bool AudioDevice::bind(AudioStream &stream) noexcept
     return SDL_BindAudioStream(id, stream.get());
 }
 
+//! @param	streams	The streams. An empty vector succeeds.
+//! @return false on failure; call SDL_GetError for the reason.
 bool AudioDevice::bind(std::vector<std::reference_wrapper<AudioStream>> const &streams) noexcept
 {
     if (streams.empty())
@@ -272,11 +322,13 @@ bool AudioDevice::bind(std::vector<std::reference_wrapper<AudioStream>> const &s
     return SDL_BindAudioStreams(id, raw.data(), static_cast<int>(raw.size()));
 }
 
+//! @param	stream	The stream
 void AudioDevice::unbind(AudioStream &stream) noexcept
 {
     SDL_UnbindAudioStream(stream.get());
 }
 
+//! @param	streams	The streams
 void AudioDevice::unbind(std::vector<std::reference_wrapper<AudioStream>> const &streams) noexcept
 {
     if (streams.empty())
@@ -300,18 +352,22 @@ void AudioDevice::unbind(std::vector<std::reference_wrapper<AudioStream>> const 
     SDL_UnbindAudioStreams(raw.data(), static_cast<int>(raw.size()));
 }
 
+//! @return The IDs; empty if there are none or on failure.
 std::vector<SDL_AudioDeviceID> AudioDevice::getPlaybackDevices() noexcept
 {
     int count = 0;
     return detail::takeArray(SDL_GetAudioPlaybackDevices(&count), count);
 }
 
+//! @return The IDs; empty if there are none or on failure.
 std::vector<SDL_AudioDeviceID> AudioDevice::getRecordingDevices() noexcept
 {
     int count = 0;
     return detail::takeArray(SDL_GetAudioRecordingDevices(&count), count);
 }
 
+//! @param	device	The device ID
+//! @return The name; empty on failure.
 std::string AudioDevice::getName(SDL_AudioDeviceID device) noexcept
 {
     char const *name = SDL_GetAudioDeviceName(device);
@@ -330,37 +386,51 @@ std::string AudioDevice::getName(SDL_AudioDeviceID device) noexcept
     }
 }
 
+//! @param	device		The device ID
+//! @param	spec		Receives the format
+//! @param	sampleFrames	Receives the buffer size in sample frames, or nullptr
+//! @return false on failure; call SDL_GetError for the reason.
 bool AudioDevice::getFormat(SDL_AudioDeviceID device, SDL_AudioSpec &spec, int *sampleFrames) noexcept
 {
     return SDL_GetAudioDeviceFormat(device, &spec, sampleFrames);
 }
 
+//! @param	device	The device ID
+//! @return The map; empty if the device uses the default order, or on failure.
 std::vector<int> AudioDevice::getChannelMap(SDL_AudioDeviceID device) noexcept
 {
     int count = 0;
     return detail::takeArray(SDL_GetAudioDeviceChannelMap(device, &count), count);
 }
 
+//! @param	device	The device ID
+//! @return true if the ID is of a physical device.
 bool AudioDevice::isPhysical(SDL_AudioDeviceID device) noexcept
 {
     return SDL_IsAudioDevicePhysical(device);
 }
 
+//! @param	device	The device ID
+//! @return true if the ID is of a playback device.
 bool AudioDevice::isPlayback(SDL_AudioDeviceID device) noexcept
 {
     return SDL_IsAudioDevicePlayback(device);
 }
 
+//! @return The number of drivers.
 int AudioDevice::getNumDrivers() noexcept
 {
     return SDL_GetNumAudioDrivers();
 }
 
+//! @param	index	The index, from 0 to getNumDrivers() - 1
+//! @return The name, owned by SDL; nullptr if out of range.
 char const *AudioDevice::getDriverName(int index) noexcept
 {
     return SDL_GetAudioDriver(index);
 }
 
+//! @return The name, owned by SDL; nullptr if audio is not initialized.
 char const *AudioDevice::getCurrentDriver() noexcept
 {
     return SDL_GetCurrentAudioDriver();

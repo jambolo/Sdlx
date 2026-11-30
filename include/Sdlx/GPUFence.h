@@ -32,17 +32,12 @@ class GPUFence
 {
   public:
     //! Takes ownership of a fence.
-    //!
-    //! @param	device	The GPUDevice that created the fence. If it is empty, the GPUFence is empty.
-    //! @param	fence	The fence to own. It may be nullptr.
-    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUFence. The device must be the device the fence
-    //!            came from.
     GPUFence(GPUDevice const &device, SDL_GPUFence *fence) noexcept;
 
     //! Creates a GPUFence that owns nothing.
     GPUFence() noexcept = default;
 
-    //! Destructor. Releases the fence, if the GPUFence is not empty.
+    //! Destroys the GPUFence, releasing the fence if there is one.
     ~GPUFence();
 
     GPUFence(GPUFence const &) = delete;
@@ -55,35 +50,25 @@ class GPUFence
     GPUFence &operator=(GPUFence &&other) noexcept;
 
     //! Returns the owned fence, or nullptr if there is none (or if the device is gone).
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUFence on it.
     SDL_GPUFence *get() const noexcept;
 
-    //! Returns a copy of the GPUDevice that created the owned fence (a share), or an empty GPUDevice if there is
+    //! Returns a copy of the GPUDevice that created the owned fence, or an empty GPUDevice if there is
     //! none.
     GPUDevice getDevice() const noexcept;
 
     //! Releases ownership of the owned SDL_GPUFence and returns it, or nullptr if there is none.
-    //!
-    //! @warning   Ownership is transferred. The caller must finish with SDL_ReleaseGPUFence on the returned pointer,
-    //!            with the device kept alive: call getDevice first and keep that GPUDevice until then, because
-    //!            release drops the share and may destroy the device.
+
     SDL_GPUFence *release() noexcept;
 
     //! Releases the owned fence, if there is one, leaving the GPUFence empty.
     void reset() noexcept;
 
     //! Gains ownership of a new SDL_GPUFence, releasing the old one if there is one.
-    //!
-    //! @param	device	The GPUDevice that created the fence
-    //! @param	fence	The fence to own. It may be nullptr.
-    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUFence. The device must be the device the fence
-    //!            came from.
+
     void reset(GPUDevice const &device, SDL_GPUFence *fence) noexcept;
 
     //! Exchanges the SDL_GPUFences of two GPUFences.
-    //!
-    //! @param	other	The GPUFence to exchange with
+
     void swap(GPUFence &other) noexcept;
 
     //! Exchanges the SDL_GPUFences of two GPUFences. Found by argument-dependent lookup, so call it unqualified:
@@ -93,20 +78,19 @@ class GPUFence
     friend void swap(GPUFence &a, GPUFence &b) noexcept { a.swap(b); }
 
     //! Returns true if a fence is owned.
+    //!
+    //! @return	true if a fence is owned
     explicit operator bool() const noexcept { return get() != nullptr; }
 
-    //! Returns true if the fence is signaled, meaning that its command buffer's commands have finished. It doesn't
-    //! wait. It returns false if no fence is owned.
+    //! Returns true if the fence is signaled, meaning that its command buffer's commands have finished.
     bool query() const;
 
     //! Waits until the fence is signaled, meaning that its command buffer's commands have finished.
-    //!
-    //! @return false on failure (for example, when no fence is owned); call SDL_GetError for the reason.
     bool wait() const;
 
   private:
-    GPUDevice device_;                //!< The device that created the fence
-    SDL_GPUFence *fence_ = nullptr;   //!< The owned fence
+    GPUDevice device_;                // The device that created the fence
+    SDL_GPUFence *fence_ = nullptr;   // The owned fence
 };
 
 } // namespace Sdlx

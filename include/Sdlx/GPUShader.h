@@ -34,22 +34,10 @@ namespace Sdlx
 class GPUShader
 {
   public:
-    //! Creates a shader. On failure (for example, when the device doesn't accept the code's format), the GPUShader
-    //! owns nothing; call SDL_GetError for the reason.
-    //!
-    //! @param	device	The device that creates the shader (see also GPUDevice::createShader)
-    //! @param	info	The description of the shader: its code, format, stage, entry point, and the numbers of
-    //!					resources it uses, which must match the code. The drivers copy or compile the code while
-    //!					creating the shader, so it can be freed afterward.
+    //! Creates a shader.
     GPUShader(GPUDevice const &device, SDL_GPUShaderCreateInfo const &info);
 
     //! Takes ownership of a shader.
-    //!
-    //! @param	device	The device that created the shader
-    //! @param	shader	The shader to own. It may be nullptr.
-    //! @param	info	The description the shader was created with, if known, for getInfo
-    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUShader. The device must be the device that
-    //!            created the shader; a non-null shader with an empty device is not kept and leaks.
     GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShaderCreateInfo const &info = {}) noexcept;
 
     //! Creates a GPUShader that owns nothing.
@@ -62,51 +50,38 @@ class GPUShader
     GPUShader &operator=(GPUShader const &) = delete;
 
     //! Move constructor.
-    //!
-    //! @param	other	The GPUShader to take the shader from
     GPUShader(GPUShader &&other) noexcept;
 
     //! Move-assignment operator.
-    //!
-    //! @param	other	The GPUShader to take the shader from
     GPUShader &operator=(GPUShader &&other) noexcept;
 
     //! Returns the owned shader, or nullptr if there is none.
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUShader on it.
     SDL_GPUShader *get() const noexcept;
 
-    //! Returns a copy of the GPUDevice that created the owned shader (a share), or an empty GPUDevice if there is
+    //! Returns a copy of the GPUDevice that created the owned shader, or an empty GPUDevice if there is
     //! none.
     GPUDevice getDevice() const noexcept;
 
     //! Returns the description the shader was created with, or a description of zeros if it isn't known. Its code,
     //! entrypoint and props fields are always nullptr or 0, since what they pointed to may no longer exist; code_size
     //! is kept.
+    //!
+    //! @return	The description
     SDL_GPUShaderCreateInfo const &getInfo() const noexcept { return info_; }
 
     //! Releases ownership of the owned SDL_GPUShader and returns it, or nullptr if there is none.
-    //!
-    //! @warning    Ownership is transferred. The caller must call SDL_ReleaseGPUShader on the returned pointer, with
-    //!             the device: call getDevice first and keep that GPUDevice until then, because release drops the
-    //!             shader's share and may destroy the device.
+
     SDL_GPUShader *release() noexcept;
 
     //! Releases the owned shader, if any, leaving the GPUShader empty.
     void reset() noexcept;
 
     //! Gains ownership of a new SDL_GPUShader, releasing the old one if there is one.
-    //!
-    //! @param	device	The device that created the shader
-    //! @param	shader	The shader to own. It may be nullptr.
-    //! @param	info	The description the shader was created with, if known, for getInfo
-    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUShader. The device must be the device that
-    //!            created the shader; a non-null shader with an empty device is not kept and leaks.
+
     void reset(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShaderCreateInfo const &info = {}) noexcept;
 
     //! Exchanges the SDL_GPUShaders of two GPUShaders.
-    //!
-    //! @param	other	The GPUShader to exchange with
+
     void swap(GPUShader &other) noexcept;
 
     //! Exchanges the SDL_GPUShaders of two GPUShaders. Found by argument-dependent lookup, so call it unqualified:
@@ -116,12 +91,14 @@ class GPUShader
     friend void swap(GPUShader &a, GPUShader &b) noexcept { a.swap(b); }
 
     //! Returns true if a shader is owned.
+    //!
+    //! @return	true if a shader is owned
     explicit operator bool() const noexcept { return get() != nullptr; }
 
   private:
-    GPUDevice device_;                //!< A copy of the device that created the shader; empty if none
-    SDL_GPUShader *shader_ = nullptr; //!< The owned shader
-    SDL_GPUShaderCreateInfo info_;    //!< Its description, with props 0
+    GPUDevice device_;                // A copy of the device that created the shader; empty if none
+    SDL_GPUShader *shader_ = nullptr; // The owned shader
+    SDL_GPUShaderCreateInfo info_;    // Its description, without its pointers and props
 };
 
 } // namespace Sdlx

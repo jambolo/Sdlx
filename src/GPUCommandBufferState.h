@@ -13,7 +13,7 @@
 namespace Sdlx::detail
 {
 
-//! Bookkeeping that a GPUCommandBuffer shares with the passes it begins and the swapchain textures it acquires
+//! Bookkeeping that a GPUCommandBuffer shares with the passes it begins and the swapchain textures it acquires.
 struct GPUCommandBufferState
 {
     GPUDevice device;                          //!< A copy of the command buffer's GPUDevice

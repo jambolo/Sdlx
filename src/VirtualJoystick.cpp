@@ -117,6 +117,9 @@ void s_cleanup(void *userdata) noexcept
 
 } // namespace
 
+//! @details On failure the object is empty and the reason is in SDL_GetError.
+//! @param	desc		The description of the device.
+//! @param	callbacks	The callables SDL calls for the device.
 VirtualJoystick::VirtualJoystick(SDL_VirtualJoystickDesc const &desc, Callbacks callbacks) noexcept
 {
     detail::SubsystemHold hold{SDL_INIT_JOYSTICK};
@@ -173,11 +176,14 @@ VirtualJoystick::~VirtualJoystick()
     reset();
 }
 
+//! @param	other	The VirtualJoystick to take from.
 VirtualJoystick::VirtualJoystick(VirtualJoystick &&other) noexcept
     : id_(std::exchange(other.id_, 0)), joystick_(std::move(other.joystick_)), hold_(std::move(other.hold_))
 {
 }
 
+//! @param	other	The VirtualJoystick to take from.
+//! @return This object.
 VirtualJoystick &VirtualJoystick::operator=(VirtualJoystick &&other) noexcept
 {
     if (this != &other)
@@ -201,6 +207,7 @@ void VirtualJoystick::reset() noexcept
     id_ = 0;
 }
 
+//! @param	other	The VirtualJoystick to exchange with.
 void VirtualJoystick::swap(VirtualJoystick &other) noexcept
 {
     std::swap(id_, other.id_);
@@ -208,6 +215,9 @@ void VirtualJoystick::swap(VirtualJoystick &other) noexcept
     hold_.swap(other.hold_);
 }
 
+//! @details The callbacks stay usable until SDL detaches the device.
+//! @warning Dropping the last joystick hold quits the subsystem, which detaches the device.
+//! @return The instance ID, or 0 if empty.
 SDL_JoystickID VirtualJoystick::release() noexcept
 {
     SDL_JoystickID id = *this ? id_ : 0;
@@ -217,16 +227,19 @@ SDL_JoystickID VirtualJoystick::release() noexcept
     return id;
 }
 
+//! @return The instance ID, or 0 if empty.
 SDL_JoystickID VirtualJoystick::getID() const noexcept
 {
     return *this ? id_ : 0;
 }
 
+//! @return true if the device is attached.
 VirtualJoystick::operator bool() const noexcept
 {
     return id_ != 0 && detail::heldFlags(hold_) != 0;
 }
 
+//! @return A borrowed handle; empty if this object is empty.
 Joystick VirtualJoystick::getJoystick() const noexcept
 {
     if (!*this)
@@ -236,6 +249,10 @@ Joystick VirtualJoystick::getJoystick() const noexcept
     return Joystick::borrow(joystick_.get());
 }
 
+//! @details The value reaches the joystick at the next Joystick::update().
+//! @param	axis	The axis index.
+//! @param	value	The new value.
+//! @return true on success.
 bool VirtualJoystick::setAxis(int axis, Sint16 value) noexcept
 {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
@@ -246,6 +263,11 @@ bool VirtualJoystick::setAxis(int axis, Sint16 value) noexcept
     return SDL_SetJoystickVirtualAxis(j, axis, value);
 }
 
+//! @details The value reaches the joystick at the next Joystick::update().
+//! @param	ball	The ball index.
+//! @param	xrel	The relative motion on the x axis.
+//! @param	yrel	The relative motion on the y axis.
+//! @return true on success.
 bool VirtualJoystick::setBall(int ball, Sint16 xrel, Sint16 yrel) noexcept
 {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
@@ -256,6 +278,10 @@ bool VirtualJoystick::setBall(int ball, Sint16 xrel, Sint16 yrel) noexcept
     return SDL_SetJoystickVirtualBall(j, ball, xrel, yrel);
 }
 
+//! @details The value reaches the joystick at the next Joystick::update().
+//! @param	button	The button index.
+//! @param	down	true if the button is pressed.
+//! @return true on success.
 bool VirtualJoystick::setButton(int button, bool down) noexcept
 {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
@@ -266,6 +292,10 @@ bool VirtualJoystick::setButton(int button, bool down) noexcept
     return SDL_SetJoystickVirtualButton(j, button, down);
 }
 
+//! @details The value reaches the joystick at the next Joystick::update().
+//! @param	hat		The hat index.
+//! @param	value	One of the SDL_HAT_* values.
+//! @return true on success.
 bool VirtualJoystick::setHat(int hat, Uint8 value) noexcept
 {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
@@ -276,6 +306,14 @@ bool VirtualJoystick::setHat(int hat, Uint8 value) noexcept
     return SDL_SetJoystickVirtualHat(j, hat, value);
 }
 
+//! @details The value reaches the joystick at the next Joystick::update().
+//! @param	touchpad	The touchpad index.
+//! @param	finger		The finger index.
+//! @param	down		true if the finger touches the pad.
+//! @param	x			The x position, 0 to 1.
+//! @param	y			The y position, 0 to 1.
+//! @param	pressure	The pressure, 0 to 1.
+//! @return true on success.
 bool VirtualJoystick::setTouchpad(int touchpad, int finger, bool down, float x, float y, float pressure) noexcept
 {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
@@ -286,6 +324,12 @@ bool VirtualJoystick::setTouchpad(int touchpad, int finger, bool down, float x, 
     return SDL_SetJoystickVirtualTouchpad(j, touchpad, finger, down, x, y, pressure);
 }
 
+//! @details The data reaches the joystick at the next Joystick::update().
+//! @param	type				The sensor type.
+//! @param	sensorTimestamp		The timestamp of the sample in nanoseconds.
+//! @param	data				The values, at least numValues floats; may be nullptr only if numValues is 0.
+//! @param	numValues			The number of values; not negative.
+//! @return true on success.
 bool VirtualJoystick::sendSensorData(SDL_SensorType type, Uint64 sensorTimestamp, float const *data,
                                      int numValues) noexcept
 {

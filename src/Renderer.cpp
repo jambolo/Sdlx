@@ -22,11 +22,20 @@ bool isLeftover(bool owner, SDL_Renderer *renderer, std::shared_ptr<detail::Obje
 
 } // namespace
 
+//! @details On failure, the Renderer is empty; call SDL_GetError for the reason.
+//!
+//! @param	window	The window to draw to. It can have only one renderer.
+//! @param	name	The name of the rendering driver to use (see SDL_GetRenderDriver), or nullptr to let SDL choose
 Renderer::Renderer(Window const &window, char const *name)
 {
     adopt(SDL_CreateRenderer(window.get(), name), Surface());
 }
 
+//! @details It refuses a null format (`Parameter 'fmt' is invalid`) because SDL_RenderDebugTextFormat dereferences it.
+//!
+//! @param	x,y		The location of the top-left corner of the text
+//! @param	fmt		A printf-style format (not null), followed by its arguments
+//! @return false on failure; call SDL_GetError for the reason.
 bool Renderer::drawDebugTextFormat(float x, float y, char const *fmt, ...)
 {
     // SDL_RenderDebugTextFormat dereferences a null format
@@ -47,16 +56,37 @@ bool Renderer::drawDebugTextFormat(float x, float y, char const *fmt, ...)
     return SDL_RenderDebugTextFormat(get(), x, y, "%s", owner.get());
 }
 
+//! @details The Renderer keeps a copy of the Surface. On failure, the Renderer is empty; call SDL_GetError for the
+//! reason.
+//!
+//! @param	surface		The surface to draw to
+//! @warning    A borrowed Surface, such as a window's surface, is not kept alive.
 Renderer::Renderer(Surface const &surface)
 {
     adopt(SDL_CreateSoftwareRenderer(surface.get()), surface);
 }
 
+//! @details On failure, the Renderer is empty; call SDL_GetError for the reason.
+//!
+//! @param	props	The properties of the renderer
+//! @warning    A renderer given in the properties must be live (not destroyed, not created before an SDL_Quit). Never
+//!             use a software renderer that draws to a window's surface.
+//! @warning    A device given in the properties (SDL_PROP_RENDERER_CREATE_GPU_DEVICE_POINTER) is not kept alive; use
+//!             the GPUDevice constructor.
 Renderer::Renderer(Properties const &props)
 {
     adopt(SDL_CreateRendererWithProperties(props.get()), Surface());
 }
 
+//! @details The renderer can use custom fragment shaders through GPURenderState. The Renderer keeps a copy of device,
+//! so the device lives as long as the renderer (also when the window is destroyed first). With a GPUDevice that owns
+//! nothing, SDL creates its own device and destroys it with the renderer. On failure, the Renderer is empty; call
+//! SDL_GetError for the reason.
+//!
+//! @param	device	The GPU device to draw with, or a GPUDevice that owns nothing to let SDL create one (see
+//!					getGPUDevice)
+//! @param	window	The window to draw to, or a Window that owns nothing for an offscreen renderer, which draws only to
+//!					render targets (see setTarget)
 Renderer::Renderer(GPUDevice const &device, Window const &window)
 {
     adopt(SDL_CreateGPURenderer(device.get(), window.get()), Surface());
@@ -66,6 +96,12 @@ Renderer::Renderer(GPUDevice const &device, Window const &window)
     }
 }
 
+//! @details If the renderer has a window, the Renderer holds the video subsystem; if it draws to a surface, the
+//! Renderer keeps a reference to the surface. It keeps no GPUDevice alive.
+//!
+//! @param	renderer	The renderer to own. It may be nullptr.
+//! @warning   Ownership is transferred. Do not call SDL_DestroyRenderer. The renderer must be live (not destroyed, not
+//!            created before an SDL_Quit). Never adopt a software renderer that draws to a window's surface.
 Renderer::Renderer(SDL_Renderer *renderer) noexcept
 {
     adopt(renderer, Surface());
@@ -109,6 +145,11 @@ void Renderer::adopt(SDL_Renderer *renderer, Surface const &surface) noexcept
     *this = Renderer(renderer, std::move(state), detail::SubsystemHold(), std::move(kept), true);
 }
 
+//! @details The Renderer never destroys the renderer and holds nothing, not even a GPUDevice.
+//!
+//! @param	renderer	The renderer to observe. It may be nullptr, which gives an empty Renderer.
+//! @return The borrowed Renderer.
+//! @warning   The renderer must be live (not destroyed, not created before an SDL_Quit).
 Renderer Renderer::borrow(SDL_Renderer *renderer) noexcept
 {
     if (renderer == nullptr)
@@ -133,6 +174,9 @@ Renderer::~Renderer()
     destroy();
 }
 
+//! @details The source becomes empty.
+//!
+//! @param	other	The Renderer to move from
 Renderer::Renderer(Renderer &&other) noexcept
     : renderer_(std::exchange(other.renderer_, nullptr)), state_(std::move(other.state_)),
       hold_(std::move(other.hold_)), surface_(std::move(other.surface_)), device_(std::move(other.device_)),
@@ -140,6 +184,8 @@ Renderer::Renderer(Renderer &&other) noexcept
 {
 }
 
+//! @param	other	The Renderer to move from
+//! @return *this
 // Self-move leaves the renderer alone.
 Renderer &Renderer::operator=(Renderer &&other) noexcept
 {
@@ -151,11 +197,20 @@ Renderer &Renderer::operator=(Renderer &&other) noexcept
     return *this;
 }
 
+//! @return The renderer, or nullptr if the Renderer is empty or SDL destroyed the renderer.
+//! @note   The returned pointer is borrowed. Do not call SDL_DestroyRenderer on it.
 SDL_Renderer *Renderer::get() const noexcept
 {
     return state_ != nullptr && state_->alive() ? renderer_ : nullptr;
 }
 
+//! @details The Renderer is left empty.
+//!
+//! @return The renderer, or nullptr if there is none.
+//! @note   Ownership is transferred. The caller must call SDL_DestroyRenderer on the returned pointer.
+//! @warning    Letting go of the video hold may quit video, which destroys the released renderer; keep a Subsystem or
+//!             Session. A released software renderer draws into a surface the Renderer no longer keeps alive, and a
+//!             released GPU renderer draws with a device the Renderer no longer keeps alive.
 SDL_Renderer *Renderer::release() noexcept
 {
     SDL_Renderer *result = get();
@@ -173,6 +228,8 @@ SDL_Renderer *Renderer::release() noexcept
     return result;
 }
 
+//! @param	renderer	The SDL_Renderer to own. It may be nullptr.
+//! @warning   Ownership is transferred. Do not call SDL_DestroyRenderer. The renderer must be live.
 void Renderer::reset(SDL_Renderer *renderer /* = nullptr */) noexcept
 {
     if (owns() && renderer == renderer_)
@@ -184,6 +241,7 @@ void Renderer::reset(SDL_Renderer *renderer /* = nullptr */) noexcept
     swap(adopted);
 }
 
+//! @param	other	The Renderer to exchange with
 void Renderer::swap(Renderer &other) noexcept
 {
     std::swap(renderer_, other.renderer_);
@@ -194,6 +252,15 @@ void Renderer::swap(Renderer &other) noexcept
     std::swap(owner_, other.owner_);
 }
 
+//! @details On failure, both are empty; call SDL_GetError for the reason. It initializes video if needed; video stays
+//! up while the Window or Renderer lives.
+//!
+//! @param	title			The title of the window, in UTF-8
+//! @param	width,height	The size of the window, in screen coordinates
+//! @param	flags			Zero or more SDL_WINDOW_* flags, combined with |
+//! @param	window			Receives the window. Its old window, if any, is destroyed.
+//! @param	renderer		Receives the renderer. Its old renderer, if any, is destroyed.
+//! @return true on success; false on failure.
 // Starts the video subsystem first: SDL_CreateWindowAndRenderer initializes it itself, with a count nothing balances.
 // On failure, SDL destroys whatever it created.
 bool Renderer::createWithWindow(char const *title, int width, int height, SDL_WindowFlags flags, Window &window,
@@ -226,6 +293,7 @@ bool Renderer::createWithWindow(char const *title, int width, int height, SDL_Wi
     return true;
 }
 
+//! @return false on failure (for example, when no renderer is owned); call SDL_GetError for the reason.
 // SDL_FlushRenderer doesn't check the renderer, so it crashes on nullptr.
 bool Renderer::flush()
 {
@@ -236,6 +304,12 @@ bool Renderer::flush()
     return SDL_FlushRenderer(get());
 }
 
+//! @details The result is a copy of the GPUDevice this Renderer was given (an owner), or a borrowed GPUDevice for a
+//! device SDL created itself (it reads as empty once the renderer is destroyed) or for a borrowed or adopted renderer.
+//! Create the shaders of a GPURenderState on this device.
+//!
+//! @return The device, or an empty GPUDevice if this isn't a GPU renderer; call SDL_GetError for the reason.
+//! @warning    A borrowed result does not keep the device alive.
 GPUDevice Renderer::getGPUDevice() const
 {
     SDL_GPUDevice *device = SDL_GetGPURendererDevice(get());
@@ -250,6 +324,10 @@ GPUDevice Renderer::getGPUDevice() const
     return GPUDevice::borrow(device);
 }
 
+//! @details It refuses a state of another renderer. With an empty GPURenderState it clears the state.
+//!
+//! @param	state	The state, created for this renderer, or a GPURenderState that owns nothing to clear it
+//! @return false on failure; call SDL_GetError for the reason.
 bool Renderer::setGPURenderState(GPURenderState const &state)
 {
     SDL_Renderer *renderer = get();

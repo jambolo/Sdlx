@@ -54,68 +54,41 @@ class GPURenderState
     //! Creates an empty GPURenderState, which owns nothing.
     GPURenderState() noexcept = default;
 
-    //! Creates a GPU render state. On failure (for example, when the renderer isn't a GPU renderer, or is empty), the
-    //! GPURenderState owns nothing; call SDL_GetError for the reason.
-    //!
-    //! @param	renderer	The GPU renderer that will use the state (see also Renderer::createGPURenderState)
-    //! @param	info		The description of the state: the fragment shader, created on the renderer's GPU device
-    //!						(see Renderer::getGPUDevice), and the extra resources to bind. The arrays are copied.
+    //! Creates a GPU render state (see SDL_CreateGPURenderState).
     GPURenderState(Renderer const &renderer, SDL_GPURenderStateCreateInfo const &info);
 
     //! Takes ownership of a GPU render state created for a renderer, and has the renderer track it.
-    //!
-    //! @param	renderer	The renderer the state was created for
-    //! @param	state		The state to own. It may be nullptr.
-    //! @warning   Ownership is transferred. Do not call SDL_DestroyGPURenderState. But if the renderer is empty or
-    //!            destroyed and state isn't nullptr, the GPURenderState stays empty, SDL_GetError says why, and the
-    //!            caller keeps the state.
     GPURenderState(Renderer const &renderer, SDL_GPURenderState *state) noexcept;
 
-    //! Destructor. Destroys the owned state, clearing it from its renderer first if it is current.
+    //! Destroys the owned state, clearing it from its renderer first if it is current (see
+    //! SDL_DestroyGPURenderState).
     ~GPURenderState();
 
     GPURenderState(GPURenderState const &) = delete;
     GPURenderState &operator=(GPURenderState const &) = delete;
 
     //! Move constructor.
-    //!
-    //! @param	other	The GPURenderState to take the state from; it is left empty
     GPURenderState(GPURenderState &&other) noexcept;
 
     //! Move-assignment operator.
-    //!
-    //! @param	other	The GPURenderState to take the state from; it is left empty
     GPURenderState &operator=(GPURenderState &&other) noexcept;
 
     //! Returns the owned state, or nullptr if there is none, or if its renderer was destroyed.
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_DestroyGPURenderState on it.
     SDL_GPURenderState *get() const noexcept;
 
     //! Returns true if a state is owned.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
-    //! Releases ownership of the owned SDL_GPURenderState and returns it, or nullptr if there is none. The renderer
-    //! stops tracking it, and leaves it set if it is current.
-    //!
-    //! @warning   Ownership is transferred. The caller must call SDL_DestroyGPURenderState on the returned pointer,
-    //!            after clearing it from the renderer if it is current, and before the renderer is destroyed.
+    //! Releases ownership of the owned SDL_GPURenderState and returns it, or nullptr if there is none.
     SDL_GPURenderState *release() noexcept;
 
     //! Destroys the owned state, if there is one, clearing it from its renderer first if it is current.
     void reset() noexcept;
 
     //! Gains ownership of a new SDL_GPURenderState, destroying the old one if there is one.
-    //!
-    //! @param	renderer	The renderer the state was created for
-    //! @param	state		The SDL_GPURenderState to own. It may be nullptr.
-    //! @warning   Ownership is transferred. Do not call SDL_DestroyGPURenderState. But if the renderer is empty or
-    //!            destroyed and state isn't nullptr, the GPURenderState becomes empty and the caller keeps the state.
     void reset(Renderer const &renderer, SDL_GPURenderState *state) noexcept;
 
     //! Exchanges the states of two GPURenderStates.
-    //!
-    //! @param	other	The GPURenderState to exchange with
     void swap(GPURenderState &other) noexcept;
 
     //! Exchanges the states of two GPURenderStates. Found by argument-dependent lookup, so call it unqualified:
@@ -124,8 +97,8 @@ class GPURenderState
     //! @param	a,b		The GPURenderStates to exchange
     friend void swap(GPURenderState &a, GPURenderState &b) noexcept { a.swap(b); }
 
-    //! Sets the data of one of the fragment shader's uniform buffers. The data is copied, and used by the drawing
-    //! that follows.
+    //! Sets the data of one of the fragment shader's uniform buffers (see SDL_SetGPURenderStateFragmentUniforms). The
+    //! data is copied, and used by the drawing that follows.
     //!
     //! @param	slot	The uniform buffer slot
     //! @param	data	The data
@@ -139,16 +112,16 @@ class GPURenderState
   private:
     friend class Renderer;
 
-    //! Has the renderer track a state, and owns it. See the constructors for the failure behavior.
+    // Has the renderer track a state, and owns it. See the constructors for the failure behavior.
     void track(Renderer const &renderer, SDL_GPURenderState *state) noexcept;
 
-    //! Destroys the owned state if it is still live, and clears the members.
+    // Destroys the owned state if it is still live, and clears the members.
     void destroy() noexcept;
 
-    std::shared_ptr<detail::ObjectState> rendererState_;       //!< The renderer's state block, nullptr if empty
-    std::shared_ptr<detail::GPURenderStateRegistry> registry_; //!< The renderer's registry, nullptr if empty
-    SDL_GPURenderState *state_ = nullptr;                      //!< The owned state
-    std::uint64_t token_ = 0;                                  //!< The token of the state in the registry
+    std::shared_ptr<detail::ObjectState> rendererState_;       // The renderer's state block, nullptr if empty
+    std::shared_ptr<detail::GPURenderStateRegistry> registry_; // The renderer's registry, nullptr if empty
+    SDL_GPURenderState *state_ = nullptr;                      // The owned state
+    std::uint64_t token_ = 0;                                  // The token of the state in the registry
 };
 
 } // namespace Sdlx

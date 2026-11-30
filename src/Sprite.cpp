@@ -12,24 +12,21 @@ Sprite::Sprite() : x_(0), y_(0), rect_(SDL_Rect{0, 0, 0, 0}), offsetX_(0), offse
 {
 }
 
-//! @param	sheet				The sheet containing the sprite's image. The sprite keeps a copy, so an owned sheet stays alive
-//!							as long as the sprite.
-//! @param	rect				The location and size of the sprite's image on the sheet
-//! @param	offsetX,offsetY		Offset to the origin of the sprite
-//! @param	x,y					Initial location of the sprite
-
+//! @param	sheet			The sheet containing the sprite's image. The sprite keeps a copy, so an owned sheet stays
+//!						alive as long as the sprite.
+//! @param	rect			The location and size of the sprite's image on the sheet.
+//! @param	offsetX,offsetY	Offset to the origin of the sprite.
+//! @param	x,y				Initial location of the sprite.
 Sprite::Sprite(Surface const &sheet, SDL_Rect const &rect /* = SDL_Rect{0, 0, 0, 0}*/, int offsetX /* = 0*/,
                int offsetY /* = 0*/, float x /* = 0*/, float y /* = 0*/)
     : x_(x), y_(y), rect_(rect), offsetX_(offsetX), offsetY_(offsetY), sheet_(sheet)
 {
 }
 
-//! The position is rounded to the nearest pixel.
-//!
-//! @param	dst		The surface to draw on
-//! @return	true on success, or false on failure (for example, when the sheet or dst is empty, as every Surface made
-//!			before an SDL_Quit is afterwards); call SDL_GetError for the reason
-
+//! @details The position is rounded to the nearest pixel. A sprite with an empty rect_ draws the whole sheet.
+//! @param	dst		The surface to draw on.
+//! @return	True on success, or false on failure (for example, when the sheet or dst is empty, as every Surface made
+//!			before an SDL_Quit is afterwards); call SDL_GetError for the reason.
 bool Sprite::draw(Surface &dst) const
 {
     // Use floor, not a cast, so that negative positions also round to the nearest pixel.
@@ -44,16 +41,12 @@ AnimatedSprite::AnimatedSprite()
 {
 }
 
-//!
-//! @param	sheet			The sheet containing the sprite's animation frames. The sprite keeps a copy, so an owned sheet
-//!						stays alive as long as the sprite.
-//! @param	animations		The sprite's animations. The group is shared: the sprite keeps it alive, and other sprites may
-//!						use it too.
-//! @param	x,y				Initial location of the sprite
-//!
-//! @note	The sprite starts on the first frame of the first animation, as
-//! if playAnimation( 0 ) had been called.
-
+//! @param	sheet			The sheet containing the sprite's animation frames. The sprite keeps a copy, so an owned
+//!						sheet stays alive as long as the sprite.
+//! @param	animations		The sprite's animations. The group is shared: the sprite keeps it alive, and other sprites
+//!						may use it too.
+//! @param	x,y				Initial location of the sprite.
+//! @note	The sprite starts on the first frame of the first animation, as if playAnimation(0) had been called.
 AnimatedSprite::AnimatedSprite(Surface const &sheet, std::shared_ptr<AnimationGroup const> animations,
                                float x /* = 0*/, float y /* = 0*/)
     : Sprite(sheet, SDL_Rect{0, 0, 0, 0}, 0, 0, x, y), animations_(std::move(animations)), currentAnimation_(0),
@@ -64,15 +57,11 @@ AnimatedSprite::AnimatedSprite(Surface const &sheet, std::shared_ptr<AnimationGr
     updateImage();
 }
 
-//! This function starts a sprite's animation. The initial frame depends on the
-//! direction of play.
-//!
-//! @param	index			Which animation to play
-//! @param	direction		Which direction to play the animation
-//!
-//! @note	This function does nothing if the sprite has no animation group
-//! (it was default-constructed) or the group has no such animation.
-
+//! @details The initial frame depends on the direction of play.
+//! @param	index			Which animation to play.
+//! @param	direction		Which direction to play the animation.
+//! @note	This function does nothing if the sprite has no animation group (it was default-constructed) or the group
+//!			has no such animation.
 void AnimatedSprite::playAnimation(int index, Direction direction /* = DIR_FORWARD*/)
 {
     assert(animations_ != nullptr);
@@ -98,15 +87,11 @@ void AnimatedSprite::playAnimation(int index, Direction direction /* = DIR_FORWA
     updateImage();
 }
 
-//! This function sets the animation time to an absolute value and updates the
-//! animation to reflect the new time.
-//!
-//! @param	time	new time
-//!
+//! @details The animation is updated to reflect the new time.
+//! @param	time	The new time in seconds.
 //! @note   If the mode is ping-pong, then the initial direction is assumed to be forward.
-//! @note   This function does nothing if the sprite has no animation group  (it was default-constructed) or the group
+//! @note   This function does nothing if the sprite has no animation group (it was default-constructed) or the group
 //!         has no animations.
-
 void AnimatedSprite::setTime(float time)
 {
     assert(animations_ != nullptr);
@@ -126,15 +111,11 @@ void AnimatedSprite::setTime(float time)
     advanceTime(time);
 }
 
-//! This function advances the animation by the specified amount of time
-//!
-//! @param	elapsed		elapsed time (must be finite and >= 0)
-//!
-//! @note	A looping or ping-pong animation whose frames have no duration
-//! stays on its current frame, and so does an animation with no frames.
-//! @note	This function does nothing if the sprite has no animation group
-//! (it was default-constructed) or the group has no animations.
-
+//! @param	elapsed		The elapsed time in seconds (must be finite and >= 0).
+//! @note	A looping or ping-pong animation whose frames have no duration stays on its current frame, and so does an
+//!			animation with no frames.
+//! @note	This function does nothing if the sprite has no animation group (it was default-constructed) or the group
+//!			has no animations.
 void AnimatedSprite::advanceTime(float elapsed)
 {
     assert(animations_ != nullptr);
@@ -273,18 +254,12 @@ void AnimatedSprite::advanceTime(float elapsed)
     time_ += elapsed;
 }
 
-//! This function sets the current animation to a specific frame (as opposed to
-//! a specific time). The running time of the animation is then set to
+//! @details The frame is set as opposed to a specific time. The running time of the animation is then set to
 //! correspond to the specified frame.
-//!
-//! @param	index	Desired frame
-//!
-//! @note If the mode is ping-pong, then the initial direction is assumed to be
-//! forward.
-//! @note	This function does nothing if the sprite has no animation group
-//! (it was default-constructed), the group has no animations, or the
-//! animation has no such frame.
-
+//! @param	index	The desired frame.
+//! @note	If the mode is ping-pong, then the initial direction is assumed to be forward.
+//! @note	This function does nothing if the sprite has no animation group (it was default-constructed), the group has
+//!			no animations, or the animation has no such frame.
 void AnimatedSprite::setFrame(int index)
 {
     assert(animations_ != nullptr);
@@ -334,12 +309,7 @@ void AnimatedSprite::setFrame(int index)
     updateImage();
 }
 
-//! This function will update the animation based on the amount of time that has
-//! elapsed since it was last called.
-//!
-//! @param	elapsedTime		Time elapsed since this function was
-//! last called (must be >= 0)
-
+//! @param	elapsedTime		The time in seconds elapsed since this function was last called (must be >= 0).
 void AnimatedSprite::service(float elapsedTime)
 {
     assert(elapsedTime >= 0.0f);
@@ -347,14 +317,11 @@ void AnimatedSprite::service(float elapsedTime)
     advanceTime(elapsedTime);
 }
 
-//! Unlike a Sprite, an animated sprite with an empty image rectangle draws
-//! nothing. That is the case when it has no animation group, or its current
-//! animation has no frames.
-//!
-//! @param	dst		The surface to draw on
-//! @return	true on success (also when there is no image to draw), or false on failure (for example, when the sheet or
-//!			dst is empty); call SDL_GetError for the reason
-
+//! @details Unlike a Sprite, an animated sprite with an empty image rectangle draws nothing. That is the case when
+//! it has no animation group, or its current animation has no frames.
+//! @param	dst		The surface to draw on.
+//! @return	True on success (also when there is no image to draw), or false on failure (for example, when the sheet or
+//!			dst is empty); call SDL_GetError for the reason.
 bool AnimatedSprite::draw(Surface &dst) const
 {
     if (rect_.w <= 0 || rect_.h <= 0)
@@ -405,38 +372,25 @@ void AnimatedSprite::updateImage()
     offsetY_ = image.offsetY;
 }
 
-//! @param	images			List of images used in the animations
-//! @param	animations		List of animations
-
+//! @param	images			The list of images used in the animations.
+//! @param	animations		The list of animations.
 AnimatedSprite::AnimationGroup::AnimationGroup(ImageList const &images, AnimationList const &animations)
     : images(images), animations(animations)
 {
 }
 
-//! This function creates a sprite described by the specified file. Ownership of
-//! the sprite is passed to the caller. The sprite must be deallocated using
-//! delete.
-//!
-//! @param	filename	name of the file containing the sprite
-//! description
-//!
+//! @details Ownership of the sprite is passed to the caller. The sprite must be deallocated using delete.
+//! @param	filename	The name of the file containing the sprite description.
 //! @return	The new sprite.
-
-Sprite *SpriteFactory::loadSprite(char const * /*filename*/)
+Sprite *SpriteFactory::loadSprite([[maybe_unused]] char const *filename)
 {
     return 0;
 }
 
-//! This function creates an animated sprite described by the specified file.
-//! Ownership of the sprite is passed to the caller. The sprite must be
-//! deallocated using delete.
-//!
-//! @param	filename	name of the file containing the sprite
-//! description
-//!
+//! @details Ownership of the sprite is passed to the caller. The sprite must be deallocated using delete.
+//! @param	filename	The name of the file containing the sprite description.
 //! @return	The new animated sprite.
-
-AnimatedSprite *SpriteFactory::loadAnimatedSprite(char const * /*filename*/)
+AnimatedSprite *SpriteFactory::loadAnimatedSprite([[maybe_unused]] char const *filename)
 {
     return 0;
 }

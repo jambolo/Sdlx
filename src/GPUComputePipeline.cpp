@@ -19,6 +19,13 @@ SDL_GPUComputePipelineCreateInfo withoutPointers(SDL_GPUComputePipelineCreateInf
 namespace Sdlx
 {
 
+//! @details Wraps SDL_CreateGPUComputePipeline. On failure (for example, when the device doesn't accept the code's
+//! format), the GPUComputePipeline owns nothing; call SDL_GetError for the reason.
+//! @param	device	The device that creates the pipeline (see also GPUDevice::createComputePipeline)
+//! @param	info	The description of the pipeline: its code, format, entry point, the numbers of resources it
+//!					uses and its thread counts, which must match the code. The shader's resources must be bound
+//!					in the order SDL_CreateGPUComputePipeline describes. The drivers copy or compile the code
+//!					while creating the pipeline, so it can be freed afterward.
 GPUComputePipeline::GPUComputePipeline(GPUDevice const &device, SDL_GPUComputePipelineCreateInfo const &info)
     : info_{}
 {
@@ -30,6 +37,11 @@ GPUComputePipeline::GPUComputePipeline(GPUDevice const &device, SDL_GPUComputePi
     }
 }
 
+//! @param	device		The device that created the pipeline
+//! @param	pipeline	The pipeline to own. It may be nullptr.
+//! @param	info		The description the pipeline was created with, if known, for getInfo
+//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUComputePipeline. The device must be the device
+//!            that created the pipeline. A non-null pipeline with an empty device is not kept and leaks.
 GPUComputePipeline::GPUComputePipeline(GPUDevice const &device, SDL_GPUComputePipeline *pipeline,
                                        SDL_GPUComputePipelineCreateInfo const &info) noexcept
     : info_{}
@@ -52,12 +64,15 @@ GPUComputePipeline::~GPUComputePipeline()
     }
 }
 
+//! @param	other	The GPUComputePipeline to take the pipeline from
 GPUComputePipeline::GPUComputePipeline(GPUComputePipeline &&other) noexcept
     : device_(std::move(other.device_)), pipeline_(std::exchange(other.pipeline_, nullptr)),
       info_(std::exchange(other.info_, SDL_GPUComputePipelineCreateInfo{}))
 {
 }
 
+//! @param	other	The GPUComputePipeline to take the pipeline from
+//! @return	This GPUComputePipeline
 GPUComputePipeline &GPUComputePipeline::operator=(GPUComputePipeline &&other) noexcept
 {
     if (this != &other)
@@ -68,16 +83,23 @@ GPUComputePipeline &GPUComputePipeline::operator=(GPUComputePipeline &&other) no
     return *this;
 }
 
+//! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUComputePipeline on it.
+//! @return	The pipeline, or nullptr
 SDL_GPUComputePipeline *GPUComputePipeline::get() const noexcept
 {
     return device_.get() != nullptr ? pipeline_ : nullptr;
 }
 
+//! @return	The device
 GPUDevice GPUComputePipeline::getDevice() const noexcept
 {
     return device_;
 }
 
+//! @warning   Ownership is transferred. The caller must call SDL_ReleaseGPUComputePipeline on the returned
+//!            pointer, with the device: call getDevice first and keep that GPUDevice until then, because release
+//!            drops the pipeline's share and may destroy the device.
+//! @return	The pipeline, or nullptr
 SDL_GPUComputePipeline *GPUComputePipeline::release() noexcept
 {
     SDL_GPUComputePipeline *result = get();
@@ -93,6 +115,11 @@ void GPUComputePipeline::reset() noexcept
     swap(empty);
 }
 
+//! @param	device		The device that created the pipeline
+//! @param	pipeline	The pipeline to own. It may be nullptr.
+//! @param	info		The description the pipeline was created with, if known, for getInfo
+//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUComputePipeline. The device must be the device
+//!            that created the pipeline. A non-null pipeline with an empty device is not kept and leaks.
 void GPUComputePipeline::reset(GPUDevice const &device, SDL_GPUComputePipeline *pipeline,
                                SDL_GPUComputePipelineCreateInfo const &info) noexcept
 {
@@ -103,6 +130,7 @@ void GPUComputePipeline::reset(GPUDevice const &device, SDL_GPUComputePipeline *
     }
 }
 
+//! @param	other	The GPUComputePipeline to exchange with
 void GPUComputePipeline::swap(GPUComputePipeline &other) noexcept
 {
     device_.swap(other.device_);

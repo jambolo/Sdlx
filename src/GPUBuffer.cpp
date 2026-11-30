@@ -17,6 +17,13 @@ SDL_GPUBufferCreateInfo withoutProperties(SDL_GPUBufferCreateInfo info) noexcept
 namespace Sdlx
 {
 
+//! @details Wraps SDL_CreateGPUBuffer. On failure, the GPUBuffer owns nothing; call SDL_GetError for the reason.
+//! @param	device	The device that creates the buffer (see also GPUDevice::createBuffer). The GPUBuffer keeps a
+//!					copy of it.
+//! @param	info	The description of the buffer. Some combinations of usage flags are invalid; for example, a
+//!					buffer can't be both a vertex and an index buffer.
+//! @note   The contents of the buffer are undefined until they are written. The data in a storage buffer must
+//!         follow the std140 layout rules.
 GPUBuffer::GPUBuffer(GPUDevice const &device, SDL_GPUBufferCreateInfo const &info) : info_{}
 {
     buffer_ = SDL_CreateGPUBuffer(device.get(), &info);
@@ -27,6 +34,11 @@ GPUBuffer::GPUBuffer(GPUDevice const &device, SDL_GPUBufferCreateInfo const &inf
     }
 }
 
+//! @param	device	The device that created the buffer. The GPUBuffer keeps a copy of it.
+//! @param	buffer	The buffer to own. It may be nullptr.
+//! @param	info	The description the buffer was created with, if known, for getInfo
+//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUBuffer. The device must be the device that
+//!            created the buffer. A non-null buffer with an empty device is not kept and leaks.
 GPUBuffer::GPUBuffer(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info) noexcept
     : info_{}
 {
@@ -50,13 +62,16 @@ GPUBuffer::~GPUBuffer()
     }
 }
 
+//! @param	other	The GPUBuffer to take the buffer from
 GPUBuffer::GPUBuffer(GPUBuffer &&other) noexcept
     : device_(std::move(other.device_)), buffer_(std::exchange(other.buffer_, nullptr)),
       info_(std::exchange(other.info_, SDL_GPUBufferCreateInfo{}))
 {
 }
 
-// Self-move keeps the buffer.
+//! @details Self-move keeps the buffer.
+//! @param	other	The GPUBuffer to take the buffer from
+//! @return	This GPUBuffer
 GPUBuffer &GPUBuffer::operator=(GPUBuffer &&other) noexcept
 {
     if (this != &other)
@@ -67,16 +82,23 @@ GPUBuffer &GPUBuffer::operator=(GPUBuffer &&other) noexcept
     return *this;
 }
 
+//! @details The returned pointer is borrowed. Do not call SDL_ReleaseGPUBuffer on it.
+//! @return	The buffer, or nullptr
 SDL_GPUBuffer *GPUBuffer::get() const noexcept
 {
     return device_.get() != nullptr ? buffer_ : nullptr;
 }
 
+//! @return	The device
 GPUDevice GPUBuffer::getDevice() const noexcept
 {
     return device_;
 }
 
+//! @note   Ownership is transferred. The caller must call SDL_ReleaseGPUBuffer on the returned pointer.
+//! @warning   The caller must call SDL_ReleaseGPUBuffer with the device: call getDevice first and keep that
+//!            GPUDevice until then, because release drops the buffer's share and may destroy the device.
+//! @return	The buffer, or nullptr
 SDL_GPUBuffer *GPUBuffer::release() noexcept
 {
     SDL_GPUBuffer *result = get();
@@ -92,6 +114,11 @@ void GPUBuffer::reset() noexcept
     swap(empty);
 }
 
+//! @param	device	The device that created the buffer. The GPUBuffer keeps a copy of it.
+//! @param	buffer	The buffer to own. It may be nullptr.
+//! @param	info	The description the buffer was created with, if known, for getInfo
+//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUBuffer. The device must be the device that
+//!            created the buffer. A non-null buffer with an empty device is not kept and leaks.
 void GPUBuffer::reset(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info) noexcept
 {
     if (buffer != buffer_)
@@ -101,6 +128,7 @@ void GPUBuffer::reset(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBuf
     }
 }
 
+//! @param	other	The GPUBuffer to exchange with
 void GPUBuffer::swap(GPUBuffer &other) noexcept
 {
     device_.swap(other.device_);
@@ -108,6 +136,9 @@ void GPUBuffer::swap(GPUBuffer &other) noexcept
     std::swap(info_, other.info_);
 }
 
+//! @details Wraps SDL_SetGPUBufferName. It does nothing if no buffer is owned.
+//! @param	name	The name, in UTF-8
+//! @note   The name may be slow to set, and is ignored by some drivers. Set it once, not every frame.
 void GPUBuffer::setName(char const *name)
 {
     if (SDL_GPUBuffer *buffer = get())

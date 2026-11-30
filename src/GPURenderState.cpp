@@ -67,6 +67,8 @@ void destroyLiveStates(detail::GPURenderStateRegistry &registry) noexcept
 namespace detail
 {
 
+//! @param	rendererState	The renderer's state block.
+//! @return The registry, or nullptr if none is attached.
 std::shared_ptr<GPURenderStateRegistry> findGPURenderStateRegistry(ObjectState &rendererState) noexcept
 {
     return std::static_pointer_cast<GPURenderStateRegistry>(rendererState.attached(&g_registryKey));
@@ -74,11 +76,22 @@ std::shared_ptr<GPURenderStateRegistry> findGPURenderStateRegistry(ObjectState &
 
 } // namespace detail
 
+//! @details On failure (for example, when the renderer isn't a GPU renderer, or is empty), the GPURenderState owns
+//! nothing; call SDL_GetError for the reason.
+//!
+//! @param	renderer	The GPU renderer that will use the state (see also Renderer::createGPURenderState)
+//! @param	info		The description of the state: the fragment shader, created on the renderer's GPU device
+//!						(see Renderer::getGPUDevice), and the extra resources to bind. The arrays are copied.
 GPURenderState::GPURenderState(Renderer const &renderer, SDL_GPURenderStateCreateInfo const &info)
 {
     track(renderer, SDL_CreateGPURenderState(renderer.get(), &info));
 }
 
+//! @param	renderer	The renderer the state was created for
+//! @param	state		The state to own. It may be nullptr.
+//! @warning   Ownership is transferred. Do not call SDL_DestroyGPURenderState. But if the renderer is empty or
+//!            destroyed and state isn't nullptr, the GPURenderState stays empty, SDL_GetError says why, and the
+//!            caller keeps the state.
 GPURenderState::GPURenderState(Renderer const &renderer, SDL_GPURenderState *state) noexcept
 {
     track(renderer, state);
@@ -89,6 +102,7 @@ GPURenderState::~GPURenderState()
     destroy();
 }
 
+//! @param	other	The GPURenderState to take the state from; it is left empty
 GPURenderState::GPURenderState(GPURenderState &&other) noexcept
     : rendererState_(std::move(other.rendererState_))
     , registry_(std::move(other.registry_))
@@ -101,6 +115,7 @@ GPURenderState::GPURenderState(GPURenderState &&other) noexcept
     other.token_ = 0;
 }
 
+//! @param	other	The GPURenderState to take the state from; it is left empty
 GPURenderState &GPURenderState::operator=(GPURenderState &&other) noexcept
 {
     if (this != &other)
@@ -111,6 +126,8 @@ GPURenderState &GPURenderState::operator=(GPURenderState &&other) noexcept
     return *this;
 }
 
+//! @note   The returned pointer is borrowed. Do not call SDL_DestroyGPURenderState on it.
+//! @return The owned state, or nullptr.
 SDL_GPURenderState *GPURenderState::get() const noexcept
 {
     if (state_ != nullptr && rendererState_ != nullptr && rendererState_->alive() && registry_ != nullptr &&
@@ -121,6 +138,11 @@ SDL_GPURenderState *GPURenderState::get() const noexcept
     return nullptr;
 }
 
+//! @details The renderer stops tracking the state, and leaves it set if it is current.
+//!
+//! @return The state, or nullptr if there is none.
+//! @warning   Ownership is transferred. The caller must call SDL_DestroyGPURenderState on the returned pointer,
+//!            after clearing it from the renderer if it is current, and before the renderer is destroyed.
 SDL_GPURenderState *GPURenderState::release() noexcept
 {
     SDL_GPURenderState *result = get();
@@ -145,6 +167,10 @@ void GPURenderState::reset() noexcept
     destroy();
 }
 
+//! @param	renderer	The renderer the state was created for
+//! @param	state		The SDL_GPURenderState to own. It may be nullptr.
+//! @warning   Ownership is transferred. Do not call SDL_DestroyGPURenderState. But if the renderer is empty or
+//!            destroyed and state isn't nullptr, the GPURenderState becomes empty and the caller keeps the state.
 void GPURenderState::reset(Renderer const &renderer, SDL_GPURenderState *state) noexcept
 {
     if (state != nullptr && state == get())
@@ -156,6 +182,7 @@ void GPURenderState::reset(Renderer const &renderer, SDL_GPURenderState *state) 
     swap(adopted);
 }
 
+//! @param	other	The GPURenderState to exchange with
 void GPURenderState::swap(GPURenderState &other) noexcept
 {
     rendererState_.swap(other.rendererState_);

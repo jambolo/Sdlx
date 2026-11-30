@@ -19,6 +19,12 @@ SDL_GPUShaderCreateInfo withoutPointers(SDL_GPUShaderCreateInfo info) noexcept
 namespace Sdlx
 {
 
+//! @details Wraps SDL_CreateGPUShader. On failure (for example, when the device doesn't accept the code's format),
+//! the GPUShader owns nothing; call SDL_GetError for the reason.
+//! @param	device	The device that creates the shader (see also GPUDevice::createShader)
+//! @param	info	The description of the shader: its code, format, stage, entry point, and the numbers of
+//!					resources it uses, which must match the code. The drivers copy or compile the code while
+//!					creating the shader, so it can be freed afterward.
 GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShaderCreateInfo const &info) : info_{}
 {
     shader_ = SDL_CreateGPUShader(device.get(), &info);
@@ -29,6 +35,11 @@ GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShaderCreateInfo const &inf
     }
 }
 
+//! @param	device	The device that created the shader
+//! @param	shader	The shader to own. It may be nullptr.
+//! @param	info	The description the shader was created with, if known, for getInfo
+//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUShader. The device must be the device that
+//!            created the shader; a non-null shader with an empty device is not kept and leaks.
 GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShaderCreateInfo const &info) noexcept
     : info_{}
 {
@@ -50,13 +61,16 @@ GPUShader::~GPUShader()
     }
 }
 
+//! @param	other	The GPUShader to take the shader from
 GPUShader::GPUShader(GPUShader &&other) noexcept
     : device_(std::move(other.device_)), shader_(std::exchange(other.shader_, nullptr)),
       info_(std::exchange(other.info_, SDL_GPUShaderCreateInfo{}))
 {
 }
 
-// Self-move leaves the shader alone.
+//! @details Self-move leaves the shader alone.
+//! @param	other	The GPUShader to take the shader from
+//! @return	This GPUShader
 GPUShader &GPUShader::operator=(GPUShader &&other) noexcept
 {
     if (this != &other)
@@ -67,16 +81,23 @@ GPUShader &GPUShader::operator=(GPUShader &&other) noexcept
     return *this;
 }
 
+//! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUShader on it.
+//! @return	The shader, or nullptr
 SDL_GPUShader *GPUShader::get() const noexcept
 {
     return device_.get() != nullptr ? shader_ : nullptr;
 }
 
+//! @return	The device
 GPUDevice GPUShader::getDevice() const noexcept
 {
     return device_;
 }
 
+//! @warning    Ownership is transferred. The caller must call SDL_ReleaseGPUShader on the returned pointer, with
+//!             the device: call getDevice first and keep that GPUDevice until then, because release drops the
+//!             shader's share and may destroy the device.
+//! @return	The shader, or nullptr
 SDL_GPUShader *GPUShader::release() noexcept
 {
     SDL_GPUShader *result = get();
@@ -92,6 +113,11 @@ void GPUShader::reset() noexcept
     swap(empty);
 }
 
+//! @param	device	The device that created the shader
+//! @param	shader	The shader to own. It may be nullptr.
+//! @param	info	The description the shader was created with, if known, for getInfo
+//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUShader. The device must be the device that
+//!            created the shader; a non-null shader with an empty device is not kept and leaks.
 void GPUShader::reset(GPUDevice const &device, SDL_GPUShader *shader,
                       SDL_GPUShaderCreateInfo const &info /* = {} */) noexcept
 {
@@ -102,6 +128,7 @@ void GPUShader::reset(GPUDevice const &device, SDL_GPUShader *shader,
     }
 }
 
+//! @param	other	The GPUShader to exchange with
 void GPUShader::swap(GPUShader &other) noexcept
 {
     device_.swap(other.device_);

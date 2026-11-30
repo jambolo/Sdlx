@@ -26,9 +26,6 @@ struct GPURenderStateRegistry
 };
 
 //! Returns the GPU render state registry attached to a renderer's state block.
-//!
-//! @param	rendererState	The renderer's state block
-//! @return The registry, or nullptr if none is attached.
 std::shared_ptr<GPURenderStateRegistry> findGPURenderStateRegistry(ObjectState &rendererState) noexcept;
 
 } // namespace Sdlx::detail

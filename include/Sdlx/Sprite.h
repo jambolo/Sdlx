@@ -13,8 +13,8 @@ namespace Sdlx
 
 class SpriteAnimationGroup;
 
-//! A sprite
-//
+//! A sprite.
+//!
 //! A sprite is a 2D rectangular image that has a location on the display. The
 //! image is generally implemented as a sub-region of a "sheet". The sprite also
 //! has an origin specified as an offset from the UL corner.
@@ -27,31 +27,31 @@ class SpriteAnimationGroup;
 class Sprite
 {
   public:
-    //! Default constructor
+    //! Creates a sprite with no sheet.
     Sprite();
 
-    //! Constructor
+    //! Creates a sprite from a sheet.
     Sprite(Surface const &sheet, SDL_Rect const &rect = SDL_Rect{0, 0, 0, 0}, int offsetX = 0, int offsetY = 0,
            float x = 0, float y = 0);
 
-    // Destructor
+    //! Destroys the sprite.
     virtual ~Sprite() = default;
 
-    //! Draws the sprite. Returns false on failure; call SDL_GetError for the reason.
+    //! Draws the sprite.
     virtual bool draw(Surface &dst) const;
 
-    float x_;       //!< Location of the sprite's origin on the display
-    float y_;       //!< Location of the sprite's origin on the display
+    float x_;       //!< The x coordinate of the sprite's origin on the display
+    float y_;       //!< The y coordinate of the sprite's origin on the display
     SDL_Rect rect_; //!< Location and size of the sprite in the image
-    int offsetX_;   //!< Offset from the the UL corner to the sprite's origin
-    int offsetY_;   //!< Offset from the the UL corner to the sprite's origin
+    int offsetX_;   //!< Horizontal offset from the UL corner to the sprite's origin
+    int offsetY_;   //!< Vertical offset from the UL corner to the sprite's origin
 
   private:
-    Surface sheet_; //!< The sheet containing the sprite's image
+    Surface sheet_; // The sheet containing the sprite's image
 };
 
-//! An animated sprite
-//
+//! An animated sprite.
+//!
 //! This class is a sprite whose image is animated. Animations are basically a
 //! list of frames on a sheet and the durations for each frame. An animated
 //! sprite can have several different animations, though all frames of the
@@ -76,27 +76,27 @@ class AnimatedSprite : public Sprite
     friend class SpriteFactory;
 
   public:
-    //! Direction of playback
+    //! The direction of playback.
     enum Direction
     {
         DIR_FORWARD, //!< Play the animation forward
         DIR_BACKWARD //!< Play the animation backward
     };
 
-    //! A frame of an animation
+    //! A frame of an animation.
     struct Frame
     {
         int index = 0;     //!< The index of the image in the image list
         float time = 0.0f; //!< The duration of the frame
     };
 
-    //! An animation
+    //! An animation.
     struct Animation
     {
-        //! A vector of animation frames
+        //! A vector of animation frames.
         typedef std::vector<Frame> FrameList;
 
-        //! The behavior of an animation when it reaches the end of the animation
+        //! The behavior of an animation when it reaches the end of the animation.
         enum Mode
         {
             MODE_ONCE,    //!< Freeze on the last frame
@@ -108,10 +108,10 @@ class AnimatedSprite : public Sprite
         FrameList frames;      //!< The frames of the animation
     };
 
-    //! A set of animations using a common sheet
+    //! A set of animations using a common sheet.
     struct AnimationGroup
     {
-        //! A frame of an animation
+        //! An image of the group: a sub-region of the sheet.
         struct Image
         {
             SDL_Rect rect = {0, 0, 0, 0}; //!< Location and size within the sheet
@@ -124,62 +124,64 @@ class AnimatedSprite : public Sprite
         typedef std::vector<Image> ImageList;         //!< A vector of images
         typedef std::vector<Animation> AnimationList; //!< A vector of animations
 
-        //! Default constructor
+        //! Creates a group with no images and no animations.
         AnimationGroup()
         {
         }
 
-        //! Constructor
+        //! Creates a group from a list of images and a list of animations.
         AnimationGroup(ImageList const &images, AnimationList const &animations);
 
         ImageList images;         //!< All the images used in the group
         AnimationList animations; //!< All the animations in this group
     };
 
-    //! Default constructor. The sprite has no animation group, so its animation
-    //! functions do nothing.
+    //! Creates an animated sprite with no animation group, so its animation functions do nothing.
     AnimatedSprite();
 
-    //! Constructor. The sprite starts on the first frame of the first animation.
+    //! Creates an animated sprite that starts on the first frame of the first animation.
     AnimatedSprite(Surface const &sheet, std::shared_ptr<AnimationGroup const> animations, float x = 0, float y = 0);
 
-    // Destructor
+    //! Destroys the animated sprite.
     virtual ~AnimatedSprite() = default;
 
-    //! Starts an animation
+    //! Starts an animation.
     void playAnimation(int index, Direction direction = DIR_FORWARD);
 
-    //! Advances the time (in seconds)
+    //! Advances the animation by an amount of time.
     void advanceTime(float elapsed);
 
-    //! Sets the time (in seconds)
+    //! Sets the animation time to an absolute value.
     void setTime(float time);
 
-    //! Sets the current animation frame
+    //! Sets the current animation to a specific frame.
     void setFrame(int index);
 
-    //! Returns the current animation index
+    //! Returns the index of the current animation.
+    //! @return The animation index.
     int getAnimation() const
     {
         return currentAnimation_;
     }
 
-    //! Returns the current time (in seconds)
+    //! Returns the current time.
+    //! @return The time in seconds.
     float getTime() const
     {
         return time_;
     }
 
-    //! Returns the current animation frame
+    //! Returns the index of the current animation frame.
+    //! @return The frame index.
     int getFrame() const
     {
         return currentFrame_;
     }
 
-    //! Updates the state of the sprite animation
+    //! Updates the animation by the time that has elapsed since the last call.
     void service(float elapsedTime);
 
-    //! Draws the current image of the animation
+    //! Draws the current image of the animation.
     bool draw(Surface &dst) const override;
 
   private:
@@ -189,7 +191,7 @@ class AnimatedSprite : public Sprite
     // Sets the image location, size and offset according to the current frame
     void updateImage();
 
-    std::shared_ptr<AnimationGroup const> animations_; //!< The animation group, shared with other sprites
+    std::shared_ptr<AnimationGroup const> animations_; // The animation group, shared with other sprites
     int currentAnimation_;                             // The index of the current animation
     int currentFrame_;                                 // The index of the current frame
     float time_;                                       // The current position of the animation
@@ -197,14 +199,17 @@ class AnimatedSprite : public Sprite
     Direction direction_;                              // The direction that the animation is playing
 };
 
-//! Creates sprites from description files
-//
+//! Creates sprites from description files.
+//!
 //! @note	Not yet implemented. The load functions currently return 0.
 
 class SpriteFactory
 {
   public:
+    //! Creates a sprite described by a file.
     Sprite *loadSprite(char const *filename);
+
+    //! Creates an animated sprite described by a file.
     AnimatedSprite *loadAnimatedSprite(char const *filename);
 };
 

@@ -15,47 +15,23 @@ bool defaultEventLoopEventHandler(Sdlx::Event const &event)
 namespace Sdlx
 {
 
-//! This function loads an image file. All image formats supported by SDL3_image
-//! can be loaded. Currently, they are:
-//!		- BMP
-//!		- JPEG
-//!		- PNG
-//!		- GIF
-//!		- TGA
-//!		- and more
+//! @details Wraps IMG_Load. All image formats supported by SDL3_image can be loaded (BMP, JPEG, PNG, GIF, TGA and
+//! more). SDL3 has no "display format", so the image is returned in the format in which it was loaded.
 //!
-//! SDL3 has no "display format", so the image is returned in the format in
-//! which it was loaded.
-//!
-//! @param	filename	name of the file to load
-//!
-//! @return		the loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError)
-
+//! @param	filename	The name of the file to load
+//! @return The loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError).
 Surface loadSurface(char const *filename)
 {
     return Surface(IMG_Load(filename));
 }
 
-//! This function loads an image file. In addition, a color key is specified.
+//! @details Wraps IMG_Load. All image formats supported by SDL3_image can be loaded (BMP, JPEG, PNG, GIF, TGA and
+//! more). A paletted image is converted to a 32-bit RGBA surface, so that only pixels of exactly the key color are
+//! transparent. Other images are returned in the format in which they were loaded.
 //!
-//! All image formats supported by SDL3_image can be loaded. Currently, they
-//! are:
-//!		- BMP
-//!		- JPEG
-//!		- PNG
-//!		- GIF
-//!		- TGA
-//!		- and more
-//!
-//! A paletted image is converted to a 32-bit RGBA surface, so that only pixels
-//! of exactly the key color are transparent. Other images are returned in the
-//! format in which they were loaded.
-//!
-//! @param	filename	name of the file to load
-//! @param	key			color that is treated as transparent
-//!
-//! @return		the loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError)
-
+//! @param	filename	The name of the file to load
+//! @param	key			The color that is treated as transparent
+//! @return The loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError).
 Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
 {
     Surface image = loadSurface(filename);
@@ -88,18 +64,14 @@ Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
     return image;
 }
 
-//! This function handles SDL events until the event handler returns @c false.
-//! The default handler does that when a SDL_EVENT_QUIT event is received.
-//! If an idle processing callback is specified, it is called whenever there are
-//! no events to process. If the callback returns @c false, then it will not be
-//! called again until after the next event occurs.
+//! @details The default handler ends the loop when a SDL_EVENT_QUIT event is received. If an idle processing
+//! callback is specified, it is called whenever there are no events to process. If the callback returns false, then
+//! it will not be called again until after the next event occurs.
 //!
-//!	@param	handler		Event handler, or an empty function for the default
-//!	@param	idle		Idle processing callback, or an empty function for none
-//!
-//! @return		@c true if the event handler ended the loop, or @c false if the loop ended because the SDL events
-//!             subsystem is not initialized, so that no event can arrive.
-
+//! @param	handler		The event handler, or an empty function for the default
+//! @param	idle		The idle callback, or an empty function for none
+//! @return true if the event handler ended the loop, or false if the loop ended because the SDL events subsystem is
+//!         not initialized, so that no event can arrive.
 bool eventLoop(EventLoopEventHandler handler /* = {} */, EventLoopIdleCallback idle /* = {} */)
 {
     bool skipIdle = false;

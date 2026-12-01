@@ -166,6 +166,23 @@ TEST_F(PropertiesTest, ResetDestroys)
     EXPECT_FALSE(SDL_SetNumberProperty(id, "n", 1));
 }
 
+TEST_F(PropertiesTest, ResetToOwnSetKeepsIt)
+{
+    Sdlx::Properties p = Sdlx::Properties::create();
+    SDL_PropertiesID raw = p.get();
+    ASSERT_NE(raw, 0u);
+    ASSERT_TRUE(SDL_SetNumberProperty(raw, "n", 1));
+
+    p.reset(raw);
+    EXPECT_EQ(p.get(), raw);
+    EXPECT_TRUE(p.owns());
+    EXPECT_EQ(SDL_GetNumberProperty(raw, "n", 0), 1);
+    EXPECT_TRUE(SDL_SetNumberProperty(raw, "n", 2));
+
+    p.reset();
+    EXPECT_FALSE(SDL_SetNumberProperty(raw, "n", 3));
+}
+
 TEST_F(PropertiesTest, ResetAdoptsAndDestroysPrevious)
 {
     Sdlx::Properties p = Sdlx::Properties::create();

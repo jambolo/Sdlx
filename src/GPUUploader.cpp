@@ -28,12 +28,17 @@ Uint32 shifted(Uint32 value, Uint32 level) noexcept
 
 } // anonymous namespace
 
+//! @details No transfer buffer is created until data is queued.
+//!
+//! @param	device		The device that the destinations belong to. If it is empty, so is the uploader.
+//! @param	chunkSize	The size of each transfer buffer; 0 sizes each to its first upload
 GPUUploader::GPUUploader(GPUDevice const &device, Uint32 chunkSize) : device_(device), chunkSize_(chunkSize) {}
 
 GPUUploader::GPUUploader() noexcept = default;
 
 GPUUploader::~GPUUploader() = default;
 
+//! @param	other	The GPUUploader to take the uploads from; it is left empty
 GPUUploader::GPUUploader(GPUUploader &&other) noexcept
     : device_(std::move(other.device_)), chunkSize_(other.chunkSize_),
       transferBuffers_(std::move(other.transferBuffers_)), used_(other.used_), uploads_(std::move(other.uploads_))
@@ -44,6 +49,10 @@ GPUUploader::GPUUploader(GPUUploader &&other) noexcept
     other.used_ = 0;
 }
 
+//! @details The uploads queued before, if any, are discarded. Self-move keeps the uploads.
+//!
+//! @param	other	The GPUUploader to take the uploads from; it is left empty
+//! @return This GPUUploader.
 GPUUploader &GPUUploader::operator=(GPUUploader &&other) noexcept
 {
     if (this != &other)
@@ -128,6 +137,16 @@ bool GPUUploader::write(std::size_t index, Uint32 offset, bool created, Uint32 p
     return ok;
 }
 
+//! @details The data is copied into a transfer buffer (SDL_MapGPUTransferBuffer) before the function returns. It
+//! refuses an empty uploader ("Invalid GPU device"), an empty destination, a buffer of another device, null data, and
+//! an upload that doesn't fit in the buffer (when the buffer's size is known); on failure nothing is queued.
+//!
+//! @param	destination			The buffer
+//! @param	destinationOffset	The offset in the buffer, in bytes
+//! @param	data				The data, copied before the function returns
+//! @param	size				The size of the data in bytes; 0 queues nothing and succeeds
+//! @param	cycle				true to cycle the buffer if it is in use
+//! @return true if the upload was queued (or size is 0), false on failure; call SDL_GetError for the reason.
 bool GPUUploader::queueBuffer(GPUBuffer const &destination, Uint32 destinationOffset, void const *data, Uint32 size,
                               bool cycle)
 {
@@ -172,6 +191,17 @@ bool GPUUploader::queueBuffer(GPUBuffer const &destination, Uint32 destinationOf
     return true;
 }
 
+//! @details The pixels are copied into a transfer buffer (SDL_MapGPUTransferBuffer) before the function returns. It
+//! refuses an empty uploader ("Invalid GPU device"), an empty destination, a texture of another device, a texture
+//! whose format is unknown (an adopted texture without its description), an empty region, null pixels, a region
+//! outside the texture, an upload of 4 GiB or more and a pitch smaller than a row; on failure nothing is queued.
+//!
+//! @param	destination	The texture
+//! @param	region		The region to fill; its texture field is ignored
+//! @param	pixels		The pixels, copied before the function returns
+//! @param	pitch		The size of a row of pixels (or of texel blocks) in bytes, or 0 for tightly packed rows
+//! @param	cycle		true to cycle the texture if it is in use
+//! @return true if the upload was queued, false on failure; call SDL_GetError for the reason.
 bool GPUUploader::queueTexture(GPUTexture const &destination, SDL_GPUTextureRegion const &region, void const *pixels,
                                Uint32 pitch, bool cycle)
 {
@@ -254,6 +284,13 @@ bool GPUUploader::queueTexture(GPUTexture const &destination, SDL_GPUTextureRegi
     return true;
 }
 
+//! @details Wraps SDL_UploadToGPUBuffer and SDL_UploadToGPUTexture, in a GPUCopyPass that ends the command buffer's
+//! open pass first. With nothing queued, no pass is begun. It refuses an empty uploader ("Invalid GPU device"), an
+//! empty command buffer and a command buffer of another device; on failure the queue is kept.
+//!
+//! @param	commandBuffer	The command buffer to record in
+//! @return true on success, false on failure; call SDL_GetError for the reason.
+//! @warning   Every destination must stay alive until record has returned.
 bool GPUUploader::record(GPUCommandBuffer &commandBuffer)
 {
     if (!device_)
@@ -298,6 +335,10 @@ bool GPUUploader::record(GPUCommandBuffer &commandBuffer)
     return true;
 }
 
+//! @details Wraps SDL_AcquireGPUCommandBuffer and SDL_SubmitGPUCommandBuffer. It submits even with nothing queued.
+//! Later command buffers see the uploaded data without a CPU wait.
+//!
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool GPUUploader::submit()
 {
     if (!device_)
@@ -312,6 +353,10 @@ bool GPUUploader::submit()
     return commands.submit();
 }
 
+//! @details Wraps SDL_AcquireGPUCommandBuffer and SDL_SubmitGPUCommandBufferAndAcquireFence. It submits even with
+//! nothing queued. Later command buffers see the uploaded data without a CPU wait.
+//!
+//! @return The fence, or a GPUFence that owns nothing on failure; call SDL_GetError for the reason.
 GPUFence GPUUploader::submitAndAcquireFence()
 {
     if (!device_)
@@ -327,6 +372,10 @@ GPUFence GPUUploader::submitAndAcquireFence()
     return commands.submitAndAcquireFence();
 }
 
+//! @details Wraps SDL_SubmitGPUCommandBufferAndAcquireFence and SDL_WaitForGPUFences. It submits even with nothing
+//! queued. Later command buffers see the uploaded data.
+//!
+//! @return true once the GPU has finished, false on failure; call SDL_GetError for the reason.
 bool GPUUploader::submitAndWait()
 {
     GPUFence fence = submitAndAcquireFence();

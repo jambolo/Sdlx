@@ -174,13 +174,18 @@ SDL_PropertiesID Properties::release() noexcept
     return std::exchange(props_, 0);
 }
 
-//! @details Wraps SDL_DestroyProperties if the set is owned.
+//! @details Wraps SDL_DestroyProperties if the set is owned. Does nothing if this is an owner of the set already.
 //!
 //! @warning Never adopt the global set or a set an SDL object owns (use borrow()). A raw ID is not tracked.
 //!
 //! @param	props	The set to adopt (owning), or 0 to become empty.
 void Properties::reset(SDL_PropertiesID props) noexcept
 {
+    // Destroying first would leave this Properties owning a destroyed ID.
+    if (props != 0 && owns_ && props == props_)
+    {
+        return;
+    }
     if (locks_)
     {
         if (owns_)

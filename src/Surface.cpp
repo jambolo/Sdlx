@@ -367,6 +367,11 @@ Surface::Lock::~Lock()
 
 Surface::ClipGuard::ClipGuard() noexcept = default;
 
+//! @details The guard keeps a copy of the Surface (a share for an owner). It stays active when the rect misses the
+//! surface, because SDL still changes the clip rect, to an empty rect.
+//! @param	surface		The Surface to clip. It may own nothing, in which case the guard is empty and SDL_GetError()
+//!                     says "Parameter 'surface' is invalid".
+//! @param	rect		The new clip rect; nullptr means the whole surface.
 Surface::ClipGuard::ClipGuard(Surface &surface, SDL_Rect const *rect) noexcept
 {
     SDL_Surface *raw = surface.get();
@@ -395,8 +400,11 @@ void Surface::ClipGuard::restore() noexcept
     active_ = false;
 }
 
+//! @details Nothing is restored once the surface is gone (after SDL_Quit, or once a borrowed subject's surface is
+//! freed). SDL_GetError() is kept.
 Surface::ClipGuard::~ClipGuard() { restore(); }
 
+//! @param	other	The guard to take over; it becomes empty and restores nothing.
 Surface::ClipGuard::ClipGuard(ClipGuard &&other) noexcept
     : surface_(std::move(other.surface_)), saved_(other.saved_), active_(other.active_)
 {
@@ -404,6 +412,9 @@ Surface::ClipGuard::ClipGuard(ClipGuard &&other) noexcept
     other.active_ = false;
 }
 
+//! @details SDL_GetError() is kept.
+//! @param	other	The guard to take over; it becomes empty and restores nothing.
+//! @return This guard.
 Surface::ClipGuard &Surface::ClipGuard::operator=(ClipGuard &&other) noexcept
 {
     if (this != &other)
@@ -418,8 +429,11 @@ Surface::ClipGuard &Surface::ClipGuard::operator=(ClipGuard &&other) noexcept
     return *this;
 }
 
+//! @return True if the guard is active and its surface still exists; false after SDL_Quit, once a borrowed subject's
+//!         surface is freed, and for an empty guard.
 Surface::ClipGuard::operator bool() const noexcept { return active_ && surface_.get() != nullptr; }
 
+//! @details Nothing is restored once the surface is gone. SDL_GetError() is kept.
 void Surface::ClipGuard::reset() noexcept
 {
     restore();

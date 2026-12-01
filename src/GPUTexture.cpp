@@ -57,6 +57,18 @@ Uint32 GPUTexture::calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width
     return knownFormat(format) ? SDL_CalculateGPUTextureFormatSize(format, width, height, depthOrLayerCount) : 0;
 }
 
+//! @details Wraps SDL_CreateGPUTexture and SDL_UploadToGPUTexture, and with mipmaps
+//! SDL_GenerateMipmapsForGPUTexture. The texture has one mip level, unless mipmaps is true: then a full chain is
+//! generated on the GPU, and the usage gains SDL_GPU_TEXTUREUSAGE_SAMPLER and SDL_GPU_TEXTUREUSAGE_COLOR_TARGET. The
+//! surface is converted to the pixel format matching the texture format when it differs.
+//! @param	device	The device that creates the texture
+//! @param	surface	The surface to take the pixels from
+//! @param	format	The texture format. By default it is the surface's own format when the device supports it, else
+//!					SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM.
+//! @param	usage	The usage flags of the texture
+//! @param	mipmaps	True to generate a full mip chain
+//! @return	The texture, or an empty GPUTexture on failure; call SDL_GetError for the reason.
+//! @note   The upload is submitted but not waited for. Command buffers acquired afterwards see the data.
 GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const &surface, SDL_GPUTextureFormat format,
                                          SDL_GPUTextureUsageFlags usage, bool mipmaps)
 {

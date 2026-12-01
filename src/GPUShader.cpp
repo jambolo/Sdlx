@@ -53,6 +53,20 @@ GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShad
     }
 }
 
+//! @details Wraps SDL_CreateGPUShader. The file is `<directory>/<name>.spv` (SPIR-V), `<directory>/<name>.dxil`
+//! (DXIL) or `<directory>/<name>.msl` (MSL), chosen by the format in that order of preference; an empty directory
+//! means the file name alone, and a directory that ends in a slash or backslash is not given another. The entry
+//! point is main, or main0 for MSL. There is no fallback: if the file of the first accepted format can't be read,
+//! the load fails.
+//! @param	device				The device that creates the shader
+//! @param	directory			The directory of the shader files
+//! @param	name				The file name without the extension
+//! @param	stage				The stage of the shader
+//! @param	numSamplers			The number of samplers the shader uses
+//! @param	numStorageTextures	The number of storage textures the shader uses
+//! @param	numStorageBuffers	The number of storage buffers the shader uses
+//! @param	numUniformBuffers	The number of uniform buffers the shader uses
+//! @return	The shader, or an empty GPUShader on failure; call SDL_GetError for the reason.
 GPUShader GPUShader::load(GPUDevice const &device, std::string const &directory, std::string const &name,
                           SDL_GPUShaderStage stage, Uint32 numSamplers, Uint32 numStorageTextures,
                           Uint32 numStorageBuffers, Uint32 numUniformBuffers)
@@ -76,6 +90,16 @@ GPUShader GPUShader::load(GPUDevice const &device, std::string const &directory,
     return GPUShader(device, info);
 }
 
+//! @details Wraps SDL_CreateGPUShader. The order is SPIR-V, DXIL, MSL, DXBC. The entry point is main, or main0 for
+//! MSL.
+//! @param	device				The device that creates the shader
+//! @param	blobs				The code in each format; missing formats are skipped
+//! @param	stage				The stage of the shader
+//! @param	numSamplers			The number of samplers the shader uses
+//! @param	numStorageTextures	The number of storage textures the shader uses
+//! @param	numStorageBuffers	The number of storage buffers the shader uses
+//! @param	numUniformBuffers	The number of uniform buffers the shader uses
+//! @return	The shader, or an empty GPUShader on failure; call SDL_GetError for the reason.
 GPUShader GPUShader::load(GPUDevice const &device, GPUShaderBlobs const &blobs, SDL_GPUShaderStage stage,
                           Uint32 numSamplers, Uint32 numStorageTextures, Uint32 numStorageBuffers,
                           Uint32 numUniformBuffers)

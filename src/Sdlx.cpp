@@ -65,13 +65,12 @@ Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
     return image;
 }
 
-//! This function loads an image file into a texture of a renderer.
-//!
-//! @param	renderer	the renderer that the texture belongs to
-//! @param	filename	name of the file to load
-//!
-//! @return		the texture, or an empty Texture on failure (call SDL_GetError)
-
+//! @details Wraps IMG_Load and SDL_CreateTextureFromSurface. All image formats supported by SDL3_image can be loaded
+//! (BMP, JPEG, PNG, GIF, TGA and more). An empty renderer is refused with "Parameter 'renderer' is invalid" before the
+//! file is loaded. The texture belongs to the renderer and reads as empty once the renderer is destroyed.
+//! @param	renderer	The renderer that the texture belongs to.
+//! @param	filename	The name of the file to load.
+//! @return The texture, or an empty Texture on failure (call SDL_GetError).
 Texture loadTexture(Renderer const &renderer, char const *filename)
 {
     if (!renderer.get())
@@ -90,14 +89,14 @@ Texture loadTexture(Renderer const &renderer, char const *filename)
     return Texture(renderer, image);
 }
 
-//! This function loads an image file with a color key into a texture of a renderer.
-//!
-//! @param	renderer	the renderer that the texture belongs to
-//! @param	filename	name of the file to load
-//! @param	key			color that is treated as transparent
-//!
-//! @return		the texture, or an empty Texture on failure (call SDL_GetError)
-
+//! @details Wraps IMG_Load, SDL_ConvertSurface, SDL_SetSurfaceColorKey and SDL_CreateTextureFromSurface. The image is
+//! keyed as by loadColorKeyedSurface: in the texture, keyed pixels have alpha 0 and the blend mode is
+//! SDL_BLENDMODE_BLEND. An empty renderer is refused with "Parameter 'renderer' is invalid" before the file is loaded.
+//! The texture belongs to the renderer and reads as empty once the renderer is destroyed.
+//! @param	renderer	The renderer that the texture belongs to.
+//! @param	filename	The name of the file to load.
+//! @param	key			The color that is treated as transparent.
+//! @return The texture, or an empty Texture on failure (call SDL_GetError).
 Texture loadColorKeyedTexture(Renderer const &renderer, char const *filename, SDL_Color key)
 {
     if (!renderer.get())

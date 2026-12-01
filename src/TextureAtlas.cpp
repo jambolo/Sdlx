@@ -6,20 +6,29 @@
 namespace Sdlx
 {
 
+//! @param	texture		The texture
 TextureAtlas::TextureAtlas(Texture const &texture) : texture_(texture)
 {
 }
 
+//! @return	The texture, which is empty for a default-constructed atlas
 Texture const &TextureAtlas::getTexture() const noexcept
 {
     return texture_;
 }
 
+//! @return	True if the texture is non-empty and alive
 TextureAtlas::operator bool() const noexcept
 {
     return static_cast<bool>(texture_);
 }
 
+//! @details On failure nothing is added and SDL_GetError gives the reason: "Invalid region size" when the width or
+//! height is not positive and finite, or "Duplicate region name '<name>'" when a non-empty name is already used.
+//! @param	name		The name of the region, which may be empty
+//! @param	rect		The rectangle of the region, in texture pixels
+//! @param	origin		The pivot, relative to the top-left corner of the rectangle
+//! @return	The index of the new region, or NPOS on failure
 std::size_t TextureAtlas::addRegion(std::string name, SDL_FRect const &rect, SDL_FPoint origin)
 {
     if (!std::isfinite(rect.w) || !std::isfinite(rect.h) || rect.w <= 0.0f || rect.h <= 0.0f)
@@ -39,6 +48,13 @@ std::size_t TextureAtlas::addRegion(std::string name, SDL_FRect const &rect, SDL
     return index;
 }
 
+//! @details Each cell is named prefix + its index in the grid, from 0 (walk0, walk1, ...). It is all-or-nothing: on
+//! failure nothing is added and SDL_GetError gives the reason: "Invalid grid" when the column or row count is not
+//! positive, the cell size is not positive and finite, or a spacing is negative or not a number, or "Duplicate region
+//! name '<name>'" when a generated name is already used.
+//! @param	prefix		The prefix of the generated names
+//! @param	grid		The grid
+//! @return	The index of the first added region, or NPOS on failure
 std::size_t TextureAtlas::addGrid(std::string const &prefix, Grid const &grid)
 {
     if (grid.columns <= 0 || grid.rows <= 0 || !std::isfinite(grid.cellWidth) || !std::isfinite(grid.cellHeight) ||
@@ -77,22 +93,29 @@ std::size_t TextureAtlas::addGrid(std::string const &prefix, Grid const &grid)
     return first;
 }
 
+//! @return	The number of regions
 std::size_t TextureAtlas::getRegionCount() const noexcept
 {
     return regions_.size();
 }
 
+//! @param	index		The index of the region
+//! @return	The region, or nullptr if index is not less than the count
 TextureAtlas::Region const *TextureAtlas::getRegion(std::size_t index) const noexcept
 {
     return index < regions_.size() ? &regions_[index] : nullptr;
 }
 
+//! @param	name		The name of the region
+//! @return	The region, or nullptr if not found (or name is empty)
 TextureAtlas::Region const *TextureAtlas::getRegion(std::string_view name) const
 {
     std::size_t const index = indexOf(name);
     return index == NPOS ? nullptr : &regions_[index];
 }
 
+//! @param	name		The name of the region
+//! @return	The index, or NPOS if not found (or name is empty)
 std::size_t TextureAtlas::indexOf(std::string_view name) const
 {
     if (name.empty())

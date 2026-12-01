@@ -11,58 +11,111 @@
 namespace Sdlx
 {
 
+//! @details The destructor is pure, so the class is abstract.
 StorageInterface::~StorageInterface() = default;
 
+//! @details Called once, when SDL closes the storage; the object is deleted right after. The default does nothing
+//! and returns true.
+//!
+//! @return true on success; SDL_CloseStorage returns it.
 bool StorageInterface::close()
 {
     return true;
 }
 
+//! @details The default returns true.
+//!
+//! @return true if the storage is ready.
 bool StorageInterface::ready()
 {
     return true;
 }
 
+//! @details The default sets the error "That operation is not supported" and returns false.
+//!
+//! @param	path		The directory
+//! @param	callback	SDL's callback, to call once per entry
+//! @param	userdata	The value to pass to callback
+//! @return true on success.
+//! @warning   Call callback(userdata, dirname, fname) only before this function returns.
 bool StorageInterface::enumerateDirectory(char const *, SDL_EnumerateDirectoryCallback, void *)
 {
     return SDL_Unsupported();
 }
 
+//! @details The default sets the error "That operation is not supported" and returns false.
+//!
+//! @param	path	The path
+//! @param	info	The information to fill; it may be nullptr
+//! @return true on success.
 bool StorageInterface::getPathInfo(char const *, SDL_PathInfo *)
 {
     return SDL_Unsupported();
 }
 
+//! @details The default sets the error "That operation is not supported" and returns false.
+//!
+//! @param	path		The path of the file
+//! @param	destination	The buffer to read into
+//! @param	length		The size of the file in bytes
+//! @return true on success.
 bool StorageInterface::readFile(char const *, void *, Uint64)
 {
     return SDL_Unsupported();
 }
 
+//! @details The default sets the error "That operation is not supported" and returns false.
+//!
+//! @param	path	The path of the file
+//! @param	source	The bytes to write
+//! @param	length	The number of bytes
+//! @return true on success.
 bool StorageInterface::writeFile(char const *, void const *, Uint64)
 {
     return SDL_Unsupported();
 }
 
+//! @details The default sets the error "That operation is not supported" and returns false.
+//!
+//! @param	path	The path of the directory
+//! @return true on success.
 bool StorageInterface::createDirectory(char const *)
 {
     return SDL_Unsupported();
 }
 
+//! @details The default sets the error "That operation is not supported" and returns false.
+//!
+//! @param	path	The path
+//! @return true on success.
 bool StorageInterface::removePath(char const *)
 {
     return SDL_Unsupported();
 }
 
+//! @details The default sets the error "That operation is not supported" and returns false.
+//!
+//! @param	oldpath	The current path
+//! @param	newpath	The new path
+//! @return true on success.
 bool StorageInterface::renamePath(char const *, char const *)
 {
     return SDL_Unsupported();
 }
 
+//! @details The default sets the error "That operation is not supported" and returns false.
+//!
+//! @param	oldpath	The path of the file
+//! @param	newpath	The path of the copy
+//! @return true on success.
 bool StorageInterface::copyFile(char const *, char const *)
 {
     return SDL_Unsupported();
 }
 
+//! @details The default sets the error "That operation is not supported" and returns 0.
+//!
+//! @return The space remaining in bytes, or 0 on failure.
 Uint64 StorageInterface::getSpaceRemaining()
 {
     SDL_Unsupported();
@@ -183,20 +236,40 @@ SDL_EnumerationResult SDLCALL enumerateCallbackTrampoline(void *userdata, char c
 
 } // namespace
 
+//! @details The Storage is empty if storage is nullptr.
+//!
+//! @param	storage	The storage to own. It may be nullptr.
+//! @warning   Ownership is transferred. Do not call SDL_CloseStorage.
 Storage::Storage(SDL_Storage *storage) noexcept : storage_(storage), owns_(storage != nullptr) {}
 
+// Makes an owner or a borrowed handle; it is empty if storage is nullptr.
 Storage::Storage(SDL_Storage *storage, bool owns) noexcept : storage_(storage), owns_(owns && storage != nullptr) {}
 
+//! @details On failure, the Storage is empty; call SDL_GetError for the reason.
+//!
+//! @param	override	The root of the storage, or nullptr for the application's base path
+//! @return The storage.
 Storage Storage::openTitle(char const *override) noexcept
 {
     return Storage(SDL_OpenTitleStorage(override, 0));
 }
 
+//! @details On failure, the Storage is empty; call SDL_GetError for the reason.
+//!
+//! @param	override	The root of the storage, or nullptr for the application's base path
+//! @param	props		The properties for the backend
+//! @return The storage.
 Storage Storage::openTitle(char const *override, Properties const &props) noexcept
 {
     return Storage(SDL_OpenTitleStorage(override, props.get()));
 }
 
+//! @details The generic backend creates the preference directory. On failure, the Storage is empty; call
+//! SDL_GetError for the reason.
+//!
+//! @param	org	The name of your organization
+//! @param	app	The name of your application; nullptr gives an empty Storage
+//! @return The storage.
 Storage Storage::openUser(char const *org, char const *app) noexcept
 {
     if (app == nullptr)
@@ -207,6 +280,13 @@ Storage Storage::openUser(char const *org, char const *app) noexcept
     return Storage(SDL_OpenUserStorage(org, app, 0));
 }
 
+//! @details The generic backend creates the preference directory. On failure, the Storage is empty; call
+//! SDL_GetError for the reason.
+//!
+//! @param	org		The name of your organization
+//! @param	app		The name of your application; nullptr gives an empty Storage
+//! @param	props	The properties for the backend
+//! @return The storage.
 Storage Storage::openUser(char const *org, char const *app, Properties const &props) noexcept
 {
     if (app == nullptr)
@@ -217,11 +297,22 @@ Storage Storage::openUser(char const *org, char const *app, Properties const &pr
     return Storage(SDL_OpenUserStorage(org, app, props.get()));
 }
 
+//! @details On failure, the Storage is empty; call SDL_GetError for the reason.
+//!
+//! @param	path	The base path
+//! @return The storage.
+//! @warning   nullptr or "" opens the filesystem root. A relative path is relative to the current directory. The
+//!            directory need not exist.
 Storage Storage::openFile(char const *path) noexcept
 {
     return Storage(SDL_OpenFileStorage(path));
 }
 
+//! @details The storage owns the object; it is deleted after close is called. If iface is nullptr, or SDL fails to
+//! open the storage, the Storage is empty (the object is then deleted without close being called).
+//!
+//! @param	iface	The operations of the storage
+//! @return The storage.
 Storage Storage::open(std::unique_ptr<StorageInterface> iface) noexcept
 {
     if (!iface)
@@ -251,11 +342,17 @@ Storage Storage::open(std::unique_ptr<StorageInterface> iface) noexcept
     return Storage(storage);
 }
 
+//! @details The Storage never closes the storage. It is empty if storage is nullptr.
+//!
+//! @param	storage	The storage. It may be nullptr.
+//! @return A borrowed handle.
+//! @warning   No observation is possible: the storage must stay open while the handle is used.
 Storage Storage::borrow(SDL_Storage *storage) noexcept
 {
     return Storage(storage, false);
 }
 
+//! @details Wraps SDL_CloseStorage if the storage is owned.
 Storage::~Storage()
 {
     if (owns_ && storage_ != nullptr)
@@ -264,12 +361,20 @@ Storage::~Storage()
     }
 }
 
+//! @details The other Storage is left empty.
+//!
+//! @param	other	The Storage to move from
 Storage::Storage(Storage &&other) noexcept : storage_(other.storage_), owns_(other.owns_)
 {
     other.storage_ = nullptr;
     other.owns_ = false;
 }
 
+//! @details Closes the storage this Storage owned with SDL_CloseStorage, ignoring the result. The other Storage is
+//! left empty.
+//!
+//! @param	other	The Storage to move from
+//! @return This Storage.
 Storage &Storage::operator=(Storage &&other) noexcept
 {
     if (this != &other)
@@ -288,6 +393,10 @@ Storage &Storage::operator=(Storage &&other) noexcept
     return *this;
 }
 
+//! @details The Storage is left empty and does not close the storage.
+//!
+//! @return The storage, or nullptr.
+//! @warning   The caller must SDL_CloseStorage an owned storage.
 SDL_Storage *Storage::release() noexcept
 {
     SDL_Storage *const storage = storage_;
@@ -296,8 +405,18 @@ SDL_Storage *Storage::release() noexcept
     return storage;
 }
 
+//! @details Wraps SDL_CloseStorage for the old storage if this Storage owned it, ignoring the result. Does nothing
+//! if this is an owner of the storage already.
+//!
+//! @param	storage	The storage to own. It may be nullptr.
+//! @warning   Ownership is transferred. Do not call SDL_CloseStorage.
 void Storage::reset(SDL_Storage *storage) noexcept
 {
+    // Closing first would leave this Storage owning a freed pointer.
+    if (storage != nullptr && owns_ && storage == storage_)
+    {
+        return;
+    }
     SDL_Storage *const old = storage_;
     bool const owned = owns_;
     storage_ = storage;
@@ -308,6 +427,10 @@ void Storage::reset(SDL_Storage *storage) noexcept
     }
 }
 
+//! @details The Storage is left empty even when the close fails. A borrowed handle is forgotten without an SDL call;
+//! an empty Storage is left as it is.
+//!
+//! @return The result of SDL_CloseStorage; true if nothing was closed.
 bool Storage::close() noexcept
 {
     SDL_Storage *const storage = storage_;
@@ -321,12 +444,14 @@ bool Storage::close() noexcept
     return true;
 }
 
+//! @param	other	The Storage to exchange with
 void Storage::swap(Storage &other) noexcept
 {
     std::swap(storage_, other.storage_);
     std::swap(owns_, other.owns_);
 }
 
+//! @return true if the storage is ready; false if it is not or the Storage is empty.
 bool Storage::isReady() const noexcept
 {
     if (!checkStorage(storage_))
@@ -336,6 +461,13 @@ bool Storage::isReady() const noexcept
     return SDL_StorageReady(storage_);
 }
 
+//! @details Calls SDL_StorageReady until it returns true.
+//!
+//! @param	timeoutMS	The time to wait in milliseconds; 0 checks once, a negative value waits without limit
+//! @return true if the storage is ready; false on timeout (the error is "The storage is not ready") or if the
+//!         Storage is empty.
+//! @warning   SDL has no readiness event. A backend that needs the event loop never becomes ready while the
+//!            calling thread waits here.
 bool Storage::waitUntilReady(Sint32 timeoutMS) const noexcept
 {
     if (!checkStorage(storage_))
@@ -357,6 +489,9 @@ bool Storage::waitUntilReady(Sint32 timeoutMS) const noexcept
     }
 }
 
+//! @param	path	The path of the file
+//! @param	length	Set to the size in bytes, 0 on failure. It may be nullptr.
+//! @return true on success.
 bool Storage::getFileSize(char const *path, Uint64 *length) const noexcept
 {
     if (length != nullptr)
@@ -370,6 +505,9 @@ bool Storage::getFileSize(char const *path, Uint64 *length) const noexcept
     return SDL_GetStorageFileSize(storage_, path, length);
 }
 
+//! @param	path	The path
+//! @param	info	Set to the information, zeroed on failure. It may be nullptr.
+//! @return true on success.
 bool Storage::getPathInfo(char const *path, SDL_PathInfo *info) const noexcept
 {
     if (info != nullptr)
@@ -383,6 +521,10 @@ bool Storage::getPathInfo(char const *path, SDL_PathInfo *info) const noexcept
     return SDL_GetStoragePathInfo(storage_, path, info);
 }
 
+//! @param	path		The path of the file
+//! @param	destination	The buffer. It may be nullptr only if length is 0.
+//! @param	length		The size of the file in bytes; it must be exact
+//! @return true on success.
 bool Storage::readFile(char const *path, void *destination, Uint64 length) const noexcept
 {
     if (!checkStorage(storage_) || !checkPath(path, "path", true))
@@ -396,6 +538,11 @@ bool Storage::readFile(char const *path, void *destination, Uint64 length) const
     return SDL_ReadStorageFile(storage_, path, destination, length);
 }
 
+//! @details Wraps SDL_GetStorageFileSize and SDL_ReadStorageFile.
+//!
+//! @param	path	The path of the file
+//! @return The bytes, or nullopt on failure.
+//! @warning   A file that changes size between the query and the read fails, or reads a prefix.
 std::optional<std::vector<Uint8>> Storage::readFile(char const *path) const noexcept
 {
     if (!checkStorage(storage_) || !checkPath(path, "path", true))
@@ -429,6 +576,12 @@ std::optional<std::vector<Uint8>> Storage::readFile(char const *path) const noex
     return data;
 }
 
+//! @details The parent directories are not created.
+//!
+//! @param	path	The path of the file
+//! @param	source	The bytes. It may be nullptr only if length is 0.
+//! @param	length	The number of bytes
+//! @return true on success.
 bool Storage::writeFile(char const *path, void const *source, Uint64 length) noexcept
 {
     if (!checkStorage(storage_) || !checkPath(path, "path", true))
@@ -442,11 +595,20 @@ bool Storage::writeFile(char const *path, void const *source, Uint64 length) noe
     return SDL_WriteStorageFile(storage_, path, source, length);
 }
 
+//! @details The parent directories are not created.
+//!
+//! @param	path	The path of the file
+//! @param	data	The bytes
+//! @return true on success.
 bool Storage::writeFile(char const *path, std::vector<Uint8> const &data) noexcept
 {
     return writeFile(path, data.data(), static_cast<Uint64>(data.size()));
 }
 
+//! @details It is not recursive.
+//!
+//! @param	path	The path of the directory
+//! @return true on success.
 bool Storage::createDirectory(char const *path) noexcept
 {
     if (!checkStorage(storage_) || !checkPath(path, "path", true))
@@ -456,6 +618,13 @@ bool Storage::createDirectory(char const *path) noexcept
     return SDL_CreateStorageDirectory(storage_, path);
 }
 
+//! @details The callback runs synchronously on the calling thread, before the function returns.
+//!
+//! @param	path		The directory; nullptr or "" is the root
+//! @param	callback	It returns SDL_ENUM_CONTINUE to go on, SDL_ENUM_SUCCESS to stop with true, SDL_ENUM_FAILURE
+//!                     to stop with false
+//! @return true on success.
+//! @warning   A callback that throws terminates the program.
 bool Storage::enumerateDirectory(char const *path, EnumerateCallback const &callback) const noexcept
 {
     if (!checkStorage(storage_) || !checkPath(path, "path", false))
@@ -470,6 +639,8 @@ bool Storage::enumerateDirectory(char const *path, EnumerateCallback const &call
                                          const_cast<EnumerateCallback *>(&callback));
 }
 
+//! @param	path	The path
+//! @return true on success.
 bool Storage::removePath(char const *path) noexcept
 {
     if (!checkStorage(storage_) || !checkPath(path, "path", true))
@@ -479,6 +650,9 @@ bool Storage::removePath(char const *path) noexcept
     return SDL_RemoveStoragePath(storage_, path);
 }
 
+//! @param	oldpath	The current path
+//! @param	newpath	The new path
+//! @return true on success.
 bool Storage::renamePath(char const *oldpath, char const *newpath) noexcept
 {
     if (!checkStorage(storage_) || !checkPath(oldpath, "oldpath", true) || !checkPath(newpath, "newpath", true))
@@ -488,6 +662,9 @@ bool Storage::renamePath(char const *oldpath, char const *newpath) noexcept
     return SDL_RenameStoragePath(storage_, oldpath, newpath);
 }
 
+//! @param	oldpath	The path of the file
+//! @param	newpath	The path of the copy
+//! @return true on success.
 bool Storage::copyFile(char const *oldpath, char const *newpath) noexcept
 {
     if (!checkStorage(storage_) || !checkPath(oldpath, "oldpath", true) || !checkPath(newpath, "newpath", true))
@@ -497,6 +674,7 @@ bool Storage::copyFile(char const *oldpath, char const *newpath) noexcept
     return SDL_CopyStorageFile(storage_, oldpath, newpath);
 }
 
+//! @return The space remaining in bytes, or 0 on failure.
 Uint64 Storage::getSpaceRemaining() const noexcept
 {
     if (!checkStorage(storage_))
@@ -506,6 +684,10 @@ Uint64 Storage::getSpaceRemaining() const noexcept
     return SDL_GetStorageSpaceRemaining(storage_);
 }
 
+//! @param	path	The directory; nullptr or "" is the root
+//! @param	pattern	The glob pattern; nullptr matches everything
+//! @param	flags	SDL_GLOB_CASEINSENSITIVE or 0
+//! @return The paths, relative to path and `/`-separated; empty on failure.
 std::vector<std::string> Storage::globDirectory(char const *path, char const *pattern,
                                                 SDL_GlobFlags flags) const noexcept
 {

@@ -109,12 +109,7 @@ class ObjectState : public std::enable_shared_from_this<ObjectState>
 //! Returns the state block of an SDL object, creating it on first use.
 std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept;
 
-//! Ends every observation of an SDL object through its state block: clears STATE_PROPERTY from the object's
-//! properties, which runs the block's cleanup, so every wrapper observing the object reads as empty. A later
-//! getObjectState on the same properties creates a new block. Used when SDL reuses an object (a released camera
-//! frame) without destroying it.
-//!
-//! @param	props	The object's properties; 0 does nothing.
+//! Ends every observation of an SDL object through its state block.
 void endObservation(SDL_PropertiesID props) noexcept;
 
 //! Runs the pre-destroy steps of every block that has pending steps.

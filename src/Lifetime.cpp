@@ -363,6 +363,10 @@ std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept
     return result;
 }
 
+//! @details Clears STATE_PROPERTY from the object's properties (with SDL_ClearProperty), which runs the block's
+//! cleanup, so every wrapper observing the object reads as empty. A later getObjectState on the same properties creates
+//! a new block. Used when SDL reuses an object (a released camera frame) without destroying it.
+//! @param	props	The object's properties; 0 does nothing.
 void endObservation(SDL_PropertiesID props) noexcept
 {
     if (props != 0)

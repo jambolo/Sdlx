@@ -889,6 +889,24 @@ TEST(StorageInterfaceTest, CloseOnceOnDestruction)
     EXPECT_EQ(log->destroys, 1);
 }
 
+TEST(StorageInterfaceTest, ResetToOwnStorageKeepsIt)
+{
+    auto log = std::make_shared<StorageLog>();
+    Sdlx::Storage storage = openMemory(log);
+    ASSERT_TRUE(storage);
+    SDL_Storage *raw = storage.get();
+
+    storage.reset(raw);
+    EXPECT_EQ(storage.get(), raw);
+    EXPECT_TRUE(storage.owns());
+    EXPECT_EQ(log->closes, 0);
+    EXPECT_EQ(log->destroys, 0);
+
+    storage.reset();
+    EXPECT_EQ(log->closes, 1);
+    EXPECT_EQ(log->destroys, 1);
+}
+
 TEST(StorageInterfaceTest, CloseOnceOnReset)
 {
     auto log = std::make_shared<StorageLog>();

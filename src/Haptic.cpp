@@ -36,6 +36,10 @@ std::shared_ptr<detail::HapticState> makeState() noexcept
 
 } // namespace
 
+//! @details The haptic subsystem is held while the reference is owned. If that fails (or memory runs out) the
+//! reference is closed and the Haptic is empty.
+//! @param	haptic	The haptic, or nullptr for an empty Haptic.
+//! @warning A haptic opened from a joystick does not keep that joystick open.
 Haptic::Haptic(SDL_Haptic *haptic) noexcept
 {
     if (haptic == nullptr)
@@ -65,6 +69,11 @@ Haptic::Haptic(SDL_Haptic *haptic) noexcept
     state_ = std::move(state);
 }
 
+//! @details If the device is already open SDL returns the same haptic and counts another reference. If the subsystem
+//! cannot be initialized, the device is not found or SDL fails, the result is empty and the reason is in
+//! SDL_GetError.
+//! @param	id	The haptic instance ID.
+//! @return The haptic, or an empty Haptic on failure.
 Haptic Haptic::open(SDL_HapticID id) noexcept
 {
     detail::SubsystemHold hold(SDL_INIT_HAPTIC);
@@ -100,6 +109,9 @@ Haptic Haptic::open(SDL_HapticID id) noexcept
     return result;
 }
 
+//! @warning SDL 3.4.20 passes the backend's device index to SDL_OpenHaptic as an instance ID, so when the mouse is
+//!          haptic this usually fails or opens the wrong device.
+//! @return The haptic, or an empty Haptic on failure.
 Haptic Haptic::openFromMouse() noexcept
 {
     detail::SubsystemHold hold(SDL_INIT_HAPTIC);
@@ -135,6 +147,12 @@ Haptic Haptic::openFromMouse() noexcept
     return result;
 }
 
+//! @details SDL takes no reference on the joystick, so the Haptic opens and keeps its own reference to it. An empty
+//! joystick fails with "Parameter 'joystick' is invalid".
+//! @param	joystick	The joystick.
+//! @return The haptic, or an empty Haptic on failure.
+//! @warning SDL_Quit quits joysticks before haptics, so end such a Haptic before SDL_Quit (a Windows DirectInput
+//!          haptic uses its joystick's device).
 Haptic Haptic::openFromJoystick(Joystick const &joystick) noexcept
 {
     if (joystick.get() == nullptr)
@@ -187,6 +205,10 @@ Haptic Haptic::openFromJoystick(Joystick const &joystick) noexcept
     return result;
 }
 
+//! @details The handle never closes the haptic and holds no subsystem. It reads as empty after SDL_Quit.
+//! @param	haptic	The haptic, or nullptr for an empty handle.
+//! @return A borrowed handle; empty if the session cannot be determined.
+//! @warning A borrowed handle is not told when its owners close the haptic.
 Haptic Haptic::borrow(SDL_Haptic *haptic) noexcept
 {
     Haptic result;
@@ -204,16 +226,21 @@ Haptic Haptic::borrow(SDL_Haptic *haptic) noexcept
     return result;
 }
 
+//! @param	id	The haptic instance ID.
+//! @return A borrowed handle; empty if the haptic is not open.
+//! @warning A borrowed handle is not told when its owners close the haptic.
 Haptic Haptic::fromID(SDL_HapticID id) noexcept
 {
     return borrow(SDL_GetHapticFromID(id));
 }
 
+//! @details Wraps SDL_DestroyHapticEffect for the effects made from this Haptic, then SDL_CloseHaptic.
 Haptic::~Haptic()
 {
     close();
 }
 
+//! @param	other	The Haptic to take from.
 Haptic::Haptic(Haptic &&other) noexcept
     : haptic_(std::exchange(other.haptic_, nullptr)), session_(std::exchange(other.session_, 0)),
       owns_(std::exchange(other.owns_, false)), hold_(std::move(other.hold_)), state_(std::move(other.state_)),
@@ -221,11 +248,16 @@ Haptic::Haptic(Haptic &&other) noexcept
 {
 }
 
+//! @return The haptic, or nullptr if empty or after SDL_Quit.
 SDL_Haptic *Haptic::get() const noexcept
 {
     return haptic_ != nullptr && detail::isCurrentSession(session_) ? haptic_ : nullptr;
 }
 
+//! @details Effects made from this Haptic read as empty; their slots stay in SDL until SDL closes the haptic.
+//! @return The haptic, or nullptr if empty.
+//! @warning Releasing the last haptic hold quits the subsystem, which force-closes the released haptic. A released
+//!          haptic opened from a joystick no longer keeps its joystick open.
 SDL_Haptic *Haptic::release() noexcept
 {
     SDL_Haptic *raw = get();
@@ -242,12 +274,23 @@ SDL_Haptic *Haptic::release() noexcept
     return raw;
 }
 
+//! @details The effects made from this Haptic are destroyed with the old reference. Does nothing if this is an
+//! owner of the haptic already.
+//! @param	haptic	The new haptic, or nullptr to become empty.
+//! @warning   Don't pass the haptic this Haptic owns with a reference of its own (from SDL_OpenHaptic); that
+//!            reference is never closed.
 void Haptic::reset(SDL_Haptic *haptic) noexcept
 {
+    // Adopting first and closing the old reference would release this Haptic's only reference to the same pointer.
+    if (haptic != nullptr && owns_ && haptic == get())
+    {
+        return;
+    }
     Haptic adopted(haptic);
     adopted.swap(*this);
 }
 
+//! @param	other	The Haptic to exchange with.
 void Haptic::swap(Haptic &other) noexcept
 {
     std::swap(haptic_, other.haptic_);
@@ -281,27 +324,38 @@ void Haptic::close() noexcept
     state_.reset();
 }
 
+//! @details Needs the haptic subsystem initialized.
+//! @return The IDs; empty on failure.
 std::vector<SDL_HapticID> Haptic::getAll() noexcept
 {
     int count = 0;
     return detail::takeArray(SDL_GetHaptics(&count), count);
 }
 
+//! @details Needs the haptic subsystem initialized.
+//! @param	id	The haptic instance ID.
+//! @return The name; empty on failure.
 std::string Haptic::getNameForID(SDL_HapticID id) noexcept
 {
     return toString(SDL_GetHapticNameForID(id));
 }
 
+//! @details Needs the haptic subsystem initialized.
+//! @return true if the mouse is haptic.
 bool Haptic::isMouseHaptic() noexcept
 {
     return SDL_IsMouseHaptic();
 }
 
+//! @details Needs the haptic subsystem initialized.
+//! @param	joystick	The joystick; an empty one gives false.
+//! @return true if the joystick is haptic.
 bool Haptic::isJoystickHaptic(Joystick const &joystick) noexcept
 {
     return SDL_IsJoystickHaptic(joystick.get());
 }
 
+//! @return The ID, or 0 on failure.
 SDL_HapticID Haptic::getID() const noexcept
 {
     SDL_Haptic *raw = get();
@@ -313,6 +367,7 @@ SDL_HapticID Haptic::getID() const noexcept
     return SDL_GetHapticID(raw);
 }
 
+//! @return The name; empty on failure.
 std::string Haptic::getName() const noexcept
 {
     SDL_Haptic *raw = get();
@@ -324,6 +379,7 @@ std::string Haptic::getName() const noexcept
     return toString(SDL_GetHapticName(raw));
 }
 
+//! @return The SDL_HAPTIC_* bits, or 0 on failure.
 Uint32 Haptic::getFeatures() const noexcept
 {
     SDL_Haptic *raw = get();
@@ -335,6 +391,7 @@ Uint32 Haptic::getFeatures() const noexcept
     return SDL_GetHapticFeatures(raw);
 }
 
+//! @return The count, or -1 on failure.
 int Haptic::getMaxEffects() const noexcept
 {
     SDL_Haptic *raw = get();
@@ -346,6 +403,7 @@ int Haptic::getMaxEffects() const noexcept
     return SDL_GetMaxHapticEffects(raw);
 }
 
+//! @return The count, or -1 on failure.
 int Haptic::getMaxEffectsPlaying() const noexcept
 {
     SDL_Haptic *raw = get();
@@ -357,6 +415,7 @@ int Haptic::getMaxEffectsPlaying() const noexcept
     return SDL_GetMaxHapticEffectsPlaying(raw);
 }
 
+//! @return The count, or -1 on failure.
 int Haptic::getNumAxes() const noexcept
 {
     SDL_Haptic *raw = get();
@@ -368,6 +427,8 @@ int Haptic::getNumAxes() const noexcept
     return SDL_GetNumHapticAxes(raw);
 }
 
+//! @param	effect	The effect.
+//! @return true if supported.
 bool Haptic::isEffectSupported(SDL_HapticEffect const &effect) const noexcept
 {
     SDL_Haptic *raw = get();
@@ -378,6 +439,8 @@ bool Haptic::isEffectSupported(SDL_HapticEffect const &effect) const noexcept
     return SDL_HapticEffectSupported(raw, &effect);
 }
 
+//! @param	gain	The gain, 0 to 100.
+//! @return true on success.
 bool Haptic::setGain(int gain) noexcept
 {
     SDL_Haptic *raw = get();
@@ -388,6 +451,8 @@ bool Haptic::setGain(int gain) noexcept
     return SDL_SetHapticGain(raw, gain);
 }
 
+//! @param	autocenter	The strength, 0 to 100; 0 disables it.
+//! @return true on success.
 bool Haptic::setAutocenter(int autocenter) noexcept
 {
     SDL_Haptic *raw = get();
@@ -398,6 +463,7 @@ bool Haptic::setAutocenter(int autocenter) noexcept
     return SDL_SetHapticAutocenter(raw, autocenter);
 }
 
+//! @return true on success.
 bool Haptic::pause() noexcept
 {
     SDL_Haptic *raw = get();
@@ -408,6 +474,8 @@ bool Haptic::pause() noexcept
     return SDL_PauseHaptic(raw);
 }
 
+//! @details It succeeds when the device has no pause feature.
+//! @return true on success.
 bool Haptic::resume() noexcept
 {
     SDL_Haptic *raw = get();
@@ -418,6 +486,7 @@ bool Haptic::resume() noexcept
     return SDL_ResumeHaptic(raw);
 }
 
+//! @return true on success.
 bool Haptic::stopEffects() noexcept
 {
     SDL_Haptic *raw = get();
@@ -428,6 +497,7 @@ bool Haptic::stopEffects() noexcept
     return SDL_StopHapticEffects(raw);
 }
 
+//! @return true if supported.
 bool Haptic::isRumbleSupported() const noexcept
 {
     SDL_Haptic *raw = get();
@@ -438,6 +508,7 @@ bool Haptic::isRumbleSupported() const noexcept
     return SDL_HapticRumbleSupported(raw);
 }
 
+//! @return true on success.
 bool Haptic::initRumble() noexcept
 {
     SDL_Haptic *raw = get();
@@ -448,6 +519,10 @@ bool Haptic::initRumble() noexcept
     return SDL_InitHapticRumble(raw);
 }
 
+//! @details A NaN strength fails with "Parameter 'strength' is invalid".
+//! @param	strength	The strength, 0 to 1.
+//! @param	lengthMs	The length in milliseconds.
+//! @return true on success.
 bool Haptic::playRumble(float strength, Uint32 lengthMs) noexcept
 {
     SDL_Haptic *raw = get();
@@ -462,6 +537,7 @@ bool Haptic::playRumble(float strength, Uint32 lengthMs) noexcept
     return SDL_PlayHapticRumble(raw, strength, lengthMs);
 }
 
+//! @return true on success.
 bool Haptic::stopRumble() noexcept
 {
     SDL_Haptic *raw = get();

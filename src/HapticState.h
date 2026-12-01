@@ -16,7 +16,7 @@ namespace Sdlx::detail
 
 //! The state one owning Haptic shares (through std::shared_ptr) with its HapticEffects. SDL reuses a destroyed effect
 //! slot index at once, so an effect must know whether its haptic is still open and its slot still its own.
-//
+//!
 //! It is not synchronized: a Haptic and its effects are used from one thread at a time.
 struct HapticState
 {

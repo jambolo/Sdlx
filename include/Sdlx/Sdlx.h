@@ -18,21 +18,10 @@ namespace Sdlx
 //! Loads an image file and applies a color key.
 [[nodiscard]] Surface loadColorKeyedSurface(char const *filename, SDL_Color key);
 
-//! Loads an image file (using SDL3_image) into a texture of a renderer. The result is empty on failure; call
-//! SDL_GetError for the reason. The texture belongs to the renderer and reads as empty once the renderer is destroyed.
-//!
-//! @param	renderer	The renderer that the texture belongs to
-//! @param	filename	The name of the file to load
+//! Loads an image file (using SDL3_image) into a texture of a renderer.
 [[nodiscard]] Texture loadTexture(Renderer const &renderer, char const *filename);
 
-//! Loads an image file (using SDL3_image) into a texture of a renderer and applies a color key like
-//! loadColorKeyedSurface: keyed pixels become transparent and the blend mode is SDL_BLENDMODE_BLEND. The result is
-//! empty on failure; call SDL_GetError for the reason. The texture belongs to the renderer and reads as empty once the
-//! renderer is destroyed.
-//!
-//! @param	renderer	The renderer that the texture belongs to
-//! @param	filename	The name of the file to load
-//! @param	key			The color that is treated as transparent
+//! Loads an image file (using SDL3_image) into a texture of a renderer and applies a color key.
 [[nodiscard]] Texture loadColorKeyedTexture(Renderer const &renderer, char const *filename, SDL_Color key);
 
 //! Idle processing callback of eventLoop.

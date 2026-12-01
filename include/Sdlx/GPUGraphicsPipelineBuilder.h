@@ -12,7 +12,7 @@ namespace Sdlx
 {
 
 //! A fluent builder of graphics pipelines.
-//
+//!
 //! The builder collects the description of a graphics pipeline: two shaders, the vertex layout, the fixed-function
 //! state and the target formats. build then creates the pipeline on a device. The builder is move-only: it owns its
 //! two shaders, and the arrays the description points to (vertex buffers, vertex attributes and color targets).
@@ -36,79 +36,49 @@ class GPUGraphicsPipelineBuilder
     //! Creates a builder with the default description and no shaders.
     GPUGraphicsPipelineBuilder();
 
-    //! Moves a builder, with its shaders and arrays. The source is left with no shaders or arrays.
+    //! Moves a builder, with its shaders and arrays.
     GPUGraphicsPipelineBuilder(GPUGraphicsPipelineBuilder &&) noexcept;
 
     //! Moves a builder, with its shaders and arrays, replacing this one's.
     GPUGraphicsPipelineBuilder &operator=(GPUGraphicsPipelineBuilder &&) noexcept;
 
     //! Sets the vertex shader, replacing (and releasing) the previous one.
-    //!
-    //! @param	shader	The shader, whose ownership the builder takes
     GPUGraphicsPipelineBuilder &vertexShader(GPUShader &&shader);
 
     //! Sets the fragment shader, replacing (and releasing) the previous one.
-    //!
-    //! @param	shader	The shader, whose ownership the builder takes
     GPUGraphicsPipelineBuilder &fragmentShader(GPUShader &&shader);
 
     //! Sets the primitive type.
-    //!
-    //! @param	type	The primitive type
     GPUGraphicsPipelineBuilder &primitiveType(SDL_GPUPrimitiveType type);
 
     //! Appends a vertex buffer description.
-    //!
-    //! @param	description	The vertex buffer description
     GPUGraphicsPipelineBuilder &vertexBuffer(SDL_GPUVertexBufferDescription const &description);
 
     //! Appends a vertex buffer description, with an instance step rate of 0.
-    //!
-    //! @param	slot		The binding slot of the buffer
-    //! @param	pitch		The size in bytes of one element
-    //! @param	inputRate	Whether the buffer advances per vertex or per instance
     GPUGraphicsPipelineBuilder &vertexBuffer(Uint32 slot, Uint32 pitch,
                                              SDL_GPUVertexInputRate inputRate = SDL_GPU_VERTEXINPUTRATE_VERTEX);
 
     //! Appends a vertex attribute.
-    //!
-    //! @param	attribute	The vertex attribute
     GPUGraphicsPipelineBuilder &vertexAttribute(SDL_GPUVertexAttribute const &attribute);
 
     //! Appends a vertex attribute.
-    //!
-    //! @param	location	The shader input location
-    //! @param	bufferSlot	The slot of the vertex buffer the attribute reads
-    //! @param	format		The element format
-    //! @param	offset		The byte offset of the attribute in the element
     GPUGraphicsPipelineBuilder &vertexAttribute(Uint32 location, Uint32 bufferSlot, SDL_GPUVertexElementFormat format,
                                                 Uint32 offset);
 
     //! Sets the rasterizer state.
-    //!
-    //! @param	state	The rasterizer state
     GPUGraphicsPipelineBuilder &rasterizer(SDL_GPURasterizerState const &state);
 
     //! Sets the multisample state.
-    //!
-    //! @param	state	The multisample state
     GPUGraphicsPipelineBuilder &multisample(SDL_GPUMultisampleState const &state);
 
     //! Sets the depth and stencil state.
-    //!
-    //! @param	state	The depth and stencil state
     GPUGraphicsPipelineBuilder &depthStencil(SDL_GPUDepthStencilState const &state);
 
     //! Appends a color target.
-    //!
-    //! @param	format	The texture format of the target
-    //! @param	blend	The blend state of the target; the default does not blend
     GPUGraphicsPipelineBuilder &colorTarget(SDL_GPUTextureFormat format,
                                             SDL_GPUColorTargetBlendState const &blend = {});
 
     //! Sets the depth-stencil target format, and marks the pipeline as having a depth-stencil target.
-    //!
-    //! @param	format	The texture format of the depth-stencil target
     GPUGraphicsPipelineBuilder &depthStencilFormat(SDL_GPUTextureFormat format);
 
     //! Returns the vertex shader, which is empty when none has been set.
@@ -117,15 +87,10 @@ class GPUGraphicsPipelineBuilder
     //! Returns the fragment shader, which is empty when none has been set.
     GPUShader const &getFragmentShader() const noexcept;
 
-    //! Returns the description build passes to SDL. Its pointers point into this builder and stay valid until the
-    //! builder is modified, moved from or destroyed.
+    //! Returns the description build passes to SDL.
     SDL_GPUGraphicsPipelineCreateInfo getInfo() const noexcept;
 
-    //! Creates the pipeline. The builder keeps its shaders, so build may be called again. On failure, an empty
-    //! pipeline is returned; call SDL_GetError for the reason (no device, a missing shader, a shader of another
-    //! device, or SDL's own error).
-    //!
-    //! @param	device	The device that creates the pipeline; it must be the device of both shaders
+    //! Creates the pipeline (wraps SDL_CreateGPUGraphicsPipeline).
     [[nodiscard]] GPUGraphicsPipeline build(GPUDevice const &device) const;
 
   private:

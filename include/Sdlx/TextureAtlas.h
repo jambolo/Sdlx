@@ -15,10 +15,9 @@ namespace Sdlx
 {
 
 //! A texture together with an ordered list of named rectangular regions of it.
-//
+//!
 //! A TextureAtlas is a copyable value class. It keeps one share of a Texture, so copies of an atlas share the
 //! texture, and the texture stays alive as long as any copy does. Regions are not checked against the texture size.
-
 class TextureAtlas
 {
   public:
@@ -34,7 +33,9 @@ class TextureAtlas
         SDL_FPoint origin;
     };
 
-    //! A regular grid of equally sized cells, used by addGrid. It is an aggregate.
+    //! A regular grid of equally sized cells, used by addGrid.
+    //!
+    //! It is an aggregate.
     struct Grid
     {
         //! The number of columns.
@@ -64,52 +65,30 @@ class TextureAtlas
     TextureAtlas() = default;
 
     //! Creates an atlas that keeps a share of a texture.
-    //!
-    //! @param	texture		The texture
     explicit TextureAtlas(Texture const &texture);
 
-    //! Returns the texture of the atlas, which is empty for a default-constructed atlas.
+    //! Returns the texture of the atlas.
     Texture const &getTexture() const noexcept;
 
     //! Returns true while the texture is non-empty (alive).
     explicit operator bool() const noexcept;
 
-    //! Adds a region. On failure nothing is added and SDL_GetError gives the reason: "Invalid region size" when the
-    //! width or height is not positive and finite, or "Duplicate region name" when a non-empty name is already used.
-    //!
-    //! @param	name		The name of the region, which may be empty
-    //! @param	rect		The rectangle of the region, in texture pixels
-    //! @param	origin		The pivot, relative to the top-left corner of the rectangle
-    //! @return	The index of the new region, or NPOS on failure
+    //! Adds a region.
     std::size_t addRegion(std::string name, SDL_FRect const &rect, SDL_FPoint origin = SDL_FPoint{0.0f, 0.0f});
 
-    //! Adds the cells of a grid as regions, in row-major order, named prefix + index. It is all-or-nothing: on
-    //! failure nothing is added and SDL_GetError gives the reason ("Invalid grid" or "Duplicate region name").
-    //!
-    //! @param	prefix		The prefix of the generated names
-    //! @param	grid		The grid
-    //! @return	The index of the first added region, or NPOS on failure
+    //! Adds the cells of a grid as regions, in row-major order.
     std::size_t addGrid(std::string const &prefix, Grid const &grid);
 
     //! Returns the number of regions.
     std::size_t getRegionCount() const noexcept;
 
     //! Returns a region by index.
-    //!
-    //! @param	index		The index of the region
-    //! @return	The region, or nullptr if index is not less than the count
     Region const *getRegion(std::size_t index) const noexcept;
 
     //! Returns a region by name.
-    //!
-    //! @param	name		The name of the region
-    //! @return	The region, or nullptr if not found (or name is empty)
     Region const *getRegion(std::string_view name) const;
 
     //! Returns the index of a region by name.
-    //!
-    //! @param	name		The name of the region
-    //! @return	The index, or NPOS if not found (or name is empty)
     std::size_t indexOf(std::string_view name) const;
 
   private:

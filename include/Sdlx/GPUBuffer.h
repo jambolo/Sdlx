@@ -36,13 +36,7 @@ class GPUBuffer
     //! Takes ownership of a buffer.
     GPUBuffer(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info = {}) noexcept;
 
-    //! Creates a buffer and fills it with data. On failure, the result is empty; call SDL_GetError for the reason.
-    //!
-    //! @param	device	The device that creates the buffer
-    //! @param	usage	The usage flags of the buffer
-    //! @param	data	The bytes to copy into the buffer; it must not be nullptr
-    //! @param	size	The size of the buffer and of the data in bytes; it must not be 0
-    //! @note   The upload is submitted but not waited for. Command buffers acquired afterwards see the data.
+    //! Creates a buffer and fills it with data.
     [[nodiscard]] static GPUBuffer createWithData(GPUDevice const &device, SDL_GPUBufferUsageFlags usage,
                                                   void const *data, Uint32 size);
 

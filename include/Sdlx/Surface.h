@@ -828,7 +828,8 @@ class Surface::Lock
     bool locked_ = false; // True if the constructor called SDL_LockSurface.
 };
 
-//! A scope guard that sets a surface's clip rect and restores the previous one when it ends.
+//! A scope guard that sets a surface's clip rect and restores the previous one when it ends (wraps
+//! SDL_GetSurfaceClipRect and SDL_SetSurfaceClipRect).
 //!
 //! The constructor saves the surface's current clip rect, then sets a new one (nullptr means the whole surface).
 //! When the guard ends (destructor, reset() or move assignment over it) it restores the saved clip rect into the
@@ -850,43 +851,37 @@ class Surface::ClipGuard
     //! Makes an empty guard: it reads as false and restores nothing.
     ClipGuard() noexcept;
 
-    //! Saves the surface's clip rect and sets a new one.
-    //!
-    //! @param	surface		The Surface to clip. It may own nothing, in which case the guard is empty and
-    //!                     SDL_GetError() says "Parameter 'surface' is invalid".
-    //! @param	rect		The new clip rect; nullptr means the whole surface
+    //! Saves the surface's clip rect and sets a new one (wraps SDL_GetSurfaceClipRect and SDL_SetSurfaceClipRect).
     ClipGuard(Surface &surface, SDL_Rect const *rect) noexcept;
 
-    //! Restores the saved clip rect, if the guard is active.
+    //! Restores the saved clip rect, if the guard is active (wraps SDL_SetSurfaceClipRect).
     ~ClipGuard();
 
+    //! Not allowed: a ClipGuard can be moved but not copied.
     ClipGuard(ClipGuard const &) = delete;
+
+    //! Not allowed: a ClipGuard can be moved but not copied.
     ClipGuard &operator=(ClipGuard const &) = delete;
 
     //! Takes over the saved state of another guard.
-    //!
-    //! @param	other	The guard to take over; it becomes empty and restores nothing
     ClipGuard(ClipGuard &&other) noexcept;
 
-    //! Restores this guard's saved clip rect, then takes over the saved state of another guard.
-    //!
-    //! @param	other	The guard to take over; it becomes empty and restores nothing
-    //! @return This guard
+    //! Restores this guard's saved clip rect (wraps SDL_SetSurfaceClipRect), then takes over another guard's state.
     ClipGuard &operator=(ClipGuard &&other) noexcept;
 
     //! Returns true if the guard is active and its surface still exists.
     explicit operator bool() const noexcept;
 
-    //! Restores the saved clip rect now, if the guard is active, and leaves the guard empty.
+    //! Restores the saved clip rect now (wraps SDL_SetSurfaceClipRect), if the guard is active, and empties the guard.
     void reset() noexcept;
 
   private:
-    //! Restores the saved clip rect if the guard is active and its surface still exists; SDL_GetError() is kept.
+    // Restores the saved clip rect if the guard is active and its surface still exists; SDL_GetError() is kept.
     void restore() noexcept;
 
-    Surface surface_;      //!< A copy of the clipped Surface (a share, or a borrowed copy); empty if not active.
-    SDL_Rect saved_{};     //!< The clip rect to restore.
-    bool active_ = false;  //!< True if the constructor saved a clip rect and set a new one.
+    Surface surface_;      // A copy of the clipped Surface (a share, or a borrowed copy); empty if not active.
+    SDL_Rect saved_{};     // The clip rect to restore.
+    bool active_ = false;  // True if the constructor saved a clip rect and set a new one.
 };
 
 inline Surface::Lock Surface::lock() & { return Lock(*this); }

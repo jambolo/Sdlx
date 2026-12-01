@@ -19,6 +19,13 @@ SDL_GPUBufferCreateInfo withoutProperties(SDL_GPUBufferCreateInfo info) noexcept
 namespace Sdlx
 {
 
+//! @details Wraps SDL_CreateGPUBuffer and SDL_UploadToGPUBuffer.
+//! @param	device	The device that creates the buffer
+//! @param	usage	The usage flags of the buffer
+//! @param	data	The bytes to copy into the buffer; it must not be nullptr
+//! @param	size	The size of the buffer and of the data in bytes; it must not be 0
+//! @return	The buffer, or an empty GPUBuffer on failure; call SDL_GetError for the reason.
+//! @note   The upload is submitted but not waited for. Command buffers acquired afterwards see the data.
 GPUBuffer GPUBuffer::createWithData(GPUDevice const &device, SDL_GPUBufferUsageFlags usage, void const *data,
                                     Uint32 size)
 {

@@ -258,6 +258,27 @@ TEST_F(SensorTest, MoveReal)
     EXPECT_FALSE(d);
 }
 
+TEST_F(SensorTest, ResetToOwnSensorKeepsItReal)
+{
+    SDL_SensorID const id = firstSensor();
+    if (id == 0)
+        GTEST_SKIP() << "No sensor";
+
+    Sdlx::Sensor s = Sdlx::Sensor::open(id);
+    ASSERT_TRUE(s);
+    SDL_Sensor *raw = s.get();
+
+    s.reset(raw);
+    EXPECT_EQ(s.get(), raw);
+    EXPECT_TRUE(s.owns());
+    EXPECT_EQ(SDL_GetSensorFromID(id), raw);
+    EXPECT_EQ(s.getID(), id);
+
+    s.reset();
+    EXPECT_FALSE(s);
+    EXPECT_EQ(SDL_GetSensorFromID(id), nullptr);
+}
+
 TEST_F(SensorTest, ReleaseReal)
 {
     SDL_SensorID const id = firstSensor();

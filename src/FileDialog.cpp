@@ -192,7 +192,8 @@ bool start(SDL_FileDialogType type, Window const *parent, FileDialog::Callback c
         }
     }
 
-    // From here the record belongs to SDL (it is deleted by the trampoline after the single call)
+    // From here the record belongs to SDL (it is deleted by the trampoline after the single call); if SDL never
+    // calls back, it leaks deliberately rather than risk a call into freed memory
     void *userdata = record.release();
     if (options != nullptr)
     {
@@ -216,36 +217,79 @@ bool start(SDL_FileDialogType type, Window const *parent, FileDialog::Callback c
 
 } // namespace
 
+//! @details If this returns false the callable is not called and is destroyed before the function returns.
+//!
+//! @param	callback	The callable that receives the result; it must not be empty.
+//! @param	filters	The file type filters; each pattern is validated.
+//! @param	defaultLocation	The initial location; empty for the platform default.
+//! @param	allowMany	Allows choosing several files.
+//! @return true if SDL took the request (the callable runs exactly once); false if Sdlx refused it before
+//! calling SDL (see SDL_GetError).
 bool FileDialog::openFile(Callback callback, std::vector<Filter> const &filters, std::string const &defaultLocation,
                           bool allowMany) noexcept
 {
     return start(SDL_FILEDIALOG_OPENFILE, nullptr, std::move(callback), filters, defaultLocation, allowMany, nullptr);
 }
 
+//! @param	parent	The parent window; it must not be empty.
+//! @param	callback	The callable that receives the result; it must not be empty.
+//! @param	filters	The file type filters; each pattern is validated.
+//! @param	defaultLocation	The initial location; empty for the platform default.
+//! @param	allowMany	Allows choosing several files.
+//! @return true if SDL took the request (the callable runs exactly once); false if Sdlx refused it before
+//! calling SDL (see SDL_GetError).
+//! @warning The parent window must stay alive until the callable runs: SDL keeps the raw window pointer on its
+//! dialog thread and Sdlx cannot enforce it.
 bool FileDialog::openFile(Window const &parent, Callback callback, std::vector<Filter> const &filters,
                           std::string const &defaultLocation, bool allowMany) noexcept
 {
     return start(SDL_FILEDIALOG_OPENFILE, &parent, std::move(callback), filters, defaultLocation, allowMany, nullptr);
 }
 
+//! @param	callback	The callable that receives the result; it must not be empty.
+//! @param	filters	The file type filters; each pattern is validated.
+//! @param	defaultLocation	The initial location; empty for the platform default.
+//! @return true if SDL took the request (the callable runs exactly once); false if Sdlx refused it before
+//! calling SDL (see SDL_GetError).
 bool FileDialog::saveFile(Callback callback, std::vector<Filter> const &filters,
                           std::string const &defaultLocation) noexcept
 {
     return start(SDL_FILEDIALOG_SAVEFILE, nullptr, std::move(callback), filters, defaultLocation, false, nullptr);
 }
 
+//! @param	parent	The parent window; it must not be empty.
+//! @param	callback	The callable that receives the result; it must not be empty.
+//! @param	filters	The file type filters; each pattern is validated.
+//! @param	defaultLocation	The initial location; empty for the platform default.
+//! @return true if SDL took the request (the callable runs exactly once); false if Sdlx refused it before
+//! calling SDL (see SDL_GetError).
+//! @warning The parent window must stay alive until the callable runs: SDL keeps the raw window pointer on its
+//! dialog thread and Sdlx cannot enforce it.
 bool FileDialog::saveFile(Window const &parent, Callback callback, std::vector<Filter> const &filters,
                           std::string const &defaultLocation) noexcept
 {
     return start(SDL_FILEDIALOG_SAVEFILE, &parent, std::move(callback), filters, defaultLocation, false, nullptr);
 }
 
+//! @param	callback	The callable that receives the result; it must not be empty.
+//! @param	defaultLocation	The initial location; empty for the platform default.
+//! @param	allowMany	Allows choosing several folders.
+//! @return true if SDL took the request (the callable runs exactly once); false if Sdlx refused it before
+//! calling SDL (see SDL_GetError).
 bool FileDialog::openFolder(Callback callback, std::string const &defaultLocation, bool allowMany) noexcept
 {
     static std::vector<Filter> const none;
     return start(SDL_FILEDIALOG_OPENFOLDER, nullptr, std::move(callback), none, defaultLocation, allowMany, nullptr);
 }
 
+//! @param	parent	The parent window; it must not be empty.
+//! @param	callback	The callable that receives the result; it must not be empty.
+//! @param	defaultLocation	The initial location; empty for the platform default.
+//! @param	allowMany	Allows choosing several folders.
+//! @return true if SDL took the request (the callable runs exactly once); false if Sdlx refused it before
+//! calling SDL (see SDL_GetError).
+//! @warning The parent window must stay alive until the callable runs: SDL keeps the raw window pointer on its
+//! dialog thread and Sdlx cannot enforce it.
 bool FileDialog::openFolder(Window const &parent, Callback callback, std::string const &defaultLocation,
                             bool allowMany) noexcept
 {
@@ -253,12 +297,27 @@ bool FileDialog::openFolder(Window const &parent, Callback callback, std::string
     return start(SDL_FILEDIALOG_OPENFOLDER, &parent, std::move(callback), none, defaultLocation, allowMany, nullptr);
 }
 
+//! @param	type	SDL_FILEDIALOG_OPENFILE, SDL_FILEDIALOG_SAVEFILE or SDL_FILEDIALOG_OPENFOLDER; another value is
+//! refused with "Unsupported file dialog type: <n>".
+//! @param	callback	The callable that receives the result; it must not be empty.
+//! @param	options	The options; pass {} for the defaults.
+//! @return true if SDL took the request (the callable runs exactly once); false if Sdlx refused it before
+//! calling SDL (see SDL_GetError).
 bool FileDialog::show(SDL_FileDialogType type, Callback callback, Options const &options) noexcept
 {
     return start(type, nullptr, std::move(callback), options.filters, options.defaultLocation, options.allowMany,
                  &options);
 }
 
+//! @param	type	SDL_FILEDIALOG_OPENFILE, SDL_FILEDIALOG_SAVEFILE or SDL_FILEDIALOG_OPENFOLDER; another value is
+//! refused with "Unsupported file dialog type: <n>".
+//! @param	parent	The parent window; it must not be empty.
+//! @param	callback	The callable that receives the result; it must not be empty.
+//! @param	options	The options; pass {} for the defaults.
+//! @return true if SDL took the request (the callable runs exactly once); false if Sdlx refused it before
+//! calling SDL (see SDL_GetError).
+//! @warning The parent window must stay alive until the callable runs: SDL keeps the raw window pointer on its
+//! dialog thread and Sdlx cannot enforce it.
 bool FileDialog::show(SDL_FileDialogType type, Window const &parent, Callback callback, Options const &options) noexcept
 {
     return start(type, &parent, std::move(callback), options.filters, options.defaultLocation, options.allowMany,

@@ -16,18 +16,27 @@
 namespace Sdlx::detail
 {
 
-// The code chosen for a device, and what SDL needs to know about it
+//! The shader code chosen for a device, and what SDL needs to know about it.
 struct ShaderCode
 {
-    SdlPtr<Uint8[]> data;                                     // file contents when loaded from disk, else null
-    Uint8 const *code = nullptr;                              // the code to pass to SDL
-    std::size_t size = 0;                                     // its size in bytes
-    SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID;
-    char const *entrypoint = nullptr;                         // a string literal: "main" or "main0"
+    SdlPtr<Uint8[]> data;                                      //!< The file contents when loaded from disk, else null.
+    Uint8 const *code = nullptr;                               //!< The code to pass to SDL.
+    std::size_t size = 0;                                      //!< The size of the code in bytes.
+    SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID; //!< The format of the code.
+    char const *entrypoint = nullptr;                          //!< The entry point: "main", or "main0" for MSL.
 };
 
-// Loads <directory>/<name>.spv|.dxil|.msl, in the first of those formats the device accepts. Returns false with
-// SDL_GetError set on failure.
+//! Loads the shader code of the first format, of SPIR-V, DXIL and MSL, that the device accepts.
+//!
+//! The file is `<directory>/<name>.spv`, `.dxil` or `.msl`; an empty directory means the file name alone, and a
+//! directory that ends in a slash or backslash is not given another. If the file of the first accepted format can't
+//! be read, the load fails.
+//!
+//! @param	device		The device that will create the shader or compute pipeline
+//! @param	directory	The directory of the shader files
+//! @param	name		The file name without the extension
+//! @param	code		Receives the code; on success it owns the file contents
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 inline bool loadShaderCode(GPUDevice const &device, std::string const &directory, std::string const &name,
                            ShaderCode &code)
 {
@@ -83,8 +92,12 @@ inline bool loadShaderCode(GPUDevice const &device, std::string const &directory
     return false;
 }
 
-// Picks the first of the blobs, in the order SPIR-V, DXIL, MSL, DXBC, that the device accepts and that is present.
-// Returns false with SDL_GetError set on failure.
+//! Picks the first of the blobs, in the order SPIR-V, DXIL, MSL, DXBC, that the device accepts and that is present.
+//!
+//! @param	device	The device that will create the shader or compute pipeline
+//! @param	blobs	The code in each format
+//! @param	code	Receives the chosen code, which points into the blob
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 inline bool selectShaderCode(GPUDevice const &device, GPUShaderBlobs const &blobs, ShaderCode &code)
 {
     if (device.get() == nullptr)

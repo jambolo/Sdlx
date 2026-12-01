@@ -1,6 +1,5 @@
-// Tests for the helpers in Sdlx.h. These run headless:
-// they use in-memory surfaces and the SDL event queue, and never create a
-// window.
+// Tests for the helpers in Sdlx.h. These run headless: they use in-memory surfaces and the event queue, and never
+// create a window.
 
 #include <Sdlx/Sdlx.h>
 #include <Sdlx/Surface.h>
@@ -554,8 +553,7 @@ TEST_F(EventLoopTest, DefaultHandlerReturnsOnQuit)
     EXPECT_TRUE(Sdlx::eventLoop());
 }
 
-// This test is not in the EventLoopTest suite, because it needs the SDL events
-// subsystem to be shut down.
+// This test is not in the EventLoopTest suite, because it needs the events subsystem to be shut down.
 TEST(EventLoopWithoutEventsTest, ReturnsFalseWhenWaitingFails)
 {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);

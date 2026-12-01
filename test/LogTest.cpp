@@ -1,4 +1,4 @@
-// Tests for Log and LogOutput. These run headless: they use only SDL's log.
+// Tests for Log and LogOutput. These run headless: they use only the log.
 
 #include <Sdlx/Log.h>
 

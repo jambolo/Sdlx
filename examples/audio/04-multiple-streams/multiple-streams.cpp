@@ -5,19 +5,19 @@
  * This code is public domain. Feel free to use it for any purpose!
  */
 
-#define SDL_MAIN_USE_CALLBACKS 1 /* use the callbacks instead of main() */
-#include <SDL3/SDL_main.h>
-
+#include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
 #include <Sdlx/AudioDevice.h>
 #include <Sdlx/AudioStream.h>
+#include <Sdlx/Filesystem.h>
 #include <Sdlx/Memory.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
+#include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
 #include <array>
-#include <memory>
 #include <string>
+#include <vector>
 
 /* things that are playing sound (the audiostream itself, plus the original data, so we can refill to loop. */
 struct Sound
@@ -27,22 +27,12 @@ struct Sound
     Sdlx::AudioStream stream;
 };
 
-struct AppState
-{
-    Sdlx::Session session{SDL_INIT_VIDEO | SDL_INIT_AUDIO};
-    Sdlx::Window window;
-    Sdlx::Renderer renderer;
-    Sdlx::AudioDevice audioDevice;
-    std::array<Sound, 2> sounds; /* destroyed before the device, so the streams are gone when it closes. */
-};
-
 static bool initSound(Sdlx::AudioDevice &audioDevice, char const *fname, Sound &sound)
 {
     SDL_AudioSpec spec;
 
     /* Load the .wav files from wherever the app is being run from. */
-    char const *basePath = SDL_GetBasePath();
-    std::string wavPath = std::string(basePath ? basePath : "") + fname;
+    std::string const wavPath = Sdlx::Filesystem::getBasePath() + fname;
     sound.wavData = Sdlx::AudioStream::loadWAV(wavPath.c_str(), spec, sound.wavDataLen);
     if (!sound.wavData) {
         SDL_Log("Couldn't load .wav file: %s", SDL_GetError());
@@ -64,74 +54,72 @@ static bool initSound(Sdlx::AudioDevice &audioDevice, char const *fname, Sound &
     return true; /* success! */
 }
 
-/* This function runs once at startup. */
-SDL_AppResult SDL_AppInit(void **appstate, int, char *[])
+/* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
+   members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
+   Application's default event handler ends the program. */
+class MultipleStreamsApp : public Sdlx::Application
 {
-    Sdlx::Session::setAppMetadata("Example Audio Multiple Streams", "1.0", "com.example.audio-multiple-streams");
+  public:
+    /* This function runs once at startup. */
+    Result init(std::vector<std::string> const &) override
+    {
+        Sdlx::Session::setAppMetadata("Example Audio Multiple Streams", "1.0", "com.example.audio-multiple-streams");
 
-    auto state = std::make_unique<AppState>();
-    if (!state->session) {
-        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (!Sdlx::Renderer::createWithWindow("examples/audio/multiple-streams", 640, 480, SDL_WINDOW_RESIZABLE,
-                                          state->window, state->renderer)) {
-        SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-    state->renderer.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-
-    /* open the default audio device in whatever format it prefers; our audio streams will adjust to it. */
-    state->audioDevice = Sdlx::AudioDevice::open(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
-    if (!state->audioDevice) {
-        SDL_Log("Couldn't open audio device: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (!initSound(state->audioDevice, "sample.wav", state->sounds[0])) {
-        return SDL_APP_FAILURE;
-    } else if (!initSound(state->audioDevice, "sword.wav", state->sounds[1])) {
-        return SDL_APP_FAILURE;
-    }
-
-    *appstate = state.release();
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
-
-/* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-SDL_AppResult SDL_AppEvent(void *, SDL_Event *event)
-{
-    if (event->type == SDL_EVENT_QUIT) {
-        return SDL_APP_SUCCESS; /* end the program, reporting success to the OS. */
-    }
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
-
-/* This function runs once per frame, and is the heart of the program. */
-SDL_AppResult SDL_AppIterate(void *appstate)
-{
-    auto &state = *static_cast<AppState *>(appstate);
-
-    for (Sound &sound : state.sounds) {
-        /* If less than a full copy of the audio is queued for playback, put another copy in there.
-           This is overkill, but easy when lots of RAM is cheap. One could be more careful and
-           queue less at a time, as long as the stream doesn't run dry.  */
-        if (sound.stream.getQueued() < static_cast<int>(sound.wavDataLen)) {
-            sound.stream.putData(sound.wavData.get(), static_cast<int>(sound.wavDataLen));
+        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
+        if (!subsystems_) {
+            SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
+            return Result::FAILURE;
         }
+
+        if (!Sdlx::Renderer::createWithWindow("examples/audio/multiple-streams", 640, 480, SDL_WINDOW_RESIZABLE,
+                                              window_, renderer_)) {
+            SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+
+        /* open the default audio device in whatever format it prefers; our audio streams will adjust to it. */
+        audioDevice_ = Sdlx::AudioDevice::open(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+        if (!audioDevice_) {
+            SDL_Log("Couldn't open audio device: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        if (!initSound(audioDevice_, "sample.wav", sounds_[0])) {
+            return Result::FAILURE;
+        } else if (!initSound(audioDevice_, "sword.wav", sounds_[1])) {
+            return Result::FAILURE;
+        }
+
+        return Result::CONTINUE; /* carry on with the program! */
     }
 
-    /* just blank the screen. */
-    state.renderer.setDrawColor(0, 0, 0, 255);
-    state.renderer.clear();
-    state.renderer.present();
+    /* This function runs once per frame, and is the heart of the program. */
+    Result iterate() override
+    {
+        for (Sound &sound : sounds_) {
+            /* If less than a full copy of the audio is queued for playback, put another copy in there.
+               This is overkill, but easy when lots of RAM is cheap. One could be more careful and
+               queue less at a time, as long as the stream doesn't run dry.  */
+            if (sound.stream.getQueued() < static_cast<int>(sound.wavDataLen)) {
+                sound.stream.putData(sound.wavData.get(), static_cast<int>(sound.wavDataLen));
+            }
+        }
 
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
+        /* just blank the screen. */
+        renderer_.setDrawColor(0, 0, 0, 255);
+        renderer_.clear();
+        renderer_.present();
 
-/* This function runs once at shutdown. */
-void SDL_AppQuit(void *appstate, SDL_AppResult)
-{
-    delete static_cast<AppState *>(appstate); /* the streams, the device and the wav data are all released here. */
-}
+        return Result::CONTINUE; /* carry on with the program! */
+    }
+
+  private:
+    Sdlx::Subsystem subsystems_;
+    Sdlx::Window window_;
+    Sdlx::Renderer renderer_;
+    Sdlx::AudioDevice audioDevice_;
+    std::array<Sound, 2> sounds_; /* destroyed before the device, so the streams are gone when it closes. */
+};
+
+SDLX_APPLICATION_MAIN(MultipleStreamsApp)

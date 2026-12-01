@@ -22,8 +22,8 @@ namespace Sdlx
 //! is move-only and so cannot be stored.
 //!
 //! The color and alpha mod belong to the texture, which other sprites, the atlas and the application share. draw sets
-//! the mod of the sprite and restores the mod of the texture afterwards. SDL captures the mod when the draw is
-//! queued, so the restore cannot affect the queued draw.
+//! the mod of the sprite and restores the mod of the texture afterwards. The mod is captured when the draw is queued,
+//! so the restore cannot affect the queued draw.
 //!
 //! The position is where the pivot is drawn. Flip mirrors the image about the pivot, so the pivot pixel stays at the
 //! position. Rotation is clockwise, in degrees, about the pivot.
@@ -99,7 +99,9 @@ class Sprite
     //! Returns the color mod as {r, g, b, alpha}.
     SDL_FColor getColorMod() const noexcept;
 
-    //! Draws the sprite (wraps SDL_RenderTextureRotated).
+    //! Draws the sprite.
+    //!
+    //! @see SDL_RenderTextureRotated
     bool draw(Renderer &renderer) const;
 
   private:

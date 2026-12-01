@@ -1,6 +1,5 @@
-// Tests for GPUShader, the owning SDL_GPUShader wrapper. These run headless: they create a GPU device without a
-// window. A machine without a usable GPU driver (such as a CI runner with no GPU) can't create a device, so the tests
-// that need one are skipped there.
+// Tests for GPUShader. These run headless: they create a GPU device without a window. A machine without a usable GPU
+// driver (such as a CI runner with no GPU) can't create a device, so the tests that need one are skipped there.
 //
 // A shader needs compiled code in a format the device accepts. These tests carry the same trivial vertex shader as
 // DXBC (accepted by every Direct3D 12 device) and as MSL source (for Metal). A device that accepts neither, such as a

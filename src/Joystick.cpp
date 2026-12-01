@@ -34,7 +34,7 @@ Joystick::Lock::Lock() noexcept
     SDL_LockJoysticks();
 }
 
-//! @details Wraps SDL_UnlockJoysticks.
+//! @see SDL_UnlockJoysticks
 Joystick::Lock::~Lock()
 {
     SDL_UnlockJoysticks();
@@ -79,8 +79,8 @@ Joystick::Joystick(SDL_Joystick *joystick) noexcept
     take(joystick, true, std::move(hold));
 }
 
-//! @details If the ID is already open SDL returns the same joystick and counts another reference. If the subsystem
-//! cannot be initialized, the device is not connected or SDL fails, the result is empty and the reason is in
+//! @details If the ID is already open the same joystick is returned and another reference is counted. If the subsystem
+//! cannot be initialized, the device is not connected or the open fails, the result is empty and the reason is in
 //! SDL_GetError.
 //! @param	id	The joystick instance ID.
 //! @return The joystick, or an empty Joystick on failure.
@@ -101,7 +101,7 @@ Joystick Joystick::open(SDL_JoystickID id) noexcept
     return result;
 }
 
-//! @details The handle reads as empty once SDL closes the joystick.
+//! @details The handle reads as empty once the joystick is closed.
 //! @param	joystick	The joystick, or nullptr for an empty handle.
 //! @return A borrowed handle; empty if the observation cannot be set up.
 Joystick Joystick::borrow(SDL_Joystick *joystick) noexcept
@@ -125,7 +125,7 @@ Joystick Joystick::fromPlayerIndex(int playerIndex) noexcept
     return borrow(SDL_GetJoystickFromPlayerIndex(playerIndex));
 }
 
-//! @details Wraps SDL_CloseJoystick.
+//! @see SDL_CloseJoystick
 Joystick::~Joystick()
 {
     destroy();
@@ -166,7 +166,7 @@ void Joystick::destroy() noexcept
     hold_.reset(); // Last: it may quit the subsystem
 }
 
-//! @return The joystick, or nullptr if empty or if SDL closed it.
+//! @return The joystick, or nullptr if empty or if the joystick was closed.
 SDL_Joystick *Joystick::get() const noexcept
 {
     return (state_ && state_->alive()) ? joystick_ : nullptr;
@@ -332,7 +332,7 @@ void Joystick::update() noexcept
     SDL_UpdateJoysticks();
 }
 
-//! @details SDL owns it.
+//! @details The joystick owns it.
 //! @return A borrowed Properties; empty if this Joystick is empty.
 Properties Joystick::getProperties() const noexcept
 {
@@ -582,7 +582,7 @@ bool Joystick::getAxisInitialState(int axis, Sint16 *state) const noexcept
     return SDL_GetJoystickAxisInitialState(j, axis, state);
 }
 
-//! @details SDL resets the deltas on each call.
+//! @details The deltas are reset on each call.
 //! @param	ball	The ball index.
 //! @param	dx	Receives the x change, or nullptr.
 //! @param	dy	Receives the y change, or nullptr.

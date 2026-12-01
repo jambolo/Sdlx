@@ -18,7 +18,7 @@ GPUFence::GPUFence(GPUDevice const &device, SDL_GPUFence *fence) noexcept
     }
 }
 
-//! @details Wraps SDL_ReleaseGPUFence.
+//! @see SDL_ReleaseGPUFence
 GPUFence::~GPUFence()
 {
     if (SDL_GPUFence *fence = get())
@@ -70,7 +70,7 @@ SDL_GPUFence *GPUFence::release() noexcept
     return result;
 }
 
-//! @details Wraps SDL_ReleaseGPUFence.
+//! @see SDL_ReleaseGPUFence
 void GPUFence::reset() noexcept
 {
     GPUFence empty;
@@ -97,16 +97,17 @@ void GPUFence::swap(GPUFence &other) noexcept
     std::swap(fence_, other.fence_);
 }
 
-//! @details Wraps SDL_QueryGPUFence. It doesn't wait. It returns false if no fence is owned.
+//! @details It doesn't wait. It returns false if no fence is owned.
 //! @return	true if the fence is signaled
+//! @see SDL_QueryGPUFence
 bool GPUFence::query() const
 {
     SDL_GPUFence *fence = get();
     return fence != nullptr && SDL_QueryGPUFence(device_.get(), fence);
 }
 
-//! @details Wraps SDL_WaitForGPUFences.
 //! @return	false on failure (for example, when no fence is owned); call SDL_GetError for the reason.
+//! @see SDL_WaitForGPUFences
 bool GPUFence::wait() const
 {
     SDL_GPUFence *fence = get();

@@ -5,111 +5,93 @@
  * This code is public domain. Feel free to use it for any purpose!
  */
 
-#define SDL_MAIN_USE_CALLBACKS 1 /* use the callbacks instead of main() */
-#include <SDL3/SDL_main.h>
-
+#include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
+#include <Sdlx/Filesystem.h>
 #include <Sdlx/Renderer.h>
+#include <Sdlx/Sdlx.h>
 #include <Sdlx/Session.h>
-#include <Sdlx/Surface.h>
+#include <Sdlx/Subsystem.h>
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
-#include <memory>
 #include <string>
+#include <vector>
 
 constexpr int WINDOW_WIDTH = 640;
 constexpr int WINDOW_HEIGHT = 480;
 
-struct AppState
+/* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
+   members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
+   Application's default event handler ends the program. */
+class ScalingTexturesApp : public Sdlx::Application
 {
-    Sdlx::Session session{SDL_INIT_VIDEO};
-    Sdlx::Window window;
-    Sdlx::Renderer renderer;
-    Sdlx::Texture texture;
-    int textureWidth = 0;
-    int textureHeight = 0;
+  public:
+    /* This function runs once at startup. */
+    Result init(std::vector<std::string> const &) override
+    {
+        Sdlx::Session::setAppMetadata("Example Renderer Scaling Textures", "1.0", "com.example.renderer-scaling-textures");
+
+        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        if (!video_) {
+            SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        if (!Sdlx::Renderer::createWithWindow("examples/renderer/scaling-textures", WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE, window_,
+                                              renderer_)) {
+            SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+
+        /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D
+           engines refer to these as "sprites." We'll do a static texture (upload once, draw many
+           times) with data from a bitmap file. */
+        std::string const pngPath = Sdlx::Filesystem::getBasePath() + "sample.png";
+        texture_ = Sdlx::loadTexture(renderer_, pngPath.c_str());
+        if (!texture_) {
+            SDL_Log("Couldn't load texture: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+        textureWidth_ = texture_->w;
+        textureHeight_ = texture_->h;
+
+        return Result::CONTINUE; /* carry on with the program! */
+    }
+
+    /* This function runs once per frame, and is the heart of the program. */
+    Result iterate() override
+    {
+        const Uint64 now = SDL_GetTicks();
+
+        /* we'll have the texture grow and shrink over a few seconds. */
+        const float direction = ((now % 2000) >= 1000) ? 1.0f : -1.0f;
+        const float scale = (static_cast<float>(static_cast<int>(now % 1000) - 500) / 500.0f) * direction;
+
+        /* as you can see from this, rendering draws over whatever was drawn before it. */
+        renderer_.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE); /* black, full alpha */
+        renderer_.clear();                                 /* start with a blank canvas. */
+
+        /* center this one and make it grow and shrink. */
+        SDL_FRect dstRect;
+        dstRect.w = static_cast<float>(textureWidth_) + (static_cast<float>(textureWidth_) * scale);
+        dstRect.h = static_cast<float>(textureHeight_) + (static_cast<float>(textureHeight_) * scale);
+        dstRect.x = (WINDOW_WIDTH - dstRect.w) / 2.0f;
+        dstRect.y = (WINDOW_HEIGHT - dstRect.h) / 2.0f;
+        renderer_.drawTexture(texture_, nullptr, &dstRect);
+
+        renderer_.present(); /* put it all on the screen! */
+
+        return Result::CONTINUE; /* carry on with the program! */
+    }
+
+  private:
+    Sdlx::Subsystem video_;
+    Sdlx::Window window_;
+    Sdlx::Renderer renderer_;
+    Sdlx::Texture texture_;
+    int textureWidth_ = 0;
+    int textureHeight_ = 0;
 };
 
-/* This function runs once at startup. */
-SDL_AppResult SDL_AppInit(void **appstate, int, char *[])
-{
-    Sdlx::Session::setAppMetadata("Example Renderer Scaling Textures", "1.0", "com.example.renderer-scaling-textures");
-
-    auto state = std::make_unique<AppState>();
-    if (!state->session) {
-        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (!Sdlx::Renderer::createWithWindow("examples/renderer/scaling-textures", WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE, state->window,
-                                          state->renderer)) {
-        SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-    state->renderer.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-
-    /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D
-       engines refer to these as "sprites." We'll do a static texture (upload once, draw many
-       times) with data from a bitmap file. */
-    char const *basePath = SDL_GetBasePath();
-    std::string pngPath = std::string(basePath ? basePath : "") + "sample.png";
-    Sdlx::Surface surface = Sdlx::Surface::load(pngPath.c_str());
-    if (!surface) {
-        SDL_Log("Couldn't load bitmap: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-    state->textureWidth = surface.get()->w;
-    state->textureHeight = surface.get()->h;
-
-    state->texture = Sdlx::Texture(state->renderer, surface); /* the surface is done with once the texture exists. */
-    if (!state->texture) {
-        SDL_Log("Couldn't create static texture: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    *appstate = state.release();
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
-
-/* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-SDL_AppResult SDL_AppEvent(void *, SDL_Event *event)
-{
-    if (event->type == SDL_EVENT_QUIT) {
-        return SDL_APP_SUCCESS; /* end the program, reporting success to the OS. */
-    }
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
-
-/* This function runs once per frame, and is the heart of the program. */
-SDL_AppResult SDL_AppIterate(void *appstate)
-{
-    auto &state = *static_cast<AppState *>(appstate);
-    auto &renderer = state.renderer;
-    const Uint64 now = SDL_GetTicks();
-
-    /* we'll have the texture grow and shrink over a few seconds. */
-    const float direction = ((now % 2000) >= 1000) ? 1.0f : -1.0f;
-    const float scale = (static_cast<float>(static_cast<int>(now % 1000) - 500) / 500.0f) * direction;
-
-    /* as you can see from this, rendering draws over whatever was drawn before it. */
-    renderer.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE); /* black, full alpha */
-    renderer.clear();                                 /* start with a blank canvas. */
-
-    /* center this one and make it grow and shrink. */
-    SDL_FRect dstRect;
-    dstRect.w = static_cast<float>(state.textureWidth) + (static_cast<float>(state.textureWidth) * scale);
-    dstRect.h = static_cast<float>(state.textureHeight) + (static_cast<float>(state.textureHeight) * scale);
-    dstRect.x = (WINDOW_WIDTH - dstRect.w) / 2.0f;
-    dstRect.y = (WINDOW_HEIGHT - dstRect.h) / 2.0f;
-    renderer.drawTexture(state.texture, nullptr, &dstRect);
-
-    renderer.present(); /* put it all on the screen! */
-
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
-
-/* This function runs once at shutdown. */
-void SDL_AppQuit(void *appstate, SDL_AppResult)
-{
-    delete static_cast<AppState *>(appstate); /* the wrappers clean up the renderer, window and SDL itself. */
-}
+SDLX_APPLICATION_MAIN(ScalingTexturesApp)

@@ -119,8 +119,7 @@ SDL_FPoint Sprite::getOrigin() const noexcept
     return origin_;
 }
 
-//! @details Fails, leaving the scale unchanged and setting no SDL error, unless both values are finite and greater
-//! than 0.
+//! @details Fails, leaving the scale unchanged and setting no error, unless both values are finite and greater than 0.
 //! @param	x		The horizontal scale
 //! @param	y		The vertical scale
 //! @return	True on success
@@ -164,7 +163,7 @@ SDL_FlipMode Sprite::getFlip() const noexcept
     return flip_;
 }
 
-//! @details The values are stored as given, and SDL clamps them when rendering.
+//! @details The values are stored as given, and are clamped when rendering.
 //! @param	r		The red mod
 //! @param	g		The green mod
 //! @param	b		The blue mod
@@ -175,7 +174,7 @@ void Sprite::setColorMod(float r, float g, float b) noexcept
     color_.b = b;
 }
 
-//! @details The value is stored as given, and SDL clamps it when rendering.
+//! @details The value is stored as given, and is clamped when rendering.
 //! @param	alpha		The alpha mod
 void Sprite::setAlphaMod(float alpha) noexcept
 {
@@ -189,12 +188,12 @@ SDL_FColor Sprite::getColorMod() const noexcept
 }
 
 //! @details Fails, drawing nothing, if the renderer is empty ("Parameter 'renderer' is invalid"), if the texture is
-//! empty or dead ("Parameter 'texture' is invalid"), or if the texture was not created with this renderer ("Texture
-//! was not created with this renderer"); SDL_GetError gives the reason. For the draw it sets the sprite's color and
-//! alpha mod on the texture (wraps SDL_SetTextureColorModFloat and SDL_SetTextureAlphaModFloat), and afterwards it
-//! restores the texture's previous mod.
+//! empty or dead ("Parameter 'texture' is invalid"), or if the texture was not created with this renderer ("Texture was
+//! not created with this renderer"); SDL_GetError gives the reason. For the draw it sets the sprite's color and alpha
+//! mod on the texture, and afterwards it restores the texture's previous mod.
 //! @param	renderer	The renderer
 //! @return	True on success
+//! @see SDL_SetTextureColorModFloat, SDL_SetTextureAlphaModFloat
 bool Sprite::draw(Renderer &renderer) const
 {
     if (!renderer.get())
@@ -440,8 +439,8 @@ void AnimatedSprite::advance(double seconds)
     setTime(time_ + seconds);
 }
 
-//! @details It fails, changing nothing and setting no SDL error, if there is no animation or the time is negative or
-//! not finite.
+//! @details It fails, changing nothing and setting no error, if there is no animation or the time is negative or not
+//! finite.
 //! @param	seconds		The time
 //! @return	True on success
 bool AnimatedSprite::seekTime(double seconds)
@@ -454,8 +453,8 @@ bool AnimatedSprite::seekTime(double seconds)
     return true;
 }
 
-//! @details It fails, changing nothing and setting no SDL error, if there is no animation or the index is not less
-//! than the frame count.
+//! @details It fails, changing nothing and setting no error, if there is no animation or the index is not less than the
+//! frame count.
 //! @param	index		The index of the frame
 //! @return	True on success
 bool AnimatedSprite::seekFrame(std::size_t index)

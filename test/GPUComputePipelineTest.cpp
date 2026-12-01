@@ -1,6 +1,6 @@
-// Tests for GPUComputePipeline, the owning SDL_GPUComputePipeline wrapper. These run headless: they create a GPU
-// device without a window. A machine without a usable GPU driver (such as a CI runner with no GPU) can't create a
-// device, so the tests that need one are skipped there.
+// Tests for GPUComputePipeline. These run headless: they create a GPU device without a window. A machine without a
+// usable GPU driver (such as a CI runner with no GPU) can't create a device, so the tests that need one are skipped
+// there.
 //
 // A pipeline needs a compute shader in a format the device accepts. These tests use the shared fill shader in
 // GPUTestShaders.h, as DXBC and MSL. A device that accepts neither, such as a Vulkan device (SPIR-V only), skips the

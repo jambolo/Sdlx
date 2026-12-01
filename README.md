@@ -3,9 +3,10 @@
 [![CI](https://github.com/jambolo/Sdlx/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/jambolo/Sdlx/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/jambolo/Sdlx/branch/develop/graph/badge.svg)](https://codecov.io/gh/jambolo/Sdlx)
 
-Sdlx is a C++ wrapper library around [SDL3](https://www.libsdl.org/). Its main purposes are to provide
-[RAII](https://en.cppreference.com/w/cpp/language/raii) ownership of SDL resources and higher-level abstractions
-over SDL's C API.
+Sdlx is an adaptation of [SDL3](https://www.libsdl.org/) to C++ that maintains compatibility with SDL3. It provides
+[RAII](https://en.cppreference.com/w/cpp/language/raii) ownership of windows, renderers, textures, audio streams and
+other resources, and higher-level abstractions such as sprites, texture atlases and an application framework. SDL3's
+types, constants and functions can be used alongside it: an Sdlx object gives access to the SDL3 object it owns.
 
 Sdlx is a library only. It has no executable, and it needs SDL3 and SDL3_image, which CMake fetches for you if they
 aren't already installed.
@@ -70,33 +71,76 @@ too.
 
 ### Example
 
+A program derives from `Sdlx::Application`, which runs the main loop: `init` runs once, `iterate` runs once per frame,
+and the default `event` ends the program when the window is closed. The application owns its objects, and it is
+destroyed before everything quits, so they free their resources in time.
+
 ```cpp
+#include <Sdlx/Application.h>
+#include <Sdlx/Renderer.h>
 #include <Sdlx/Sdlx.h>
 #include <Sdlx/Sprite.h>
+#include <Sdlx/Subsystem.h>
 #include <Sdlx/TextureAtlas.h>
+#include <Sdlx/Window.h>
 
-// renderer is an Sdlx::Renderer
-Sdlx::TextureAtlas atlas(Sdlx::loadColorKeyedTexture(renderer, "sprites.png", SDL_Color{255, 0, 255, 255}));
-std::size_t const first = atlas.addGrid("walk", Sdlx::TextureAtlas::Grid{4, 1, 32.0f, 32.0f, 0.0f, 0.0f, 0.0f, 0.0f, SDL_FPoint{16.0f, 32.0f}});
-auto walk = Sdlx::SpriteAnimation::create(atlas, {{first, 0.1}, {first + 1, 0.1}, {first + 2, 0.1}, {first + 3, 0.1}});
-Sdlx::AnimatedSprite hero(walk);
-hero.setPosition(100.0f, 100.0f);
-// each frame:
-hero.advance(elapsedSeconds);
-hero.draw(renderer);
+class Game : public Sdlx::Application
+{
+  public:
+    Result init(std::vector<std::string> const &) override
+    {
+        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        if (!video_ || !Sdlx::Renderer::createWithWindow("Game", 640, 480, 0, window_, renderer_))
+        {
+            return Result::FAILURE;
+        }
+
+        Sdlx::TextureAtlas atlas(Sdlx::loadColorKeyedTexture(renderer_, "sprites.png", SDL_Color{255, 0, 255, 255}));
+        std::size_t const first = atlas.addGrid("walk", Sdlx::TextureAtlas::Grid{4, 1, 32.0f, 32.0f, 0.0f, 0.0f, 0.0f, 0.0f, SDL_FPoint{16.0f, 32.0f}});
+        hero_ = Sdlx::AnimatedSprite(Sdlx::SpriteAnimation::create(atlas, {{first, 0.1}, {first + 1, 0.1}, {first + 2, 0.1}, {first + 3, 0.1}}));
+        hero_.setPosition(100.0f, 100.0f);
+        last_ = SDL_GetTicksNS();
+        return Result::CONTINUE;
+    }
+
+    Result iterate() override
+    {
+        Uint64 const now = SDL_GetTicksNS();
+        hero_.advance(static_cast<double>(now - last_) / SDL_NS_PER_SECOND);
+        last_ = now;
+
+        renderer_.clear();
+        hero_.draw(renderer_);
+        renderer_.present();
+        return Result::CONTINUE;
+    }
+
+  private:
+    Sdlx::Subsystem video_;
+    Sdlx::Window window_;
+    Sdlx::Renderer renderer_;
+    Sdlx::AnimatedSprite hero_;
+    Uint64 last_ = 0;
+};
+
+int main(int argc, char *argv[])
+{
+    return Sdlx::Application::run<Game>(argc, argv);
+}
 ```
 
-### Keeping SDL initialized
+On a platform where a program can't define `main` itself (Emscripten, iOS, Android), include
+`<Sdlx/ApplicationMain.h>` and replace `main` with `SDLX_APPLICATION_MAIN(Game)`.
 
-Keep a `Session` or a `Subsystem` alive for as long as the application uses SDL. A subsystem quits when the last hold
-on it goes, so once wrappers hold the subsystems they need (video for a `Window`), a subsystem such as video would
-otherwise quit with its last object and initialize again with the next. Holds made before a `Session` ends, or before
-any `SDL_Quit`, read as empty afterwards and quit nothing.
+### Keeping subsystems initialized
 
-A program driven by SDL's main callbacks (needed on Emscripten, iOS and Android) derives from `Application` instead,
-started by `Application::run<T>` from its own `main` or by `SDLX_APPLICATION_MAIN(T)` from
-`<Sdlx/ApplicationMain.h>` where SDL owns `main`. An `Application` takes the place of the `Session`, so do not hold a
-`Session` in one.
+An `Application` takes the place of a `Session`: everything quits after the application is destroyed. Do not hold a
+`Session` in one. A subsystem quits when the last hold on it goes. Objects hold the subsystems they need (video for a
+`Window`), so without another hold a subsystem such as video would quit with its last object and initialize again with
+the next. Hold the subsystems the application uses in a `Subsystem` member, as `video_` does above.
+
+A program that runs its own loop instead keeps a `Session` or a `Subsystem` alive for as long as it uses Sdlx. Holds
+made before a `Session` ends, or before any `SDL_Quit`, read as empty afterwards and quit nothing.
 
 ## Documentation
 
@@ -112,7 +156,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Examples
 
-The SDL3 examples, rewritten with Sdlx, are in `examples/`. They are off by default:
+Example programs are in `examples/`. They are off by default:
 
 ```sh
 cmake -S . -B build -DSdlx_BUILD_EXAMPLES=ON
@@ -120,3 +164,4 @@ cmake --build build
 ```
 
 Each example is its own executable (`renderer-clear`, `audio-load-wav`, ...) in `build/examples/`, next to the data files it loads.
+Each one is an `Application` started with `SDLX_APPLICATION_MAIN`.

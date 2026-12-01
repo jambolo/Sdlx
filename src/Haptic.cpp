@@ -69,8 +69,8 @@ Haptic::Haptic(SDL_Haptic *haptic) noexcept
     state_ = std::move(state);
 }
 
-//! @details If the device is already open SDL returns the same haptic and counts another reference. If the subsystem
-//! cannot be initialized, the device is not found or SDL fails, the result is empty and the reason is in
+//! @details If the device is already open the same haptic is returned and another reference is counted. If the
+//! subsystem cannot be initialized, the device is not found or the open fails, the result is empty and the reason is in
 //! SDL_GetError.
 //! @param	id	The haptic instance ID.
 //! @return The haptic, or an empty Haptic on failure.
@@ -147,7 +147,7 @@ Haptic Haptic::openFromMouse() noexcept
     return result;
 }
 
-//! @details SDL takes no reference on the joystick, so the Haptic opens and keeps its own reference to it. An empty
+//! @details A haptic does not keep its joystick open, so the Haptic opens and keeps its own reference to it. An empty
 //! joystick fails with "Parameter 'joystick' is invalid".
 //! @param	joystick	The joystick.
 //! @return The haptic, or an empty Haptic on failure.
@@ -234,7 +234,8 @@ Haptic Haptic::fromID(SDL_HapticID id) noexcept
     return borrow(SDL_GetHapticFromID(id));
 }
 
-//! @details Wraps SDL_DestroyHapticEffect for the effects made from this Haptic, then SDL_CloseHaptic.
+//! @details Destroys the effects made from this Haptic, then closes the haptic.
+//! @see SDL_DestroyHapticEffect, SDL_CloseHaptic
 Haptic::~Haptic()
 {
     close();
@@ -254,7 +255,7 @@ SDL_Haptic *Haptic::get() const noexcept
     return haptic_ != nullptr && detail::isCurrentSession(session_) ? haptic_ : nullptr;
 }
 
-//! @details Effects made from this Haptic read as empty; their slots stay in SDL until SDL closes the haptic.
+//! @details Effects made from this Haptic read as empty; their slots stay allocated until the haptic is closed.
 //! @return The haptic, or nullptr if empty.
 //! @warning Releasing the last haptic hold quits the subsystem, which force-closes the released haptic. A released
 //!          haptic opened from a joystick no longer keeps its joystick open.

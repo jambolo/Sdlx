@@ -1,8 +1,8 @@
-// Tests for Palette, the owning SDL_Palette wrapper. These run headless: they use in-memory palettes and surfaces, and
-// a software renderer that draws to a surface.
+// Tests for Palette. These run headless: they use in-memory palettes and surfaces, and a software renderer that draws
+// to a surface.
 //
-// An SDL_Palette has a reference count. A test holds an extra reference to the palette it wraps, so that it can tell
-// whether the wrapper released its own reference: the count drops back to 1.
+// A palette has a reference count. A test holds an extra reference to the palette its Palette owns, so that it can tell
+// whether the Palette released its own reference: the count drops back to 1.
 
 #include <Sdlx/Palette.h>
 #include <Sdlx/Surface.h>
@@ -40,7 +40,7 @@ bool operator==(SDL_Color a, SDL_Color b)
     return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
 }
 
-// Returns a new palette with an extra reference, so that it survives the wrapper that owns it
+// Returns a new palette with an extra reference, so that it survives the Palette that owns it
 SDL_Palette *newTrackedPalette()
 {
     SDL_Palette *p = SDL_CreatePalette(4);

@@ -66,7 +66,7 @@ class HapticLifetime : public HapticFixture
 {
 };
 
-// These assert SDL facts the wrapper relies on; re-run them when the SDL pin moves.
+// These assert SDL facts Haptic relies on; re-run them when the SDL pin moves.
 class HapticLifetimeSdlBehavior : public HapticFixture
 {
 };

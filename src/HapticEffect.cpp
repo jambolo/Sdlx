@@ -8,9 +8,9 @@
 namespace Sdlx
 {
 
-//! @details An empty Haptic (a released one included) fails with "Parameter 'haptic' is invalid", and a borrowed
-//! Haptic fails with "The haptic effect needs an owned, open haptic device", both before any SDL call. SDL copies the
-//! effect; it need not outlive the call. On failure the effect is empty and the reason is in SDL_GetError.
+//! @details An empty Haptic (a released one included) fails with "Parameter 'haptic' is invalid", and a borrowed Haptic
+//! fails with "The haptic effect needs an owned, open haptic device", both before any SDL call. The effect is copied;
+//! it need not outlive the call. On failure the effect is empty and the reason is in SDL_GetError.
 //! @param	haptic	The owning Haptic.
 //! @param	effect	The effect description.
 HapticEffect::HapticEffect(Haptic const &haptic, SDL_HapticEffect const &effect) noexcept
@@ -46,7 +46,7 @@ HapticEffect::HapticEffect(Haptic const &haptic, SDL_HapticEffect const &effect)
     type_ = effect.type;
 }
 
-//! @details Wraps SDL_DestroyHapticEffect.
+//! @see SDL_DestroyHapticEffect
 HapticEffect::~HapticEffect()
 {
     reset();

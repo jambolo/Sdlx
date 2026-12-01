@@ -1,4 +1,4 @@
-// A guard that saves the SDL error string and restores it when it ends.
+// A guard that saves the error string and restores it when it ends.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -8,17 +8,19 @@
 namespace Sdlx
 {
 
-//! A guard that copies the SDL error string when it is made and restores it when it ends (wraps SDL_GetError and
-//! SDL_SetError).
+//! A guard that copies the error string when it is made and restores it when it ends.
 //!
-//! Cleanup code uses it so that it cannot clobber the error string. An ErrorSaver can be moved but not copied. It
-//! needs no SDL session: the error string is plain thread-local data, and restoring it after SDL_Quit is the point.
+//! Cleanup code uses it so that it cannot clobber the error string. An ErrorSaver can be moved but not copied. It needs
+//! no session: the error string is plain thread-local data, and restoring it after SDL_Quit is the point.
 //!
 //! @warning    The error string is thread-local, so an ErrorSaver must end on the thread that made it.
+//! @see SDL_GetError, SDL_SetError
 class ErrorSaver
 {
   public:
-    //! Copies the current error string (wraps SDL_GetError) and becomes active.
+    //! Copies the current error string and becomes active.
+    //!
+    //! @see SDL_GetError
     ErrorSaver() noexcept;
 
     //! Not allowed: an ErrorSaver can be moved but not copied.
@@ -30,10 +32,14 @@ class ErrorSaver
     //! Takes the saved error from another ErrorSaver, which becomes empty.
     ErrorSaver(ErrorSaver &&other) noexcept;
 
-    //! Restores this ErrorSaver's error (wraps SDL_SetError), then takes the saved error from another ErrorSaver.
+    //! Restores this ErrorSaver's error, then takes the saved error from another ErrorSaver.
+    //!
+    //! @see SDL_SetError
     ErrorSaver &operator=(ErrorSaver &&other) noexcept;
 
-    //! Restores the saved error, if active (wraps SDL_SetError).
+    //! Restores the saved error, if active.
+    //!
+    //! @see SDL_SetError
     ~ErrorSaver();
 
     //! Returns true if the ErrorSaver is active, meaning it still holds an error to restore.
@@ -46,7 +52,9 @@ class ErrorSaver
     //! @return	The copy of the error string.
     std::string const &saved() const noexcept { return saved_; }
 
-    //! Restores the saved error (wraps SDL_SetError) and becomes empty.
+    //! Restores the saved error and becomes empty.
+    //!
+    //! @see SDL_SetError
     void reset() noexcept;
 
     //! Becomes empty without restoring the saved error.

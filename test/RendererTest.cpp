@@ -1,6 +1,6 @@
-// Tests for Renderer, the owning SDL_Renderer wrapper. These run headless: most use a software renderer that draws to
-// an in-memory surface, and the tests of window renderers use SDL's dummy video driver, which creates windows without
-// a display. If the driver isn't available, those tests are skipped.
+// Tests for Renderer. These run headless: most use a software renderer that draws to an in-memory surface, and the
+// tests of window renderers use SDL's dummy video driver, which creates windows without a display. If the driver isn't
+// available, those tests are skipped.
 //
 // A test can tell whether a renderer was destroyed by asking for its name: SDL checks the pointer against its live
 // renderers without dereferencing it, and returns nullptr for a destroyed one.

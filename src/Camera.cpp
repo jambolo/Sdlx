@@ -10,11 +10,11 @@
 namespace Sdlx
 {
 
-//! @details If the subsystem cannot be held, the camera is closed with SDL_CloseCamera and the Camera is empty, keeping
-//! the error.
+//! @details If the subsystem cannot be held, the camera is closed and the Camera is empty, keeping the error.
 //!
 //! @param	camera	The camera to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_CloseCamera.
+//! @see SDL_CloseCamera
 // A camera cannot be observed (SDL never resets a closed camera's properties ID), so a Camera has no borrow.
 Camera::Camera(SDL_Camera *camera) noexcept
 {
@@ -44,7 +44,7 @@ Camera::Camera(SDL_Camera *camera) noexcept
 //! empty; call SDL_GetError for the reason.
 //!
 //! @param	id		The ID of the device, from getAll
-//! @param	spec	The format to request, or nullptr to let SDL choose
+//! @param	spec	The format to request, or nullptr to have a format chosen
 //! @return The open camera, or an empty Camera on failure.
 Camera Camera::open(SDL_CameraID id, SDL_CameraSpec const *spec /* = nullptr */) noexcept
 {
@@ -121,11 +121,11 @@ SDL_Camera *Camera::release() noexcept
     return result;
 }
 
-//! @details The last copy of the old camera closes it with SDL_CloseCamera. Resetting to the camera this Camera
-//! already holds does nothing.
+//! @details The last copy of the old camera closes it. Resetting to the camera this Camera already holds does nothing.
 //!
 //! @param	camera	The camera to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_CloseCamera.
+//! @see SDL_CloseCamera
 void Camera::reset(SDL_Camera *camera /* = nullptr */) noexcept
 {
     if (camera != nullptr && camera == get())
@@ -198,9 +198,9 @@ SDL_CameraPermissionState Camera::getPermissionState() const noexcept
     return SDL_GetCameraPermissionState(camera);
 }
 
-//! @details The Frame returns the frame to SDL when it ends. Several frames may be held. The Frame is empty when no
-//! frame is ready (SDL_GetError is then empty), with "Camera permission has not been granted" until the permission is
-//! approved, or on another failure (SDL_GetError tells why). An empty Camera fails with "Parameter 'camera' is
+//! @details The Frame returns the frame to the camera when it ends. Several frames may be held. The Frame is empty when
+//! no frame is ready (SDL_GetError is then empty), with "Camera permission has not been granted" until the permission
+//! is approved, or on another failure (SDL_GetError tells why). An empty Camera fails with "Parameter 'camera' is
 //! invalid".
 //!
 //! @return The frame.
@@ -339,10 +339,11 @@ Camera::Frame::Frame(Frame &&other) noexcept
 {
 }
 
-//! @details This frame is returned with SDL_ReleaseCameraFrame, as reset does.
+//! @details This frame is returned to the camera, as reset does.
 //!
 //! @param	other	The Frame to move from; it is left empty
 //! @return This Frame.
+//! @see SDL_ReleaseCameraFrame
 Camera::Frame &Camera::Frame::operator=(Frame &&other) noexcept
 {
     if (this != &other)

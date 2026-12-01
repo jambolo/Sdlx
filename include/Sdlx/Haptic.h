@@ -23,15 +23,16 @@ struct SubsystemHoldState;
 
 class HapticEffect;
 
-//! A move-only owner of one SDL open reference to a haptic device (SDL_Haptic), or a borrowed handle to a haptic
-//! someone else keeps open.
+//! A move-only owner of one open reference to a haptic device, or a borrowed handle to a haptic someone else keeps
+//! open.
 //!
-//! An owner holds the haptic subsystem for as long as it owns the reference. After SDL_Quit a Haptic reads as empty
-//! and makes no SDL call. SDL counts the opens of one device, so two owners share one SDL_Haptic. Sdlx refuses an
-//! empty handle itself, with "Parameter 'haptic' is invalid", because SDL checks the handle only with CHECK_PARAM.
-//! Failures return 0, -1, false, an empty string or an empty Haptic, with the reason in SDL_GetError.
+//! An owner holds the haptic subsystem for as long as it owns the reference. After SDL_Quit a Haptic reads as empty and
+//! makes no SDL call. The opens of one device are counted, so two owners share one haptic. An empty handle is always
+//! refused, with "Parameter 'haptic' is invalid". Failures return 0, -1, false, an empty string or an empty Haptic,
+//! with the reason in SDL_GetError.
 //!
 //! @warning Not synchronized: a Haptic and its effects are used from one thread at a time.
+//! @see SDL_Haptic
 class Haptic
 {
   public:
@@ -41,22 +42,30 @@ class Haptic
     //! Adopts one open reference to a haptic (from SDL_OpenHaptic): this object closes it.
     explicit Haptic(SDL_Haptic *haptic) noexcept;
 
-    //! Opens a haptic device (wraps SDL_OpenHaptic).
+    //! Opens a haptic device.
+    //!
+    //! @see SDL_OpenHaptic
     [[nodiscard]] static Haptic open(SDL_HapticID id) noexcept;
 
-    //! Opens the haptic device of the mouse (wraps SDL_OpenHapticFromMouse).
+    //! Opens the haptic device of the mouse.
+    //!
+    //! @see SDL_OpenHapticFromMouse
     [[nodiscard]] static Haptic openFromMouse() noexcept;
 
-    //! Opens the haptic device of a joystick (wraps SDL_OpenHapticFromJoystick).
+    //! Opens the haptic device of a joystick.
+    //!
+    //! @see SDL_OpenHapticFromJoystick
     [[nodiscard]] static Haptic openFromJoystick(Joystick const &joystick) noexcept;
 
-    //! Wraps a haptic without owning it.
+    //! Returns a handle that borrows a haptic without owning it.
     [[nodiscard]] static Haptic borrow(SDL_Haptic *haptic) noexcept;
 
-    //! Gets a borrowed handle to an open haptic by instance ID (wraps SDL_GetHapticFromID).
+    //! Gets a borrowed handle to an open haptic by instance ID.
+    //!
+    //! @see SDL_GetHapticFromID
     [[nodiscard]] static Haptic fromID(SDL_HapticID id) noexcept;
 
-    //! Closes the haptic reference if this object owns it and SDL has not closed it.
+    //! Closes the haptic reference if this object owns it and the haptic has not already been closed.
     ~Haptic();
 
     //! Not allowed: the reference has one owner.
@@ -68,10 +77,11 @@ class Haptic
     //! Takes the haptic of another Haptic, which is left empty.
     Haptic(Haptic &&other) noexcept;
 
-    //! Closes the owned reference (wraps SDL_CloseHaptic) and takes the haptic of another Haptic.
+    //! Closes the owned reference and takes the haptic of another Haptic.
     //!
     //! @param	other	The Haptic to take from; it is left empty.
     //! @return This object.
+    //! @see SDL_CloseHaptic
     Haptic &operator=(Haptic &&other) noexcept
     {
         Haptic moved(std::move(other));
@@ -101,7 +111,9 @@ class Haptic
     //! Gives up the haptic without closing it, and drops the subsystem hold.
     SDL_Haptic *release() noexcept;
 
-    //! Closes the owned reference and adopts another, like the constructor (wraps SDL_CloseHaptic).
+    //! Closes the owned reference and adopts another, like the constructor.
+    //!
+    //! @see SDL_CloseHaptic
     void reset(SDL_Haptic *haptic = nullptr) noexcept;
 
     //! Exchanges the haptics and ownership with another Haptic.
@@ -116,64 +128,104 @@ class Haptic
         a.swap(b);
     }
 
-    //! Gets the IDs of the attached haptic devices (wraps SDL_GetHaptics).
+    //! Gets the IDs of the attached haptic devices.
+    //!
+    //! @see SDL_GetHaptics
     static std::vector<SDL_HapticID> getAll() noexcept;
 
-    //! Gets the name of a haptic device by ID (wraps SDL_GetHapticNameForID).
+    //! Gets the name of a haptic device by ID.
+    //!
+    //! @see SDL_GetHapticNameForID
     static std::string getNameForID(SDL_HapticID id) noexcept;
 
-    //! Tells whether the mouse is a haptic device (wraps SDL_IsMouseHaptic).
+    //! Tells whether the mouse is a haptic device.
+    //!
+    //! @see SDL_IsMouseHaptic
     static bool isMouseHaptic() noexcept;
 
-    //! Tells whether a joystick is a haptic device (wraps SDL_IsJoystickHaptic).
+    //! Tells whether a joystick is a haptic device.
+    //!
+    //! @see SDL_IsJoystickHaptic
     static bool isJoystickHaptic(Joystick const &joystick) noexcept;
 
-    //! Gets the instance ID (wraps SDL_GetHapticID).
+    //! Gets the instance ID.
+    //!
+    //! @see SDL_GetHapticID
     SDL_HapticID getID() const noexcept;
 
-    //! Gets the name (wraps SDL_GetHapticName).
+    //! Gets the name.
+    //!
+    //! @see SDL_GetHapticName
     std::string getName() const noexcept;
 
-    //! Gets the supported features (wraps SDL_GetHapticFeatures).
+    //! Gets the supported features.
+    //!
+    //! @see SDL_GetHapticFeatures
     Uint32 getFeatures() const noexcept;
 
-    //! Gets the number of effects the device can store (wraps SDL_GetMaxHapticEffects).
+    //! Gets the number of effects the device can store.
+    //!
+    //! @see SDL_GetMaxHapticEffects
     int getMaxEffects() const noexcept;
 
-    //! Gets the number of effects the device can play at once (wraps SDL_GetMaxHapticEffectsPlaying).
+    //! Gets the number of effects the device can play at once.
+    //!
+    //! @see SDL_GetMaxHapticEffectsPlaying
     int getMaxEffectsPlaying() const noexcept;
 
-    //! Gets the number of haptic axes (wraps SDL_GetNumHapticAxes).
+    //! Gets the number of haptic axes.
+    //!
+    //! @see SDL_GetNumHapticAxes
     int getNumAxes() const noexcept;
 
-    //! Tells whether the device supports an effect (wraps SDL_HapticEffectSupported).
+    //! Tells whether the device supports an effect.
+    //!
+    //! @see SDL_HapticEffectSupported
     bool isEffectSupported(SDL_HapticEffect const &effect) const noexcept;
 
-    //! Sets the global gain (wraps SDL_SetHapticGain).
+    //! Sets the global gain.
+    //!
+    //! @see SDL_SetHapticGain
     bool setGain(int gain) noexcept;
 
-    //! Sets the autocenter strength (wraps SDL_SetHapticAutocenter).
+    //! Sets the autocenter strength.
+    //!
+    //! @see SDL_SetHapticAutocenter
     bool setAutocenter(int autocenter) noexcept;
 
-    //! Pauses the device (wraps SDL_PauseHaptic).
+    //! Pauses the device.
+    //!
+    //! @see SDL_PauseHaptic
     bool pause() noexcept;
 
-    //! Resumes the device (wraps SDL_ResumeHaptic).
+    //! Resumes the device.
+    //!
+    //! @see SDL_ResumeHaptic
     bool resume() noexcept;
 
-    //! Stops every running effect (wraps SDL_StopHapticEffects).
+    //! Stops every running effect.
+    //!
+    //! @see SDL_StopHapticEffects
     bool stopEffects() noexcept;
 
-    //! Tells whether the device supports simple rumble (wraps SDL_HapticRumbleSupported).
+    //! Tells whether the device supports simple rumble.
+    //!
+    //! @see SDL_HapticRumbleSupported
     bool isRumbleSupported() const noexcept;
 
-    //! Initializes simple rumble (wraps SDL_InitHapticRumble).
+    //! Initializes simple rumble.
+    //!
+    //! @see SDL_InitHapticRumble
     bool initRumble() noexcept;
 
-    //! Plays simple rumble (wraps SDL_PlayHapticRumble).
+    //! Plays simple rumble.
+    //!
+    //! @see SDL_PlayHapticRumble
     bool playRumble(float strength, Uint32 lengthMs) noexcept;
 
-    //! Stops simple rumble (wraps SDL_StopHapticRumble).
+    //! Stops simple rumble.
+    //!
+    //! @see SDL_StopHapticRumble
     bool stopRumble() noexcept;
 
   private:
@@ -193,25 +245,27 @@ class Haptic
     Joystick joystick_;                                // The reference to the joystick of openFromJoystick.
 };
 
-//! A move-only owner of one haptic effect slot (SDL_HapticEffectID).
+//! A move-only owner of one haptic effect slot.
 //!
 //! It is tracked by the owning Haptic it was made from, and follows that Haptic across moves. Closing that Haptic
-//! destroys its tracked effects first, and every such HapticEffect reads as empty; after SDL_Quit it reads as empty
-//! and makes no SDL call. Two owning Haptics of one device share one SDL haptic, but each destroys only its own
-//! effects.
+//! destroys its tracked effects first, and every such HapticEffect reads as empty; after SDL_Quit it reads as empty and
+//! makes no SDL call. Two owning Haptics of one device share one haptic, but each destroys only its own effects.
 //!
 //! There is no adopting constructor and no borrow: a raw slot ID carries neither its haptic nor its type.
 //! Operations on an empty effect fail with "Haptic: Invalid effect identifier.". update refuses a different effect
 //! type with "Haptic: Updating effect type is illegal.".
 //!
 //! @warning Not synchronized: a Haptic and its effects are used from one thread at a time.
+//! @see SDL_HapticEffectID
 class HapticEffect
 {
   public:
     //! Makes an empty effect.
     HapticEffect() noexcept = default;
 
-    //! Creates an effect on a haptic (wraps SDL_CreateHapticEffect).
+    //! Creates an effect on a haptic.
+    //!
+    //! @see SDL_CreateHapticEffect
     HapticEffect(Haptic const &haptic, SDL_HapticEffect const &effect) noexcept;
 
     //! Destroys the effect slot if it is still ours and the haptic is open.
@@ -226,8 +280,9 @@ class HapticEffect
     //! Takes the slot of another effect, which is left empty.
     HapticEffect(HapticEffect &&other) noexcept;
 
-    //! Destroys the owned slot (wraps SDL_DestroyHapticEffect), then takes the slot of another effect, which is left
-    //! empty.
+    //! Destroys the owned slot, then takes the slot of another effect, which is left empty.
+    //!
+    //! @see SDL_DestroyHapticEffect
     HapticEffect &operator=(HapticEffect &&other) noexcept;
 
     //! Gets the slot ID.
@@ -244,7 +299,9 @@ class HapticEffect
     //! Gets a borrowed handle to the haptic of this effect.
     Haptic getHaptic() const noexcept;
 
-    //! Destroys the effect slot and leaves this object empty (wraps SDL_DestroyHapticEffect).
+    //! Destroys the effect slot and leaves this object empty.
+    //!
+    //! @see SDL_DestroyHapticEffect
     void reset() noexcept;
 
     //! Gives up the slot without destroying it.
@@ -262,16 +319,24 @@ class HapticEffect
         a.swap(b);
     }
 
-    //! Updates the effect (wraps SDL_UpdateHapticEffect).
+    //! Updates the effect.
+    //!
+    //! @see SDL_UpdateHapticEffect
     bool update(SDL_HapticEffect const &data) noexcept;
 
-    //! Runs the effect (wraps SDL_RunHapticEffect).
+    //! Runs the effect.
+    //!
+    //! @see SDL_RunHapticEffect
     bool run(Uint32 iterations = 1) noexcept;
 
-    //! Stops the effect (wraps SDL_StopHapticEffect).
+    //! Stops the effect.
+    //!
+    //! @see SDL_StopHapticEffect
     bool stop() noexcept;
 
-    //! Tells whether the effect is playing (wraps SDL_GetHapticEffectStatus).
+    //! Tells whether the effect is playing.
+    //!
+    //! @see SDL_GetHapticEffectStatus
     bool getStatus() const noexcept;
 
   private:

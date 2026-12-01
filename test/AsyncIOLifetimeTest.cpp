@@ -1,4 +1,4 @@
-// Lifetime tests for AsyncIO and AsyncIOQueue across SDL sessions, and the SDL behavior they rely on.
+// Lifetime tests for AsyncIO and AsyncIOQueue across sessions, and the SDL behavior they rely on.
 
 #include <gtest/gtest.h>
 

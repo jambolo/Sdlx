@@ -1,5 +1,4 @@
-// Tests for Display, the SDL_DisplayID value wrapper. They run headless with SDL's dummy video driver, which has one
-// display and no fullscreen modes.
+// Tests for Display. They run headless with SDL's dummy video driver, which has one display and no fullscreen modes.
 
 #include <Sdlx/Display.h>
 #include <Sdlx/Window.h>

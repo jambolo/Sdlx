@@ -1,4 +1,4 @@
-// A message-box builder over SDL_ShowMessageBox and SDL_ShowSimpleMessageBox.
+// A message-box builder.
 #pragma once
 #include "Window.h"
 
@@ -14,11 +14,14 @@ namespace Sdlx
 //! A copyable value describing a native message box; show() displays it.
 //!
 //! The parent window is stored as a window ID, so the builder stays copyable and a stale parent is rejected by lookup.
-//! It describes an SDL_MessageBoxData for SDL_ShowMessageBox.
+//!
+//! @see SDL_MessageBoxData, SDL_ShowMessageBox
 class MessageDialog
 {
   public:
-    //! One button of the message box (an SDL_MessageBoxButtonData).
+    //! One button of the message box.
+    //!
+    //! @see SDL_MessageBoxButtonData
     struct Button
     {
         int id = 0;                          //!< The value show() returns when the user picks this button.
@@ -80,14 +83,19 @@ class MessageDialog
     //! Gets the parent window ID.
     SDL_WindowID getParentID() const noexcept;
 
-    //! Shows the message box and blocks until it closes (wraps SDL_ShowMessageBox).
+    //! Shows the message box and blocks until it closes.
+    //!
+    //! @see SDL_ShowMessageBox
     [[nodiscard]] std::optional<int> show() const noexcept;
 
-    //! Shows a simple message box with one OK button and blocks until it closes (wraps SDL_ShowSimpleMessageBox).
+    //! Shows a simple message box with one OK button and blocks until it closes.
+    //!
+    //! @see SDL_ShowSimpleMessageBox
     static bool showSimple(SDL_MessageBoxFlags flags, std::string const &title, std::string const &message) noexcept;
 
-    //! Shows a simple message box with one OK button, attached to a parent window, and blocks until it closes (wraps
-    //! SDL_ShowSimpleMessageBox).
+    //! Shows a simple message box with one OK button, attached to a parent window, and blocks until it closes.
+    //!
+    //! @see SDL_ShowSimpleMessageBox
     static bool showSimple(SDL_MessageBoxFlags flags, std::string const &title, std::string const &message,
                            Window const &parent) noexcept;
 

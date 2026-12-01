@@ -1,6 +1,6 @@
-// Tests for Cursor, the owning SDL_Cursor wrapper. These run headless: the tests that need the mouse use SDL's dummy
-// video driver, which has no display. It has no cursors of its own, so SDL makes generic ones, and it has no system
-// cursors. If the driver isn't available, those tests are skipped.
+// Tests for Cursor. These run headless: the tests that need the mouse use SDL's dummy video driver, which has no
+// display. It has no cursors of its own, so SDL makes generic ones, and it has no system cursors. If the driver isn't
+// available, those tests are skipped.
 //
 // A test can tell whether a cursor was destroyed by trying to set it: SDL checks the pointer against its live cursors
 // without dereferencing it, and fails for a destroyed one.

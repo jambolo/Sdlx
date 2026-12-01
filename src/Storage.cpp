@@ -14,10 +14,10 @@ namespace Sdlx
 //! @details The destructor is pure, so the class is abstract.
 StorageInterface::~StorageInterface() = default;
 
-//! @details Called once, when SDL closes the storage; the object is deleted right after. The default does nothing
-//! and returns true.
+//! @details Called once, when the storage is closed; the object is deleted right after. The default does nothing and
+//! returns true.
 //!
-//! @return true on success; SDL_CloseStorage returns it.
+//! @return true on success; Storage::close returns it.
 bool StorageInterface::close()
 {
     return true;
@@ -34,7 +34,7 @@ bool StorageInterface::ready()
 //! @details The default sets the error "That operation is not supported" and returns false.
 //!
 //! @param	path		The directory
-//! @param	callback	SDL's callback, to call once per entry
+//! @param	callback	The callback to call once per entry
 //! @param	userdata	The value to pass to callback
 //! @return true on success.
 //! @warning   Call callback(userdata, dirname, fname) only before this function returns.
@@ -308,8 +308,8 @@ Storage Storage::openFile(char const *path) noexcept
     return Storage(SDL_OpenFileStorage(path));
 }
 
-//! @details The storage owns the object; it is deleted after close is called. If iface is nullptr, or SDL fails to
-//! open the storage, the Storage is empty (the object is then deleted without close being called).
+//! @details The storage owns the object; it is deleted after close is called. If iface is nullptr, or the storage
+//! cannot be opened, the Storage is empty (the object is then deleted without close being called).
 //!
 //! @param	iface	The operations of the storage
 //! @return The storage.
@@ -352,7 +352,7 @@ Storage Storage::borrow(SDL_Storage *storage) noexcept
     return Storage(storage, false);
 }
 
-//! @details Wraps SDL_CloseStorage if the storage is owned.
+//! @see SDL_CloseStorage
 Storage::~Storage()
 {
     if (owns_ && storage_ != nullptr)
@@ -370,11 +370,11 @@ Storage::Storage(Storage &&other) noexcept : storage_(other.storage_), owns_(oth
     other.owns_ = false;
 }
 
-//! @details Closes the storage this Storage owned with SDL_CloseStorage, ignoring the result. The other Storage is
-//! left empty.
+//! @details Closes the storage this Storage owned, ignoring the result. The other Storage is left empty.
 //!
 //! @param	other	The Storage to move from
 //! @return This Storage.
+//! @see SDL_CloseStorage
 Storage &Storage::operator=(Storage &&other) noexcept
 {
     if (this != &other)
@@ -405,11 +405,12 @@ SDL_Storage *Storage::release() noexcept
     return storage;
 }
 
-//! @details Wraps SDL_CloseStorage for the old storage if this Storage owned it, ignoring the result. Does nothing
-//! if this is an owner of the storage already.
+//! @details Closes the old storage if this Storage owned it, ignoring the result. Does nothing if this is an owner of
+//! the storage already.
 //!
 //! @param	storage	The storage to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_CloseStorage.
+//! @see SDL_CloseStorage
 void Storage::reset(SDL_Storage *storage) noexcept
 {
     // Closing first would leave this Storage owning a freed pointer.
@@ -430,7 +431,7 @@ void Storage::reset(SDL_Storage *storage) noexcept
 //! @details The Storage is left empty even when the close fails. A borrowed handle is forgotten without an SDL call;
 //! an empty Storage is left as it is.
 //!
-//! @return The result of SDL_CloseStorage; true if nothing was closed.
+//! @return true on success or if nothing was closed; false if the close failed.
 bool Storage::close() noexcept
 {
     SDL_Storage *const storage = storage_;
@@ -461,13 +462,12 @@ bool Storage::isReady() const noexcept
     return SDL_StorageReady(storage_);
 }
 
-//! @details Calls SDL_StorageReady until it returns true.
-//!
 //! @param	timeoutMS	The time to wait in milliseconds; 0 checks once, a negative value waits without limit
 //! @return true if the storage is ready; false on timeout (the error is "The storage is not ready") or if the
 //!         Storage is empty.
-//! @warning   SDL has no readiness event. A backend that needs the event loop never becomes ready while the
-//!            calling thread waits here.
+//! @warning   There is no readiness event. A backend that needs the event loop never becomes ready while the calling
+//!            thread waits here.
+//! @see SDL_StorageReady
 bool Storage::waitUntilReady(Sint32 timeoutMS) const noexcept
 {
     if (!checkStorage(storage_))
@@ -538,11 +538,10 @@ bool Storage::readFile(char const *path, void *destination, Uint64 length) const
     return SDL_ReadStorageFile(storage_, path, destination, length);
 }
 
-//! @details Wraps SDL_GetStorageFileSize and SDL_ReadStorageFile.
-//!
 //! @param	path	The path of the file
 //! @return The bytes, or nullopt on failure.
 //! @warning   A file that changes size between the query and the read fails, or reads a prefix.
+//! @see SDL_GetStorageFileSize, SDL_ReadStorageFile
 std::optional<std::vector<Uint8>> Storage::readFile(char const *path) const noexcept
 {
     if (!checkStorage(storage_) || !checkPath(path, "path", true))

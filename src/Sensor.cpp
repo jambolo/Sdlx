@@ -72,8 +72,8 @@ Sensor::Sensor(SDL_Sensor *sensor) noexcept
     take(sensor, true, std::move(hold));
 }
 
-//! @details If the ID is already open SDL returns the same sensor and counts another reference. If the subsystem
-//! cannot be initialized, the sensor is not found or SDL fails, the result is empty and the reason is in
+//! @details If the ID is already open the same sensor is returned and another reference is counted. If the subsystem
+//! cannot be initialized, the sensor is not found or the open fails, the result is empty and the reason is in
 //! SDL_GetError.
 //! @param	id	The sensor instance ID.
 //! @return The sensor, or an empty Sensor on failure.
@@ -94,7 +94,7 @@ Sensor Sensor::open(SDL_SensorID id) noexcept
     return result;
 }
 
-//! @details The handle observes the sensor and reads as empty once SDL closes it.
+//! @details The handle observes the sensor and reads as empty once the sensor is closed.
 //! @param	sensor	The sensor, or nullptr for an empty handle.
 //! @return A borrowed handle; empty if the observation cannot be set up.
 //! @warning The handle holds nothing and never closes.
@@ -113,7 +113,7 @@ Sensor Sensor::fromID(SDL_SensorID id) noexcept
     return borrow(SDL_GetSensorFromID(id));
 }
 
-//! @details Wraps SDL_CloseSensor.
+//! @see SDL_CloseSensor
 Sensor::~Sensor()
 {
     destroy();
@@ -156,7 +156,7 @@ void Sensor::destroy() noexcept
     hold_.reset(); // Last: it may quit the subsystem
 }
 
-//! @return The sensor, or nullptr if empty or if SDL closed it.
+//! @return The sensor, or nullptr if empty or if the sensor was closed.
 SDL_Sensor *Sensor::get() const noexcept
 {
     return (state_ && state_->alive() && detail::isCurrentSession(session_)) ? sensor_ : nullptr;
@@ -248,7 +248,7 @@ void Sensor::update() noexcept
     SDL_UpdateSensors();
 }
 
-//! @details The result borrows SDL's properties and does not destroy them.
+//! @details The result borrows the sensor's properties and does not destroy them.
 //! @return The properties; empty on failure.
 Properties Sensor::getProperties() const noexcept
 {
@@ -309,7 +309,7 @@ SDL_SensorID Sensor::getID() const noexcept
     return SDL_GetSensorID(s);
 }
 
-//! @details SDL writes at most 16 values and leaves the rest untouched.
+//! @details At most 16 values are written and the rest are left untouched.
 //! @param	data	The buffer for the values.
 //! @param	numValues	The number of values to read.
 //! @return true on success, false on failure.
@@ -331,7 +331,7 @@ bool Sensor::getData(float *data, int numValues) const noexcept
     return SDL_GetSensorData(s, data, numValues);
 }
 
-//! @details SDL writes at most 16 values; entries past 16 stay 0.
+//! @details At most 16 values are written; entries past 16 stay 0.
 //! @param	numValues	The number of values to read, and the size of the result.
 //! @return The values; empty on failure.
 std::vector<float> Sensor::getData(int numValues) const noexcept

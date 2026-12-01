@@ -1,4 +1,4 @@
-// Tests for Video, the static functions for SDL's video subsystem. The tests that need video use SDL's dummy video
+// Tests for Video, the static functions for the video subsystem. The tests that need video use SDL's dummy video
 // driver, which needs no display. If the driver isn't available, those tests are skipped.
 
 #include <Sdlx/Video.h>

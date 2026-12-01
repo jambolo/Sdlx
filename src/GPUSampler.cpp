@@ -17,9 +17,10 @@ SDL_GPUSamplerCreateInfo withoutProperties(SDL_GPUSamplerCreateInfo info) noexce
 namespace Sdlx
 {
 
-//! @details Wraps SDL_CreateGPUSampler. On failure, the GPUSampler owns nothing; call SDL_GetError for the reason.
+//! @details On failure, the GPUSampler owns nothing; call SDL_GetError for the reason.
 //! @param	device	The device that creates the sampler (see also GPUDevice::createSampler)
 //! @param	info	The description of the sampler
+//! @see SDL_CreateGPUSampler
 GPUSampler::GPUSampler(GPUDevice const &device, SDL_GPUSamplerCreateInfo const &info) : info_{}
 {
     sampler_ = SDL_CreateGPUSampler(device.get(), &info);
@@ -46,7 +47,7 @@ GPUSampler::GPUSampler(GPUDevice const &device, SDL_GPUSampler *sampler, SDL_GPU
     }
 }
 
-//! @details Wraps SDL_ReleaseGPUSampler.
+//! @see SDL_ReleaseGPUSampler
 GPUSampler::~GPUSampler()
 {
     if (SDL_GPUSampler *sampler = get())
@@ -100,7 +101,7 @@ SDL_GPUSampler *GPUSampler::release() noexcept
     return result;
 }
 
-//! @details Wraps SDL_ReleaseGPUSampler.
+//! @see SDL_ReleaseGPUSampler
 void GPUSampler::reset() noexcept
 {
     GPUSampler empty;

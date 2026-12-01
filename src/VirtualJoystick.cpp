@@ -119,7 +119,7 @@ void s_cleanup(void *userdata) noexcept
 
 //! @details On failure the object is empty and the reason is in SDL_GetError.
 //! @param	desc		The description of the device.
-//! @param	callbacks	The callables SDL calls for the device.
+//! @param	callbacks	The callbacks of the device.
 VirtualJoystick::VirtualJoystick(SDL_VirtualJoystickDesc const &desc, Callbacks callbacks) noexcept
 {
     detail::SubsystemHold hold{SDL_INIT_JOYSTICK};
@@ -171,7 +171,7 @@ VirtualJoystick::VirtualJoystick(SDL_VirtualJoystickDesc const &desc, Callbacks 
     hold_ = std::move(hold);
 }
 
-//! @details Wraps SDL_DetachVirtualJoystick.
+//! @see SDL_DetachVirtualJoystick
 VirtualJoystick::~VirtualJoystick()
 {
     reset();
@@ -197,7 +197,7 @@ VirtualJoystick &VirtualJoystick::operator=(VirtualJoystick &&other) noexcept
     return *this;
 }
 
-//! @details Wraps SDL_DetachVirtualJoystick.
+//! @see SDL_DetachVirtualJoystick
 void VirtualJoystick::reset() noexcept
 {
     if (*this)
@@ -217,7 +217,7 @@ void VirtualJoystick::swap(VirtualJoystick &other) noexcept
     hold_.swap(other.hold_);
 }
 
-//! @details The callbacks stay usable until SDL detaches the device.
+//! @details The callbacks stay usable until the device is detached.
 //! @warning Dropping the last joystick hold quits the subsystem, which detaches the device.
 //! @return The instance ID, or 0 if empty.
 SDL_JoystickID VirtualJoystick::release() noexcept

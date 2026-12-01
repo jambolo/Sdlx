@@ -10,30 +10,30 @@
 namespace Sdlx
 {
 
-//! An owning wrapper for an SDL_GPUComputePipeline.
+//! A GPU compute pipeline.
 //!
 //! A compute pipeline is a compute shader, compiled ahead of time in a format the device accepts (see
 //! GPUDevice::getShaderFormats), with the numbers of resources it uses and its thread group size. It is bound in a
-//! compute pass with SDL_BindGPUComputePipeline and run with SDL_DispatchGPUCompute.
+//! compute pass with GPUComputePass::bindComputePipeline and run with GPUComputePass::dispatch.
 //!
-//! A GPUComputePipeline owns at most one SDL_GPUComputePipeline, and keeps a copy of the GPUDevice that created it. It
-//! releases the pipeline with SDL_ReleaseGPUComputePipeline when the GPUComputePipeline is destroyed or given a
-//! different pipeline. SDL frees the pipeline once the GPU has finished with it. A default-constructed or moved-from
-//! GPUComputePipeline owns nothing.
+//! A GPUComputePipeline owns at most one pipeline, and keeps a copy of the GPUDevice that created it. It releases the
+//! pipeline when the GPUComputePipeline is destroyed or given a different pipeline. The pipeline is freed once the GPU
+//! has finished with it. A default-constructed or moved-from GPUComputePipeline owns nothing.
 //!
-//! An SDL_GPUComputePipeline has no reference count, so a GPUComputePipeline can be moved but not copied.
+//! A compute pipeline has no reference count, so a GPUComputePipeline can be moved but not copied.
 //!
-//! An SDL_GPUComputePipeline can't be asked for its description, so a GPUComputePipeline keeps a copy of the
-//! description it was created with (see getInfo), without the pointers in it.
+//! A compute pipeline can't be asked for its description, so a GPUComputePipeline keeps a copy of the description it
+//! was created with (see getInfo), without the pointers in it.
 //!
-//! The wrapper never converts implicitly to SDL_GPUComputePipeline *. Call get to pass the pipeline to an SDL
-//! function, or release to give up ownership of it.
+//! A GPUComputePipeline never converts implicitly to SDL_GPUComputePipeline *. Call get for the pointer, or release to
+//! give up ownership of it.
 //!
 //! The GPUComputePipeline keeps a copy of its GPUDevice, so the device lives at least as long as the pipeline. The
 //! GPUComputePipeline reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device)
-//! and, for a pipeline of a borrowed GPUDevice, once SDL destroys that device.
+//! and, for a pipeline of a borrowed GPUDevice, once that device is destroyed.
 //!
 //! @warning    A pipeline of a borrowed GPUDevice does not keep the device alive.
+//! @see SDL_GPUComputePipeline, SDL_ReleaseGPUComputePipeline
 
 class GPUComputePipeline
 {
@@ -85,20 +85,20 @@ class GPUComputePipeline
     //! @return	The description
     SDL_GPUComputePipelineCreateInfo const &getInfo() const noexcept { return info_; }
 
-    //! Releases ownership of the owned SDL_GPUComputePipeline and returns it, or nullptr if there is none.
+    //! Releases ownership of the owned pipeline and returns it, or nullptr if there is none.
     SDL_GPUComputePipeline *release() noexcept;
 
     //! Releases the owned pipeline, if any, leaving the GPUComputePipeline empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new SDL_GPUComputePipeline, releasing the old one if there is one.
+    //! Gains ownership of a new pipeline, releasing the old one if there is one.
     void reset(GPUDevice const &device, SDL_GPUComputePipeline *pipeline,
                SDL_GPUComputePipelineCreateInfo const &info = {}) noexcept;
 
-    //! Exchanges the SDL_GPUComputePipelines of two GPUComputePipelines.
+    //! Exchanges the pipelines of two GPUComputePipelines.
     void swap(GPUComputePipeline &other) noexcept;
 
-    //! Exchanges the SDL_GPUComputePipelines of two GPUComputePipelines.
+    //! Exchanges the pipelines of two GPUComputePipelines.
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!

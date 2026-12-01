@@ -1,5 +1,4 @@
-// The lifetime kernel: internal building blocks the wrappers use to learn whether the SDL object they wrap still
-// exists.
+// The lifetime kernel: internal building blocks the classes use to learn whether the object they refer to still exists.
 //
 // This header is private: it is not installed, and no public header includes it. A public header names the kernel
 // types it stores only through forward declarations (std::shared_ptr<detail::ObjectState>,
@@ -26,7 +25,7 @@ namespace Sdlx::detail
 //! The name of the global property that holds the session marker.
 inline constexpr char SESSION_PROPERTY[] = "Sdlx.lifetime.session";
 
-//! The name of the property, on an SDL object's properties, that holds the object's state block.
+//! The name of the property, on an object's properties, that holds the object's state block.
 inline constexpr char STATE_PROPERTY[] = "Sdlx.lifetime.state";
 
 //! Returns the number of the current SDL session.
@@ -38,8 +37,8 @@ bool isCurrentSession(std::uint64_t session) noexcept;
 //! Releases every reference that properties cleanups handed over since the last call.
 void runDeferredReleases() noexcept;
 
-//! The state block of one SDL object: whether the object still exists, values attached to it, and steps to run
-//! before it is destroyed.
+//! The state block of one object: whether the object still exists, values attached to it, and steps to run before it is
+//! destroyed.
 //!
 //! A block is created by getObjectState and shared through std::shared_ptr by the object's properties and by callers.
 //! It is not copyable and not movable. All members are safe to call from several threads.
@@ -106,10 +105,10 @@ class ObjectState : public std::enable_shared_from_this<ObjectState>
     bool registered_ = false; // True while the block is in the pending registry (guarded by mutex_).
 };
 
-//! Returns the state block of an SDL object, creating it on first use.
+//! Returns the state block of an object, creating it on first use.
 std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept;
 
-//! Ends every observation of an SDL object through its state block.
+//! Ends every observation of an object through its state block.
 void endObservation(SDL_PropertiesID props) noexcept;
 
 //! Runs the pre-destroy steps of every block that has pending steps.
@@ -121,13 +120,13 @@ struct SubsystemHoldState;
 //! Returns the subsystem flags a hold's shared state keeps up.
 SDL_InitFlags heldFlags(std::shared_ptr<SubsystemHoldState> const &state) noexcept;
 
-//! A share of Sdlx's single hold on a set of SDL subsystems.
+//! A share of Sdlx's single hold on a set of subsystems.
 //!
 //! Sdlx makes one SDL_InitSubSystem call per subsystem flag per session, and every SubsystemHold that names the flag
 //! shares it. A subsystem therefore stays up until the last hold on it goes, or until SDL_Quit. A hold made before
 //! SDL_Quit is stale: it reads as empty and quits nothing when it goes. Copies share the same holds.
 //!
-//! A wrapper stores its hold as the bare std::shared_ptr<SubsystemHoldState>, which its public header can name with a
+//! A class stores its hold as the bare std::shared_ptr<SubsystemHoldState>, which its public header can name with a
 //! forward declaration: an rvalue SubsystemHold converts to it, and the explicit constructor turns it back. Its
 //! operator bool tells only whether the pointer is set, so test a stored hold with heldFlags, which sees staleness.
 class SubsystemHold
@@ -138,14 +137,14 @@ class SubsystemHold
     //! It makes no SDL call.
     SubsystemHold() noexcept = default;
 
-    //! Takes over the shared state of a hold, as a wrapper stores it.
+    //! Takes over the shared state of a hold, as a class stores it.
     //!
     //! @param	state	The shared state, or nullptr for an empty hold.
     explicit SubsystemHold(std::shared_ptr<SubsystemHoldState> state) noexcept : state_(std::move(state))
     {
     }
 
-    //! Hands the shared state over, for a wrapper to store; the hold is left empty.
+    //! Hands the shared state over, for a class to store; the hold is left empty.
     //!
     //! @return The shared state, or nullptr if the hold was empty.
     operator std::shared_ptr<SubsystemHoldState>() && noexcept
@@ -153,7 +152,9 @@ class SubsystemHold
         return std::move(state_);
     }
 
-    //! Takes a share of each subsystem in flags, initializing those not yet initialized (wraps SDL_InitSubSystem).
+    //! Takes a share of each subsystem in flags, initializing those not yet initialized.
+    //!
+    //! @see SDL_InitSubSystem
     explicit SubsystemHold(SDL_InitFlags flags) noexcept;
 
     //! Copies a hold; both share the same subsystems.
@@ -180,7 +181,9 @@ class SubsystemHold
 
     //! Lets go of the shares the hold took.
     //!
-    //! Wraps SDL_QuitSubSystem when the last hold of the current session on a subsystem goes.
+    //! Quits a subsystem when the last hold of the current session on it goes.
+    //!
+    //! @see SDL_QuitSubSystem
     ~SubsystemHold() = default;
 
     //! Returns the subsystem flags the hold keeps up.
@@ -204,7 +207,7 @@ class SubsystemHold
 //! The last std::shared_ptr to the block destroys the object, unless the object was released or the session changed
 //! (SDL already freed it).
 //!
-//! @tparam	T	The SDL object type.
+//! @tparam	T	The object type.
 template <typename T> struct SharedBlock
 {
     //! The function that destroys an object.
@@ -240,7 +243,7 @@ template <typename T> struct SharedBlock
     std::atomic<bool> released{false}; //!< True once release disowned the object.
 };
 
-//! Returns the object of a share, as a wrapper stores it.
+//! Returns the object of a share, as a class stores it.
 //!
 //! @param	block	The shared block, or nullptr.
 //! @return The object, or nullptr if block is nullptr or the session changed.
@@ -265,16 +268,16 @@ template <typename T> T *sharedRelease(std::shared_ptr<SharedBlock<T>> &block) n
     return object;
 }
 
-//! Shares ownership of an SDL object that has no SDL reference count.
+//! Shares ownership of an object that has no reference count of its own.
 //!
 //! The object is destroyed when the last copy goes, but not after SDL_Quit (SDL already freed it). Copies may be made
 //! and dropped on several threads. A copy made before SDL_Quit reads as empty afterwards.
 //!
-//! A wrapper stores its share as the bare std::shared_ptr<SharedBlock<T>>, which its public header can name with a
+//! A class stores its share as the bare std::shared_ptr<SharedBlock<T>>, which its public header can name with a
 //! forward declaration: an rvalue Shared converts to it, the explicit constructor turns it back, and sharedGet and
 //! sharedRelease work on it directly.
 //!
-//! @tparam	T	The SDL object type.
+//! @tparam	T	The object type.
 template <typename T> class Shared
 {
   public:
@@ -314,14 +317,14 @@ template <typename T> class Shared
         }
     }
 
-    //! Takes over the shared block of a share, as a wrapper stores it.
+    //! Takes over the shared block of a share, as a class stores it.
     //!
     //! @param	block	The shared block, or nullptr for an empty share.
     explicit Shared(std::shared_ptr<SharedBlock<T>> block) noexcept : block_(std::move(block))
     {
     }
 
-    //! Hands the shared block over, for a wrapper to store; the share is left empty.
+    //! Hands the shared block over, for a class to store; the share is left empty.
     //!
     //! @return The shared block, or nullptr if the share was empty.
     operator std::shared_ptr<SharedBlock<T>>() && noexcept

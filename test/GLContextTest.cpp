@@ -1,7 +1,6 @@
-// Tests for GLContext, the owning OpenGL context wrapper. These run headless. The tests of failures need no context.
-// The tests that need one use SDL's offscreen video driver, which creates windows without a display and makes OpenGL
-// contexts through EGL. Where it can't (for example, on Windows without an EGL library, or without the driver), those
-// tests are skipped.
+// Tests for GLContext. These run headless. The tests of failures need no context. The tests that need one use SDL's
+// offscreen video driver, which creates windows without a display and makes OpenGL contexts through EGL. Where it can't
+// (for example, on Windows without an EGL library, or without the driver), those tests are skipped.
 
 #include <Sdlx/GLContext.h>
 #include <Sdlx/Subsystem.h>

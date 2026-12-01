@@ -7,5 +7,5 @@ them, so press a button to "connect" the controller.
 
 Also note that on the web, gamepad triggers are treated as buttons (either
 pressed or not) instead of axes (pressed 0 to 100 percent). This is a web
-issue, not an SDL limitation.
+issue, not an Sdlx limitation.
 

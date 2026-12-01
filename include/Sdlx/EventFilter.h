@@ -14,7 +14,7 @@ namespace Sdlx
 
 //! A scoped event filter: a callable that decides which events are added to the event queue.
 //!
-//! The callable returns false to drop an event. It wraps SDL_SetEventFilter and SDL_EventFilter.
+//! The callable returns false to drop an event.
 //!
 //! The callable runs on the thread that adds the event. A rejected Event::push returns false with SDL_GetError()
 //! cleared. An EventFilter replaces the current filter, and when it ends it restores the filter it replaced if it is
@@ -23,10 +23,11 @@ namespace Sdlx
 //!
 //! A callable that throws terminates the program. An EventFilter takes no subsystem hold.
 //!
-//! @note   SDL runs the filter at once, on this thread, over the events already queued when the filter is installed
-//!         or restored, and removes the events it rejects.
-//! @note   SDL clears the filter when the events subsystem quits.
+//! @note   The filter runs at once, on this thread, over the events already queued when the filter is installed or
+//!         restored, and the events it rejects are removed.
+//! @note   The filter is cleared when the events subsystem quits.
 //! @warning    Create and end EventFilters on one thread: replacing and restoring the filter are not atomic.
+//! @see SDL_SetEventFilter, SDL_EventFilter
 class EventFilter
 {
   public:
@@ -38,7 +39,9 @@ class EventFilter
     //! Creates an empty EventFilter.
     EventFilter() noexcept = default;
 
-    //! Installs a callable as the event filter (wraps SDL_SetEventFilter).
+    //! Installs a callable as the event filter.
+    //!
+    //! @see SDL_SetEventFilter
     explicit EventFilter(Function function) noexcept;
 
     //! An EventFilter cannot be copied.

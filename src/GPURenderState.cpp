@@ -165,14 +165,15 @@ SDL_GPURenderState *GPURenderState::release() noexcept
     return result;
 }
 
-//! @details Wraps SDL_DestroyGPURenderState. A state whose renderer SDL destroyed is dropped, not destroyed.
+//! @details A state whose renderer was destroyed is dropped, not destroyed.
+//! @see SDL_DestroyGPURenderState
 void GPURenderState::reset() noexcept
 {
     destroy();
 }
 
 //! @param	renderer	The renderer the state was created for
-//! @param	state		The SDL_GPURenderState to own. It may be nullptr.
+//! @param	state		The state to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_DestroyGPURenderState. But if the renderer is empty or
 //!            destroyed and state isn't nullptr, the GPURenderState becomes empty and the caller keeps the state.
 void GPURenderState::reset(Renderer const &renderer, SDL_GPURenderState *state) noexcept

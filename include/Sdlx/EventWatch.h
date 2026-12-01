@@ -14,19 +14,19 @@ namespace Sdlx
 
 //! A registration of a callable that sees every event added to the event queue.
 //!
-//! It sees both the events pushed with Event::push and SDL's own. It wraps SDL_AddEventWatch and
-//! SDL_RemoveEventWatch.
+//! It sees both the events pushed with Event::push and SDL's own.
 //!
 //! The callable sees a copy of every event that the filter (if any) lets into the queue. It cannot drop events. It runs
-//! on the thread that adds the event, while SDL holds its event-watch lock.
+//! on the thread that adds the event, while the event-watch lock is held.
 //!
 //! The callable may end its own EventWatch (by reset or destruction). A callable that throws terminates the program.
 //! The strings in some events belong to SDL (see Event). An EventWatch takes no subsystem hold.
 //!
-//! @note   The callable must not wait for another thread that adds events, as that thread may be blocked on SDL's
+//! @note   The callable must not wait for another thread that adds events, as that thread may be blocked on the
 //!         event-watch lock.
-//! @note   SDL drops every watch when the events subsystem quits. The EventWatch then stays true but is never called
+//! @note   Every watch is dropped when the events subsystem quits. The EventWatch then stays true but is never called
 //!         again, even if events are initialized again, and ending it is harmless.
+//! @see SDL_AddEventWatch, SDL_RemoveEventWatch
 class EventWatch
 {
   public:
@@ -38,7 +38,9 @@ class EventWatch
     //! Creates an empty EventWatch.
     EventWatch() noexcept = default;
 
-    //! Registers a callable to see every event added to the queue (wraps SDL_AddEventWatch).
+    //! Registers a callable to see every event added to the queue.
+    //!
+    //! @see SDL_AddEventWatch
     explicit EventWatch(Function function) noexcept;
 
     //! An EventWatch cannot be copied.

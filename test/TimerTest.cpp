@@ -1,5 +1,5 @@
-// Tests for Timer. These run headless: SDL timers need no subsystem and no window. Every cross-thread wait is bounded
-// by a timeout, so a failing test fails instead of hanging.
+// Tests for Timer. These run headless: timers need no subsystem and no window. Every cross-thread wait is bounded by a
+// timeout, so a failing test fails instead of hanging.
 
 #include <Sdlx/Timer.h>
 

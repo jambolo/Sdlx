@@ -1,6 +1,6 @@
-// Tests for GPURenderState, the owning SDL_GPURenderState wrapper, and the Renderer functions that use it. These run
-// headless: they create a GPU device and an offscreen GPU renderer that draws to a texture. A machine without a usable
-// GPU driver (such as a CI runner with no GPU) can't create a device, so the tests that need one are skipped there.
+// Tests for GPURenderState and the Renderer functions that use it. These run headless: they create a GPU device and an
+// offscreen GPU renderer that draws to a texture. A machine without a usable GPU driver (such as a CI runner with no
+// GPU) can't create a device, so the tests that need one are skipped there.
 //
 // A render state's fragment shader is linked with the GPU renderer's own vertex shaders, so it must be in the format
 // the renderer uses for them (DXIL on Direct3D 12, which can't mix DXIL with DXBC), and its inputs must match their
@@ -703,7 +703,7 @@ TEST_F(GPURenderStateLifetime, MovingTheRendererKeepsItsStates)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-// A state reads as empty and makes no SDL call once SDL destroys the renderer by another path
+// A state reads as empty and makes no SDL call once the renderer is destroyed by another path
 TEST_F(GPURenderStateLifetime, StateIsDroppedOnceSDLDestroysTheRenderer)
 {
     GPURenderState a = renderer_.createGPURenderState(info_);

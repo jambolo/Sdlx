@@ -20,14 +20,14 @@ class PixelFormat
     //! Creates an empty PixelFormat (SDL_PIXELFORMAT_UNKNOWN).
     constexpr PixelFormat() noexcept = default;
 
-    //! Creates a PixelFormat from an SDL pixel format.
+    //! Creates a PixelFormat from an SDL_PixelFormat.
     //! @param	format	The pixel format.
     constexpr explicit PixelFormat(SDL_PixelFormat format) noexcept : format_(format) {}
 
     //! Returns the pixel format for a bit depth and color masks.
     [[nodiscard]] static PixelFormat forMasks(int bitsPerPixel, Uint32 redMask, Uint32 greenMask, Uint32 blueMask, Uint32 alphaMask) noexcept;
 
-    //! Returns the SDL pixel format.
+    //! Returns the format as an SDL_PixelFormat.
     //! @return The pixel format; SDL_PIXELFORMAT_UNKNOWN for an empty PixelFormat.
     constexpr SDL_PixelFormat get() const noexcept { return format_; }
 
@@ -53,7 +53,7 @@ class PixelFormat
     //! Gets the bits per pixel and the color masks of the format.
     bool getMasks(int &bitsPerPixel, Uint32 &redMask, Uint32 &greenMask, Uint32 &blueMask, Uint32 &alphaMask) const noexcept;
 
-    //! Copies SDL's details of the format.
+    //! Copies the details of the format.
     bool getDetails(SDL_PixelFormatDetails &details) const noexcept;
 
     //! Returns the pixel value for an opaque color.

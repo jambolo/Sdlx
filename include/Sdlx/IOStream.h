@@ -1,4 +1,4 @@
-// A wrapper of an SDL I/O stream, and a base class for custom streams.
+// An I/O stream, and a base class for custom streams.
 
 #pragma once
 
@@ -23,12 +23,12 @@ class ObjectState;
 //! The operations of a custom I/O stream. Subclass it, override what the stream supports, and open it with
 //! IOStream::open.
 //!
-//! SDL calls these functions on the thread that calls the IOStream function. An exception that escapes one
-//! terminates the program. close is called once, when SDL closes the stream; then SDL deletes the object.
-//! Every default behaves exactly as SDL does when the operation is not provided. The functions are the operations of
-//! an SDL_IOStreamInterface, which IOStream::open passes to SDL_OpenIO.
+//! The functions are called on the thread that calls the IOStream function. An exception that escapes one terminates
+//! the program. close is called once, when the stream is closed; then the object is deleted. Every default behaves as a
+//! stream without that operation does.
 //!
 //! @warning    A function that throws terminates the program. Catch inside it.
+//! @see SDL_IOStreamInterface, SDL_OpenIO
 class IOStreamInterface
 {
   public:
@@ -63,21 +63,22 @@ class IOStreamInterface
     virtual bool close();
 };
 
-//! A wrapper for an SDL_IOStream: an owner, a borrowed handle, or empty.
+//! An I/O stream: an owner, a borrowed handle, or empty.
 //!
 //! An empty IOStream (default-constructed, moved-from, reset, closed, or a failed factory) refers to no stream. An
-//! owner refers to a stream and closes it with SDL_CloseIO when it is destroyed, reset, move-assigned or close()d.
-//! A borrowed handle (see borrow) observes a stream it never closes.
+//! owner refers to a stream and closes it when it is destroyed, reset, move-assigned or close()d. A borrowed handle
+//! (see borrow) observes a stream it never closes.
 //!
 //! Streams survive SDL_Quit.
 //!
 //! The functions that take a stream by reference (IOStream &) leave it open. The ones that take it by rvalue
 //! reference (IOStream &&) close it afterwards, even on failure; a borrowed stream is left open.
 //!
-//! No exception crosses the API: a failed factory gives an empty IOStream, and the other functions return SDL's
-//! bool or sentinel; the reason is in SDL_GetError.
+//! No exception crosses the API: a failed factory gives an empty IOStream, and the other functions return false or a
+//! sentinel; the reason is in SDL_GetError.
 //!
 //! @warning    Use a stream from one thread at a time.
+//! @see SDL_IOStream, SDL_CloseIO
 class IOStream
 {
   public:
@@ -152,36 +153,42 @@ class IOStream
     //! @return true if get() is not nullptr.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
-    //! Returns the properties of the stream, as a borrowed handle (SDL_GetIOProperties).
+    //! Returns the properties of the stream, as a borrowed handle.
     //!
     //! @return The properties.
+    //! @see SDL_GetIOProperties
     Properties getProperties() const { return Properties::borrow(SDL_GetIOProperties(get())); }
 
-    //! Returns the status of the stream (SDL_GetIOStatus).
+    //! Returns the status of the stream.
     //!
     //! @return The status.
+    //! @see SDL_GetIOStatus
     SDL_IOStatus getStatus() const { return SDL_GetIOStatus(get()); }
 
-    //! Returns the size of the stream in bytes, or -1 if unknown (SDL_GetIOSize).
+    //! Returns the size of the stream in bytes, or -1 if unknown.
     //!
     //! @return The size, or -1.
+    //! @see SDL_GetIOSize
     Sint64 getSize() const { return SDL_GetIOSize(get()); }
 
-    //! Seeks in the stream (SDL_SeekIO).
+    //! Seeks in the stream.
     //!
     //! @param	offset	The offset in bytes, relative to whence
     //! @param	whence	SDL_IO_SEEK_SET, SDL_IO_SEEK_CUR or SDL_IO_SEEK_END
     //! @return The new position from the start of the stream, or -1 on error.
+    //! @see SDL_SeekIO
     Sint64 seek(Sint64 offset, SDL_IOWhence whence) { return SDL_SeekIO(get(), offset, whence); }
 
-    //! Returns the current position in the stream, or -1 on error (SDL_TellIO).
+    //! Returns the current position in the stream, or -1 on error.
     //!
     //! @return The position, or -1.
+    //! @see SDL_TellIO
     Sint64 tell() const { return SDL_TellIO(get()); }
 
-    //! Flushes written data (SDL_FlushIO).
+    //! Flushes written data.
     //!
     //! @return true on success.
+    //! @see SDL_FlushIO
     bool flush() { return SDL_FlushIO(get()); }
 
     //! Reads from the stream.
@@ -203,61 +210,75 @@ class IOStream
     //! Read one value in the byte order named: LE is little-endian and BE is big-endian.
     //! @{
 
-    //! Reads one Uint8 (wraps SDL_ReadU8).
+    //! Reads one Uint8.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadU8
     bool readU8(Uint8 &value) { return SDL_ReadU8(get(), &value); }
-    //! Reads one Sint8 (wraps SDL_ReadS8).
+    //! Reads one Sint8.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadS8
     bool readS8(Sint8 &value) { return SDL_ReadS8(get(), &value); }
-    //! Reads one Uint16 (wraps SDL_ReadU16LE).
+    //! Reads one Uint16.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadU16LE
     bool readU16LE(Uint16 &value) { return SDL_ReadU16LE(get(), &value); }
-    //! Reads one Sint16 (wraps SDL_ReadS16LE).
+    //! Reads one Sint16.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadS16LE
     bool readS16LE(Sint16 &value) { return SDL_ReadS16LE(get(), &value); }
-    //! Reads one Uint16 (wraps SDL_ReadU16BE).
+    //! Reads one Uint16.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadU16BE
     bool readU16BE(Uint16 &value) { return SDL_ReadU16BE(get(), &value); }
-    //! Reads one Sint16 (wraps SDL_ReadS16BE).
+    //! Reads one Sint16.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadS16BE
     bool readS16BE(Sint16 &value) { return SDL_ReadS16BE(get(), &value); }
-    //! Reads one Uint32 (wraps SDL_ReadU32LE).
+    //! Reads one Uint32.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadU32LE
     bool readU32LE(Uint32 &value) { return SDL_ReadU32LE(get(), &value); }
-    //! Reads one Sint32 (wraps SDL_ReadS32LE).
+    //! Reads one Sint32.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadS32LE
     bool readS32LE(Sint32 &value) { return SDL_ReadS32LE(get(), &value); }
-    //! Reads one Uint32 (wraps SDL_ReadU32BE).
+    //! Reads one Uint32.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadU32BE
     bool readU32BE(Uint32 &value) { return SDL_ReadU32BE(get(), &value); }
-    //! Reads one Sint32 (wraps SDL_ReadS32BE).
+    //! Reads one Sint32.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadS32BE
     bool readS32BE(Sint32 &value) { return SDL_ReadS32BE(get(), &value); }
-    //! Reads one Uint64 (wraps SDL_ReadU64LE).
+    //! Reads one Uint64.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadU64LE
     bool readU64LE(Uint64 &value) { return SDL_ReadU64LE(get(), &value); }
-    //! Reads one Sint64 (wraps SDL_ReadS64LE).
+    //! Reads one Sint64.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadS64LE
     bool readS64LE(Sint64 &value) { return SDL_ReadS64LE(get(), &value); }
-    //! Reads one Uint64 (wraps SDL_ReadU64BE).
+    //! Reads one Uint64.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadU64BE
     bool readU64BE(Uint64 &value) { return SDL_ReadU64BE(get(), &value); }
-    //! Reads one Sint64 (wraps SDL_ReadS64BE).
+    //! Reads one Sint64.
     //! @param	value	The value read.
     //! @return true only for a full read; call SDL_GetError for the reason otherwise.
+    //! @see SDL_ReadS64BE
     bool readS64BE(Sint64 &value) { return SDL_ReadS64BE(get(), &value); }
     //! @}
 
@@ -265,61 +286,75 @@ class IOStream
     //! Write one value in the byte order named: LE is little-endian and BE is big-endian.
     //! @{
 
-    //! Writes one Uint8 (wraps SDL_WriteU8).
+    //! Writes one Uint8.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteU8
     bool writeU8(Uint8 value) { return SDL_WriteU8(get(), value); }
-    //! Writes one Sint8 (wraps SDL_WriteS8).
+    //! Writes one Sint8.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteS8
     bool writeS8(Sint8 value) { return SDL_WriteS8(get(), value); }
-    //! Writes one Uint16 (wraps SDL_WriteU16LE).
+    //! Writes one Uint16.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteU16LE
     bool writeU16LE(Uint16 value) { return SDL_WriteU16LE(get(), value); }
-    //! Writes one Sint16 (wraps SDL_WriteS16LE).
+    //! Writes one Sint16.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteS16LE
     bool writeS16LE(Sint16 value) { return SDL_WriteS16LE(get(), value); }
-    //! Writes one Uint16 (wraps SDL_WriteU16BE).
+    //! Writes one Uint16.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteU16BE
     bool writeU16BE(Uint16 value) { return SDL_WriteU16BE(get(), value); }
-    //! Writes one Sint16 (wraps SDL_WriteS16BE).
+    //! Writes one Sint16.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteS16BE
     bool writeS16BE(Sint16 value) { return SDL_WriteS16BE(get(), value); }
-    //! Writes one Uint32 (wraps SDL_WriteU32LE).
+    //! Writes one Uint32.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteU32LE
     bool writeU32LE(Uint32 value) { return SDL_WriteU32LE(get(), value); }
-    //! Writes one Sint32 (wraps SDL_WriteS32LE).
+    //! Writes one Sint32.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteS32LE
     bool writeS32LE(Sint32 value) { return SDL_WriteS32LE(get(), value); }
-    //! Writes one Uint32 (wraps SDL_WriteU32BE).
+    //! Writes one Uint32.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteU32BE
     bool writeU32BE(Uint32 value) { return SDL_WriteU32BE(get(), value); }
-    //! Writes one Sint32 (wraps SDL_WriteS32BE).
+    //! Writes one Sint32.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteS32BE
     bool writeS32BE(Sint32 value) { return SDL_WriteS32BE(get(), value); }
-    //! Writes one Uint64 (wraps SDL_WriteU64LE).
+    //! Writes one Uint64.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteU64LE
     bool writeU64LE(Uint64 value) { return SDL_WriteU64LE(get(), value); }
-    //! Writes one Sint64 (wraps SDL_WriteS64LE).
+    //! Writes one Sint64.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteS64LE
     bool writeS64LE(Sint64 value) { return SDL_WriteS64LE(get(), value); }
-    //! Writes one Uint64 (wraps SDL_WriteU64BE).
+    //! Writes one Uint64.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteU64BE
     bool writeU64BE(Uint64 value) { return SDL_WriteU64BE(get(), value); }
-    //! Writes one Sint64 (wraps SDL_WriteS64BE).
+    //! Writes one Sint64.
     //! @param	value	The value to write.
     //! @return true only for a full write; call SDL_GetError for the reason otherwise.
+    //! @see SDL_WriteS64BE
     bool writeS64BE(Sint64 value) { return SDL_WriteS64BE(get(), value); }
     //! @}
 

@@ -364,7 +364,7 @@ std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept
 }
 
 //! @details Clears STATE_PROPERTY from the object's properties (with SDL_ClearProperty), which runs the block's
-//! cleanup, so every wrapper observing the object reads as empty. A later getObjectState on the same properties creates
+//! cleanup, so every handle observing the object reads as empty. A later getObjectState on the same properties creates
 //! a new block. Used when SDL reuses an object (a released camera frame) without destroying it.
 //! @param	props	The object's properties; 0 does nothing.
 void endObservation(SDL_PropertiesID props) noexcept
@@ -553,7 +553,8 @@ SubsystemHold::operator bool() const noexcept
     return flags() != 0;
 }
 
-//! @details Wraps SDL_QuitSubSystem when the last hold of the current session on a subsystem goes.
+//! @details Quits a subsystem when the last hold of the current session on it goes.
+//! @see SDL_QuitSubSystem
 void SubsystemHold::reset() noexcept
 {
     state_.reset();

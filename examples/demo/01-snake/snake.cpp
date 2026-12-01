@@ -5,17 +5,17 @@
  * This code is public domain. Feel free to use it for any purpose!
  */
 
-#define SDL_MAIN_USE_CALLBACKS 1 /* use the callbacks instead of main() */
-#include <SDL3/SDL_main.h>
-
+#include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
 #include <Sdlx/Joystick.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
+#include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
 #include <array>
 #include <cstring>
-#include <memory>
+#include <string>
+#include <vector>
 
 constexpr Uint64 STEP_RATE_IN_MILLISECONDS = 125;
 constexpr int SNAKE_BLOCK_SIZE_IN_PIXELS = 24;
@@ -63,16 +63,6 @@ struct SnakeContext
     char next_dir;
     char inhibit_tail_step;
     unsigned occupied_cells;
-};
-
-struct AppState
-{
-    Sdlx::Session session{SDL_INIT_VIDEO | SDL_INIT_JOYSTICK};
-    Sdlx::Window window;
-    Sdlx::Renderer renderer;
-    Sdlx::Joystick joystick;
-    SnakeContext snake_ctx{};
-    Uint64 last_step = 0;
 };
 
 SnakeCell snake_cell_at(const SnakeContext *ctx, char x, char y)
@@ -221,14 +211,14 @@ void snake_step(SnakeContext *ctx)
     }
 }
 
-static SDL_AppResult handle_key_event_(SnakeContext *ctx, SDL_Keycode key_code)
+static Sdlx::Application::Result handle_key_event_(SnakeContext *ctx, SDL_Keycode key_code)
 {
     switch (key_code) {
 #ifndef SDL_PLATFORM_EMSCRIPTEN
     /* Quit. */
     case SDLK_ESCAPE:
     case SDLK_Q:
-        return SDL_APP_SUCCESS;
+        return Sdlx::Application::Result::SUCCESS;
 #endif
     /* Restart the game as if the program was launched. */
     case SDLK_R:
@@ -250,10 +240,10 @@ static SDL_AppResult handle_key_event_(SnakeContext *ctx, SDL_Keycode key_code)
     default:
         break;
     }
-    return SDL_APP_CONTINUE;
+    return Sdlx::Application::Result::CONTINUE;
 }
 
-static SDL_AppResult handle_hat_event_(SnakeContext *ctx, Uint8 hat)
+static Sdlx::Application::Result handle_hat_event_(SnakeContext *ctx, Uint8 hat)
 {
     switch (hat) {
     case SDL_HAT_RIGHT:
@@ -271,45 +261,7 @@ static SDL_AppResult handle_hat_event_(SnakeContext *ctx, Uint8 hat)
     default:
         break;
     }
-    return SDL_APP_CONTINUE;
-}
-
-SDL_AppResult SDL_AppIterate(void *appstate)
-{
-    AppState *as = static_cast<AppState *>(appstate);
-    SnakeContext *ctx = &as->snake_ctx;
-    const Uint64 now = SDL_GetTicks();
-    SDL_FRect r;
-
-    // run game logic if we're at or past the time to run it.
-    // if we're _really_ behind the time to run it, run it
-    // several times.
-    while ((now - as->last_step) >= STEP_RATE_IN_MILLISECONDS) {
-        snake_step(ctx);
-        as->last_step += STEP_RATE_IN_MILLISECONDS;
-    }
-
-    r.w = r.h = SNAKE_BLOCK_SIZE_IN_PIXELS;
-    as->renderer.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
-    as->renderer.clear();
-    for (unsigned i = 0; i < SNAKE_GAME_WIDTH; i++) {
-        for (unsigned j = 0; j < SNAKE_GAME_HEIGHT; j++) {
-            int ct = snake_cell_at(ctx, static_cast<char>(i), static_cast<char>(j));
-            if (ct == SNAKE_CELL_NOTHING)
-                continue;
-            set_rect_xy_(&r, static_cast<short>(i), static_cast<short>(j));
-            if (ct == SNAKE_CELL_FOOD)
-                as->renderer.setDrawColor(80, 80, 255, SDL_ALPHA_OPAQUE);
-            else /* body */
-                as->renderer.setDrawColor(0, 128, 0, SDL_ALPHA_OPAQUE);
-            as->renderer.fillRect(&r);
-        }
-    }
-    as->renderer.setDrawColor(255, 255, 0, SDL_ALPHA_OPAQUE); /*head*/
-    set_rect_xy_(&r, ctx->head_xpos, ctx->head_ypos);
-    as->renderer.fillRect(&r);
-    as->renderer.present();
-    return SDL_APP_CONTINUE;
+    return Sdlx::Application::Result::CONTINUE;
 }
 
 static const struct
@@ -321,70 +273,116 @@ static const struct
                          {SDL_PROP_APP_METADATA_COPYRIGHT_STRING, "Placed in the public domain"},
                          {SDL_PROP_APP_METADATA_TYPE_STRING, "game"}};
 
-SDL_AppResult SDL_AppInit(void **appstate, int, char *[])
+/* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
+   members are declared in the order they must be created: they are destroyed in reverse. */
+class SnakeApp : public Sdlx::Application
 {
-    if (!Sdlx::Session::setAppMetadata("Example Snake game", "1.0", "com.example.Snake")) {
-        return SDL_APP_FAILURE;
-    }
+  public:
+    Result iterate() override
+    {
+        SnakeContext *ctx = &snakeCtx_;
+        const Uint64 now = SDL_GetTicks();
+        SDL_FRect r;
 
-    for (auto const &metadata : extended_metadata) {
-        if (!Sdlx::Session::setAppMetadataProperty(metadata.key, metadata.value)) {
-            return SDL_APP_FAILURE;
+        // run game logic if we're at or past the time to run it.
+        // if we're _really_ behind the time to run it, run it
+        // several times.
+        while ((now - lastStep_) >= STEP_RATE_IN_MILLISECONDS) {
+            snake_step(ctx);
+            lastStep_ += STEP_RATE_IN_MILLISECONDS;
         }
-    }
 
-    auto as = std::make_unique<AppState>();
-    if (!as->session) {
-        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (!Sdlx::Renderer::createWithWindow("examples/demo/snake", SDL_WINDOW_WIDTH, SDL_WINDOW_HEIGHT,
-                                          SDL_WINDOW_RESIZABLE, as->window, as->renderer)) {
-        return SDL_APP_FAILURE;
-    }
-    as->renderer.setLogicalPresentation(SDL_WINDOW_WIDTH, SDL_WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-
-    snake_initialize(&as->snake_ctx);
-
-    as->last_step = SDL_GetTicks();
-
-    *appstate = as.release();
-    return SDL_APP_CONTINUE;
-}
-
-SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
-{
-    AppState *as = static_cast<AppState *>(appstate);
-    SnakeContext *ctx = &as->snake_ctx;
-    switch (event->type) {
-    case SDL_EVENT_QUIT:
-        return SDL_APP_SUCCESS;
-    case SDL_EVENT_JOYSTICK_ADDED:
-        if (!as->joystick) {
-            as->joystick = Sdlx::Joystick::open(event->jdevice.which);
-            if (!as->joystick) {
-                SDL_Log("Failed to open joystick ID %u: %s", static_cast<unsigned int>(event->jdevice.which),
-                        SDL_GetError());
+        r.w = r.h = SNAKE_BLOCK_SIZE_IN_PIXELS;
+        renderer_.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
+        renderer_.clear();
+        for (unsigned i = 0; i < SNAKE_GAME_WIDTH; i++) {
+            for (unsigned j = 0; j < SNAKE_GAME_HEIGHT; j++) {
+                int ct = snake_cell_at(ctx, static_cast<char>(i), static_cast<char>(j));
+                if (ct == SNAKE_CELL_NOTHING)
+                    continue;
+                set_rect_xy_(&r, static_cast<short>(i), static_cast<short>(j));
+                if (ct == SNAKE_CELL_FOOD)
+                    renderer_.setDrawColor(80, 80, 255, SDL_ALPHA_OPAQUE);
+                else /* body */
+                    renderer_.setDrawColor(0, 128, 0, SDL_ALPHA_OPAQUE);
+                renderer_.fillRect(&r);
             }
         }
-        break;
-    case SDL_EVENT_JOYSTICK_REMOVED:
-        if (as->joystick && (as->joystick.getID() == event->jdevice.which)) {
-            as->joystick = Sdlx::Joystick();
-        }
-        break;
-    case SDL_EVENT_JOYSTICK_HAT_MOTION:
-        return handle_hat_event_(ctx, event->jhat.value);
-    case SDL_EVENT_KEY_DOWN:
-        return handle_key_event_(ctx, event->key.key);
-    default:
-        break;
+        renderer_.setDrawColor(255, 255, 0, SDL_ALPHA_OPAQUE); /*head*/
+        set_rect_xy_(&r, ctx->head_xpos, ctx->head_ypos);
+        renderer_.fillRect(&r);
+        renderer_.present();
+        return Result::CONTINUE;
     }
-    return SDL_APP_CONTINUE;
-}
 
-void SDL_AppQuit(void *appstate, SDL_AppResult)
-{
-    delete static_cast<AppState *>(appstate);
-}
+    Result init(std::vector<std::string> const &) override
+    {
+        if (!Sdlx::Session::setAppMetadata("Example Snake game", "1.0", "com.example.Snake")) {
+            return Result::FAILURE;
+        }
+
+        for (auto const &metadata : extended_metadata) {
+            if (!Sdlx::Session::setAppMetadataProperty(metadata.key, metadata.value)) {
+                return Result::FAILURE;
+            }
+        }
+
+        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
+        if (!subsystems_) {
+            SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        if (!Sdlx::Renderer::createWithWindow("examples/demo/snake", SDL_WINDOW_WIDTH, SDL_WINDOW_HEIGHT,
+                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+            return Result::FAILURE;
+        }
+        renderer_.setLogicalPresentation(SDL_WINDOW_WIDTH, SDL_WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+
+        snake_initialize(&snakeCtx_);
+
+        lastStep_ = SDL_GetTicks();
+
+        return Result::CONTINUE;
+    }
+
+    Result event(Sdlx::Event const &event) override
+    {
+        SnakeContext *ctx = &snakeCtx_;
+        switch (event.type()) {
+        case SDL_EVENT_QUIT:
+            return Result::SUCCESS;
+        case SDL_EVENT_JOYSTICK_ADDED:
+            if (!joystick_) {
+                joystick_ = Sdlx::Joystick::open(event->jdevice.which);
+                if (!joystick_) {
+                    SDL_Log("Failed to open joystick ID %u: %s", static_cast<unsigned int>(event->jdevice.which),
+                            SDL_GetError());
+                }
+            }
+            break;
+        case SDL_EVENT_JOYSTICK_REMOVED:
+            if (joystick_ && (joystick_.getID() == event->jdevice.which)) {
+                joystick_ = Sdlx::Joystick();
+            }
+            break;
+        case SDL_EVENT_JOYSTICK_HAT_MOTION:
+            return handle_hat_event_(ctx, event->jhat.value);
+        case SDL_EVENT_KEY_DOWN:
+            return handle_key_event_(ctx, event->key.key);
+        default:
+            break;
+        }
+        return Result::CONTINUE;
+    }
+
+  private:
+    Sdlx::Subsystem subsystems_;
+    Sdlx::Window window_;
+    Sdlx::Renderer renderer_;
+    Sdlx::Joystick joystick_;
+    SnakeContext snakeCtx_{};
+    Uint64 lastStep_ = 0;
+};
+
+SDLX_APPLICATION_MAIN(SnakeApp)

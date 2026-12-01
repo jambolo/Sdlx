@@ -25,7 +25,7 @@ void releaseKeepingError(detail::SubsystemHold &hold)
 //! @details Initializes the video subsystem if needed and holds it while the Cursor owns the cursor. On failure, the
 //! Cursor is empty; call SDL_GetError for the reason.
 //!
-//! @param	surface		The image. SDL copies it, so it can be destroyed afterward.
+//! @param	surface		The image. It is copied, so it can be destroyed afterward.
 //! @param	hotX,hotY	The point in the image that is the mouse position
 //! @note   Give the surface alternate images (see Surface::addAlternateImage) for high-density displays.
 //!
@@ -165,7 +165,7 @@ Cursor::Cursor(Uint8 const *data, Uint8 const *mask, int width, int height, int 
 //! @warning   Ownership is transferred. Do not call SDL_DestroyCursor.
 //! @warning   The cursor must have been created while video was initialized in the current session; otherwise it can
 //!            be neither set nor freed.
-//! @warning   Don't take ownership of the default cursor; use getDefault. SDL_DestroyCursor ignores it.
+//! @warning   Don't take ownership of the default cursor; use getDefault. Destroying it does nothing.
 Cursor::Cursor(SDL_Cursor *cursor) noexcept
 {
     if (cursor == nullptr)
@@ -205,9 +205,9 @@ void Cursor::adopt(SDL_Cursor *cursor, detail::SubsystemHold hold) noexcept
 //!
 //! @param	cursor	The cursor to borrow. It may be nullptr.
 //! @return The borrowed handle.
-//! @warning   The handle is not told when its owner destroys the cursor or when video quits (which frees every
-//!            cursor). SDL's cursor functions then reject it (set fails) unless a new cursor has the same address. Use
-//!            a borrowed Cursor only while the cursor is known to exist.
+//! @warning   The handle is not told when its owner destroys the cursor or when video quits (which frees every cursor).
+//!            The cursor functions then reject it (set fails) unless a new cursor has the same address. Use a borrowed
+//!            Cursor only while the cursor is known to exist.
 Cursor Cursor::borrow(SDL_Cursor *cursor) noexcept
 {
     if (cursor == nullptr)
@@ -222,7 +222,7 @@ Cursor Cursor::borrow(SDL_Cursor *cursor) noexcept
     return Cursor(cursor, session, detail::SubsystemHold());
 }
 
-//! @details Wraps SDL_DestroyCursor.
+//! @see SDL_DestroyCursor
 Cursor::~Cursor()
 {
     if (owns())
@@ -254,7 +254,7 @@ Cursor &Cursor::operator=(Cursor &&other) noexcept
     return *this;
 }
 
-//! @return The cursor, or nullptr if there is none or SDL has quit since it was taken.
+//! @return The cursor, or nullptr if there is none or SDL_Quit has run since it was taken.
 //! @note   The returned pointer is borrowed. Do not call SDL_DestroyCursor on it.
 SDL_Cursor *Cursor::get() const noexcept
 {
@@ -271,8 +271,8 @@ bool Cursor::owns() const noexcept
 //!
 //! @return The cursor, or nullptr if there is none.
 //! @note   Ownership is transferred. The caller must call SDL_DestroyCursor on the returned pointer.
-//! @warning   If this Cursor held the last video hold, video quits and SDL frees the released cursor. Keep a
-//!            Subsystem or Session.
+//! @warning   If this Cursor held the last video hold, video quits and the released cursor is freed. Keep a Subsystem
+//!            or Session.
 //! @warning   The pointer from a borrowed handle carries no ownership; don't destroy it.
 SDL_Cursor *Cursor::release() noexcept
 {
@@ -283,7 +283,7 @@ SDL_Cursor *Cursor::release() noexcept
     return result;
 }
 
-//! @param	cursor	The SDL_Cursor to own. It may be nullptr.
+//! @param	cursor	The cursor to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_DestroyCursor.
 void Cursor::reset(SDL_Cursor *cursor /* = nullptr */) noexcept
 {
@@ -307,8 +307,8 @@ void Cursor::swap(Cursor &other) noexcept
 //! @details Initializes the video subsystem if needed and holds it while the Cursor owns the cursor. On failure, the
 //! Cursor is empty; call SDL_GetError for the reason.
 //!
-//! @param	frames		The frames. Their surfaces must all be the same size. SDL copies them, so they can be
-//!						destroyed afterward.
+//! @param	frames		The frames. Their surfaces must all be the same size. They are copied, so they can be destroyed
+//!						afterward.
 //! @param	count		The number of frames
 //! @param	hotX,hotY	The point in each frame that is the mouse position
 //! @return The new Cursor.
@@ -333,7 +333,7 @@ Cursor Cursor::createAnimated(SDL_CursorFrameInfo const *frames, int count, int 
 }
 
 //! @return false on failure (for example, when the Cursor is empty); call SDL_GetError for the reason.
-//! @note   The cursor stays current until another is set or it is destroyed, when SDL switches to the default.
+//! @note   The cursor stays current until another is set or it is destroyed, when the default becomes current.
 // SDL_SetCursor(nullptr) doesn't clear the cursor; it redraws the current one. So a Cursor that has none fails.
 bool Cursor::set() const
 {

@@ -7,30 +7,30 @@
 namespace Sdlx
 {
 
-//! An owning wrapper for an SDL_GPUGraphicsPipeline.
+//! A GPU graphics pipeline.
 //!
-//! A graphics pipeline combines a vertex shader and a fragment shader with the fixed-function state used to draw:
-//! the vertex layout, primitive type, rasterizer, multisampling, depth and stencil tests, and the formats and
-//! blending of the render targets. It is bound in a render pass with SDL_BindGPUGraphicsPipeline.
+//! A graphics pipeline combines a vertex shader and a fragment shader with the fixed-function state used to draw: the
+//! vertex layout, primitive type, rasterizer, multisampling, depth and stencil tests, and the formats and blending of
+//! the render targets. It is bound in a render pass with GPURenderPass::bindGraphicsPipeline.
 //!
-//! A GPUGraphicsPipeline owns at most one SDL_GPUGraphicsPipeline, and keeps a copy of the GPUDevice that created it.
-//! It releases the pipeline with SDL_ReleaseGPUGraphicsPipeline when the GPUGraphicsPipeline is destroyed or given a
-//! different pipeline. SDL frees the pipeline once the GPU has finished with it. A default-constructed or moved-from
-//! GPUGraphicsPipeline owns nothing.
+//! A GPUGraphicsPipeline owns at most one pipeline, and keeps a copy of the GPUDevice that created it. It releases the
+//! pipeline when the GPUGraphicsPipeline is destroyed or given a different pipeline. The pipeline is freed once the GPU
+//! has finished with it. A default-constructed or moved-from GPUGraphicsPipeline owns nothing.
 //!
 //! Because the GPUGraphicsPipeline keeps a copy of its GPUDevice, the device lives at least as long as the pipeline.
 //! The pipeline reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device) and, for
-//! a pipeline of a borrowed GPUDevice, once SDL destroys that device.
+//! a pipeline of a borrowed GPUDevice, once that device is destroyed.
 //!
-//! An SDL_GPUGraphicsPipeline has no reference count, so a GPUGraphicsPipeline can be moved but not copied.
+//! A graphics pipeline has no reference count, so a GPUGraphicsPipeline can be moved but not copied.
 //!
-//! An SDL_GPUGraphicsPipeline can't be asked for its description, so a GPUGraphicsPipeline keeps a copy of the
-//! description it was created with (see getInfo), without the pointers in it.
+//! A graphics pipeline can't be asked for its description, so a GPUGraphicsPipeline keeps a copy of the description it
+//! was created with (see getInfo), without the pointers in it.
 //!
-//! The wrapper never converts implicitly to SDL_GPUGraphicsPipeline *. Call get to pass the pipeline to an SDL
-//! function, or release to give up ownership of it.
+//! A GPUGraphicsPipeline never converts implicitly to SDL_GPUGraphicsPipeline *. Call get for the pointer, or release
+//! to give up ownership of it.
 //!
 //! @warning    A pipeline of a borrowed GPUDevice does not keep the device alive.
+//! @see SDL_GPUGraphicsPipeline, SDL_ReleaseGPUGraphicsPipeline
 
 class GPUGraphicsPipeline
 {
@@ -75,20 +75,20 @@ class GPUGraphicsPipeline
     //! @return	The description
     SDL_GPUGraphicsPipelineCreateInfo const &getInfo() const noexcept { return info_; }
 
-    //! Releases ownership of the owned SDL_GPUGraphicsPipeline and returns it, or nullptr if there is none.
+    //! Releases ownership of the owned pipeline and returns it, or nullptr if there is none.
     SDL_GPUGraphicsPipeline *release() noexcept;
 
     //! Releases the owned pipeline, if any, leaving the GPUGraphicsPipeline empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new SDL_GPUGraphicsPipeline, releasing the old one if there is one.
+    //! Gains ownership of a new pipeline, releasing the old one if there is one.
     void reset(GPUDevice const &device, SDL_GPUGraphicsPipeline *pipeline,
                SDL_GPUGraphicsPipelineCreateInfo const &info = {}) noexcept;
 
-    //! Exchanges the SDL_GPUGraphicsPipelines of two GPUGraphicsPipelines.
+    //! Exchanges the pipelines of two GPUGraphicsPipelines.
     void swap(GPUGraphicsPipeline &other) noexcept;
 
-    //! Exchanges the SDL_GPUGraphicsPipelines of two GPUGraphicsPipelines.
+    //! Exchanges the pipelines of two GPUGraphicsPipelines.
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!

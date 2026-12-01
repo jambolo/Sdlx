@@ -1,4 +1,4 @@
-// A wrapper of an SDL property set, with ownership and an RAII lock.
+// A property set, with ownership and an RAII lock.
 
 #pragma once
 
@@ -12,26 +12,29 @@
 namespace Sdlx
 {
 
-//! An SDL property set (wraps SDL_PropertiesID).
+//! A property set.
 //!
 //! An owning Properties (made by create() or the adopting constructor) destroys its set; a borrowed one (borrow(),
-//! global(), every wrapper's getProperties()) never does. It works without SDL_Init. A set destroyed by its SDL object
-//! or by SDL_Quit is rejected by SDL, so functions then fail or return defaults while operator bool still reports the
-//! ID. IDs are never reused. The class is as thread-safe as SDL. A pointer read with getPointer() may be freed by
-//! another thread at any time.
+//! global(), any other class's getProperties()) never does. It works without SDL_Init. After a set is destroyed with
+//! its object or by SDL_Quit, functions fail or return defaults while operator bool still reports the ID. IDs are never
+//! reused. A set may be used from several threads at once. A pointer read with getPointer() may be freed by another
+//! thread at any time.
+//!
+//! @see SDL_PropertiesID
 class Properties
 {
   private:
     struct LockState;
 
   public:
-    //! A scoped, recursive lock on a property set (wraps SDL_LockProperties and SDL_UnlockProperties).
+    //! A scoped, recursive lock on a property set.
     //!
     //! The locking thread may lock again and use the set; other threads' calls on the set wait. Destroying the owning
-    //! Properties (or the one it moved into) ends the Lock first, since SDL requires unlocking before a destroy. A Lock
-    //! made through a borrowed handle ends only by its own destructor.
+    //! Properties (or the one it moved into) ends the Lock first, since a set must be unlocked before it is destroyed.
+    //! A Lock made through a borrowed handle ends only by its own destructor.
     //!
     //! @warning End a Lock on the thread that made it.
+    //! @see SDL_LockProperties, SDL_UnlockProperties
     class Lock
     {
       public:
@@ -74,10 +77,10 @@ class Properties
     //! Creates a new, owned property set.
     static Properties create() noexcept;
 
-    //! Wraps a property set without owning it.
+    //! Returns a handle that borrows a property set without owning it.
     static Properties borrow(SDL_PropertiesID props) noexcept;
 
-    //! Wraps SDL's global property set without owning it.
+    //! Returns the global property set as a borrowed Properties.
     static Properties global() noexcept;
 
     //! A Properties cannot be copied.
@@ -172,9 +175,8 @@ class Properties
 
     //! Locks the set; see Lock.
     //!
-    //! Wraps SDL_LockProperties.
-    //!
     //! @return The Lock.
+    //! @see SDL_LockProperties
     [[nodiscard]] Lock lock() const & noexcept
     {
         return Lock(*this);

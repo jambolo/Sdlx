@@ -1,8 +1,8 @@
-// Tests for Texture, the owning SDL_Texture wrapper. These run headless: the textures belong to a software renderer
-// that draws to an in-memory surface, so they need no video subsystem.
+// Tests for Texture. These run headless: the textures belong to a software renderer that draws to an in-memory surface,
+// so they need no video subsystem.
 //
-// An SDL_Texture has a reference count. A test holds an extra reference to the texture it wraps, so that it can tell
-// whether the wrapper released its own reference: the count drops back to 1.
+// A texture has a reference count. A test holds an extra reference to the texture its Texture owns, so that it can tell
+// whether the Texture released its own reference: the count drops back to 1.
 
 #include <Sdlx/Properties.h>
 #include <Sdlx/Renderer.h>
@@ -147,7 +147,7 @@ class TextureWithRendererTest : public ::testing::Test
         return SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, SIZE, SIZE);
     }
 
-    // Returns a new texture with an extra reference, so that it survives the wrapper that owns it
+    // Returns a new texture with an extra reference, so that it survives the Texture that owns it
     SDL_Texture *newTrackedTexture() const
     {
         SDL_Texture *t = newTexture();

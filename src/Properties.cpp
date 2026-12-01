@@ -38,10 +38,11 @@ void SDLCALL collectName(void *userdata, SDL_PropertiesID, char const *name) noe
 
 } // namespace
 
-//! @details Wraps SDL_LockProperties. If the Properties is empty (SDL_InvalidParamError), allocation fails
-//! (SDL_OutOfMemory) or SDL refuses, the Lock is invalid.
+//! @details If the Properties is empty (SDL_InvalidParamError), allocation fails (SDL_OutOfMemory) or locking fails,
+//! the Lock is invalid.
 //!
 //! @param	properties	The set to lock; only an lvalue is accepted.
+//! @see SDL_LockProperties
 Properties::Lock::Lock(Properties const &properties) noexcept
 {
     if (properties.props_ == 0)
@@ -72,7 +73,7 @@ Properties::Lock::Lock(Properties const &properties) noexcept
     state_ = std::move(state);
 }
 
-//! @details Wraps SDL_UnlockProperties.
+//! @see SDL_UnlockProperties
 Properties::Lock::~Lock()
 {
     if (state_ && state_->props != 0)
@@ -88,16 +89,15 @@ Properties::Lock::operator bool() const noexcept
     return state_ && state_->props != 0;
 }
 
-//! @warning Never adopt the global set or a set an SDL object owns (use borrow()). A raw ID is not tracked.
+//! @warning Never adopt the global set or a set another object owns (use borrow()). A raw ID is not tracked.
 //!
 //! @param	props	The set, or 0 for an empty Properties.
 Properties::Properties(SDL_PropertiesID props) noexcept : props_(props), owns_(props != 0)
 {
 }
 
-//! @details Wraps SDL_CreateProperties.
-//!
 //! @return The set; empty on failure (the reason stays in SDL_GetError).
+//! @see SDL_CreateProperties
 Properties Properties::create() noexcept
 {
     return Properties(SDL_CreateProperties());
@@ -112,9 +112,8 @@ Properties Properties::borrow(SDL_PropertiesID props) noexcept
     return result;
 }
 
-//! @details Wraps SDL_GetGlobalProperties.
-//!
 //! @return A borrowed handle; empty on failure.
+//! @see SDL_GetGlobalProperties
 Properties Properties::global() noexcept
 {
     return borrow(SDL_GetGlobalProperties());
@@ -144,7 +143,7 @@ Properties &Properties::operator=(Properties &&other) noexcept
     return *this;
 }
 
-//! @details Wraps SDL_DestroyProperties if the set is owned.
+//! @see SDL_DestroyProperties
 Properties::~Properties()
 {
     reset();
@@ -174,11 +173,12 @@ SDL_PropertiesID Properties::release() noexcept
     return std::exchange(props_, 0);
 }
 
-//! @details Wraps SDL_DestroyProperties if the set is owned. Does nothing if this is an owner of the set already.
+//! @details Does nothing if this is an owner of the set already.
 //!
-//! @warning Never adopt the global set or a set an SDL object owns (use borrow()). A raw ID is not tracked.
+//! @warning Never adopt the global set or a set another object owns (use borrow()). A raw ID is not tracked.
 //!
 //! @param	props	The set to adopt (owning), or 0 to become empty.
+//! @see SDL_DestroyProperties
 void Properties::reset(SDL_PropertiesID props) noexcept
 {
     // Destroying first would leave this Properties owning a destroyed ID.
@@ -215,7 +215,7 @@ void Properties::swap(Properties &other) noexcept
     locks_.swap(other.locks_);
 }
 
-//! @details A set SDL already destroyed still counts.
+//! @details A set that was already destroyed still counts.
 //!
 //! @return true if get() != 0.
 Properties::operator bool() const noexcept
@@ -223,11 +223,12 @@ Properties::operator bool() const noexcept
     return props_ != 0;
 }
 
-//! @details Wraps SDL_SetPointerProperty. A NULL value clears the property.
+//! @details A NULL value clears the property.
 //!
 //! @param	name	The name; NULL or empty fails.
 //! @param	value	The pointer.
 //! @return true on success.
+//! @see SDL_SetPointerProperty
 bool Properties::setPointer(char const *name, void *value) noexcept
 {
     if (props_ == 0)
@@ -241,10 +242,10 @@ bool Properties::setPointer(char const *name, void *value) noexcept
     return SDL_SetPointerProperty(props_, name, value);
 }
 
-//! @details Wraps SDL_SetPointerPropertyWithCleanup. The cleanup runs once with the value, on the thread that
-//! replaces or clears the property or destroys the set (reset, an SDL object's destroy, SDL_Quit's final sweep), or
-//! during this call if it fails or value is NULL. It is not run if memory for it cannot be allocated: then the
-//! callable is destroyed uncalled. copyTo() skips properties with a cleanup.
+//! @details The cleanup runs once with the value, on the thread that replaces or clears the property or destroys the
+//! set (reset, the destruction of its object, SDL_Quit's final sweep), or during this call if it fails or value is
+//! NULL. It is not run if memory for it cannot be allocated: then the callable is destroyed uncalled. copyTo() skips
+//! properties with a cleanup.
 //!
 //! @warning The cleanup must make no SDL call (it may run inside SDL_Quit) and must not destroy the last share of
 //!          an Sdlx object. A throwing callable terminates the program.
@@ -253,6 +254,7 @@ bool Properties::setPointer(char const *name, void *value) noexcept
 //! @param	value	The pointer.
 //! @param	cleanup	The cleanup; if empty this behaves as the overload without cleanup.
 //! @return true on success.
+//! @see SDL_SetPointerPropertyWithCleanup
 bool Properties::setPointer(char const *name, void *value, std::function<void(void *)> cleanup) noexcept
 {
     if (!cleanup)
@@ -279,11 +281,12 @@ bool Properties::setPointer(char const *name, void *value, std::function<void(vo
                                              userdata);
 }
 
-//! @details Wraps SDL_SetStringProperty. The string is copied. A NULL value clears the property.
+//! @details The string is copied. A NULL value clears the property.
 //!
 //! @param	name	The name; NULL or empty fails.
 //! @param	value	The string.
 //! @return true on success.
+//! @see SDL_SetStringProperty
 bool Properties::setString(char const *name, char const *value) noexcept
 {
     if (props_ == 0)
@@ -297,11 +300,10 @@ bool Properties::setString(char const *name, char const *value) noexcept
     return SDL_SetStringProperty(props_, name, value);
 }
 
-//! @details Wraps SDL_SetNumberProperty.
-//!
 //! @param	name	The name; NULL or empty fails.
 //! @param	value	The number.
 //! @return true on success.
+//! @see SDL_SetNumberProperty
 bool Properties::setNumber(char const *name, Sint64 value) noexcept
 {
     if (props_ == 0)
@@ -315,11 +317,10 @@ bool Properties::setNumber(char const *name, Sint64 value) noexcept
     return SDL_SetNumberProperty(props_, name, value);
 }
 
-//! @details Wraps SDL_SetFloatProperty.
-//!
 //! @param	name	The name; NULL or empty fails.
 //! @param	value	The number.
 //! @return true on success.
+//! @see SDL_SetFloatProperty
 bool Properties::setFloat(char const *name, float value) noexcept
 {
     if (props_ == 0)
@@ -333,11 +334,10 @@ bool Properties::setFloat(char const *name, float value) noexcept
     return SDL_SetFloatProperty(props_, name, value);
 }
 
-//! @details Wraps SDL_SetBooleanProperty.
-//!
 //! @param	name	The name; NULL or empty fails.
 //! @param	value	The value.
 //! @return true on success.
+//! @see SDL_SetBooleanProperty
 bool Properties::setBoolean(char const *name, bool value) noexcept
 {
     if (props_ == 0)
@@ -351,10 +351,11 @@ bool Properties::setBoolean(char const *name, bool value) noexcept
     return SDL_SetBooleanProperty(props_, name, value);
 }
 
-//! @details Wraps SDL_HasProperty. It sets no error.
+//! @details It sets no error.
 //!
 //! @param	name	The name.
 //! @return true if it exists; false if not, or if this is empty or name is NULL.
+//! @see SDL_HasProperty
 bool Properties::has(char const *name) const noexcept
 {
     if (props_ == 0 || name == nullptr)
@@ -364,10 +365,11 @@ bool Properties::has(char const *name) const noexcept
     return SDL_HasProperty(props_, name);
 }
 
-//! @details Wraps SDL_GetPropertyType. It sets no error.
+//! @details It sets no error.
 //!
 //! @param	name	The name.
 //! @return The type; SDL_PROPERTY_TYPE_INVALID if missing, if this is empty or name is NULL.
+//! @see SDL_GetPropertyType
 SDL_PropertyType Properties::getType(char const *name) const noexcept
 {
     if (props_ == 0 || name == nullptr)
@@ -377,11 +379,10 @@ SDL_PropertyType Properties::getType(char const *name) const noexcept
     return SDL_GetPropertyType(props_, name);
 }
 
-//! @details Wraps SDL_GetPointerProperty.
-//!
 //! @param	name			The name.
 //! @param	defaultValue	The value to return if the property is missing or not a pointer.
 //! @return The pointer, or defaultValue.
+//! @see SDL_GetPointerProperty
 void *Properties::getPointer(char const *name, void *defaultValue) const noexcept
 {
     if (props_ == 0 || name == nullptr)
@@ -391,12 +392,13 @@ void *Properties::getPointer(char const *name, void *defaultValue) const noexcep
     return SDL_GetPointerProperty(props_, name, defaultValue);
 }
 
-//! @details Wraps SDL_GetStringProperty for a string or boolean property, whose text is copied. A number is written
-//! in decimal and a float with "%f" (for example "1.500000").
+//! @details The text of a string or boolean property is copied. A number is written in decimal and a float with "%f"
+//! (for example "1.500000").
 //!
 //! @param	name			The name.
 //! @param	defaultValue	The text to return if the property is missing or of another type; NULL means "".
 //! @return The text, or defaultValue; empty on allocation failure (SDL_OutOfMemory was called).
+//! @see SDL_GetStringProperty
 std::string Properties::getString(char const *name, char const *defaultValue) const noexcept
 {
     char const *fallbackText = defaultValue != nullptr ? defaultValue : "";
@@ -453,11 +455,10 @@ std::string Properties::getString(char const *name, char const *defaultValue) co
     }
 }
 
-//! @details Wraps SDL_GetNumberProperty.
-//!
 //! @param	name			The name.
 //! @param	defaultValue	The value to return if the property is missing.
 //! @return The number, or defaultValue.
+//! @see SDL_GetNumberProperty
 Sint64 Properties::getNumber(char const *name, Sint64 defaultValue) const noexcept
 {
     if (props_ == 0 || name == nullptr)
@@ -467,11 +468,10 @@ Sint64 Properties::getNumber(char const *name, Sint64 defaultValue) const noexce
     return SDL_GetNumberProperty(props_, name, defaultValue);
 }
 
-//! @details Wraps SDL_GetFloatProperty.
-//!
 //! @param	name			The name.
 //! @param	defaultValue	The value to return if the property is missing.
 //! @return The number, or defaultValue.
+//! @see SDL_GetFloatProperty
 float Properties::getFloat(char const *name, float defaultValue) const noexcept
 {
     if (props_ == 0 || name == nullptr)
@@ -481,11 +481,10 @@ float Properties::getFloat(char const *name, float defaultValue) const noexcept
     return SDL_GetFloatProperty(props_, name, defaultValue);
 }
 
-//! @details Wraps SDL_GetBooleanProperty.
-//!
 //! @param	name			The name.
 //! @param	defaultValue	The value to return if the property is missing.
 //! @return The value, or defaultValue.
+//! @see SDL_GetBooleanProperty
 bool Properties::getBoolean(char const *name, bool defaultValue) const noexcept
 {
     if (props_ == 0 || name == nullptr)
@@ -495,10 +494,11 @@ bool Properties::getBoolean(char const *name, bool defaultValue) const noexcept
     return SDL_GetBooleanProperty(props_, name, defaultValue);
 }
 
-//! @details Wraps SDL_ClearProperty. Removing a missing property succeeds.
+//! @details Removing a missing property succeeds.
 //!
 //! @param	name	The name; NULL or empty fails.
 //! @return true on success.
+//! @see SDL_ClearProperty
 bool Properties::clear(char const *name) noexcept
 {
     if (props_ == 0)
@@ -512,11 +512,11 @@ bool Properties::clear(char const *name) noexcept
     return SDL_ClearProperty(props_, name);
 }
 
-//! @details Wraps SDL_CopyProperties. Properties with a cleanup are skipped. Copying a set onto itself does nothing
-//! and succeeds.
+//! @details Properties with a cleanup are skipped. Copying a set onto itself does nothing and succeeds.
 //!
 //! @param	destination	The destination set.
 //! @return true on success.
+//! @see SDL_CopyProperties
 bool Properties::copyTo(Properties const &destination) const noexcept
 {
     if (props_ == 0)
@@ -534,8 +534,8 @@ bool Properties::copyTo(Properties const &destination) const noexcept
     return SDL_CopyProperties(props_, destination.get());
 }
 
-//! @details Wraps SDL_EnumerateProperties. The list includes the properties SDL and Sdlx set (`Sdlx.lifetime.*`),
-//! which must not be changed. The order is unspecified.
+//! @details The list includes the properties SDL and Sdlx set (`Sdlx.lifetime.*`), which must not be changed. The order
+//! is unspecified.
 //!
 //! @return The names; empty if this is empty or on failure.
 //!
@@ -572,6 +572,7 @@ bool Properties::copyTo(Properties const &destination) const noexcept
 //!     }
 //! }
 //! @endcode
+//! @see SDL_EnumerateProperties
 std::vector<std::string> Properties::names() const noexcept
 {
     if (props_ == 0)

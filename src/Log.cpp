@@ -104,7 +104,7 @@ void Log::resetPriorities() noexcept
     SDL_ResetLogPriorities();
 }
 
-//! @details An empty prefix means no prefix. Only SDL_Quit restores the defaults. The prefix appears only in SDL's
+//! @details An empty prefix means no prefix. Only SDL_Quit restores the defaults. The prefix appears only in the
 //! default output, not in a LogOutput.
 //!
 //! @param	priority	The priority, which must be valid
@@ -180,10 +180,9 @@ LogOutput::LogOutput(LogOutput &&other) noexcept
 {
 }
 
-//! @details Wraps SDL_SetLogOutputFunction for this output function, if any.
-//!
 //! @param	other	The LogOutput to move from
 //! @return This LogOutput.
+//! @see SDL_SetLogOutputFunction
 LogOutput &LogOutput::operator=(LogOutput &&other) noexcept
 {
     if (this != &other)
@@ -196,13 +195,13 @@ LogOutput &LogOutput::operator=(LogOutput &&other) noexcept
     return *this;
 }
 
-//! @details Wraps SDL_SetLogOutputFunction.
+//! @see SDL_SetLogOutputFunction
 LogOutput::~LogOutput()
 {
     reset();
 }
 
-//! @details Wraps SDL_SetLogOutputFunction.
+//! @see SDL_SetLogOutputFunction
 void LogOutput::reset() noexcept
 {
     if (registration_)

@@ -116,7 +116,8 @@ AudioDevice AudioDevice::borrow(SDL_AudioDeviceID device) noexcept
     return result;
 }
 
-//! @details Wraps SDL_CloseAudioDevice. A postmix callback is cleared first. A borrowed handle makes no SDL call.
+//! @details A postmix callback is cleared first. A borrowed handle makes no SDL call.
+//! @see SDL_CloseAudioDevice
 AudioDevice::~AudioDevice()
 {
     destroy();
@@ -129,9 +130,10 @@ AudioDevice::AudioDevice(AudioDevice &&other) noexcept
 {
 }
 
-//! @details Closes this device first if it owns one (wraps SDL_CloseAudioDevice). The other AudioDevice is left empty.
+//! @details Closes this device first if it owns one. The other AudioDevice is left empty.
 //! @param	other	The device to move from.
 //! @return This AudioDevice.
+//! @see SDL_CloseAudioDevice
 AudioDevice &AudioDevice::operator=(AudioDevice &&other) noexcept
 {
     if (this != &other)
@@ -180,10 +182,11 @@ SDL_AudioDeviceID AudioDevice::release() noexcept
     return id;
 }
 
-//! @details Wraps SDL_CloseAudioDevice for the old device if this AudioDevice owned it. Resetting an owner to its own
-//! device does nothing. If the audio subsystem can not be held, the new device is closed and the AudioDevice is empty.
+//! @details Resetting an owner to its own device does nothing. If the audio subsystem can not be held, the new device
+//! is closed and the AudioDevice is empty.
 //! @param	device	The logical device ID to own. It may be 0.
 //! @warning   Ownership is transferred. Do not call SDL_CloseAudioDevice.
+//! @see SDL_CloseAudioDevice
 void AudioDevice::reset(SDL_AudioDeviceID device) noexcept
 {
     if (owns_ && device != 0 && device == id_)
@@ -446,13 +449,13 @@ int AudioDevice::getNumDrivers() noexcept
 }
 
 //! @param	index	The index, from 0 to getNumDrivers() - 1
-//! @return The name, owned by SDL; nullptr if out of range.
+//! @return The name, which the caller must not free; nullptr if out of range.
 char const *AudioDevice::getDriverName(int index) noexcept
 {
     return SDL_GetAudioDriver(index);
 }
 
-//! @return The name, owned by SDL; nullptr if audio is not initialized.
+//! @return The name, which the caller must not free; nullptr if audio is not initialized.
 char const *AudioDevice::getCurrentDriver() noexcept
 {
     return SDL_GetCurrentAudioDriver();

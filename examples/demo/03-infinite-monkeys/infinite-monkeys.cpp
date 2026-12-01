@@ -2,17 +2,14 @@
  * This code is public domain. Feel free to use it for any purpose!
  */
 
-#define SDL_MAIN_USE_CALLBACKS 1 /* use the callbacks instead of main() */
-#include <SDL3/SDL_main.h>
-
+#include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
 #include <Sdlx/IOStream.h>
 #include <Sdlx/Keyboard.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
+#include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
-#include <cstring>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -60,116 +57,6 @@ static char const *const DEFAULT_TEXT =
 
 using Line = std::vector<Uint32>; /* the characters of one line; its size is the length */
 
-struct AppState
-{
-    Sdlx::Session session{SDL_INIT_VIDEO};
-    /* We will use this renderer to draw into this window every frame. */
-    Sdlx::Window window;
-    Sdlx::Renderer renderer;
-    std::string text;
-    char const *end = nullptr;
-    char const *progress = nullptr;
-    SDL_Time start_time = 0;
-    SDL_Time end_time = 0;
-    int row = 0;
-    int rows = 0;
-    int cols = 0;
-    std::vector<Line> lines;
-    Line monkey_chars;
-    int monkeys = 100;
-};
-
-static void OnWindowSizeChanged(AppState &as)
-{
-    int w, h;
-
-    if (!as.renderer.getCurrentOutputSize(w, h)) {
-        return;
-    }
-
-    as.lines.clear();
-    as.monkey_chars.clear();
-
-    as.row = 0;
-    as.rows = (h / SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE) - 4;
-    as.cols = (w / SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
-    if (as.rows > 0 && as.cols > 0) {
-        as.lines.assign(static_cast<size_t>(as.rows), Line());
-        for (Line &line : as.lines) {
-            line.reserve(static_cast<size_t>(as.cols));
-        }
-        as.monkey_chars.assign(static_cast<size_t>(as.cols), ' ');
-    }
-}
-
-/* This function runs once at startup. */
-SDL_AppResult SDL_AppInit(void **appstate, int, char *argv[])
-{
-    int arg = 1;
-
-    Sdlx::Session::setAppMetadata("Infinite Monkeys", "1.0", "com.example.infinite-monkeys");
-
-    auto as = std::make_unique<AppState>();
-    if (!as->session) {
-        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (!Sdlx::Renderer::createWithWindow("examples/demo/infinite-monkeys", 640, 480, 0, as->window, as->renderer)) {
-        SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-    as->renderer.setVSync(1);
-
-    if (argv[arg] && std::strcmp(argv[arg], "--monkeys") == 0) {
-        ++arg;
-        if (argv[arg]) {
-            as->monkeys = SDL_atoi(argv[arg]);
-            ++arg;
-        } else {
-            SDL_Log("Usage: %s [--monkeys N] [file.txt]", argv[0]);
-            return SDL_APP_FAILURE;
-        }
-    }
-
-    if (argv[arg]) {
-        const char *file = argv[arg];
-        size_t size;
-        auto data = Sdlx::IOStream::loadFile(file, size);
-        if (!data) {
-            SDL_Log("Couldn't open %s: %s", file, SDL_GetError());
-            return SDL_APP_FAILURE;
-        }
-        as->text.assign(reinterpret_cast<char const *>(data.get()), size);
-    } else {
-        as->text = DEFAULT_TEXT;
-    }
-    as->end = as->text.c_str() + as->text.size();
-    as->progress = as->text.c_str();
-
-    SDL_GetCurrentTime(&as->start_time);
-
-    OnWindowSizeChanged(*as);
-
-    *appstate = as.release();
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
-
-/* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
-{
-    switch (event->type) {
-    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-        OnWindowSizeChanged(*static_cast<AppState *>(appstate));
-        break;
-    case SDL_EVENT_QUIT:
-        return SDL_APP_SUCCESS; /* end the program, reporting success to the OS. */
-    default:
-        break;
-    }
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
-
 static void DisplayLine(Sdlx::Renderer &renderer, float x, float y, Line const &line)
 {
     /* Allocate maximum space potentially needed for this line */
@@ -198,49 +85,6 @@ static bool CanMonkeyType(Uint32 ch)
     return true;
 }
 
-static void AdvanceRow(AppState &as)
-{
-    ++as.row;
-    as.lines[static_cast<size_t>(as.row % as.rows)].clear();
-}
-
-static void AddMonkeyChar(AppState &as, int monkey, Uint32 ch)
-{
-    if (monkey >= 0 && !as.monkey_chars.empty()) {
-        as.monkey_chars[static_cast<size_t>(monkey % as.cols)] = ch;
-    }
-
-    if (!as.lines.empty()) {
-        if (ch == '\n') {
-            AdvanceRow(as);
-        } else {
-            Line &line = as.lines[static_cast<size_t>(as.row % as.rows)];
-            line.push_back(ch);
-            if (static_cast<int>(line.size()) == as.cols) {
-                AdvanceRow(as);
-            }
-        }
-    }
-
-    SDL_StepUTF8(&as.progress, nullptr);
-}
-
-static Uint32 GetNextChar(AppState &as)
-{
-    Uint32 ch = 0;
-    while (as.progress < as.end) {
-        const char *spot = as.progress;
-        ch = SDL_StepUTF8(&spot, nullptr);
-        if (CanMonkeyType(ch)) {
-            break;
-        } else {
-            /* This is a freebie, monkeys can't type this */
-            AddMonkeyChar(as, -1, ch);
-        }
-    }
-    return ch;
-}
-
 static Uint32 MonkeyPlay()
 {
     int count = (MAX_MONKEY_SCANCODE - MIN_MONKEY_SCANCODE + 1);
@@ -250,92 +94,243 @@ static Uint32 MonkeyPlay()
     return Sdlx::Keyboard::getKeyFromScancode(scancode, modstate, false);
 }
 
-/* This function runs once per frame, and is the heart of the program. */
-SDL_AppResult SDL_AppIterate(void *appstate)
+/* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
+   members are declared in the order they must be created: they are destroyed in reverse. */
+class InfiniteMonkeysApp : public Sdlx::Application
 {
-    AppState &as = *static_cast<AppState *>(appstate);
-    Sdlx::Renderer &renderer = as.renderer;
-    Uint32 next_char = 0, ch;
-    float x, y;
-    SDL_Time now, elapsed;
-    int hours, minutes, seconds;
-    SDL_FRect rect;
+  public:
+    /* This function runs once at startup. */
+    Result init(std::vector<std::string> const &args) override
+    {
+        size_t arg = 1;
 
-    for (int monkey = 0; monkey < as.monkeys; ++monkey) {
-        if (next_char == 0) {
-            next_char = GetNextChar(as);
-            if (!next_char) {
-                /* All done! */
-                break;
+        Sdlx::Session::setAppMetadata("Infinite Monkeys", "1.0", "com.example.infinite-monkeys");
+
+        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        if (!video_) {
+            SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        if (!Sdlx::Renderer::createWithWindow("examples/demo/infinite-monkeys", 640, 480, 0, window_, renderer_)) {
+            SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+        renderer_.setVSync(1);
+
+        if (arg < args.size() && args[arg] == "--monkeys") {
+            ++arg;
+            if (arg < args.size()) {
+                monkeys_ = SDL_atoi(args[arg].c_str());
+                ++arg;
+            } else {
+                SDL_Log("Usage: %s [--monkeys N] [file.txt]", args[0].c_str());
+                return Result::FAILURE;
             }
         }
 
-        ch = MonkeyPlay();
-        if (ch == next_char) {
-            AddMonkeyChar(as, monkey, ch);
-            next_char = 0;
+        if (arg < args.size()) {
+            const char *file = args[arg].c_str();
+            size_t size;
+            auto data = Sdlx::IOStream::loadFile(file, size);
+            if (!data) {
+                SDL_Log("Couldn't open %s: %s", file, SDL_GetError());
+                return Result::FAILURE;
+            }
+            text_.assign(reinterpret_cast<char const *>(data.get()), size);
+        } else {
+            text_ = DEFAULT_TEXT;
         }
+        end_ = text_.c_str() + text_.size();
+        progress_ = text_.c_str();
+
+        SDL_GetCurrentTime(&startTime_);
+
+        onWindowSizeChanged();
+
+        return Result::CONTINUE; /* carry on with the program! */
     }
 
-    /* Clear the screen */
-    renderer.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
-    renderer.clear();
-
-    /* Show the text already decoded */
-    renderer.setDrawColor(255, 255, 255, SDL_ALPHA_OPAQUE);
-    x = 0.0f;
-    y = 0.0f;
-    if (!as.lines.empty()) {
-        int row_offset = as.row - as.rows + 1;
-        if (row_offset < 0) {
-            row_offset = 0;
+    /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
+    Result event(Sdlx::Event const &event) override
+    {
+        switch (event.type()) {
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+            onWindowSizeChanged();
+            break;
+        case SDL_EVENT_QUIT:
+            return Result::SUCCESS; /* end the program, reporting success to the OS. */
+        default:
+            break;
         }
-        for (int i = 0; i < as.rows; ++i) {
-            DisplayLine(renderer, x, y, as.lines[static_cast<size_t>((row_offset + i) % as.rows)]);
+        return Result::CONTINUE; /* carry on with the program! */
+    }
+
+    /* This function runs once per frame, and is the heart of the program. */
+    Result iterate() override
+    {
+        Sdlx::Renderer &renderer = renderer_;
+        Uint32 next_char = 0, ch;
+        float x, y;
+        SDL_Time now, elapsed;
+        int hours, minutes, seconds;
+        SDL_FRect rect;
+
+        for (int monkey = 0; monkey < monkeys_; ++monkey) {
+            if (next_char == 0) {
+                next_char = getNextChar();
+                if (!next_char) {
+                    /* All done! */
+                    break;
+                }
+            }
+
+            ch = MonkeyPlay();
+            if (ch == next_char) {
+                addMonkeyChar(monkey, ch);
+                next_char = 0;
+            }
+        }
+
+        /* Clear the screen */
+        renderer.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
+        renderer.clear();
+
+        /* Show the text already decoded */
+        renderer.setDrawColor(255, 255, 255, SDL_ALPHA_OPAQUE);
+        x = 0.0f;
+        y = 0.0f;
+        if (!lines_.empty()) {
+            int row_offset = row_ - rows_ + 1;
+            if (row_offset < 0) {
+                row_offset = 0;
+            }
+            for (int i = 0; i < rows_; ++i) {
+                DisplayLine(renderer, x, y, lines_[static_cast<size_t>((row_offset + i) % rows_)]);
+                y += SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
+            }
+
+            /* Show the caption */
+            y = static_cast<float>((rows_ + 1) * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
+            if (progress_ == end_) {
+                if (!endTime_) {
+                    SDL_GetCurrentTime(&endTime_);
+                }
+                now = endTime_;
+            } else {
+                SDL_GetCurrentTime(&now);
+            }
+            elapsed = (now - startTime_);
+            elapsed /= SDL_NS_PER_SECOND;
+            seconds = static_cast<int>(elapsed % 60);
+            elapsed /= 60;
+            minutes = static_cast<int>(elapsed % 60);
+            elapsed /= 60;
+            hours = static_cast<int>(elapsed);
+            renderer.drawDebugTextFormat(x, y, "Monkeys: %d - %dH:%dM:%dS", monkeys_, hours, minutes, seconds);
+            y += SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
+
+            /* Show the characters currently typed */
+            DisplayLine(renderer, x, y, monkeyChars_);
             y += SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
         }
 
-        /* Show the caption */
-        y = static_cast<float>((as.rows + 1) * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
-        if (as.progress == as.end) {
-            if (!as.end_time) {
-                SDL_GetCurrentTime(&as.end_time);
-            }
-            now = as.end_time;
-        } else {
-            SDL_GetCurrentTime(&now);
-        }
-        elapsed = (now - as.start_time);
-        elapsed /= SDL_NS_PER_SECOND;
-        seconds = static_cast<int>(elapsed % 60);
-        elapsed /= 60;
-        minutes = static_cast<int>(elapsed % 60);
-        elapsed /= 60;
-        hours = static_cast<int>(elapsed);
-        renderer.drawDebugTextFormat(x, y, "Monkeys: %d - %dH:%dM:%dS", as.monkeys, hours, minutes, seconds);
-        y += SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
+        /* Show the current progress */
+        renderer.setDrawColor(0, 255, 0, SDL_ALPHA_OPAQUE);
+        rect.x = x;
+        rect.y = y;
+        rect.w = (static_cast<float>(progress_ - text_.c_str()) / static_cast<float>(end_ - text_.c_str())) *
+                 static_cast<float>(cols_ * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
+        rect.h = static_cast<float>(SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
+        renderer.fillRect(&rect);
 
-        /* Show the characters currently typed */
-        DisplayLine(renderer, x, y, as.monkey_chars);
-        y += SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
+        renderer.present();
+
+        return Result::CONTINUE; /* carry on with the program! */
     }
 
-    /* Show the current progress */
-    renderer.setDrawColor(0, 255, 0, SDL_ALPHA_OPAQUE);
-    rect.x = x;
-    rect.y = y;
-    rect.w = (static_cast<float>(as.progress - as.text.c_str()) / static_cast<float>(as.end - as.text.c_str())) *
-             static_cast<float>(as.cols * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
-    rect.h = static_cast<float>(SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
-    renderer.fillRect(&rect);
+  private:
+    void onWindowSizeChanged()
+    {
+        int w, h;
 
-    renderer.present();
+        if (!renderer_.getCurrentOutputSize(w, h)) {
+            return;
+        }
 
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
+        lines_.clear();
+        monkeyChars_.clear();
 
-/* This function runs once at shutdown. */
-void SDL_AppQuit(void *appstate, SDL_AppResult)
-{
-    delete static_cast<AppState *>(appstate);
-}
+        row_ = 0;
+        rows_ = (h / SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE) - 4;
+        cols_ = (w / SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
+        if (rows_ > 0 && cols_ > 0) {
+            lines_.assign(static_cast<size_t>(rows_), Line());
+            for (Line &line : lines_) {
+                line.reserve(static_cast<size_t>(cols_));
+            }
+            monkeyChars_.assign(static_cast<size_t>(cols_), ' ');
+        }
+    }
+
+    void advanceRow()
+    {
+        ++row_;
+        lines_[static_cast<size_t>(row_ % rows_)].clear();
+    }
+
+    void addMonkeyChar(int monkey, Uint32 ch)
+    {
+        if (monkey >= 0 && !monkeyChars_.empty()) {
+            monkeyChars_[static_cast<size_t>(monkey % cols_)] = ch;
+        }
+
+        if (!lines_.empty()) {
+            if (ch == '\n') {
+                advanceRow();
+            } else {
+                Line &line = lines_[static_cast<size_t>(row_ % rows_)];
+                line.push_back(ch);
+                if (static_cast<int>(line.size()) == cols_) {
+                    advanceRow();
+                }
+            }
+        }
+
+        SDL_StepUTF8(&progress_, nullptr);
+    }
+
+    Uint32 getNextChar()
+    {
+        Uint32 ch = 0;
+        while (progress_ < end_) {
+            const char *spot = progress_;
+            ch = SDL_StepUTF8(&spot, nullptr);
+            if (CanMonkeyType(ch)) {
+                break;
+            } else {
+                /* This is a freebie, monkeys can't type this */
+                addMonkeyChar(-1, ch);
+            }
+        }
+        return ch;
+    }
+
+    Sdlx::Subsystem video_;
+    /* We will use this renderer to draw into this window every frame. */
+    Sdlx::Window window_;
+    Sdlx::Renderer renderer_;
+    std::string text_;
+    char const *end_ = nullptr;
+    char const *progress_ = nullptr;
+    SDL_Time startTime_ = 0;
+    SDL_Time endTime_ = 0;
+    int row_ = 0;
+    int rows_ = 0;
+    int cols_ = 0;
+    std::vector<Line> lines_;
+    Line monkeyChars_;
+    int monkeys_ = 100;
+};
+
+SDLX_APPLICATION_MAIN(InfiniteMonkeysApp)

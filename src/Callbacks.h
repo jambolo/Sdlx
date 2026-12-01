@@ -1,8 +1,8 @@
 // Callback helpers: the process-wide callback registry, registrations of callables that SDL calls back, and one-shot
 // callback records.
 //
-// This header is private: it is not installed, and no public header includes it. A wrapper stores a registration as
-// the bare std::shared_ptr<void> token (see CallbackRegistration), so its public header needs no declaration from here.
+// This header is private: it is not installed, and no public header includes it. A class stores a registration as the
+// bare std::shared_ptr<void> token (see CallbackRegistration), so its public header needs no declaration from here.
 
 #pragma once
 
@@ -41,7 +41,7 @@ template <typename Signature> class CallbackRegistration;
 //! The callable runs on whatever thread SDL calls from. A callable that throws terminates the program. A call may start
 //! after unregister() returned; it then finds no callable and does nothing.
 //!
-//! A wrapper stores its registration as the bare token (std::shared_ptr<void>, see registerCallbackToken): an rvalue
+//! A class stores its registration as the bare token (std::shared_ptr<void>, see registerCallbackToken): an rvalue
 //! registration converts to it, and the explicit constructor turns it back. On the token, get() is userdata(), reset()
 //! is unregister(), and operator bool is the registration's.
 //!
@@ -81,7 +81,7 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
         token_ = registerCallbackToken(std::move(stored));
     }
 
-    //! Takes over the token of a registration, as a wrapper stores it.
+    //! Takes over the token of a registration, as a class stores it.
     //!
     //! @param	token	The token, or nullptr for an empty registration. It must come from a registration of the same
     //!                 signature.
@@ -116,7 +116,7 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
     //! Unregisters the callable.
     ~CallbackRegistration() = default;
 
-    //! Hands the token over, for a wrapper to store; the registration is left empty and the callable stays registered
+    //! Hands the token over, for a class to store; the registration is left empty and the callable stays registered
     //! until the token goes.
     //!
     //! @return The token, or nullptr if the registration was empty.

@@ -156,11 +156,11 @@ ScopedHint::ScopedHint(ScopedHint &&other) noexcept
     other.previous_.reset();
 }
 
-//! @details Ending this guard restores the previous value with SDL_SetHintWithPriority, or resets the hint with
-//! SDL_ResetHint if it was unset.
+//! @details Ending this guard restores the previous value, or resets the hint if it was unset.
 //!
 //! @param	other	The ScopedHint to take from
 //! @return	This ScopedHint
+//! @see SDL_SetHintWithPriority, SDL_ResetHint
 ScopedHint &ScopedHint::operator=(ScopedHint &&other) noexcept
 {
     if (this != &other)
@@ -178,8 +178,8 @@ ScopedHint &ScopedHint::operator=(ScopedHint &&other) noexcept
     return *this;
 }
 
-//! @details Restores the previous value with SDL_SetHintWithPriority, or resets the hint with SDL_ResetHint if it was
-//! unset.
+//! @details Restores the previous value, or resets the hint if it was unset.
+//! @see SDL_SetHintWithPriority, SDL_ResetHint
 ScopedHint::~ScopedHint()
 {
     reset();
@@ -191,8 +191,8 @@ ScopedHint::operator bool() const noexcept
     return active_ && detail::isCurrentSession(session_);
 }
 
-//! @details Restores the previous value with SDL_SetHintWithPriority, or resets the hint with SDL_ResetHint if it was
-//! unset. It does nothing if the guard is empty.
+//! @details Restores the previous value, or resets the hint if it was unset. It does nothing if the guard is empty.
+//! @see SDL_SetHintWithPriority, SDL_ResetHint
 void ScopedHint::reset() noexcept
 {
     if (!active_)
@@ -218,8 +218,8 @@ void ScopedHint::reset() noexcept
 
 HintCallback::HintCallback() noexcept = default;
 
-//! @details The callable runs once before this returns. The result is empty on failure (an empty name or function,
-//! no SDL session, or out of memory); call SDL_GetError for the reason.
+//! @details The callable runs once before this returns. The result is empty on failure (an empty name or function, no
+//! session, or out of memory); call SDL_GetError for the reason.
 //!
 //! @param	name	The hint name
 //! @param	function	The callable, which runs on the thread that changes the hint
@@ -278,10 +278,9 @@ HintCallback::HintCallback(HintCallback &&other) noexcept
     other.session_ = 0;
 }
 
-//! @details Ending this registration wraps SDL_RemoveHintCallback.
-//!
 //! @param	other	The HintCallback to take from
 //! @return	This HintCallback
+//! @see SDL_RemoveHintCallback
 HintCallback &HintCallback::operator=(HintCallback &&other) noexcept
 {
     if (this != &other)
@@ -296,7 +295,7 @@ HintCallback &HintCallback::operator=(HintCallback &&other) noexcept
     return *this;
 }
 
-//! @details Wraps SDL_RemoveHintCallback.
+//! @see SDL_RemoveHintCallback
 HintCallback::~HintCallback()
 {
     reset();
@@ -308,7 +307,8 @@ HintCallback::operator bool() const noexcept
     return registration_ && detail::isCurrentSession(session_);
 }
 
-//! @details Wraps SDL_RemoveHintCallback. It is safe to call from inside the callable.
+//! @details It is safe to call from inside the callable.
+//! @see SDL_RemoveHintCallback
 void HintCallback::reset() noexcept
 {
     if (!registration_)

@@ -21,13 +21,14 @@ SDL_GPUComputePipelineCreateInfo withoutPointers(SDL_GPUComputePipelineCreateInf
 namespace Sdlx
 {
 
-//! @details Wraps SDL_CreateGPUComputePipeline. On failure (for example, when the device doesn't accept the code's
-//! format), the GPUComputePipeline owns nothing; call SDL_GetError for the reason.
+//! @details On failure (for example, when the device doesn't accept the code's format), the GPUComputePipeline owns
+//! nothing; call SDL_GetError for the reason.
 //! @param	device	The device that creates the pipeline (see also GPUDevice::createComputePipeline)
 //! @param	info	The description of the pipeline: its code, format, entry point, the numbers of resources it
 //!					uses and its thread counts, which must match the code. The shader's resources must be bound
 //!					in the order SDL_CreateGPUComputePipeline describes. The drivers copy or compile the code
 //!					while creating the pipeline, so it can be freed afterward.
+//! @see SDL_CreateGPUComputePipeline
 GPUComputePipeline::GPUComputePipeline(GPUDevice const &device, SDL_GPUComputePipelineCreateInfo const &info)
     : info_{}
 {
@@ -56,17 +57,17 @@ GPUComputePipeline::GPUComputePipeline(GPUDevice const &device, SDL_GPUComputePi
     }
 }
 
-//! @details Wraps SDL_CreateGPUComputePipeline. The file is `<directory>/<name>.spv` (SPIR-V),
-//! `<directory>/<name>.dxil` (DXIL) or `<directory>/<name>.msl` (MSL), chosen by the format in that order of
-//! preference; an empty directory means the file name alone, and a directory that ends in a slash or backslash is
-//! not given another. The entry point is main, or main0 for MSL. There is no fallback: if the file of the first
-//! accepted format can't be read, the load fails.
+//! @details The file is `<directory>/<name>.spv` (SPIR-V), `<directory>/<name>.dxil` (DXIL) or `<directory>/<name>.msl`
+//! (MSL), chosen by the format in that order of preference; an empty directory means the file name alone, and a
+//! directory that ends in a slash or backslash is not given another. The entry point is main, or main0 for MSL. There
+//! is no fallback: if the file of the first accepted format can't be read, the load fails.
 //! @param	device		The device that creates the pipeline
 //! @param	directory	The directory of the shader files
 //! @param	name		The file name without the extension
 //! @param	info		The numbers of resources the shader uses, its thread counts and its props. The code,
 //!						code_size, entrypoint and format fields are ignored and replaced from the loaded file.
 //! @return	The pipeline, or an empty GPUComputePipeline on failure; call SDL_GetError for the reason.
+//! @see SDL_CreateGPUComputePipeline
 GPUComputePipeline GPUComputePipeline::load(GPUDevice const &device, std::string const &directory,
                                             std::string const &name, SDL_GPUComputePipelineCreateInfo const &info)
 {
@@ -83,13 +84,13 @@ GPUComputePipeline GPUComputePipeline::load(GPUDevice const &device, std::string
     return GPUComputePipeline(device, filled);
 }
 
-//! @details Wraps SDL_CreateGPUComputePipeline. The order is SPIR-V, DXIL, MSL, DXBC. The entry point is main, or
-//! main0 for MSL.
+//! @details The order is SPIR-V, DXIL, MSL, DXBC. The entry point is main, or main0 for MSL.
 //! @param	device	The device that creates the pipeline
 //! @param	blobs	The code in each format; missing formats are skipped
 //! @param	info	The numbers of resources the shader uses, its thread counts and its props. The code,
 //!					code_size, entrypoint and format fields are ignored and replaced from the chosen blob.
 //! @return	The pipeline, or an empty GPUComputePipeline on failure; call SDL_GetError for the reason.
+//! @see SDL_CreateGPUComputePipeline
 GPUComputePipeline GPUComputePipeline::load(GPUDevice const &device, GPUShaderBlobs const &blobs,
                                             SDL_GPUComputePipelineCreateInfo const &info)
 {
@@ -108,7 +109,7 @@ GPUComputePipeline GPUComputePipeline::load(GPUDevice const &device, GPUShaderBl
 
 GPUComputePipeline::GPUComputePipeline() noexcept : info_{} {}
 
-//! @details Wraps SDL_ReleaseGPUComputePipeline.
+//! @see SDL_ReleaseGPUComputePipeline
 GPUComputePipeline::~GPUComputePipeline()
 {
     if (SDL_GPUComputePipeline *pipeline = get())
@@ -162,7 +163,7 @@ SDL_GPUComputePipeline *GPUComputePipeline::release() noexcept
     return result;
 }
 
-//! @details Wraps SDL_ReleaseGPUComputePipeline.
+//! @see SDL_ReleaseGPUComputePipeline
 void GPUComputePipeline::reset() noexcept
 {
     GPUComputePipeline empty;

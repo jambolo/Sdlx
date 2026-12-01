@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Sdlx is a C++17 library wrapping SDL3 with RAII ownership and higher-level abstractions. The Doxygen comments in `include/Sdlx/` and `src/` document every symbol. `README.md` covers usage and `DEVELOPMENT.md` covers architecture, build, test, docs and CI in detail. Read them rather than duplicating them here.
+Sdlx is an adaptation of SDL3 to C++17 that maintains compatibility with SDL3, with RAII ownership of resources and higher-level abstractions. The Doxygen comments in `include/Sdlx/` and `src/` document every symbol. `README.md` covers usage and `DEVELOPMENT.md` covers architecture, build, test, docs and CI in detail. Read them rather than duplicating them here.
 
 ## Commands
 
@@ -22,7 +22,7 @@ cmake --workflow --preset ci                          # what CI runs on Windows 
 - **`cmake_minimum_required(VERSION 3.24...4.5)`:** the minimum stays 3.24, so a feature from a newer CMake needs a `CMAKE_VERSION` guard (as `SYSTEM`, `EXCLUDE_FROM_ALL` and the `SemanticVersion` package compatibility have). In `FetchContent_Declare`, `FIND_PACKAGE_ARGS` must be last, because it takes every argument after it.
 - Tests: each `*.cpp` in `test/` becomes its own executable `Sdlx_<filename>`. The tests run headless, so keep them free of real windows. A test that needs a renderer uses `SDL_CreateSoftwareRenderer` on an in-memory surface, as `TextureTest.cpp` does. A test that needs a window or the mouse initializes video with the `dummy` driver (`SDL_HINT_VIDEO_DRIVER`), as `WindowTest.cpp` and `CursorTest.cpp` do; that driver accepts a parent at creation (`SDL_PROP_WINDOW_CREATE_PARENT_POINTER`: the child is linked and destroyed with its parent, as `DummyDriverParentAtCreation` in `LifetimeTest.cpp` asserts) but `SDL_SetWindowParent` fails on it, and it doesn't support icons, popups or system cursors. `test/ApplicationMain/ApplicationMain.cpp` is the exception, a program whose `main` comes from SDL, built as `Sdlx_ApplicationMain` without `gtest_main` and registered with `add_test` as `ApplicationMain.RunsIterationsAndExits`.
 - Doxygen must build with zero warnings. It reads only `src/` and `include/Sdlx/` (`INPUT` in `Doxyfile.in`); `README.md` and `DEVELOPMENT.md` are not part of the generated docs. Doxygen comments follow the rules in "Doxygen comment rules" in `DEVELOPMENT.md`.
-- The `*SdlBehavior*` test suites assert the SDL behavior the wrappers rely on; re-run them whenever the SDL pin moves. SDL validates GPU create infos only on a debug-mode device (with `SDL_assert_release`), so tests must not pass invalid descriptions.
+- The `*SdlBehavior*` test suites assert the SDL behavior Sdlx relies on; re-run them whenever the SDL pin moves. SDL validates GPU create infos only on a debug-mode device (with `SDL_assert_release`), so tests must not pass invalid descriptions.
 
 ## Things that aren't obvious from one file
 

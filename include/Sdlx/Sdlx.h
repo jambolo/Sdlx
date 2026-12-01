@@ -8,7 +8,7 @@
 
 #include <functional>
 
-//! SDL3 C++ extension library.
+//! An adaptation of SDL3 to C++ that maintains compatibility with SDL3.
 namespace Sdlx
 {
 

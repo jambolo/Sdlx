@@ -33,34 +33,33 @@ bool knownFormat(SDL_GPUTextureFormat format) noexcept
 namespace Sdlx
 {
 
-//! @details Wraps SDL_GPUTextureFormatTexelBlockSize. It returns 0 with `Parameter 'format' is invalid` for
-//! SDL_GPU_TEXTUREFORMAT_INVALID or a value past the formats SDL 3.4 defines (a format added by a newer SDL is
-//! refused until Sdlx moves the bound).
+//! @details It returns 0 with `Parameter 'format' is invalid` for SDL_GPU_TEXTUREFORMAT_INVALID or a value past the
+//! formats SDL 3.4 defines (a format added by a newer SDL is refused until Sdlx moves the bound).
 //! @param	format	The texture format
 //! @return	The bytes per texel block
+//! @see SDL_GPUTextureFormatTexelBlockSize
 Uint32 GPUTexture::getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept
 {
     return knownFormat(format) ? SDL_GPUTextureFormatTexelBlockSize(format) : 0;
 }
 
-//! @details Wraps SDL_CalculateGPUTextureFormatSize. It returns 0 with `Parameter 'format' is invalid` for
-//! SDL_GPU_TEXTUREFORMAT_INVALID or a value past the formats SDL 3.4 defines (a format added by a newer SDL is
-//! refused until Sdlx moves the bound).
+//! @details It returns 0 with `Parameter 'format' is invalid` for SDL_GPU_TEXTUREFORMAT_INVALID or a value past the
+//! formats SDL 3.4 defines (a format added by a newer SDL is refused until Sdlx moves the bound).
 //! @param	format				The texture format
 //! @param	width,height		The size in texels
 //! @param	depthOrLayerCount	The depth or the layer count
 //! @note   The product can overflow Uint32.
 //! @return	The size in bytes
+//! @see SDL_CalculateGPUTextureFormatSize
 Uint32 GPUTexture::calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width, Uint32 height,
                                        Uint32 depthOrLayerCount) noexcept
 {
     return knownFormat(format) ? SDL_CalculateGPUTextureFormatSize(format, width, height, depthOrLayerCount) : 0;
 }
 
-//! @details Wraps SDL_CreateGPUTexture and SDL_UploadToGPUTexture, and with mipmaps
-//! SDL_GenerateMipmapsForGPUTexture. The texture has one mip level, unless mipmaps is true: then a full chain is
-//! generated on the GPU, and the usage gains SDL_GPU_TEXTUREUSAGE_SAMPLER and SDL_GPU_TEXTUREUSAGE_COLOR_TARGET. The
-//! surface is converted to the pixel format matching the texture format when it differs.
+//! @details The texture has one mip level, unless mipmaps is true: then a full chain is generated on the GPU, and the
+//! usage gains SDL_GPU_TEXTUREUSAGE_SAMPLER and SDL_GPU_TEXTUREUSAGE_COLOR_TARGET. The surface is converted to the
+//! pixel format matching the texture format when it differs.
 //! @param	device	The device that creates the texture
 //! @param	surface	The surface to take the pixels from
 //! @param	format	The texture format. By default it is the surface's own format when the device supports it, else
@@ -69,6 +68,7 @@ Uint32 GPUTexture::calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width
 //! @param	mipmaps	True to generate a full mip chain
 //! @return	The texture, or an empty GPUTexture on failure; call SDL_GetError for the reason.
 //! @note   The upload is submitted but not waited for. Command buffers acquired afterwards see the data.
+//! @see SDL_CreateGPUTexture, SDL_UploadToGPUTexture, SDL_GenerateMipmapsForGPUTexture
 GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const &surface, SDL_GPUTextureFormat format,
                                          SDL_GPUTextureUsageFlags usage, bool mipmaps)
 {
@@ -157,10 +157,11 @@ GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const 
     return texture;
 }
 
-//! @details Wraps SDL_CreateGPUTexture. On failure, the GPUTexture owns nothing; call SDL_GetError for the reason.
+//! @details On failure, the GPUTexture owns nothing; call SDL_GetError for the reason.
 //! @param	device	The device that creates the texture (see also GPUDevice::createTexture)
 //! @param	info	The description of the texture
 //! @note   The contents of the texture are undefined until they are written.
+//! @see SDL_CreateGPUTexture
 GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTextureCreateInfo const &info) : info_{}
 {
     texture_ = SDL_CreateGPUTexture(device.get(), &info);
@@ -203,7 +204,8 @@ GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTexture *texture,
 
 GPUTexture::GPUTexture() noexcept : info_{} {}
 
-//! @details Wraps SDL_ReleaseGPUTexture. A borrowed swapchain texture is not released.
+//! @details A borrowed swapchain texture is not released.
+//! @see SDL_ReleaseGPUTexture
 GPUTexture::~GPUTexture()
 {
     if (scope_ == nullptr)
@@ -268,7 +270,8 @@ SDL_GPUTexture *GPUTexture::release() noexcept
     return result;
 }
 
-//! @details Wraps SDL_ReleaseGPUTexture for an owned texture.
+//! @details A borrowed swapchain texture is not released.
+//! @see SDL_ReleaseGPUTexture
 void GPUTexture::reset() noexcept
 {
     GPUTexture empty;
@@ -299,9 +302,10 @@ void GPUTexture::swap(GPUTexture &other) noexcept
     scope_.swap(other.scope_);
 }
 
-//! @details Wraps SDL_SetGPUTextureName. It does nothing if no texture is owned.
+//! @details It does nothing if no texture is owned.
 //! @param	name	The name, in UTF-8
 //! @note   The name may be slow to set, and is ignored by some drivers. Set it once, not every frame.
+//! @see SDL_SetGPUTextureName
 void GPUTexture::setName(char const *name)
 {
     if (SDL_GPUTexture *texture = get())
@@ -310,11 +314,11 @@ void GPUTexture::setName(char const *name)
     }
 }
 
-//! @details Wraps SDL_GenerateMipmapsForGPUTexture. It records outside any pass, so it ends the command buffer's
-//! open tracked pass first.
+//! @details It records outside any pass, so it ends the command buffer's open tracked pass first.
 //! @param	commandBuffer	The command buffer
 //! @note   The texture needs more than one level, and SDL_GPU_TEXTUREUSAGE_SAMPLER and
 //!         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET usage.
+//! @see SDL_GenerateMipmapsForGPUTexture
 void GPUTexture::generateMipmaps(GPUCommandBuffer &commandBuffer)
 {
     commandBuffer.endPass();

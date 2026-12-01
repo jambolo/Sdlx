@@ -35,8 +35,9 @@ GPUCommandBuffer::GPUCommandBuffer(GPUDevice const &device, SDL_GPUCommandBuffer
     }
 }
 
-//! @details The open tracked pass, if any, is ended first. Then the buffer is cancelled (SDL_CancelGPUCommandBuffer),
-//! or submitted (SDL_SubmitGPUCommandBuffer) if a swapchain texture was acquired through this GPUCommandBuffer.
+//! @details The open tracked pass, if any, is ended first. Then the buffer is cancelled, or submitted if a swapchain
+//! texture was acquired through this GPUCommandBuffer.
+//! @see SDL_CancelGPUCommandBuffer, SDL_SubmitGPUCommandBuffer
 GPUCommandBuffer::~GPUCommandBuffer()
 {
     endPass();
@@ -83,7 +84,7 @@ SDL_GPUCommandBuffer *GPUCommandBuffer::release() noexcept
 {
     // The buffer is invalid after SDL_SubmitGPUCommandBuffer, SDL_SubmitGPUCommandBufferAndAcquireFence or
     // SDL_CancelGPUCommandBuffer, whether they succeed or not, so release forgets it first. The finishing functions
-    // keep a local copy of the device across the SDL call, since release drops this wrapper's share.
+    // keep a local copy of the device across the SDL call, since release drops this object's share.
     endPass();
     closeState();
     SDL_GPUCommandBuffer *result = get();
@@ -122,8 +123,8 @@ void GPUCommandBuffer::swap(GPUCommandBuffer &other) noexcept
     state_.swap(other.state_);
 }
 
-//! @details A pass begun with a raw SDL call is unknown to the buffer. The other functions that SDL requires to run
-//! outside a pass call this themselves.
+//! @details A pass begun with a raw SDL call is unknown to the buffer. The other functions that must run outside a pass
+//! call this themselves.
 void GPUCommandBuffer::endPass() noexcept
 {
     if (state_ == nullptr || state_->openToken == 0)
@@ -217,8 +218,8 @@ bool GPUCommandBuffer::cancel()
 //! cancelled; the destructor does that.
 //!
 //! @param	window		The window, claimed by the buffer's device (see GPUDevice::claimWindow)
-//! @param	texture		Receives a borrowed GPUTexture (owns is false; it never releases the texture, which
-//!						belongs to SDL) that reads as empty once this buffer is submitted, cancelled, released or
+//! @param	texture		Receives a borrowed GPUTexture (owns is false; it never releases the texture, which belongs to
+//!						the swapchain) that reads as empty once this buffer is submitted, cancelled, released or
 //!						destroyed, or an empty one if none is available (not a failure: for example, the window is
 //!						minimized, or too many frames are in flight). Whatever it held before is released first.
 //! @param	width		Receives the width of the texture, or nullptr if it isn't needed
@@ -249,8 +250,8 @@ bool GPUCommandBuffer::acquireSwapchainTexture(Window const &window, GPUTexture 
 //! cancelled; the destructor does that.
 //!
 //! @param	window		The window, claimed by the buffer's device (see GPUDevice::claimWindow)
-//! @param	texture		Receives a borrowed GPUTexture (owns is false; it never releases the texture, which
-//!						belongs to SDL) that reads as empty once this buffer is submitted, cancelled, released or
+//! @param	texture		Receives a borrowed GPUTexture (owns is false; it never releases the texture, which belongs to
+//!						the swapchain) that reads as empty once this buffer is submitted, cancelled, released or
 //!						destroyed, or an empty one if none is available (not a failure: for example, the window is
 //!						minimized). Whatever it held before is released first.
 //! @param	width		Receives the width of the texture, or nullptr if it isn't needed

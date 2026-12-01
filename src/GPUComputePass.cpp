@@ -99,10 +99,9 @@ SDL_GPUComputePass *GPUComputePass::release() noexcept
     return result;
 }
 
-//! @details It ends the pass held before with SDL_EndGPUComputePass.
-//!
 //! @param	computePass		The compute pass to end later. It may be nullptr.
 //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPUComputePass.
+//! @see SDL_EndGPUComputePass
 void GPUComputePass::reset(SDL_GPUComputePass *computePass /* = nullptr */) noexcept
 {
     if (computePass != nullptr && computePass == get())
@@ -121,13 +120,13 @@ void GPUComputePass::swap(GPUComputePass &other) noexcept
     std::swap(computePass_, other.computePass_);
 }
 
-//! @details One resource at the slot. It returns false, and sets the error (call SDL_GetError), if the pass or a
-//! wrapper is empty; otherwise it returns true once the call has been passed to SDL.
+//! @details One resource at the slot. It returns false, and sets the error (call SDL_GetError), if the pass or an
+//! argument is empty; otherwise it returns true once the call has been made.
 //!
 //! @param	slot	The slot to bind
 //! @param	texture	The texture, created with SDL_GPU_TEXTUREUSAGE_SAMPLER
 //! @param	sampler	The sampler
-//! @return true if the call was passed to SDL; false if the pass or a wrapper is empty.
+//! @return true if the call was made; false if the pass or an argument is empty.
 bool GPUComputePass::bindSampler(Uint32 slot, GPUTexture const &texture, GPUSampler const &sampler)
 {
     if (get() == nullptr)
@@ -147,12 +146,12 @@ bool GPUComputePass::bindSampler(Uint32 slot, GPUTexture const &texture, GPUSamp
     return true;
 }
 
-//! @details One resource at the slot. It returns false, and sets the error (call SDL_GetError), if the pass or a
-//! wrapper is empty; otherwise it returns true once the call has been passed to SDL.
+//! @details One resource at the slot. It returns false, and sets the error (call SDL_GetError), if the pass or an
+//! argument is empty; otherwise it returns true once the call has been made.
 //!
 //! @param	slot	The slot to bind
 //! @param	texture	The texture, created with SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ
-//! @return true if the call was passed to SDL; false if the pass or a wrapper is empty.
+//! @return true if the call was made; false if the pass or an argument is empty.
 bool GPUComputePass::bindStorageTexture(Uint32 slot, GPUTexture const &texture)
 {
     if (get() == nullptr)
@@ -168,12 +167,12 @@ bool GPUComputePass::bindStorageTexture(Uint32 slot, GPUTexture const &texture)
     return true;
 }
 
-//! @details One resource at the slot. It returns false, and sets the error (call SDL_GetError), if the pass or a
-//! wrapper is empty; otherwise it returns true once the call has been passed to SDL.
+//! @details One resource at the slot. It returns false, and sets the error (call SDL_GetError), if the pass or an
+//! argument is empty; otherwise it returns true once the call has been made.
 //!
 //! @param	slot	The slot to bind
 //! @param	buffer	The buffer, created with SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ
-//! @return true if the call was passed to SDL; false if the pass or a wrapper is empty.
+//! @return true if the call was made; false if the pass or an argument is empty.
 bool GPUComputePass::bindStorageBuffer(Uint32 slot, GPUBuffer const &buffer)
 {
     if (get() == nullptr)

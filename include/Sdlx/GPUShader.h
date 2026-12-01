@@ -28,29 +28,29 @@ struct GPUShaderBlobs
     GPUShaderBlob dxbc;  //!< DXBC, entry point main.
 };
 
-//! An owning wrapper for an SDL_GPUShader.
+//! A GPU shader.
 //!
 //! A shader is a vertex or fragment program, compiled ahead of time in a format the device accepts (see
 //! GPUDevice::getShaderFormats). Shaders are combined into a graphics pipeline; once the pipeline is created, the
 //! shaders can be released, as SDL's own GPU tests do.
 //!
-//! A GPUShader owns at most one SDL_GPUShader, and keeps a copy of the GPUDevice that created it. It releases the
-//! shader with SDL_ReleaseGPUShader when the GPUShader is destroyed or given a different shader. A default-constructed
-//! or moved-from GPUShader owns nothing.
+//! A GPUShader owns at most one shader, and keeps a copy of the GPUDevice that created it. It releases the shader when
+//! the GPUShader is destroyed or given a different shader. A default-constructed or moved-from GPUShader owns nothing.
 //!
 //! Because the GPUShader keeps a copy of its GPUDevice, the device lives at least as long as the shader. The shader
 //! reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device) and, for a shader of a
-//! borrowed GPUDevice, once SDL destroys that device.
+//! borrowed GPUDevice, once that device is destroyed.
 //!
-//! An SDL_GPUShader has no reference count, so a GPUShader can be moved but not copied.
+//! A shader has no reference count, so a GPUShader can be moved but not copied.
 //!
-//! An SDL_GPUShader can't be asked for its description, so a GPUShader keeps a copy of the description it was
-//! created with (see getInfo), without the pointers in it.
+//! A shader can't be asked for its description, so a GPUShader keeps a copy of the description it was created with (see
+//! getInfo), without the pointers in it.
 //!
-//! The wrapper never converts implicitly to SDL_GPUShader *. Call get to pass the shader to an SDL function, such as
-//! SDL_CreateGPUGraphicsPipeline, or release to give up ownership of it.
+//! A GPUShader never converts implicitly to SDL_GPUShader *. Call get for the pointer, or release to give up ownership
+//! of it.
 //!
 //! @warning    A shader of a borrowed GPUDevice does not keep the device alive.
+//! @see SDL_GPUShader, SDL_ReleaseGPUShader
 
 class GPUShader
 {
@@ -104,19 +104,19 @@ class GPUShader
     //! @return	The description
     SDL_GPUShaderCreateInfo const &getInfo() const noexcept { return info_; }
 
-    //! Releases ownership of the owned SDL_GPUShader and returns it, or nullptr if there is none.
+    //! Releases ownership of the owned shader and returns it, or nullptr if there is none.
     SDL_GPUShader *release() noexcept;
 
     //! Releases the owned shader, if any, leaving the GPUShader empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new SDL_GPUShader, releasing the old one if there is one.
+    //! Gains ownership of a new shader, releasing the old one if there is one.
     void reset(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShaderCreateInfo const &info = {}) noexcept;
 
-    //! Exchanges the SDL_GPUShaders of two GPUShaders.
+    //! Exchanges the shaders of two GPUShaders.
     void swap(GPUShader &other) noexcept;
 
-    //! Exchanges the SDL_GPUShaders of two GPUShaders.
+    //! Exchanges the shaders of two GPUShaders.
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!

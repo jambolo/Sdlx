@@ -1,6 +1,5 @@
-// Tests for GPUDevice, the owning SDL_GPUDevice wrapper. These run headless: they create a device without a window.
-// A machine without a usable GPU driver (such as a CI runner with no GPU) can't create a device, so the tests that
-// need one are skipped there.
+// Tests for GPUDevice. These run headless: they create a device without a window. A machine without a usable GPU driver
+// (such as a CI runner with no GPU) can't create a device, so the tests that need one are skipped there.
 
 #include <Sdlx/GPUCommandBuffer.h>
 #include <Sdlx/GPUDevice.h>

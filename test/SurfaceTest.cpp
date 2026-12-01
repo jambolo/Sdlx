@@ -1,7 +1,7 @@
-// Tests for Surface, the owning SDL_Surface wrapper. These run headless: they use in-memory surfaces only.
+// Tests for Surface. These run headless: they use in-memory surfaces only.
 //
-// An SDL_Surface has a reference count. A test holds an extra reference to the surface it wraps, so that it can tell
-// whether the wrapper released its own reference: the count drops back to 1.
+// A surface has a reference count. A test holds an extra reference to the surface its Surface owns, so that it can tell
+// whether the Surface released its own reference: the count drops back to 1.
 
 #include <Sdlx/IOStream.h>
 #include <Sdlx/Surface.h>
@@ -29,7 +29,7 @@ SDL_Surface *newSurface()
     return SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
 }
 
-// Returns a new surface with an extra reference, so that it survives the wrapper that owns it
+// Returns a new surface with an extra reference, so that it survives the Surface that owns it
 SDL_Surface *newTrackedSurface()
 {
     SDL_Surface *s = newSurface();
@@ -2033,7 +2033,7 @@ TEST(SurfaceStreamTest, SavingToAMovedStreamFailsIfTheCloseFails)
     EXPECT_EQ(plog->closes, 1);
 }
 
-// An empty stream wrapper makes every load and save fail.
+// An empty IOStream makes every load and save fail.
 TEST(SurfaceStreamTest, EmptyStreamFails)
 {
     Surface image = newImage();

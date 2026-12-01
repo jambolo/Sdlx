@@ -1,6 +1,5 @@
-// Tests for GPUSampler, the owning SDL_GPUSampler wrapper. These run headless: they create a GPU device without a
-// window. A machine without a usable GPU driver (such as a CI runner with no GPU) can't create a device, so the tests
-// that need one are skipped there.
+// Tests for GPUSampler. These run headless: they create a GPU device without a window. A machine without a usable GPU
+// driver (such as a CI runner with no GPU) can't create a device, so the tests that need one are skipped there.
 //
 // SDL can't tell whether a sampler has been released, so the ownership tests check only which pointers each
 // GPUSampler holds. Using a sampler needs a shader and a pipeline, so these tests don't sample a texture.

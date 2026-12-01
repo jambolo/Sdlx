@@ -33,20 +33,39 @@ bool SDLCALL EventFilter::trampoline(void *userdata, SDL_Event *event) noexcept
 //!
 //! @par Example
 //! @code{.cpp}
-//! Subsystem video(SDL_INIT_VIDEO);
-//! Window window("Hello SDL", 640, 480);
-//!
-//! // The filter toggles `blue` when the space bar is pressed and lets every event through.
-//! Uint8 blue = 0;
-//! EventFilter filter([&blue](Event const &event) {
-//!     if (event.type() == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_SPACE)
+//! class FilterApp : public Application
+//! {
+//!   public:
+//!     Result init(std::vector<std::string> const &) override
 //!     {
-//!         blue = (blue == 0) ? 255 : 0;
-//!     }
-//!     return true;
-//! });
+//!         window_ = Window("Hello SDL", 640, 480);
 //!
-//! eventLoop([](Event const &event) { return event.type() != SDL_EVENT_QUIT; });
+//!         // The filter toggles `blue_` when the space bar is pressed and lets every event through.
+//!         filter_ = EventFilter([this](Event const &event) {
+//!             if (event.type() == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_SPACE)
+//!             {
+//!                 blue_ = (blue_ == 0) ? 255 : 0;
+//!             }
+//!             return true;
+//!         });
+//!         return (window_ && filter_) ? Result::CONTINUE : Result::FAILURE;
+//!     }
+//!
+//!     Result iterate() override
+//!     {
+//!         return Result::CONTINUE;
+//!     }
+//!
+//!   private:
+//!     Window window_;
+//!     Uint8 blue_ = 0;
+//!     EventFilter filter_; // Removed first, before anything it uses is destroyed.
+//! };
+//!
+//! int main(int argc, char *argv[])
+//! {
+//!     return Application::run<FilterApp>(argc, argv);
+//! }
 //! @endcode
 EventFilter::EventFilter(Function function) noexcept
 {
@@ -103,7 +122,7 @@ EventFilter::~EventFilter()
     reset();
 }
 
-//! @details Wraps SDL_SetEventFilter.
+//! @see SDL_SetEventFilter
 void EventFilter::reset() noexcept
 {
     if (registration_)

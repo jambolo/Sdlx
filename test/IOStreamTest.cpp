@@ -501,7 +501,7 @@ TEST(IOStreamTest, SwapExchangesStreams)
     EXPECT_EQ(b.get(), rawB);
 }
 
-// close returns SDL's result and empties the IOStream
+// close returns the result of closing the stream and empties the IOStream
 TEST(IOStreamTest, CloseReportsTheResultAndEmpties)
 {
     auto log = std::make_shared<StreamLog>();

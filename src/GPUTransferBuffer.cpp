@@ -18,11 +18,11 @@ SDL_GPUTransferBufferCreateInfo withoutProperties(SDL_GPUTransferBufferCreateInf
 namespace Sdlx
 {
 
-//! @details Wraps SDL_CreateGPUTransferBuffer. On failure, the GPUTransferBuffer owns nothing; call SDL_GetError
-//! for the reason.
+//! @details On failure, the GPUTransferBuffer owns nothing; call SDL_GetError for the reason.
 //! @param	device	The device that creates the transfer buffer (see also GPUDevice::createTransferBuffer)
 //! @param	info	The description of the transfer buffer: SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD or
 //!					SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, and its size
+//! @see SDL_CreateGPUTransferBuffer
 GPUTransferBuffer::GPUTransferBuffer(GPUDevice const &device, SDL_GPUTransferBufferCreateInfo const &info)
     : transferBuffer_(SDL_CreateGPUTransferBuffer(device.get(), &info)), info_{}
 {
@@ -53,8 +53,8 @@ GPUTransferBuffer::GPUTransferBuffer(GPUDevice const &device, SDL_GPUTransferBuf
 
 GPUTransferBuffer::GPUTransferBuffer() noexcept : info_{} {}
 
-//! @details Wraps SDL_ReleaseGPUTransferBuffer. A live Map is unmapped first (SDL_UnmapGPUTransferBuffer) and then
-//! reads as empty.
+//! @details A live Map is unmapped first and then reads as empty.
+//! @see SDL_ReleaseGPUTransferBuffer, SDL_UnmapGPUTransferBuffer
 GPUTransferBuffer::~GPUTransferBuffer()
 {
     unmap();

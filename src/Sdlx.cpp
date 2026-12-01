@@ -15,24 +15,25 @@ bool defaultEventLoopEventHandler(Sdlx::Event const &event)
 namespace Sdlx
 {
 
-//! @details Wraps IMG_Load. All image formats supported by SDL3_image can be loaded (BMP, JPEG, PNG, GIF, TGA and
-//! more). SDL3 has no "display format", so the image is returned in the format in which it was loaded.
+//! @details All image formats supported by SDL3_image can be loaded (BMP, JPEG, PNG, GIF, TGA and more). There is no
+//! "display format" to convert the image to, so it is returned in the format in which it was loaded.
 //!
 //! @param	filename	The name of the file to load
 //! @return The loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError).
+//! @see IMG_Load
 Surface loadSurface(char const *filename)
 {
     return Surface(IMG_Load(filename));
 }
 
-//! @details Wraps IMG_Load, SDL_ConvertSurface and SDL_SetSurfaceColorKey. All image formats supported by SDL3_image
-//! can be loaded (BMP, JPEG, PNG, GIF, TGA and more). A paletted image is converted to a 32-bit RGBA surface, so that
-//! only pixels of exactly the key color are transparent. Other images are returned in the format in which they were
-//! loaded.
+//! @details All image formats supported by SDL3_image can be loaded (BMP, JPEG, PNG, GIF, TGA and more). A paletted
+//! image is converted to a 32-bit RGBA surface, so that only pixels of exactly the key color are transparent. Other
+//! images are returned in the format in which they were loaded.
 //!
 //! @param	filename	The name of the file to load
 //! @param	key			The color that is treated as transparent
 //! @return The loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError).
+//! @see IMG_Load, SDL_ConvertSurface, SDL_SetSurfaceColorKey
 Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
 {
     Surface image = loadSurface(filename);
@@ -65,12 +66,13 @@ Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
     return image;
 }
 
-//! @details Wraps IMG_Load and SDL_CreateTextureFromSurface. All image formats supported by SDL3_image can be loaded
-//! (BMP, JPEG, PNG, GIF, TGA and more). An empty renderer is refused with "Parameter 'renderer' is invalid" before the
-//! file is loaded. The texture belongs to the renderer and reads as empty once the renderer is destroyed.
+//! @details All image formats supported by SDL3_image can be loaded (BMP, JPEG, PNG, GIF, TGA and more). An empty
+//! renderer is refused with "Parameter 'renderer' is invalid" before the file is loaded. The texture belongs to the
+//! renderer and reads as empty once the renderer is destroyed.
 //! @param	renderer	The renderer that the texture belongs to.
 //! @param	filename	The name of the file to load.
 //! @return The texture, or an empty Texture on failure (call SDL_GetError).
+//! @see IMG_Load, SDL_CreateTextureFromSurface
 Texture loadTexture(Renderer const &renderer, char const *filename)
 {
     if (!renderer.get())
@@ -89,14 +91,14 @@ Texture loadTexture(Renderer const &renderer, char const *filename)
     return Texture(renderer, image);
 }
 
-//! @details Wraps IMG_Load, SDL_ConvertSurface, SDL_SetSurfaceColorKey and SDL_CreateTextureFromSurface. The image is
-//! keyed as by loadColorKeyedSurface: in the texture, keyed pixels have alpha 0 and the blend mode is
-//! SDL_BLENDMODE_BLEND. An empty renderer is refused with "Parameter 'renderer' is invalid" before the file is loaded.
-//! The texture belongs to the renderer and reads as empty once the renderer is destroyed.
+//! @details The image is keyed as by loadColorKeyedSurface: in the texture, keyed pixels have alpha 0 and the blend
+//! mode is SDL_BLENDMODE_BLEND. An empty renderer is refused with "Parameter 'renderer' is invalid" before the file is
+//! loaded. The texture belongs to the renderer and reads as empty once the renderer is destroyed.
 //! @param	renderer	The renderer that the texture belongs to.
 //! @param	filename	The name of the file to load.
 //! @param	key			The color that is treated as transparent.
 //! @return The texture, or an empty Texture on failure (call SDL_GetError).
+//! @see IMG_Load, SDL_ConvertSurface, SDL_SetSurfaceColorKey, SDL_CreateTextureFromSurface
 Texture loadColorKeyedTexture(Renderer const &renderer, char const *filename, SDL_Color key)
 {
     if (!renderer.get())
@@ -115,16 +117,16 @@ Texture loadColorKeyedTexture(Renderer const &renderer, char const *filename, SD
     return Texture(renderer, image);
 }
 
-//! @details Wraps SDL_WaitEvent and SDL_PollEvent (SDL_PollEvent only while there is an idle callback to call), and
-//! calls the handler and the idle callback on the calling thread. The default handler ends the loop when a
-//! SDL_EVENT_QUIT event is received. If an idle processing callback is specified, it is called whenever there are no
-//! events to process. If the callback returns false, then it will not be called again until after the next event
-//! occurs.
+//! @details Waits for each event (or polls for it, while there is an idle callback to call), and calls the handler and
+//! the idle callback on the calling thread. The default handler ends the loop when a SDL_EVENT_QUIT event is received.
+//! If an idle processing callback is specified, it is called whenever there are no events to process. If the callback
+//! returns false, then it will not be called again until after the next event occurs.
 //!
 //! @param	handler		The event handler, or an empty function for the default
 //! @param	idle		The idle callback, or an empty function for none
-//! @return true if the event handler ended the loop, or false if the loop ended because the SDL events subsystem is
-//!         not initialized, so that no event can arrive.
+//! @return true if the event handler ended the loop, or false if the loop ended because the events subsystem is not
+//!         initialized, so that no event can arrive.
+//! @see SDL_WaitEvent, SDL_PollEvent
 bool eventLoop(EventLoopEventHandler handler /* = {} */, EventLoopIdleCallback idle /* = {} */)
 {
     bool skipIdle = false;

@@ -34,13 +34,14 @@ void resetHoldKeepingError(detail::SubsystemHold &hold) noexcept
 
 } // namespace
 
-//! @details Wraps SDL_CreateGPUDevice. On failure, for example when no driver supports the shader formats, the
-//! GPUDevice is empty; call SDL_GetError for the reason. Initializes the video subsystem if needed and holds it
-//! while any copy of this GPUDevice exists.
+//! @details On failure, for example when no driver supports the shader formats, the GPUDevice is empty; call
+//! SDL_GetError for the reason. Initializes the video subsystem if needed and holds it while any copy of this GPUDevice
+//! exists.
 //! @param	formats		The shader formats the application can provide (SDL_GPU_SHADERFORMAT_* flags, combined
 //!						with |)
 //! @param	debugMode	true to enable the driver's debugging and validation, which is slower
-//! @param	name		The name of the driver to use (see getDriverName), or nullptr to let SDL choose
+//! @param	name		The name of the driver to use (see getDriverName), or nullptr to have one chosen automatically
+//! @see SDL_CreateGPUDevice
 GPUDevice::GPUDevice(SDL_GPUShaderFormat formats, bool debugMode, char const *name /* = nullptr */)
 {
     detail::SubsystemHold hold(SDL_INIT_VIDEO);
@@ -64,9 +65,10 @@ GPUDevice::GPUDevice(SDL_GPUShaderFormat formats, bool debugMode, char const *na
     shared_ = std::move(shared);
 }
 
-//! @details Wraps SDL_CreateGPUDeviceWithProperties. On failure, the GPUDevice is empty; call SDL_GetError for the
-//! reason. Initializes the video subsystem if needed and holds it while any copy of this GPUDevice exists.
+//! @details On failure, the GPUDevice is empty; call SDL_GetError for the reason. Initializes the video subsystem if
+//! needed and holds it while any copy of this GPUDevice exists.
 //! @param	props	The properties of the device
+//! @see SDL_CreateGPUDeviceWithProperties
 GPUDevice::GPUDevice(Properties const &props)
 {
     detail::SubsystemHold hold(SDL_INIT_VIDEO);
@@ -90,12 +92,12 @@ GPUDevice::GPUDevice(Properties const &props)
     shared_ = std::move(shared);
 }
 
-//! @details If the video subsystem cannot be initialized, the device is destroyed (SDL_DestroyGPUDevice) and the
-//! GPUDevice is empty.
+//! @details If the video subsystem cannot be initialized, the device is destroyed and the GPUDevice is empty.
 //! @param	device	The device to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_DestroyGPUDevice.
 //! @warning   Never adopt a device that another GPUDevice already owns; it would be destroyed twice.
 //! @warning   The device must be live: not destroyed, and not created before an SDL_Quit.
+//! @see SDL_DestroyGPUDevice
 GPUDevice::GPUDevice(SDL_GPUDevice *device) noexcept
 {
     if (device == nullptr)
@@ -118,8 +120,8 @@ GPUDevice::GPUDevice(SDL_GPUDevice *device) noexcept
     shared_ = std::move(shared);
 }
 
-//! @details The result reads as empty once SDL destroys the device (for example a GPU renderer's own device,
-//! destroyed with the renderer) or after SDL_Quit. It never holds video and never destroys the device.
+//! @details The result reads as empty once the device is destroyed (for example a GPU renderer's own device, destroyed
+//! with the renderer) or after SDL_Quit. It never holds video and never destroys the device.
 //! @param	device	The device to observe. It may be nullptr.
 //! @warning   The device must be live. A resource created from a borrowed GPUDevice does not keep the device
 //!            alive.
@@ -213,7 +215,7 @@ SDL_GPUDevice *GPUDevice::release() noexcept
     return result;
 }
 
-//! @param	device	The SDL_GPUDevice to own. It may be nullptr.
+//! @param	device	The device to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_DestroyGPUDevice.
 void GPUDevice::reset(SDL_GPUDevice *device /* = nullptr */) noexcept
 {
@@ -234,16 +236,16 @@ void GPUDevice::swap(GPUDevice &other) noexcept
     state_.swap(other.state_);
 }
 
-//! @details Wraps SDL_ClaimWindowForGPUDevice. The claim is released before Sdlx destroys the window (also a child
-//! destroyed with its parent through Sdlx, and before SDL_Quit when a Session ends). The window keeps a copy of this
-//! GPUDevice, so the device lives until releaseWindow or the window's destruction. Claiming twice needs two
-//! releaseWindow calls.
+//! @details The claim is released before Sdlx destroys the window (also a child destroyed with its parent through Sdlx,
+//! and before SDL_Quit when a Session ends). The window keeps a copy of this GPUDevice, so the device lives until
+//! releaseWindow or the window's destruction. Claiming twice needs two releaseWindow calls.
 //! @param	window	The window to claim
 //! @note   The swapchain uses SDL_GPU_SWAPCHAINCOMPOSITION_SDR and SDL_GPU_PRESENTMODE_VSYNC; call
 //!         setSwapchainParameters to change them. Call this only on the thread that created the window.
 //! @warning    A window destroyed by a raw SDL_DestroyWindow, or by SDL_Quit without a Session, skips the step and
 //!             the swapchain leaks.
 //! @return	true on success; on failure (for example, when no device is owned) call SDL_GetError for the reason
+//! @see SDL_ClaimWindowForGPUDevice
 bool GPUDevice::claimWindow(Window const &window)
 {
     SDL_Window *raw = window.get();
@@ -309,8 +311,8 @@ bool GPUDevice::claimWindow(Window const &window)
     return true;
 }
 
-//! @details Wraps SDL_ReleaseWindowFromGPUDevice.
 //! @param	window	The window to release
+//! @see SDL_ReleaseWindowFromGPUDevice
 void GPUDevice::releaseWindow(Window const &window)
 {
     SDL_Window *raw = window.get();
@@ -335,77 +337,79 @@ void GPUDevice::releaseWindow(Window const &window)
     }
 }
 
-//! @details Wraps SDL_CreateGPUBuffer.
 //! @param	info	The description of the buffer
 //! @return	The buffer, empty on failure
+//! @see SDL_CreateGPUBuffer
 GPUBuffer GPUDevice::createBuffer(SDL_GPUBufferCreateInfo const &info) const
 {
     return GPUBuffer(*this, info);
 }
 
-//! @details Wraps SDL_CreateGPUTransferBuffer.
 //! @param	info	The description of the transfer buffer
 //! @return	The transfer buffer, empty on failure
+//! @see SDL_CreateGPUTransferBuffer
 GPUTransferBuffer GPUDevice::createTransferBuffer(SDL_GPUTransferBufferCreateInfo const &info) const
 {
     return GPUTransferBuffer(*this, info);
 }
 
-//! @details Wraps SDL_CreateGPUSampler.
 //! @param	info	The description of the sampler
 //! @return	The sampler, empty on failure
+//! @see SDL_CreateGPUSampler
 GPUSampler GPUDevice::createSampler(SDL_GPUSamplerCreateInfo const &info) const
 {
     return GPUSampler(*this, info);
 }
 
-//! @details Wraps SDL_CreateGPUShader.
 //! @param	info	The description of the shader
 //! @return	The shader, empty on failure
+//! @see SDL_CreateGPUShader
 GPUShader GPUDevice::createShader(SDL_GPUShaderCreateInfo const &info) const
 {
     return GPUShader(*this, info);
 }
 
-//! @details Wraps SDL_CreateGPUComputePipeline.
 //! @param	info	The description of the pipeline
 //! @return	The pipeline, empty on failure
+//! @see SDL_CreateGPUComputePipeline
 GPUComputePipeline GPUDevice::createComputePipeline(SDL_GPUComputePipelineCreateInfo const &info) const
 {
     return GPUComputePipeline(*this, info);
 }
 
-//! @details Wraps SDL_CreateGPUGraphicsPipeline.
 //! @param	info	The description of the pipeline
 //! @return	The pipeline, empty on failure
+//! @see SDL_CreateGPUGraphicsPipeline
 GPUGraphicsPipeline GPUDevice::createGraphicsPipeline(SDL_GPUGraphicsPipelineCreateInfo const &info) const
 {
     return GPUGraphicsPipeline(*this, info);
 }
 
-//! @details Wraps SDL_CreateGPUTexture.
 //! @param	info	The description of the texture
 //! @return	The texture, empty on failure
+//! @see SDL_CreateGPUTexture
 GPUTexture GPUDevice::createTexture(SDL_GPUTextureCreateInfo const &info) const
 {
     return GPUTexture(*this, info);
 }
 
-//! @details Wraps SDL_AcquireGPUCommandBuffer. On failure (for example, when this GPUDevice is empty), the
-//! GPUCommandBuffer holds no buffer; call SDL_GetError for the reason.
+//! @details On failure (for example, when this GPUDevice is empty), the GPUCommandBuffer holds no buffer; call
+//! SDL_GetError for the reason.
 //! @note   Submit or cancel the buffer on the thread that acquired it. If it is still pending when the
 //!         GPUCommandBuffer is destroyed, it is cancelled (or submitted, if it acquired a swapchain texture).
 //! @return	The command buffer
+//! @see SDL_AcquireGPUCommandBuffer
 GPUCommandBuffer GPUDevice::acquireCommandBuffer()
 {
     return GPUCommandBuffer(*this);
 }
 
-//! @details Wraps SDL_WaitForGPUFences. Fails if a fence is empty or from another device.
+//! @details Fails if a fence is empty or from another device.
 //! @param	waitAll		true to wait for all of the fences, false to wait for any of them
 //! @param	fences		The fences, from GPUCommandBuffer::submitAndAcquireFence
 //! @param	count		The number of fences
 //! @return	true on success; on failure call SDL_GetError for the reason
+//! @see SDL_WaitForGPUFences
 bool GPUDevice::waitForFences(bool waitAll, GPUFence const *fences, Uint32 count)
 {
     SDL_GPUDevice *device = get();
@@ -440,9 +444,10 @@ bool GPUDevice::waitForFences(bool waitAll, GPUFence const *fences, Uint32 count
     return SDL_WaitForGPUFences(device, waitAll, raw.data(), count);
 }
 
-//! @details Wraps SDL_QueryGPUFence. Fails if the fence is empty or from another device.
+//! @details Fails if the fence is empty or from another device.
 //! @param	fence	The fence, from GPUCommandBuffer::submitAndAcquireFence
 //! @return	true if the fence is signaled
+//! @see SDL_QueryGPUFence
 bool GPUDevice::queryFence(GPUFence const &fence) const
 {
     SDL_GPUDevice *device = get();
@@ -453,9 +458,9 @@ bool GPUDevice::queryFence(GPUFence const &fence) const
     return SDL_QueryGPUFence(device, fence.get());
 }
 
-//! @details Wraps SDL_ReleaseGPUFence. Every fence from GPUCommandBuffer::submitAndAcquireFence must be released, or
-//! destroyed.
+//! @details Every fence from GPUCommandBuffer::submitAndAcquireFence must be released, or destroyed.
 //! @param	fence	The fence. It is empty afterward.
+//! @see SDL_ReleaseGPUFence
 void GPUDevice::releaseFence(GPUFence &fence)
 {
     fence.reset();

@@ -1,4 +1,4 @@
-// Tests AudioStream; runs headless with no SDL subsystem initialized.
+// Tests AudioStream; runs headless with no subsystem initialized.
 
 #include <Sdlx/AudioStream.h>
 #include <Sdlx/IOStream.h>

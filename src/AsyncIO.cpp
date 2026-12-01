@@ -264,7 +264,8 @@ SDL_AsyncIOQueue *AsyncIOQueue::release() noexcept
     return raw;
 }
 
-//! @details The last copy destroys the queue with SDL_DestroyAsyncIOQueue, as the destructor does.
+//! @details The last copy destroys the queue, as the destructor does.
+//! @see SDL_DestroyAsyncIOQueue
 void AsyncIOQueue::reset() noexcept
 {
     shared_.reset();
@@ -276,7 +277,7 @@ void AsyncIOQueue::swap(AsyncIOQueue &other) noexcept
     shared_.swap(other.shared_);
 }
 
-//! @details The hidden close that SDL requests for loadFileAsync is not reported.
+//! @details The hidden close that loadFileAsync requests is not reported.
 //!
 //! @return The result, or std::nullopt if none is ready. On an empty queue the error is "Parameter 'queue' is
 //!         invalid".
@@ -285,8 +286,8 @@ std::optional<AsyncIOOutcome> AsyncIOQueue::getResult()
     return takeResult(get(), false, 0);
 }
 
-//! @details It may return std::nullopt before the timeout, for example after signal(). The hidden close that SDL
-//! requests for loadFileAsync is not reported.
+//! @details It may return std::nullopt before the timeout, for example after signal(). The hidden close that
+//! loadFileAsync requests is not reported.
 //!
 //! @param	timeoutMS	The longest time to wait in milliseconds; -1 waits forever.
 //! @return The result, or std::nullopt if none arrived. On an empty queue the error is "Parameter 'queue' is
@@ -385,11 +386,11 @@ AsyncIO::AsyncIO(AsyncIO &&other) noexcept
     other.queue_.reset();
 }
 
-//! @details The close of the current handle is requested with SDL_CloseAsyncIO, without flushing. The source is left
-//! empty.
+//! @details The close of the current handle is requested without flushing. The source is left empty.
 //!
 //! @param	other	The AsyncIO to move from.
 //! @return This AsyncIO.
+//! @see SDL_CloseAsyncIO
 AsyncIO &AsyncIO::operator=(AsyncIO &&other) noexcept
 {
     if (this != &other)
@@ -405,8 +406,8 @@ AsyncIO &AsyncIO::operator=(AsyncIO &&other) noexcept
     return *this;
 }
 
-//! @details The result arrives on the queue as an SDL_ASYNCIO_TASK_CLOSE outcome with an empty user value. The SDL
-//! error string is left unchanged. An empty AsyncIO, or one after SDL_Quit, makes no SDL call.
+//! @details The result arrives on the queue as an SDL_ASYNCIO_TASK_CLOSE outcome with an empty user value. The error
+//! string is left unchanged. An empty AsyncIO, or one after SDL_Quit, makes no SDL call.
 AsyncIO::~AsyncIO()
 {
     reset();
@@ -645,9 +646,9 @@ bool AsyncIO::close(bool flush, std::any userValue)
     return true;
 }
 
-//! @details The result arrives on the queue as an SDL_ASYNCIO_TASK_READ outcome whose data holds the file followed by
-//! a '\0' and whose bytesRequested is the file size. The hidden close SDL requests is not reported on the queue. A
-//! null file fails with "Parameter 'file' is invalid", and an empty queue with "Parameter 'queue' is invalid".
+//! @details The result arrives on the queue as an SDL_ASYNCIO_TASK_READ outcome whose data holds the file followed by a
+//! '\0' and whose bytesRequested is the file size. The hidden close that loadFileAsync requests is not reported on the
+//! queue. A null file fails with "Parameter 'file' is invalid", and an empty queue with "Parameter 'queue' is invalid".
 //!
 //! @param	file		The path of the file.
 //! @param	queue		The queue the result arrives on; not empty.

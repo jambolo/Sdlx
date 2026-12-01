@@ -1,5 +1,5 @@
-// Tests for Event, the SDL_Event wrapper. These run headless: they use only the events subsystem and its queue, and a
-// software renderer that draws to an in-memory surface.
+// Tests for Event. These run headless: they use only the events subsystem and its queue, and a software renderer that
+// draws to an in-memory surface.
 
 #include <Sdlx/Event.h>
 #include <Sdlx/Renderer.h>

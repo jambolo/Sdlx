@@ -21,27 +21,29 @@ class SubsystemHold;
 struct SubsystemHoldState;
 } // namespace detail
 
-//! A move-only owner (or borrower) of a logical audio device, wrapping SDL_AudioDeviceID.
+//! A move-only owner (or borrower) of a logical audio device.
 //!
-//! The device is opened with SDL_OpenAudioDevice. An empty AudioDevice (default-constructed, moved-from, released or
-//! failed to open) has no device. An owner closes its device when destroyed or given another; closing unbinds, but
-//! does not destroy, the streams bound to it. A borrowed handle (from borrow) never closes the device and holds no
-//! audio subsystem.
+//! An empty AudioDevice (default-constructed, moved-from, released or failed to open) has no device. An owner closes
+//! its device when destroyed or given another; closing unbinds, but does not destroy, the streams bound to it. A
+//! borrowed handle (from borrow) never closes the device and holds no audio subsystem.
 //!
-//! An owner holds the SDL audio subsystem; open initializes audio if needed. After SDL_Quit an owner reads as empty
-//! (get() is 0) and makes no SDL call. Failures return false, -1.0f, an empty string or vector, or leave the object
-//! empty, with the reason in SDL_GetError.
+//! An owner holds the audio subsystem; open initializes audio if needed. After SDL_Quit an owner reads as empty (get()
+//! is 0) and makes no SDL call. Failures return false, -1.0f, an empty string or vector, or leave the object empty,
+//! with the reason in SDL_GetError.
 //!
 //! @warning    get() and release() hand out a raw ID; closing it with SDL_CloseAudioDevice bypasses Sdlx.
 //! @warning    Destruction that bypasses Sdlx (a raw SDL_CloseAudioDevice, a raw SDL_QuitSubSystem) is not detected.
 //! @warning    An AudioDevice is not thread safe; use one object from one thread at a time.
+//! @see SDL_AudioDeviceID, SDL_OpenAudioDevice
 class AudioDevice
 {
   public:
     //! The postmix callback type.
     using PostmixCallback = std::function<void(SDL_AudioSpec const &spec, float *buffer, int buflen)>;
 
-    //! Opens a device (wraps SDL_OpenAudioDevice).
+    //! Opens a device.
+    //!
+    //! @see SDL_OpenAudioDevice
     [[nodiscard]] static AudioDevice open(SDL_AudioDeviceID device = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
                                           SDL_AudioSpec const *spec = nullptr) noexcept;
 
@@ -102,46 +104,74 @@ class AudioDevice
         a.swap(b);
     }
 
-    //! Pauses audio processing on the device (wraps SDL_PauseAudioDevice).
+    //! Pauses audio processing on the device.
+    //!
+    //! @see SDL_PauseAudioDevice
     bool pause() noexcept;
 
-    //! Resumes audio processing on the device (wraps SDL_ResumeAudioDevice).
+    //! Resumes audio processing on the device.
+    //!
+    //! @see SDL_ResumeAudioDevice
     bool resume() noexcept;
 
-    //! Returns true if the device is paused (wraps SDL_AudioDevicePaused).
+    //! Returns true if the device is paused.
+    //!
+    //! @see SDL_AudioDevicePaused
     bool isPaused() const noexcept;
 
-    //! Returns the gain of the device (wraps SDL_GetAudioDeviceGain).
+    //! Returns the gain of the device.
+    //!
+    //! @see SDL_GetAudioDeviceGain
     float getGain() const noexcept;
 
-    //! Sets the gain of the device (wraps SDL_SetAudioDeviceGain).
+    //! Sets the gain of the device.
+    //!
+    //! @see SDL_SetAudioDeviceGain
     bool setGain(float gain) noexcept;
 
-    //! Gets the format of the device (wraps SDL_GetAudioDeviceFormat).
+    //! Gets the format of the device.
+    //!
+    //! @see SDL_GetAudioDeviceFormat
     bool getFormat(SDL_AudioSpec &spec, int *sampleFrames = nullptr) const noexcept;
 
-    //! Gets the channel map of the device (wraps SDL_GetAudioDeviceChannelMap).
+    //! Gets the channel map of the device.
+    //!
+    //! @see SDL_GetAudioDeviceChannelMap
     std::vector<int> getChannelMap() const noexcept;
 
-    //! Gets the name of the device (wraps SDL_GetAudioDeviceName).
+    //! Gets the name of the device.
+    //!
+    //! @see SDL_GetAudioDeviceName
     std::string getName() const noexcept;
 
-    //! Returns true if the device is a playback device (wraps SDL_IsAudioDevicePlayback).
+    //! Returns true if the device is a playback device.
+    //!
+    //! @see SDL_IsAudioDevicePlayback
     bool isPlayback() const noexcept;
 
-    //! Sets or clears the postmix callback (wraps SDL_SetAudioPostmixCallback).
+    //! Sets or clears the postmix callback.
+    //!
+    //! @see SDL_SetAudioPostmixCallback
     bool setPostmixCallback(PostmixCallback callback) noexcept;
 
-    //! Binds a stream to the device (wraps SDL_BindAudioStream).
+    //! Binds a stream to the device.
+    //!
+    //! @see SDL_BindAudioStream
     bool bind(AudioStream &stream) noexcept;
 
-    //! Binds streams to the device, all or none (wraps SDL_BindAudioStreams).
+    //! Binds streams to the device, all or none.
+    //!
+    //! @see SDL_BindAudioStreams
     bool bind(std::vector<std::reference_wrapper<AudioStream>> const &streams) noexcept;
 
-    //! Unbinds a stream from its device (wraps SDL_UnbindAudioStream).
+    //! Unbinds a stream from its device.
+    //!
+    //! @see SDL_UnbindAudioStream
     static void unbind(AudioStream &stream) noexcept;
 
-    //! Unbinds streams from their devices (wraps SDL_UnbindAudioStreams).
+    //! Unbinds streams from their devices.
+    //!
+    //! @see SDL_UnbindAudioStreams
     static void unbind(std::vector<std::reference_wrapper<AudioStream>> const &streams) noexcept;
 
     //! @name Queries on any device ID
@@ -149,34 +179,54 @@ class AudioDevice
     //! take no hold on it.
     //! @{
 
-    //! Lists the physical playback devices (wraps SDL_GetAudioPlaybackDevices).
+    //! Lists the physical playback devices.
+    //!
+    //! @see SDL_GetAudioPlaybackDevices
     static std::vector<SDL_AudioDeviceID> getPlaybackDevices() noexcept;
 
-    //! Lists the physical recording devices (wraps SDL_GetAudioRecordingDevices).
+    //! Lists the physical recording devices.
+    //!
+    //! @see SDL_GetAudioRecordingDevices
     static std::vector<SDL_AudioDeviceID> getRecordingDevices() noexcept;
 
-    //! Gets the name of a device (wraps SDL_GetAudioDeviceName).
+    //! Gets the name of a device.
+    //!
+    //! @see SDL_GetAudioDeviceName
     static std::string getName(SDL_AudioDeviceID device) noexcept;
 
-    //! Gets the format of a device (wraps SDL_GetAudioDeviceFormat).
+    //! Gets the format of a device.
+    //!
+    //! @see SDL_GetAudioDeviceFormat
     static bool getFormat(SDL_AudioDeviceID device, SDL_AudioSpec &spec, int *sampleFrames = nullptr) noexcept;
 
-    //! Gets the channel map of a device (wraps SDL_GetAudioDeviceChannelMap).
+    //! Gets the channel map of a device.
+    //!
+    //! @see SDL_GetAudioDeviceChannelMap
     static std::vector<int> getChannelMap(SDL_AudioDeviceID device) noexcept;
 
-    //! Returns true if the ID is of a physical device (wraps SDL_IsAudioDevicePhysical).
+    //! Returns true if the ID is of a physical device.
+    //!
+    //! @see SDL_IsAudioDevicePhysical
     static bool isPhysical(SDL_AudioDeviceID device) noexcept;
 
-    //! Returns true if the ID is of a playback device (wraps SDL_IsAudioDevicePlayback).
+    //! Returns true if the ID is of a playback device.
+    //!
+    //! @see SDL_IsAudioDevicePlayback
     static bool isPlayback(SDL_AudioDeviceID device) noexcept;
 
-    //! Returns the number of built-in audio drivers (wraps SDL_GetNumAudioDrivers).
+    //! Returns the number of built-in audio drivers.
+    //!
+    //! @see SDL_GetNumAudioDrivers
     static int getNumDrivers() noexcept;
 
-    //! Returns the name of a built-in audio driver (wraps SDL_GetAudioDriver).
+    //! Returns the name of a built-in audio driver.
+    //!
+    //! @see SDL_GetAudioDriver
     static char const *getDriverName(int index) noexcept;
 
-    //! Returns the name of the current audio driver (wraps SDL_GetCurrentAudioDriver).
+    //! Returns the name of the current audio driver.
+    //!
+    //! @see SDL_GetCurrentAudioDriver
     static char const *getCurrentDriver() noexcept;
 
     //! @}

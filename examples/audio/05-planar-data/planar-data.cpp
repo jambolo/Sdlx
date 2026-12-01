@@ -5,17 +5,17 @@
  * This code is public domain. Feel free to use it for any purpose!
  */
 
-#define SDL_MAIN_USE_CALLBACKS 1 /* use the callbacks instead of main() */
-#include <SDL3/SDL_main.h>
-
+#include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
 #include <Sdlx/AudioStream.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
+#include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
 #include <cstring>
 #include <iterator>
-#include <memory>
+#include <string>
+#include <vector>
 
 /* Raw audio data. These arrays are at the end of the source file. */
 extern const Uint8 LEFT[1870];
@@ -25,119 +25,116 @@ extern const Uint8 RIGHT[1777];
 constexpr SDL_FRect RECT_LEFT_BUTTON = {100, 170, 100, 100};
 constexpr SDL_FRect RECT_RIGHT_BUTTON = {440, 170, 100, 100};
 
-struct AppState
+/* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
+   members are declared in the order they must be created: they are destroyed in reverse. */
+class PlanarDataApp : public Sdlx::Application
 {
-    Sdlx::Session session{SDL_INIT_VIDEO | SDL_INIT_AUDIO};
-    Sdlx::Window window;
-    Sdlx::Renderer renderer;
-    Sdlx::AudioStream stream;
-    int playingSound = 0; /* -1 if we're currently playing left, 1 if playing right, 0 if not playing. */
-};
+  public:
+    /* This function runs once at startup. */
+    Result init(std::vector<std::string> const &) override
+    {
+        const SDL_AudioSpec spec = {SDL_AUDIO_U8, 2, 4000}; /* Uint8 data, stereo, 4000Hz. */
 
-/* This function runs once at startup. */
-SDL_AppResult SDL_AppInit(void **appstate, int, char *[])
-{
-    const SDL_AudioSpec spec = {SDL_AUDIO_U8, 2, 4000}; /* Uint8 data, stereo, 4000Hz. */
+        Sdlx::Session::setAppMetadata("Example Audio Planar Data", "1.0", "com.example.audio-planar-data");
 
-    Sdlx::Session::setAppMetadata("Example Audio Planar Data", "1.0", "com.example.audio-planar-data");
+        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
+        if (!subsystems_) {
+            SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
 
-    auto state = std::make_unique<AppState>();
-    if (!state->session) {
-        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
+        if (!Sdlx::Renderer::createWithWindow("examples/audio/planar-data", 640, 480, SDL_WINDOW_RESIZABLE, window_,
+                                              renderer_)) {
+            SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+
+        stream_ = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+        if (!stream_) {
+            SDL_Log("Couldn't open audio device stream: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        stream_.resumeDevice(); /* openDevice starts the device paused. Resume it! */
+
+        return Result::CONTINUE; /* carry on with the program! */
     }
 
-    if (!Sdlx::Renderer::createWithWindow("examples/audio/planar-data", 640, 480, SDL_WINDOW_RESIZABLE, state->window,
-                                          state->renderer)) {
-        SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-    state->renderer.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
+    Result event(Sdlx::Event const &event) override
+    {
+        /* the event is read-only, so convert a copy of it. */
+        Sdlx::Event converted = event;
+        renderer_.convertEventToRenderCoordinates(converted);
 
-    state->stream = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
-    if (!state->stream) {
-        SDL_Log("Couldn't open audio device stream: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    state->stream.resumeDevice(); /* openDevice starts the device paused. Resume it! */
-
-    *appstate = state.release();
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
-
-/* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
-{
-    auto &state = *static_cast<AppState *>(appstate);
-
-    state.renderer.convertEventToRenderCoordinates(*event);
-
-    if (event->type == SDL_EVENT_QUIT) {
-        return SDL_APP_SUCCESS; /* end the program, reporting success to the OS. */
-    } else if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-        if (state.playingSound == 0) { /* nothing currently playing? */
-            const SDL_FPoint point = {event->button.x, event->button.y};
-            if (SDL_PointInRectFloat(&point, &RECT_LEFT_BUTTON)) { /* clicked left button? */
-                const Uint8 *planes[] = {LEFT, nullptr}; /* specify nullptr to say "this specific channel is silent" */
-                state.stream.putPlanarData(reinterpret_cast<const void *const *>(planes), -1,
-                                           static_cast<int>(std::size(LEFT)));
-                state.stream.flush(); /* that's all we're playing until it completes. */
-                state.playingSound = -1; /* left is playing */
-            } else if (SDL_PointInRectFloat(&point, &RECT_RIGHT_BUTTON)) { /* clicked right button? */
-                const Uint8 *planes[] = {nullptr, RIGHT}; /* specify nullptr to say "this specific channel is silent" */
-                state.stream.putPlanarData(reinterpret_cast<const void *const *>(planes), -1,
-                                           static_cast<int>(std::size(RIGHT)));
-                state.stream.flush(); /* that's all we're playing until it completes. */
-                state.playingSound = 1; /* right is playing */
+        if (converted.type() == SDL_EVENT_QUIT) {
+            return Result::SUCCESS; /* end the program, reporting success to the OS. */
+        } else if (converted.type() == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            if (playingSound_ == 0) { /* nothing currently playing? */
+                const SDL_FPoint point = {converted->button.x, converted->button.y};
+                if (SDL_PointInRectFloat(&point, &RECT_LEFT_BUTTON)) { /* clicked left button? */
+                    /* specify nullptr to say "this specific channel is silent" */
+                    const Uint8 *planes[] = {LEFT, nullptr};
+                    stream_.putPlanarData(reinterpret_cast<const void *const *>(planes), -1,
+                                          static_cast<int>(std::size(LEFT)));
+                    stream_.flush();    /* that's all we're playing until it completes. */
+                    playingSound_ = -1; /* left is playing */
+                } else if (SDL_PointInRectFloat(&point, &RECT_RIGHT_BUTTON)) { /* clicked right button? */
+                    /* specify nullptr to say "this specific channel is silent" */
+                    const Uint8 *planes[] = {nullptr, RIGHT};
+                    stream_.putPlanarData(reinterpret_cast<const void *const *>(planes), -1,
+                                          static_cast<int>(std::size(RIGHT)));
+                    stream_.flush();   /* that's all we're playing until it completes. */
+                    playingSound_ = 1; /* right is playing */
+                }
             }
         }
+        return Result::CONTINUE; /* carry on with the program! */
     }
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
 
-static void renderButton(AppState &state, const SDL_FRect &rect, const char *str, int buttonValue)
-{
-    if (state.playingSound == buttonValue) {
-        state.renderer.setDrawColor(0, 255, 0, 255); /* green while playing */
-    } else {
-        state.renderer.setDrawColor(0, 0, 255, 255); /* blue while not playing */
-    }
-    state.renderer.fillRect(&rect);
-
-    state.renderer.setDrawColor(255, 255, 255, 255);
-    const float x = rect.x + ((rect.w - (SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE * std::strlen(str))) / 2.0f);
-    const float y = rect.y + ((rect.h - SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE) / 2.0f);
-    state.renderer.drawDebugText(x, y, str);
-}
-
-/* This function runs once per frame, and is the heart of the program. */
-SDL_AppResult SDL_AppIterate(void *appstate)
-{
-    auto &state = *static_cast<AppState *>(appstate);
-
-    if (state.playingSound) {
-        if (state.stream.getQueued() == 0) { /* sound is done? We can play a new sound now. */
-            state.playingSound = 0;
+    /* This function runs once per frame, and is the heart of the program. */
+    Result iterate() override
+    {
+        if (playingSound_) {
+            if (stream_.getQueued() == 0) { /* sound is done? We can play a new sound now. */
+                playingSound_ = 0;
+            }
         }
+
+        renderer_.setDrawColor(0, 0, 0, 255);
+        renderer_.clear();
+
+        renderButton(RECT_LEFT_BUTTON, "LEFT", -1);
+        renderButton(RECT_RIGHT_BUTTON, "RIGHT", 1);
+
+        renderer_.present();
+
+        return Result::CONTINUE; /* carry on with the program! */
     }
 
-    state.renderer.setDrawColor(0, 0, 0, 255);
-    state.renderer.clear();
+  private:
+    void renderButton(const SDL_FRect &rect, const char *str, int buttonValue)
+    {
+        if (playingSound_ == buttonValue) {
+            renderer_.setDrawColor(0, 255, 0, 255); /* green while playing */
+        } else {
+            renderer_.setDrawColor(0, 0, 255, 255); /* blue while not playing */
+        }
+        renderer_.fillRect(&rect);
 
-    renderButton(state, RECT_LEFT_BUTTON, "LEFT", -1);
-    renderButton(state, RECT_RIGHT_BUTTON, "RIGHT", 1);
+        renderer_.setDrawColor(255, 255, 255, 255);
+        const float x = rect.x + ((rect.w - (SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE * std::strlen(str))) / 2.0f);
+        const float y = rect.y + ((rect.h - SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE) / 2.0f);
+        renderer_.drawDebugText(x, y, str);
+    }
 
-    state.renderer.present();
-
-    return SDL_APP_CONTINUE; /* carry on with the program! */
-}
-
-/* This function runs once at shutdown. */
-void SDL_AppQuit(void *appstate, SDL_AppResult)
-{
-    delete static_cast<AppState *>(appstate);
-}
+    Sdlx::Subsystem subsystems_;
+    Sdlx::Window window_;
+    Sdlx::Renderer renderer_;
+    Sdlx::AudioStream stream_;
+    int playingSound_ = 0; /* -1 if we're currently playing left, 1 if playing right, 0 if not playing. */
+};
 
 /* This is the audio data, as raw PCM samples (Uint8, 1 channel, 4000Hz) packed into byte arrays for convenience. */
 
@@ -376,3 +373,4 @@ const Uint8 RIGHT[1777] = {
   0x80
 };
 
+SDLX_APPLICATION_MAIN(PlanarDataApp)

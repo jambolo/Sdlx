@@ -16,11 +16,11 @@
 namespace Sdlx::detail
 {
 
-//! The shader code chosen for a device, and what SDL needs to know about it.
+//! The shader code chosen for a device, with its size, format and entry point.
 struct ShaderCode
 {
     SdlPtr<Uint8[]> data;                                      //!< The file contents when loaded from disk, else null.
-    Uint8 const *code = nullptr;                               //!< The code to pass to SDL.
+    Uint8 const *code = nullptr;                               //!< The chosen code.
     std::size_t size = 0;                                      //!< The size of the code in bytes.
     SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID; //!< The format of the code.
     char const *entrypoint = nullptr;                          //!< The entry point: "main", or "main0" for MSL.

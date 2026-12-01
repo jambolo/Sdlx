@@ -1,4 +1,4 @@
-// Tests for EventWatch. These run headless: they use the SDL event queue and never create a window.
+// Tests for EventWatch. These run headless: they use the event queue and never create a window.
 
 #include <Sdlx/Event.h>
 #include <Sdlx/EventWatch.h>

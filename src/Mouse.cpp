@@ -45,9 +45,9 @@ std::string Mouse::getName(SDL_MouseID id) noexcept
 //!
 //! @param	transform	The transform, or an empty function to clear it
 //! @return false on failure; call SDL_GetError for the reason.
-//! @note	SDL refuses a transform (and clearing one) while relative mode is active; the refused callable is released
-//!         and the current one is kept. SDL forgets the transform when video initializes or quits, and Sdlx keeps the
-//!         callable until the next call.
+//! @note	A transform (and clearing one) is refused while relative mode is active; the refused callable is released
+//!         and the current one is kept. The transform is forgotten when video initializes or quits, and the callable is
+//!         kept until the next call.
 bool Mouse::setRelativeTransform(TransformFunction transform) noexcept
 {
     static std::mutex *s_mutex = new std::mutex;

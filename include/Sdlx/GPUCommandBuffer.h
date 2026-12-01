@@ -21,24 +21,25 @@ namespace detail
 struct GPUCommandBufferState;
 } // namespace detail
 
-//! An owning wrapper for an SDL_GPUCommandBuffer.
+//! A GPU command buffer.
 //!
 //! A command buffer records GPU work (passes, blits, uniform data and so on), which runs when the buffer is submitted.
-//! SDL owns the buffer itself, but every acquired buffer must be either submitted or cancelled, exactly once. A
-//! GPUCommandBuffer does that: submit, submitAndAcquireFence or cancel finish it explicitly, and the destructor
-//! finishes it if it is still pending. A default-constructed, moved-from or finished GPUCommandBuffer holds no buffer.
+//! The buffer itself is never freed by the application, but every acquired buffer must be either submitted or
+//! cancelled, exactly once. A GPUCommandBuffer does that: submit, submitAndAcquireFence or cancel finish it explicitly,
+//! and the destructor finishes it if it is still pending. A default-constructed, moved-from or finished
+//! GPUCommandBuffer holds no buffer.
 //!
-//! If still pending when destroyed (or reset), the buffer is cancelled, so none of its commands run; an early return
-//! or a failed check discards the half-recorded work. But SDL doesn't allow cancelling a buffer once a swapchain
-//! texture has been acquired with it, so such a buffer is submitted instead.
+//! If still pending when destroyed (or reset), the buffer is cancelled, so none of its commands run; an early return or
+//! a failed check discards the half-recorded work. But a buffer can't be cancelled once a swapchain texture has been
+//! acquired with it, so such a buffer is submitted instead.
 //!
 //! The GPUCommandBuffer keeps a copy of its GPUDevice, so the device lives at least as long as the buffer. After
 //! SDL_Quit the GPUCommandBuffer is empty and finishes nothing.
 //!
-//! An SDL_GPUCommandBuffer has no reference count, so a GPUCommandBuffer can be moved but not copied.
+//! A command buffer has no reference count, so a GPUCommandBuffer can be moved but not copied.
 //!
-//! The wrapper never converts implicitly to SDL_GPUCommandBuffer *. Call get to pass the buffer to an SDL function, or
-//! release to finish it yourself.
+//! A GPUCommandBuffer never converts implicitly to SDL_GPUCommandBuffer *. Call get for the pointer, or release to
+//! finish it yourself.
 //!
 //! The buffer tracks the pass begun through it that is still open, and ends it before another pass begins, before
 //! blit, a swapchain acquisition or GPUTexture::generateMipmaps, and before the buffer is submitted, cancelled,
@@ -50,11 +51,14 @@ struct GPUCommandBufferState;
 //! @warning    The destructor knows about swapchain textures acquired through acquireSwapchainTexture and
 //!             waitAndAcquireSwapchainTexture, not through SDL functions called with get. Submit such a buffer
 //!             explicitly.
+//! @see SDL_GPUCommandBuffer
 
 class GPUCommandBuffer
 {
   public:
-    //! Acquires a command buffer (wraps SDL_AcquireGPUCommandBuffer).
+    //! Acquires a command buffer.
+    //!
+    //! @see SDL_AcquireGPUCommandBuffer
     explicit GPUCommandBuffer(GPUDevice const &device);
 
     //! Takes over a command buffer, to finish it.
@@ -114,18 +118,24 @@ class GPUCommandBuffer
     //! Each of these finishes the buffer: afterward, the GPUCommandBuffer holds no buffer, even on failure.
     //! @{
 
-    //! Submits the buffer, so its commands run on the GPU (wraps SDL_SubmitGPUCommandBuffer).
+    //! Submits the buffer, so its commands run on the GPU.
+    //!
+    //! @see SDL_SubmitGPUCommandBuffer
     bool submit();
 
-    //! Submits the buffer, and returns a fence that is signaled when its commands have finished (wraps
-    //! SDL_SubmitGPUCommandBufferAndAcquireFence).
+    //! Submits the buffer, and returns a fence that is signaled when its commands have finished.
+    //!
+    //! @see SDL_SubmitGPUCommandBufferAndAcquireFence
     [[nodiscard]] GPUFence submitAndAcquireFence();
 
-    //! Cancels the buffer, so none of its commands run (wraps SDL_CancelGPUCommandBuffer).
+    //! Cancels the buffer, so none of its commands run.
+    //!
+    //! @see SDL_CancelGPUCommandBuffer
     bool cancel();
 
-    //! Ends the pass begun through Sdlx on this buffer that is still open, if any (wraps SDL_EndGPURenderPass,
-    //! SDL_EndGPUCopyPass and SDL_EndGPUComputePass).
+    //! Ends the pass begun through Sdlx on this buffer that is still open, if any.
+    //!
+    //! @see SDL_EndGPURenderPass, SDL_EndGPUCopyPass, SDL_EndGPUComputePass
     void endPass() noexcept;
 
     //! @}
@@ -134,30 +144,33 @@ class GPUCommandBuffer
     //! These begin a pass on the buffer. Beginning a pass ends the open one first.
     //! @{
 
-    //! Begins a render pass (see the matching GPURenderPass constructor and SDL_BeginGPURenderPass).
+    //! Begins a render pass (see the matching GPURenderPass constructor).
     //!
     //! @param	colorTargets		The color targets, or nullptr if there are none
     //! @param	count				The number of color targets
     //! @param	depthStencilTarget	The depth-stencil target, or nullptr if there is none
     //! @return The pass.
+    //! @see SDL_BeginGPURenderPass
     [[nodiscard]] GPURenderPass beginRenderPass(SDL_GPUColorTargetInfo const *colorTargets, Uint32 count,
                                                 SDL_GPUDepthStencilTargetInfo const *depthStencilTarget = nullptr)
     {
         return GPURenderPass(*this, colorTargets, count, depthStencilTarget);
     }
 
-    //! Begins a copy pass (see the matching GPUCopyPass constructor and SDL_BeginGPUCopyPass).
+    //! Begins a copy pass (see the matching GPUCopyPass constructor).
     //!
     //! @return The pass.
+    //! @see SDL_BeginGPUCopyPass
     [[nodiscard]] GPUCopyPass beginCopyPass() { return GPUCopyPass(*this); }
 
-    //! Begins a compute pass (see the matching GPUComputePass constructor and SDL_BeginGPUComputePass).
+    //! Begins a compute pass (see the matching GPUComputePass constructor).
     //!
     //! @param	storageTextures			The textures the pipelines write, or nullptr if there are none
     //! @param	storageTextureCount		The number of storage textures
     //! @param	storageBuffers			The buffers the pipelines write, or nullptr if there are none
     //! @param	storageBufferCount		The number of storage buffers
     //! @return The pass.
+    //! @see SDL_BeginGPUComputePass
     [[nodiscard]] GPUComputePass beginComputePass(SDL_GPUStorageTextureReadWriteBinding const *storageTextures,
                                                   Uint32 storageTextureCount,
                                                   SDL_GPUStorageBufferReadWriteBinding const *storageBuffers,
@@ -172,63 +185,68 @@ class GPUCommandBuffer
     //! These record commands outside of any pass, or set data used by the passes that follow.
     //! @{
 
-    //! Sets the data of one of the vertex shaders' uniform buffers, for the draws that follow in this buffer (wraps
-    //! SDL_PushGPUVertexUniformData).
+    //! Sets the data of one of the vertex shaders' uniform buffers, for the draws that follow in this buffer.
     //!
     //! @param	slot	The uniform buffer slot
     //! @param	data	The data. It is copied.
     //! @param	length	The length of the data in bytes
+    //! @see SDL_PushGPUVertexUniformData
     void pushVertexUniformData(Uint32 slot, void const *data, Uint32 length)
     {
         SDL_PushGPUVertexUniformData(get(), slot, data, length);
     }
 
-    //! Sets the data of one of the fragment shaders' uniform buffers, for the draws that follow in this buffer (wraps
-    //! SDL_PushGPUFragmentUniformData).
+    //! Sets the data of one of the fragment shaders' uniform buffers, for the draws that follow in this buffer.
     //!
     //! @param	slot	The uniform buffer slot
     //! @param	data	The data. It is copied.
     //! @param	length	The length of the data in bytes
+    //! @see SDL_PushGPUFragmentUniformData
     void pushFragmentUniformData(Uint32 slot, void const *data, Uint32 length)
     {
         SDL_PushGPUFragmentUniformData(get(), slot, data, length);
     }
 
-    //! Sets the data of one of the compute shaders' uniform buffers, for the dispatches that follow in this buffer
-    //! (wraps SDL_PushGPUComputeUniformData).
+    //! Sets the data of one of the compute shaders' uniform buffers, for the dispatches that follow in this buffer.
     //!
     //! @param	slot	The uniform buffer slot
     //! @param	data	The data. It is copied.
     //! @param	length	The length of the data in bytes
+    //! @see SDL_PushGPUComputeUniformData
     void pushComputeUniformData(Uint32 slot, void const *data, Uint32 length)
     {
         SDL_PushGPUComputeUniformData(get(), slot, data, length);
     }
 
-    //! Copies a region of one texture to a region of another, scaling and converting it (wraps SDL_BlitGPUTexture).
+    //! Copies a region of one texture to a region of another, scaling and converting it.
     //!
     //! It can't be recorded in a pass, so the open tracked pass is ended first.
     //!
     //! @param	info	The source and destination regions, and how to filter, flip and load
+    //! @see SDL_BlitGPUTexture
     void blit(SDL_GPUBlitInfo const &info)
     {
         endPass();
         SDL_BlitGPUTexture(get(), &info);
     }
 
-    //! Inserts a label, shown by graphics debuggers (wraps SDL_InsertGPUDebugLabel).
+    //! Inserts a label, shown by graphics debuggers.
     //!
     //! @param	text	The label, in UTF-8
+    //! @see SDL_InsertGPUDebugLabel
     void insertDebugLabel(char const *text) { SDL_InsertGPUDebugLabel(get(), text); }
 
-    //! Begins a named group of commands, shown by graphics debuggers (wraps SDL_PushGPUDebugGroup).
+    //! Begins a named group of commands, shown by graphics debuggers.
     //!
     //! Groups nest; end each with popDebugGroup.
     //!
     //! @param	name	The name, in UTF-8
+    //! @see SDL_PushGPUDebugGroup
     void pushDebugGroup(char const *name) { SDL_PushGPUDebugGroup(get(), name); }
 
-    //! Ends the group begun by the last pushDebugGroup (wraps SDL_PopGPUDebugGroup).
+    //! Ends the group begun by the last pushDebugGroup.
+    //!
+    //! @see SDL_PopGPUDebugGroup
     void popDebugGroup() { SDL_PopGPUDebugGroup(get()); }
 
     //! @}
@@ -239,12 +257,15 @@ class GPUCommandBuffer
     //! must be submitted, not cancelled; the destructor does that.
     //! @{
 
-    //! Acquires the window's next swapchain texture, if one is available now (wraps SDL_AcquireGPUSwapchainTexture).
+    //! Acquires the window's next swapchain texture, if one is available now.
+    //!
+    //! @see SDL_AcquireGPUSwapchainTexture
     bool acquireSwapchainTexture(Window const &window, GPUTexture &texture, Uint32 *width = nullptr,
                                  Uint32 *height = nullptr);
 
-    //! Acquires the window's next swapchain texture, waiting until one is available (wraps
-    //! SDL_WaitAndAcquireGPUSwapchainTexture).
+    //! Acquires the window's next swapchain texture, waiting until one is available.
+    //!
+    //! @see SDL_WaitAndAcquireGPUSwapchainTexture
     bool waitAndAcquireSwapchainTexture(Window const &window, GPUTexture &texture, Uint32 *width = nullptr,
                                         Uint32 *height = nullptr);
 
@@ -268,7 +289,7 @@ class GPUCommandBuffer
 
     GPUDevice device_;                              // The device the buffer was acquired from
     SDL_GPUCommandBuffer *commandBuffer_ = nullptr; // The command buffer to finish
-    bool swapchainAcquired_ = false;                // True if a swapchain texture was acquired through this wrapper
+    bool swapchainAcquired_ = false;                // True if a swapchain texture was acquired through this object
     // Shared with the tracked pass and the swapchain textures; created on first use
     std::shared_ptr<detail::GPUCommandBufferState> state_;
 };

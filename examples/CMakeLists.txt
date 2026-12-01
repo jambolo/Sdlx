@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24...4.5)
 
-# The SDL3 examples, rewritten to use Sdlx. Every example is its own executable. Data files go next to the executable,
-# where SDL_GetBasePath() finds them.
+# The Sdlx examples. Every example is its own executable. Data files go next to the executable, where
+# Filesystem::getBasePath() finds them.
 
 function(sdlx_add_example name)
     cmake_parse_arguments(EX "" "" "SOURCES;DATAFILES" ${ARGN})

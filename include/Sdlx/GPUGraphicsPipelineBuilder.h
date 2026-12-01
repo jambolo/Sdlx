@@ -26,7 +26,7 @@ namespace Sdlx
 //! return an lvalue reference, though, so `auto b = GPUGraphicsPipelineBuilder().vertexShader(...);` does not
 //! compile, because copying is deleted. Declare the builder first, then call the setters.
 //!
-//! SDL validates a pipeline description only on a device created in debug mode, so build checks the shaders itself.
+//! A pipeline description is validated only on a device created in debug mode, so build checks the shaders itself.
 //!
 //! @warning    Both shaders must have the same format on Direct3D 12: DXIL and DXBC can't be mixed.
 
@@ -87,10 +87,12 @@ class GPUGraphicsPipelineBuilder
     //! Returns the fragment shader, which is empty when none has been set.
     GPUShader const &getFragmentShader() const noexcept;
 
-    //! Returns the description build passes to SDL.
+    //! Returns the description build creates the pipeline with.
     SDL_GPUGraphicsPipelineCreateInfo getInfo() const noexcept;
 
-    //! Creates the pipeline (wraps SDL_CreateGPUGraphicsPipeline).
+    //! Creates the pipeline.
+    //!
+    //! @see SDL_CreateGPUGraphicsPipeline
     [[nodiscard]] GPUGraphicsPipeline build(GPUDevice const &device) const;
 
   private:

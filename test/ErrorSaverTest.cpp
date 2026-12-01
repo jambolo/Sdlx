@@ -1,4 +1,4 @@
-// Tests for ErrorSaver. These run headless: the error string needs no SDL session.
+// Tests for ErrorSaver. These run headless: the error string needs no session.
 
 #include <Sdlx/ErrorSaver.h>
 

@@ -1,4 +1,4 @@
-// A scope over SDL's initialization, with app metadata and main-thread helpers.
+// The scope of a program's use of Sdlx, with app metadata and main-thread helpers.
 
 #pragma once
 
@@ -11,20 +11,21 @@
 namespace Sdlx
 {
 
-//! A scope over SDL's initialization.
+//! The scope of a program's use of Sdlx: everything quits when it is destroyed.
 //!
 //! Construct it on the main thread, early in main, and keep it for the whole application. The destructor calls
-//! SDL_Quit, after which every wrapper of that session reads as empty (Subsystems quit nothing). Ending any Session
-//! quits SDL for everything, including other Session objects, which then read as empty. Holding a Session at
-//! application scope keeps the subsystems it initialized up, which matters because wrappers that need a subsystem
-//! hold it, and a subsystem otherwise quits with its last hold (video with the last window).
+//! SDL_Quit, after which every Sdlx object of that session reads as empty (Subsystems quit nothing). Ending any Session
+//! ends the session for everything, including other Session objects, which then read as empty. Holding a Session at
+//! application scope keeps the subsystems it initialized up, which matters because objects that need a subsystem hold
+//! it, and a subsystem otherwise quits with its last hold (video with the last window). A program whose main loop is
+//! run for it uses an Application instead, and holds no Session.
 //!
-//! @warning A raw SDL_Quit skips the pending pre-destroy steps of the wrappers. Using a Session from several threads
-//! needs outside synchronization.
+//! @warning A raw SDL_Quit skips the pending pre-destroy steps of the Sdlx objects. Using a Session from several
+//! threads needs outside synchronization.
 class Session
 {
   public:
-    //! Initializes SDL with the given subsystems.
+    //! Begins a session, initializing the given subsystems.
     explicit Session(SDL_InitFlags flags = 0) noexcept;
 
     //! A Session cannot be copied.
@@ -43,10 +44,10 @@ class Session
     //! @return *this.
     Session &operator=(Session &&) = delete;
 
-    //! Quits SDL, if the session it began is still current.
+    //! Ends the session it began, if it is still current.
     ~Session();
 
-    //! Tells whether SDL was initialized by this Session and has not been quit since.
+    //! Tells whether this Session began a session that is still current.
     explicit operator bool() const noexcept;
 
     //! Sets the app name, version and identifier metadata.

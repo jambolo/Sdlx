@@ -10,29 +10,29 @@
 namespace Sdlx
 {
 
-//! An owning wrapper for an SDL_GPUTransferBuffer.
+//! A GPU transfer buffer.
 //!
 //! A transfer buffer is memory that both the application and the GPU can reach. Data is uploaded to a GPUBuffer or
 //! GPUTexture by writing it to an upload transfer buffer and recording a copy, and downloaded the other way round.
 //!
-//! A GPUTransferBuffer owns at most one SDL_GPUTransferBuffer, and keeps a copy of the GPUDevice that created it, and
-//! releases it with SDL_ReleaseGPUTransferBuffer when the GPUTransferBuffer is destroyed or given a different
-//! transfer buffer. SDL frees it once the GPU has finished with it. A default-constructed or moved-from
-//! GPUTransferBuffer owns nothing.
+//! A GPUTransferBuffer owns at most one transfer buffer, and keeps a copy of the GPUDevice that created it, and
+//! releases it when the GPUTransferBuffer is destroyed or given a different transfer buffer. It is freed once the GPU
+//! has finished with it. A default-constructed or moved-from GPUTransferBuffer owns nothing.
 //!
-//! An SDL_GPUTransferBuffer has no reference count, so a GPUTransferBuffer can be moved but not copied.
+//! A transfer buffer has no reference count, so a GPUTransferBuffer can be moved but not copied.
 //!
-//! An SDL_GPUTransferBuffer can't be asked for its size or usage, so a GPUTransferBuffer keeps a copy of the
-//! description it was created with (see getInfo).
+//! A transfer buffer can't be asked for its size or usage, so a GPUTransferBuffer keeps a copy of the description it
+//! was created with (see getInfo).
 //!
-//! The wrapper never converts implicitly to SDL_GPUTransferBuffer *. Call get to pass the transfer buffer to an SDL
-//! function, such as SDL_UploadToGPUBuffer, or release to give up ownership of it. Call map to reach its memory.
+//! A GPUTransferBuffer never converts implicitly to SDL_GPUTransferBuffer *. Call get for the pointer, or release to
+//! give up ownership of it. Call map to reach its memory.
 //!
-//! The GPUTransferBuffer keeps a copy of its GPUDevice, so the device lives at least as long as the transfer buffer.
-//! A GPUTransferBuffer reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device)
-//! and, for a transfer buffer of a borrowed GPUDevice, once SDL destroys that device.
+//! The GPUTransferBuffer keeps a copy of its GPUDevice, so the device lives at least as long as the transfer buffer. A
+//! GPUTransferBuffer reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device) and,
+//! for a transfer buffer of a borrowed GPUDevice, once that device is destroyed.
 //!
 //! @warning    A transfer buffer of a borrowed GPUDevice does not keep the device alive.
+//! @see SDL_GPUTransferBuffer, SDL_ReleaseGPUTransferBuffer
 
 class GPUTransferBuffer
 {
@@ -83,20 +83,20 @@ class GPUTransferBuffer
     //! @return	The description
     SDL_GPUTransferBufferCreateInfo const &getInfo() const noexcept { return info_; }
 
-    //! Releases ownership of the owned SDL_GPUTransferBuffer and returns it, or nullptr if there is none.
+    //! Releases ownership of the owned transfer buffer and returns it, or nullptr if there is none.
     SDL_GPUTransferBuffer *release() noexcept;
 
     //! Releases the owned transfer buffer, if any.
     void reset() noexcept;
 
-    //! Gains ownership of a new SDL_GPUTransferBuffer, releasing the old one if there is one.
+    //! Gains ownership of a new transfer buffer, releasing the old one if there is one.
     void reset(GPUDevice const &device, SDL_GPUTransferBuffer *transferBuffer,
                SDL_GPUTransferBufferCreateInfo const &info = {}) noexcept;
 
-    //! Exchanges the SDL_GPUTransferBuffers of two GPUTransferBuffers.
+    //! Exchanges the transfer buffers of two GPUTransferBuffers.
     void swap(GPUTransferBuffer &other) noexcept;
 
-    //! Exchanges the SDL_GPUTransferBuffers of two GPUTransferBuffers.
+    //! Exchanges the transfer buffers of two GPUTransferBuffers.
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
@@ -120,10 +120,10 @@ class GPUTransferBuffer
     //! download transfer buffer) through data. The destructor unmaps it. A Map can't be copied or moved, and is made
     //! only by map.
     //!
-    //! map refuses a transfer buffer that is already mapped (the error is `The transfer buffer is already mapped`).
-    //! The GPUTransferBuffer unmaps before it releases or gives up its SDL_GPUTransferBuffer, after which the Map
-    //! reads as empty and its destructor makes no SDL call. The GPUCopyPass upload and download overloads that take a
-    //! GPUTransferBuffer refuse a mapped one.
+    //! map refuses a transfer buffer that is already mapped (the error is `The transfer buffer is already mapped`). The
+    //! GPUTransferBuffer unmaps before it releases or gives up its transfer buffer, after which the Map reads as empty
+    //! and its destructor does nothing. The GPUCopyPass upload and download overloads that take a GPUTransferBuffer
+    //! refuse a mapped one.
     //!
     //! @warning    Don't use the data pointer after the Map is destroyed or reads as empty.
     //! @warning    The memory belongs to the graphics driver. Don't free it.
@@ -131,7 +131,9 @@ class GPUTransferBuffer
     class Map
     {
       public:
-        //! Unmaps the transfer buffer, if it was mapped (wraps SDL_UnmapGPUTransferBuffer).
+        //! Unmaps the transfer buffer, if it was mapped.
+        //!
+        //! @see SDL_UnmapGPUTransferBuffer
         ~Map();
 
         //! Not allowed: a Map can be moved but not copied.
@@ -167,7 +169,7 @@ class GPUTransferBuffer
         Uint32 size_ = 0;                                 // The size of the mapped memory, if known
     };
 
-    //! Maps the transfer buffer's memory, for the lifetime of the returned Map (wraps SDL_MapGPUTransferBuffer).
+    //! Maps the transfer buffer's memory, for the lifetime of the returned Map.
     //!
     //! On failure (no transfer buffer is owned, or it is already mapped), the Map is not valid; call SDL_GetError for
     //! the reason.
@@ -177,6 +179,7 @@ class GPUTransferBuffer
     //!					for each frame.
     //! @return A Map on this GPUTransferBuffer: `auto map = transferBuffer.map(true);`
     //! @warning    Keep the result. A discarded Map unmaps the transfer buffer at the end of the statement.
+    //! @see SDL_MapGPUTransferBuffer
     [[nodiscard]] Map map(bool cycle) & { return Map(*this, cycle); }
 
     //! Deleted: a temporary GPUTransferBuffer would be released at the end of the statement, leaving the Map dangling.

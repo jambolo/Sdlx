@@ -109,8 +109,8 @@ void GPUCopyPass::swap(GPUCopyPass &other) noexcept
     std::swap(copyPass_, other.copyPass_);
 }
 
-//! @details It refuses an empty pass, an empty wrapper, or a mapped transfer buffer, and returns false (call
-//! SDL_GetError); otherwise it records the copy and returns true.
+//! @details It refuses an empty pass, an empty source or destination, or a mapped transfer buffer, and returns false
+//! (call SDL_GetError); otherwise it records the copy and returns true.
 //!
 //! @param	source				The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD)
 //! @param	sourceOffset		The offset of the data in the transfer buffer
@@ -144,9 +144,9 @@ bool GPUCopyPass::uploadToBuffer(GPUTransferBuffer const &source, Uint32 sourceO
     return true;
 }
 
-//! @details The pointer fields of layout and region are ignored (the wrappers supply them). It refuses an empty pass,
-//! an empty wrapper, or a mapped transfer buffer, and returns false (call SDL_GetError); otherwise it records the
-//! copy and returns true.
+//! @details The pointer fields of layout and region are ignored (the source and destination supply them). It refuses an
+//! empty pass, an empty source or destination, or a mapped transfer buffer, and returns false (call SDL_GetError);
+//! otherwise it records the copy and returns true.
 //!
 //! @param	source		The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD)
 //! @param	layout		The layout of the data in the transfer buffer; its transfer_buffer is ignored
@@ -181,8 +181,8 @@ bool GPUCopyPass::uploadToTexture(GPUTransferBuffer const &source, SDL_GPUTextur
     return true;
 }
 
-//! @details It refuses an empty pass, an empty wrapper, or a mapped transfer buffer, and returns false (call
-//! SDL_GetError); otherwise it records the copy and returns true.
+//! @details It refuses an empty pass, an empty source or destination, or a mapped transfer buffer, and returns false
+//! (call SDL_GetError); otherwise it records the copy and returns true.
 //!
 //! @param	source				The buffer to download from
 //! @param	sourceOffset		The offset in the buffer to read at
@@ -215,9 +215,9 @@ bool GPUCopyPass::downloadFromBuffer(GPUBuffer const &source, Uint32 sourceOffse
     return true;
 }
 
-//! @details The pointer fields of region and layout are ignored (the wrappers supply them). It refuses an empty pass,
-//! an empty wrapper, or a mapped transfer buffer, and returns false (call SDL_GetError); otherwise it records the
-//! copy and returns true.
+//! @details The pointer fields of region and layout are ignored (the source and destination supply them). It refuses an
+//! empty pass, an empty source or destination, or a mapped transfer buffer, and returns false (call SDL_GetError);
+//! otherwise it records the copy and returns true.
 //!
 //! @param	source		The texture to download from
 //! @param	region		The region of the texture to download; its texture is ignored

@@ -22,15 +22,15 @@ class GPUCommandBuffer;
 //! outlive the call. The uploads share transfer buffers of the chunk size given to the constructor; an upload larger
 //! than that gets a transfer buffer of its own size.
 //!
-//! record records all the queued uploads in one copy pass of a command buffer, with SDL_UploadToGPUBuffer and
-//! SDL_UploadToGPUTexture. At the end of a successful record the transfer buffers are released. SDL frees a transfer
-//! buffer only after the GPU has finished with it, so no fence or wait is needed to keep them alive. The pending
-//! uploads are discarded by the destructor and by clear.
+//! record records all the queued uploads in one copy pass of a command buffer. At the end of a successful record the
+//! transfer buffers are released. A transfer buffer is freed only after the GPU has finished with it, so no fence or
+//! wait is needed to keep them alive. The pending uploads are discarded by the destructor and by clear.
 //!
 //! A GPUUploader can be moved but not copied. A default-constructed or moved-from GPUUploader is empty.
 //!
 //! @warning A destination must stay alive until record (or a submit function) has returned, or until clear; the
 //!          uploader can't detect a released destination.
+//! @see SDL_UploadToGPUBuffer, SDL_UploadToGPUTexture
 
 class GPUUploader
 {

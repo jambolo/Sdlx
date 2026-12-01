@@ -81,8 +81,8 @@ void GLContext::adopt(SDL_GLContext context, detail::SubsystemHold hold) noexcep
 //!
 //! @param	context		The context to borrow. It may be nullptr.
 //! @return The borrowing handle.
-//! @warning   The handle is not told when its owner destroys the context. SDL does not validate contexts, so never
-//!            use a borrowed GLContext after the context is destroyed.
+//! @warning   The handle is not told when its owner destroys the context. Contexts are not validated, so never use a
+//!            borrowed GLContext after the context is destroyed.
 GLContext GLContext::borrow(SDL_GLContext context) noexcept
 {
     if (context == nullptr)

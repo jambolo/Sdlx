@@ -1,4 +1,4 @@
-// Logging: static wrappers over SDL_log.h, and a scoped log output function.
+// Logging: static logging functions, and a scoped log output function.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -10,80 +10,110 @@
 namespace Sdlx
 {
 
-//! Logging: message functions, priorities and prefixes, and SDL's default output.
+//! Logging: message functions, priorities and prefixes, and the default output.
 //!
-//! A static-only class that wraps SDL_log.h. The message functions pass the text to SDL as "%s": there is no printf
-//! formatting, so format in C++ first. SDL drops one trailing newline from a message, and drops a message whose
-//! priority is below the priority of its category.
+//! A static-only class of logging functions. The message functions log the text as it is: there is no printf
+//! formatting, so format in C++ first. One trailing newline is dropped from a message, and a message whose priority is
+//! below the priority of its category is dropped.
+//!
+//! @see SDL_log.h
 class Log
 {
   public:
     //! Not constructible: all members are static.
     Log() = delete;
 
-    //! Logs a message in the application category at SDL_LOG_PRIORITY_INFO (wraps SDL_LogMessage).
+    //! Logs a message in the application category at SDL_LOG_PRIORITY_INFO.
+    //!
+    //! @see SDL_LogMessage
     static void log(std::string const &message) noexcept;
 
-    //! Logs a message at SDL_LOG_PRIORITY_TRACE (wraps SDL_LogMessage).
+    //! Logs a message at SDL_LOG_PRIORITY_TRACE.
+    //!
+    //! @see SDL_LogMessage
     static void trace(int category, std::string const &message) noexcept;
 
-    //! Logs a message at SDL_LOG_PRIORITY_VERBOSE (wraps SDL_LogMessage).
+    //! Logs a message at SDL_LOG_PRIORITY_VERBOSE.
+    //!
+    //! @see SDL_LogMessage
     static void verbose(int category, std::string const &message) noexcept;
 
-    //! Logs a message at SDL_LOG_PRIORITY_DEBUG (wraps SDL_LogMessage).
+    //! Logs a message at SDL_LOG_PRIORITY_DEBUG.
+    //!
+    //! @see SDL_LogMessage
     static void debug(int category, std::string const &message) noexcept;
 
-    //! Logs a message at SDL_LOG_PRIORITY_INFO (wraps SDL_LogMessage).
+    //! Logs a message at SDL_LOG_PRIORITY_INFO.
+    //!
+    //! @see SDL_LogMessage
     static void info(int category, std::string const &message) noexcept;
 
-    //! Logs a message at SDL_LOG_PRIORITY_WARN (wraps SDL_LogMessage).
+    //! Logs a message at SDL_LOG_PRIORITY_WARN.
+    //!
+    //! @see SDL_LogMessage
     static void warn(int category, std::string const &message) noexcept;
 
-    //! Logs a message at SDL_LOG_PRIORITY_ERROR (wraps SDL_LogMessage).
+    //! Logs a message at SDL_LOG_PRIORITY_ERROR.
+    //!
+    //! @see SDL_LogMessage
     static void error(int category, std::string const &message) noexcept;
 
-    //! Logs a message at SDL_LOG_PRIORITY_CRITICAL (wraps SDL_LogMessage).
+    //! Logs a message at SDL_LOG_PRIORITY_CRITICAL.
+    //!
+    //! @see SDL_LogMessage
     static void critical(int category, std::string const &message) noexcept;
 
-    //! Logs a message at a given priority (wraps SDL_LogMessage).
+    //! Logs a message at a given priority.
+    //!
+    //! @see SDL_LogMessage
     static void message(int category, SDL_LogPriority priority, std::string const &message) noexcept;
 
-    //! Sets the priority of every category (wraps SDL_SetLogPriorities).
+    //! Sets the priority of every category.
+    //!
+    //! @see SDL_SetLogPriorities
     static void setPriorities(SDL_LogPriority priority) noexcept;
 
-    //! Sets the priority of one category (wraps SDL_SetLogPriority).
+    //! Sets the priority of one category.
+    //!
+    //! @see SDL_SetLogPriority
     static void setPriority(int category, SDL_LogPriority priority) noexcept;
 
-    //! Returns the priority of a category (wraps SDL_GetLogPriority).
+    //! Returns the priority of a category.
+    //!
+    //! @see SDL_GetLogPriority
     static SDL_LogPriority getPriority(int category) noexcept;
 
-    //! Resets the priority of every category to SDL's default (wraps SDL_ResetLogPriorities).
+    //! Resets the priority of every category to its default.
+    //!
+    //! @see SDL_ResetLogPriorities
     static void resetPriorities() noexcept;
 
-    //! Sets the text SDL's default output puts before messages of a priority (wraps SDL_SetLogPriorityPrefix).
+    //! Sets the text the default output puts before messages of a priority.
+    //!
+    //! @see SDL_SetLogPriorityPrefix
     static bool setPriorityPrefix(SDL_LogPriority priority, std::string const &prefix) noexcept;
 
-    //! Sends a message to SDL's default output function, bypassing the priority filter and the current output
-    //! function (wraps SDL_GetDefaultLogOutputFunction).
+    //! Sends a message to the default output function, bypassing the priority filter and the current output function.
+    //!
+    //! @see SDL_GetDefaultLogOutputFunction
     static void defaultOutput(int category, SDL_LogPriority priority, std::string const &message) noexcept;
 };
 
-//! A scoped log output function: a callable that receives the messages SDL logs.
+//! A scoped log output function: a callable that receives the logged messages.
 //!
 //! A LogOutput replaces the current output function, and when it ends it restores the one it replaced if it is still
-//! the current one: SDL's default if what it replaced was a LogOutput that has ended, and nothing if another function
+//! the current one: the default if what it replaced was a LogOutput that has ended, and nothing if another function
 //! replaced it. End LogOutputs in reverse order of creation. A message that still reaches the output function of an
-//! ended LogOutput goes to SDL's default output. SDL does not reset the output function in SDL_Quit, so a LogOutput
-//! outlives it. A callable that throws terminates the program.
+//! ended LogOutput goes to the default output. SDL_Quit does not reset the output function, so a LogOutput outlives it.
+//! A callable that throws terminates the program.
 //!
-//! The callable runs on whichever thread logs, inside SDL's log-function mutex (so calls are serialized while SDL's
-//! log is initialized), possibly during SDL_Quit.
+//! The callable runs on whichever thread logs, inside the log-function mutex (so calls are serialized while the log is
+//! initialized), possibly during SDL_Quit.
 //!
-//! It wraps SDL_SetLogOutputFunction and SDL_LogOutputFunction.
-//!
-//! @warning    The callable must not log through SDL (it would recurse) and should make no other SDL call.
+//! @warning    The callable must not log (it would recurse) and should make no SDL call.
 //! @warning    Create and end LogOutputs on one thread: reading and replacing the current function is not atomic
 //!             against other threads.
+//! @see SDL_SetLogOutputFunction, SDL_LogOutputFunction
 class LogOutput
 {
   public:
@@ -95,7 +125,9 @@ class LogOutput
     //! Creates an empty LogOutput.
     LogOutput() noexcept = default;
 
-    //! Installs a callable as the log output function (wraps SDL_SetLogOutputFunction).
+    //! Installs a callable as the log output function.
+    //!
+    //! @see SDL_SetLogOutputFunction
     explicit LogOutput(Function function) noexcept;
 
     //! A LogOutput cannot be copied.
@@ -125,7 +157,7 @@ class LogOutput
     void reset() noexcept;
 
   private:
-    // The output function SDL calls; it looks up the callable and forwards to SDL's default output if it is gone.
+    // The output function SDL calls; it looks up the callable and forwards to the default output if it is gone.
     static void SDLCALL trampoline(void *userdata, int category, SDL_LogPriority priority,
                                    char const *message) noexcept;
 

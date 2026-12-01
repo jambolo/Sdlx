@@ -1,7 +1,7 @@
-// Tests for GPUFence, the owning SDL_GPUFence wrapper, and the GPUCommandBuffer functions that make one. These run
-// headless: they create a GPU device without a window, and get fences by submitting command buffers. They need no
-// shaders, so they run on any GPU driver. A machine without a usable GPU driver (such as a CI runner with no GPU) can't
-// create a device, so the tests that need one are skipped there.
+// Tests for GPUFence and the GPUCommandBuffer functions that make one. These run headless: they create a GPU device
+// without a window, and get fences by submitting command buffers. They need no shaders, so they run on any GPU driver.
+// A machine without a usable GPU driver (such as a CI runner with no GPU) can't create a device, so the tests that need
+// one are skipped there.
 //
 // SDL can't tell whether a fence has been released, so the ownership tests check only which pointers each GPUFence
 // holds.

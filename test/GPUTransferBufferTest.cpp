@@ -1,6 +1,6 @@
-// Tests for GPUTransferBuffer, the owning SDL_GPUTransferBuffer wrapper, and its Map. These run headless: they create
-// a GPU device without a window. A machine without a usable GPU driver (such as a CI runner with no GPU) can't create
-// a device, so the tests that need one are skipped there.
+// Tests for GPUTransferBuffer and its Map. These run headless: they create a GPU device without a window. A machine
+// without a usable GPU driver (such as a CI runner with no GPU) can't create a device, so the tests that need one are
+// skipped there.
 //
 // SDL can't tell whether a transfer buffer has been released, so the ownership tests check only which pointers each
 // GPUTransferBuffer holds. The round-trip test checks that mapping, uploading and downloading work.

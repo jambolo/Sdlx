@@ -37,9 +37,8 @@ std::string Filesystem::getBasePath() noexcept
     return copyOf(SDL_GetBasePath());
 }
 
-//! @details SDL creates the directory (and the organization level) if it is missing. The location is
-//! APPDATA/org/app/ on Windows and $XDG_DATA_HOME/org/app/ or $HOME/.local/share/org/app/ on Linux. The result
-//! ends with a path separator.
+//! @details The directory (and the organization level) is created if it is missing. The location is APPDATA/org/app/ on
+//! Windows and $XDG_DATA_HOME/org/app/ or $HOME/.local/share/org/app/ on Linux. The result ends with a path separator.
 //!
 //! @param	org	The organization name, or nullptr for no organization level
 //! @param	app	The application name; nullptr is refused

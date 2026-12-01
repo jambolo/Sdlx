@@ -167,8 +167,8 @@ SDL_GPUGraphicsPipelineCreateInfo GPUGraphicsPipelineBuilder::getInfo() const no
 }
 
 //! @details The builder keeps its shaders, so build may be called again. It refuses an empty device ("Invalid GPU
-//! device"), a missing shader and a shader of another device itself, since SDL checks them only on a device created
-//! in debug mode.
+//! device"), a missing shader and a shader of another device itself, since they are otherwise checked only on a device
+//! created in debug mode.
 //!
 //! @param	device	The device that creates the pipeline; it must be the device of both shaders
 //! @return The pipeline, or an empty GPUGraphicsPipeline on failure; call SDL_GetError for the reason.

@@ -1,6 +1,6 @@
-// Tests for GPUCommandBuffer, the owning SDL_GPUCommandBuffer wrapper. These run headless: they create a GPU device
-// without a window, and move data through buffers and textures to see which commands ran. A machine without a usable
-// GPU driver (such as a CI runner with no GPU) can't create a device, so the tests that need one are skipped there.
+// Tests for GPUCommandBuffer. These run headless: they create a GPU device without a window, and move data through
+// buffers and textures to see which commands ran. A machine without a usable GPU driver (such as a CI runner with no
+// GPU) can't create a device, so the tests that need one are skipped there.
 //
 // To tell whether a buffer's commands ran, a test writes pattern A to a GPU buffer and submits it, records an upload
 // of pattern B in the buffer under test, finishes that buffer one way or another, and then downloads the GPU buffer:

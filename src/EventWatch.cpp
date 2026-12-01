@@ -67,7 +67,8 @@ EventWatch::~EventWatch()
     reset();
 }
 
-//! @details Wraps SDL_RemoveEventWatch. It never waits, and is safe to call from inside the callable.
+//! @details It never waits, and is safe to call from inside the callable.
+//! @see SDL_RemoveEventWatch
 void EventWatch::reset() noexcept
 {
     if (registration_)

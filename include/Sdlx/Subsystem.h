@@ -1,4 +1,4 @@
-// A copyable share of the lifetime kernel's hold on SDL subsystems.
+// A copyable share of the lifetime kernel's hold on subsystems.
 
 #pragma once
 
@@ -14,13 +14,13 @@ namespace detail
 struct SubsystemHoldState;
 } // namespace detail
 
-//! A copyable share of Sdlx's hold on a set of SDL subsystems.
+//! A copyable share of Sdlx's hold on a set of subsystems.
 //!
 //! Copies share the hold. The subsystems stay up until the last copy (or any other Sdlx hold on them) goes, or until
 //! SDL_Quit. A Subsystem made before SDL_Quit is from an earlier session: it reads as empty and quits nothing when it
-//! goes. Keep a Subsystem or Session at application scope: wrappers that need a subsystem hold it, and a subsystem
-//! quits with its last hold (for example, video quits with the last window). SDL_INIT_VIDEO and the like also bring up
-//! the subsystems SDL makes them depend on (events).
+//! goes. Keep a Subsystem or Session at application scope: objects that need a subsystem hold it, and a subsystem quits
+//! with its last hold (for example, video quits with the last window). SDL_INIT_VIDEO and the like also bring up the
+//! subsystems they depend on (events).
 //!
 //! @warning An unbalanced SDL_QuitSubSystem in application code can take a subsystem down under a live Subsystem.
 class Subsystem
@@ -28,7 +28,7 @@ class Subsystem
   public:
     //! Makes an empty Subsystem.
     //!
-    //! It makes no SDL call.
+    //! It initializes nothing.
     Subsystem() noexcept = default;
 
     //! Takes a share of each subsystem in flags, initializing those not yet initialized.
@@ -58,7 +58,9 @@ class Subsystem
 
     //! Lets go of this share of the hold.
     //!
-    //! Wraps SDL_QuitSubSystem when the last hold on a subsystem goes.
+    //! A subsystem quits when the last hold on it goes.
+    //!
+    //! @see SDL_QuitSubSystem
     ~Subsystem() = default;
 
     //! Returns the subsystem flags this Subsystem keeps up.

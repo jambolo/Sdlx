@@ -1,6 +1,6 @@
 // These shaders are all in textual WGSL.
 // This is for two reasons:
-// - 1: This SDL3 example is only ever meant to run on the WebGPU backend, on the SDL website.
+// - 1: This example is only ever meant to run on the WebGPU backend.
 // - 2: I didn't want to rewrite these shaders.
 // They're also formatted a little grossly since Clang & MSVC don't support R"" strings.
 

@@ -1,6 +1,6 @@
-// Tests for GPUGraphicsPipeline, the owning SDL_GPUGraphicsPipeline wrapper. These run headless: they create a GPU
-// device without a window, and draw into a texture. A machine without a usable GPU driver (such as a CI runner with
-// no GPU) can't create a device, so the tests that need one are skipped there.
+// Tests for GPUGraphicsPipeline. These run headless: they create a GPU device without a window, and draw into a
+// texture. A machine without a usable GPU driver (such as a CI runner with no GPU) can't create a device, so the tests
+// that need one are skipped there.
 //
 // A pipeline needs shaders in a format the device accepts. These tests use the shared test shaders in GPUTestShaders.h,
 // a full-screen vertex shader and a solid red fragment shader, as DXBC and MSL. A device that accepts neither, such as

@@ -44,7 +44,7 @@ std::vector<Uint8> pattern(Uint32 count, Uint32 seed = 3)
     return bytes;
 }
 
-// Downloads a whole buffer through the wrapper overloads
+// Downloads a whole buffer through the GPUCopyPass overloads that take Sdlx objects
 std::vector<Uint8> downloadBuffer(GPUDevice &device, GPUBuffer const &buffer, Uint32 size)
 {
     GPUTransferBuffer download(device, SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size, 0});

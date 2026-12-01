@@ -44,8 +44,8 @@ Sint64 IOStreamInterface::seek(Sint64, SDL_IOWhence)
 //!
 //! @param	buffer	The buffer to read into
 //! @param	size	The number of bytes to read
-//! @param	status	SDL sets it to SDL_IO_STATUS_READY before the call. Set SDL_IO_STATUS_EOF on a short read at the
-//!                 end, SDL_IO_STATUS_ERROR on an error, SDL_IO_STATUS_NOT_READY for non-blocking I/O.
+//! @param	status	It is SDL_IO_STATUS_READY before the call. Set SDL_IO_STATUS_EOF on a short read at the end,
+//!                 SDL_IO_STATUS_ERROR on an error, SDL_IO_STATUS_NOT_READY for non-blocking I/O.
 //! @return The number of bytes read.
 std::size_t IOStreamInterface::read(void *, std::size_t, SDL_IOStatus &status)
 {
@@ -59,7 +59,7 @@ std::size_t IOStreamInterface::read(void *, std::size_t, SDL_IOStatus &status)
 //!
 //! @param	data	The bytes to write
 //! @param	size	The number of bytes to write
-//! @param	status	SDL sets it to SDL_IO_STATUS_READY before the call. Set SDL_IO_STATUS_ERROR on an error,
+//! @param	status	It is SDL_IO_STATUS_READY before the call. Set SDL_IO_STATUS_ERROR on an error,
 //!                 SDL_IO_STATUS_NOT_READY for non-blocking I/O.
 //! @return The number of bytes written.
 std::size_t IOStreamInterface::write(void const *, std::size_t, SDL_IOStatus &status)
@@ -71,7 +71,7 @@ std::size_t IOStreamInterface::write(void const *, std::size_t, SDL_IOStatus &st
 
 //! @details The default does nothing and returns true.
 //!
-//! @param	status	SDL sets it to SDL_IO_STATUS_READY before the call. Set SDL_IO_STATUS_ERROR on an error,
+//! @param	status	It is SDL_IO_STATUS_READY before the call. Set SDL_IO_STATUS_ERROR on an error,
 //!                 SDL_IO_STATUS_NOT_READY for non-blocking I/O.
 //! @return true on success.
 bool IOStreamInterface::flush(SDL_IOStatus &)
@@ -79,10 +79,10 @@ bool IOStreamInterface::flush(SDL_IOStatus &)
     return true;
 }
 
-//! @details Called once, when SDL closes the stream; SDL deletes the object right after. The default does nothing
-//! and returns true.
+//! @details Called once, when the stream is closed; the object is deleted right after. The default does nothing and
+//! returns true.
 //!
-//! @return true on success; SDL_CloseIO returns it.
+//! @return true on success; IOStream::close returns it.
 bool IOStreamInterface::close()
 {
     return true;
@@ -230,43 +230,47 @@ IOStream::IOStream(SDL_IOStream *stream, std::shared_ptr<detail::ObjectState> st
 {
 }
 
-//! @details Wraps SDL_IOFromFile. On failure, the IOStream is empty; call SDL_GetError for the reason.
+//! @details On failure, the IOStream is empty; call SDL_GetError for the reason.
 //!
 //! @param	file	The path of the file, in UTF-8
 //! @param	mode	The mode, as fopen takes it ("rb", "wb", ...)
 //! @return The stream.
+//! @see SDL_IOFromFile
 IOStream IOStream::fromFile(char const *file, char const *mode) noexcept
 {
     return IOStream(SDL_IOFromFile(file, mode));
 }
 
-//! @details Wraps SDL_IOFromMem. On failure, the IOStream is empty.
+//! @details On failure, the IOStream is empty.
 //!
 //! @param	memory	The memory
 //! @param	size	The size of the memory in bytes
 //! @return The stream.
 //! @warning   The memory is not copied, and must outlive the stream. Use fromBuffer to own a copy.
+//! @see SDL_IOFromMem
 IOStream IOStream::fromMemory(void *memory, std::size_t size) noexcept
 {
     return IOStream(SDL_IOFromMem(memory, size));
 }
 
-//! @details Wraps SDL_IOFromConstMem. On failure, the IOStream is empty.
+//! @details On failure, the IOStream is empty.
 //!
 //! @param	memory	The memory
 //! @param	size	The size of the memory in bytes
 //! @return The stream.
 //! @warning   The memory is not copied, and must outlive the stream. Use fromBuffer to own a copy.
+//! @see SDL_IOFromConstMem
 IOStream IOStream::fromConstMemory(void const *memory, std::size_t size) noexcept
 {
     return IOStream(SDL_IOFromConstMem(memory, size));
 }
 
-//! @details Reads and writes stay within the size of the buffer. It is the owning alternative to fromMemory. It is
-//! opened with SDL_OpenIO. On failure, the IOStream is empty.
+//! @details Reads and writes stay within the size of the buffer. It is the owning alternative to fromMemory. On
+//! failure, the IOStream is empty.
 //!
 //! @param	buffer	The buffer, moved into the stream
 //! @return The stream.
+//! @see SDL_OpenIO
 IOStream IOStream::fromBuffer(std::vector<Uint8> buffer) noexcept
 {
     std::unique_ptr<IOStreamInterface> iface;
@@ -282,25 +286,27 @@ IOStream IOStream::fromBuffer(std::vector<Uint8> buffer) noexcept
     return open(std::move(iface));
 }
 
-//! @details Wraps SDL_IOFromDynamicMem. On failure, the IOStream is empty.
+//! @details On failure, the IOStream is empty.
 //!
 //! The data is at getProperties().getPointer(SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER), valid until the next write
 //! or the close. The chunk size is set with SDL_PROP_IOSTREAM_DYNAMIC_CHUNKSIZE_NUMBER.
 //!
 //! @return The stream.
-//! @note   SDL keeps the data pointer only in the stream's properties, which SDL_Quit destroys. Afterwards the
-//!         stream can still be read and written within its current capacity, but a write that must grow fails, the
-//!         data pointer can't be read, and closing leaks the buffer.
+//! @note   The data pointer is kept only in the stream's properties, which SDL_Quit destroys. Afterwards the stream can
+//!         still be read and written within its current capacity, but a write that must grow fails, the data pointer
+//!         can't be read, and closing leaks the buffer.
+//! @see SDL_IOFromDynamicMem
 IOStream IOStream::dynamic() noexcept
 {
     return IOStream(SDL_IOFromDynamicMem());
 }
 
-//! @details Wraps SDL_OpenIO. The stream owns the object; SDL deletes it after calling close. If iface is nullptr,
-//! or SDL fails to open the stream, the IOStream is empty (the object is then deleted without close being called).
+//! @details The stream owns the object; it is deleted after close is called. If iface is nullptr, or the stream cannot
+//! be opened, the IOStream is empty (the object is then deleted without close being called).
 //!
 //! @param	iface	The operations of the stream
 //! @return The stream.
+//! @see SDL_OpenIO
 IOStream IOStream::open(std::unique_ptr<IOStreamInterface> iface) noexcept
 {
     if (iface == nullptr)
@@ -353,7 +359,7 @@ IOStream IOStream::borrow(SDL_IOStream *stream) noexcept
     return IOStream(stream, std::move(state));
 }
 
-//! @details Wraps SDL_CloseIO if the stream is owned.
+//! @see SDL_CloseIO
 IOStream::~IOStream()
 {
     close();
@@ -368,11 +374,11 @@ IOStream::IOStream(IOStream &&other) noexcept
     other.state_.reset();
 }
 
-//! @details Closes the stream this IOStream owned with SDL_CloseIO, ignoring the result. The other IOStream is left
-//! empty.
+//! @details Closes the stream this IOStream owned, ignoring the result. The other IOStream is left empty.
 //!
 //! @param	other	The IOStream to move from
 //! @return This IOStream.
+//! @see SDL_CloseIO
 IOStream &IOStream::operator=(IOStream &&other) noexcept
 {
     if (this != &other)
@@ -402,11 +408,12 @@ SDL_IOStream *IOStream::release() noexcept
     return stream;
 }
 
-//! @details Wraps SDL_CloseIO for the old stream if this IOStream owned it, ignoring the result. Resetting an owner to
-//! its own stream does nothing.
+//! @details Closes the old stream if this IOStream owned it, ignoring the result. Resetting an owner to its own stream
+//! does nothing.
 //!
 //! @param	stream	The stream to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_CloseIO.
+//! @see SDL_CloseIO
 void IOStream::reset(SDL_IOStream *stream) noexcept
 {
     if (stream != nullptr && owns() && stream == stream_)
@@ -417,9 +424,10 @@ void IOStream::reset(SDL_IOStream *stream) noexcept
     swap(adopted);
 }
 
-//! @details Wraps SDL_CloseIO. An empty or borrowed IOStream makes no SDL call.
+//! @details An empty or borrowed IOStream makes no SDL call.
 //!
-//! @return The result of SDL_CloseIO; true if nothing was closed.
+//! @return true on success or if nothing was closed; false if the close failed.
+//! @see SDL_CloseIO
 bool IOStream::close() noexcept
 {
     bool result = true;
@@ -439,11 +447,10 @@ void IOStream::swap(IOStream &other) noexcept
     state_.swap(other.state_);
 }
 
-//! @details Wraps SDL_ReadIO.
-//!
 //! @param	buffer	The buffer to read into. It may be nullptr only if size is 0.
 //! @param	size	The number of bytes to read
 //! @return The number of bytes read. A short count is explained by getStatus().
+//! @see SDL_ReadIO
 std::size_t IOStream::read(void *buffer, std::size_t size)
 {
     if (buffer == nullptr && size != 0)
@@ -454,11 +461,10 @@ std::size_t IOStream::read(void *buffer, std::size_t size)
     return SDL_ReadIO(get(), buffer, size);
 }
 
-//! @details Wraps SDL_WriteIO.
-//!
 //! @param	data	The bytes to write. It may be nullptr only if size is 0.
 //! @param	size	The number of bytes to write
 //! @return The number of bytes written. A short count is explained by getStatus().
+//! @see SDL_WriteIO
 std::size_t IOStream::write(void const *data, std::size_t size)
 {
     if (data == nullptr && size != 0)
@@ -469,10 +475,9 @@ std::size_t IOStream::write(void const *data, std::size_t size)
     return SDL_WriteIO(get(), data, size);
 }
 
-//! @details Wraps SDL_IOprintf.
-//!
 //! @param	text	The string
 //! @return The number of bytes written.
+//! @see SDL_IOprintf
 std::size_t IOStream::print(char const *text)
 {
     if (text == nullptr)
@@ -483,11 +488,10 @@ std::size_t IOStream::print(char const *text)
     return SDL_IOprintf(get(), "%s", text);
 }
 
-//! @details Wraps SDL_IOvprintf.
-//!
 //! @param	fmt		The format string
 //! @param	...		The values for the format string
 //! @return The number of bytes written.
+//! @see SDL_IOvprintf
 std::size_t IOStream::printf(char const *fmt, ...)
 {
     if (fmt == nullptr)
@@ -502,11 +506,10 @@ std::size_t IOStream::printf(char const *fmt, ...)
     return result;
 }
 
-//! @details Wraps SDL_IOvprintf.
-//!
 //! @param	fmt		The format string
 //! @param	args	The arguments
 //! @return The number of bytes written.
+//! @see SDL_IOvprintf
 std::size_t IOStream::vprintf(char const *fmt, va_list args)
 {
     if (fmt == nullptr)
@@ -517,35 +520,36 @@ std::size_t IOStream::vprintf(char const *fmt, va_list args)
     return SDL_IOvprintf(get(), fmt, args);
 }
 
-//! @details Wraps SDL_LoadFile. The data has a terminating zero byte that size does not count.
+//! @details The data has a terminating zero byte that size does not count.
 //!
 //! @param	file	The path of the file, in UTF-8
 //! @param	size	Set to the size of the data in bytes, 0 on failure
 //! @return The data, or nullptr on failure.
+//! @see SDL_LoadFile
 SdlPtr<Uint8[]> IOStream::loadFile(char const *file, std::size_t &size) noexcept
 {
     size = 0;
     return SdlPtr<Uint8[]>(static_cast<Uint8 *>(SDL_LoadFile(file, &size)));
 }
 
-//! @details Wraps SDL_LoadFile_IO. Leaves src open, positioned at the end. The data has a terminating zero byte that
-//! size does not count.
+//! @details Leaves src open, positioned at the end. The data has a terminating zero byte that size does not count.
 //!
 //! @param	src		The stream
 //! @param	size	Set to the size of the data in bytes, 0 on failure
 //! @return The data, or nullptr on failure.
+//! @see SDL_LoadFile_IO
 SdlPtr<Uint8[]> IOStream::loadFile(IOStream &src, std::size_t &size) noexcept
 {
     size = 0;
     return SdlPtr<Uint8[]>(static_cast<Uint8 *>(SDL_LoadFile_IO(src.get(), &size, false)));
 }
 
-//! @details Wraps SDL_LoadFile_IO. The stream is closed even on failure (a borrowed stream is left open). The close
-//! result is ignored.
+//! @details The stream is closed even on failure (a borrowed stream is left open). The close result is ignored.
 //!
 //! @param	src		The stream
 //! @param	size	Set to the size of the data in bytes, 0 on failure
 //! @return The data, or nullptr on failure.
+//! @see SDL_LoadFile_IO
 SdlPtr<Uint8[]> IOStream::loadFile(IOStream &&src, std::size_t &size) noexcept
 {
     IOStream stream(std::move(src));
@@ -554,23 +558,23 @@ SdlPtr<Uint8[]> IOStream::loadFile(IOStream &&src, std::size_t &size) noexcept
     return data;
 }
 
-//! @details Wraps SDL_SaveFile.
-//!
 //! @param	file	The path of the file, in UTF-8
 //! @param	data	The data
 //! @param	size	The size of the data in bytes
 //! @return true on success.
+//! @see SDL_SaveFile
 bool IOStream::saveFile(char const *file, void const *data, std::size_t size) noexcept
 {
     return SDL_SaveFile(file, data, size);
 }
 
-//! @details Wraps SDL_SaveFile_IO. Leaves dst open. Fails for an empty dst.
+//! @details Leaves dst open. Fails for an empty dst.
 //!
 //! @param	dst		The stream
 //! @param	data	The data
 //! @param	size	The size of the data in bytes
 //! @return true on success.
+//! @see SDL_SaveFile_IO
 bool IOStream::saveFile(IOStream &dst, void const *data, std::size_t size) noexcept
 {
     if (dst.get() == nullptr)
@@ -581,13 +585,13 @@ bool IOStream::saveFile(IOStream &dst, void const *data, std::size_t size) noexc
     return SDL_SaveFile_IO(dst.get(), data, size, false);
 }
 
-//! @details Wraps SDL_SaveFile_IO. The stream is closed even on failure (a borrowed stream is left open). It also
-//! fails if the close fails.
+//! @details The stream is closed even on failure (a borrowed stream is left open). It also fails if the close fails.
 //!
 //! @param	dst		The stream
 //! @param	data	The data
 //! @param	size	The size of the data in bytes
 //! @return true if the data was saved and the stream closed.
+//! @see SDL_SaveFile_IO
 bool IOStream::saveFile(IOStream &&dst, void const *data, std::size_t size) noexcept
 {
     IOStream stream(std::move(dst));

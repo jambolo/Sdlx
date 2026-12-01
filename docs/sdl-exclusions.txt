@@ -1,10 +1,10 @@
-# SDL functions that Sdlx does not wrap, read by tools/SdlCoverage.cmake.
+# SDL functions that Sdlx does not use, read by tools/SdlCoverage.cmake.
 #
 # One entry per line. Blank lines and lines whose first non-blank character is # are ignored.
 # Fields are separated by runs of spaces or tabs.
 #
-#   excluded <entry> <reason>   Sdlx will not wrap it. The reason is required.
-#   deferred <entry> <item>     A later tier will wrap it. <item> is a tier 2 or 3 item number
+#   excluded <entry> <reason>   Sdlx will not use it. The reason is required.
+#   deferred <entry> <item>     A later tier will add it. <item> is a tier 2 or 3 item number
 #                               such as 2.4 or 3.7. Text after the item is ignored.
 #
 # An entry ending in .h is a header entry and covers every function the header declares.

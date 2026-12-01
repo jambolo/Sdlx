@@ -1,4 +1,4 @@
-// A wrapper of an SDL storage container, and a base class for custom storages.
+// A storage container, and a base class for custom storages.
 
 #pragma once
 
@@ -19,12 +19,12 @@ namespace Sdlx
 //! The operations of a custom storage. Subclass it, override what the storage supports, and open it with
 //! Storage::open.
 //!
-//! SDL calls these functions on the thread that calls the Storage function. The paths arrive already validated by SDL:
-//! they are `/`-separated, relative, and never nullptr. close is called once, when SDL closes the storage; then the
-//! object is deleted. Every default behaves exactly as SDL does when the operation is not provided. The functions are
-//! the operations of an SDL_StorageInterface, which Storage::open passes to SDL_OpenStorage.
+//! The functions are called on the thread that calls the Storage function. The paths arrive already validated: they are
+//! `/`-separated, relative, and never nullptr. close is called once, when the storage is closed; then the object is
+//! deleted. Every default behaves as a storage without that operation does.
 //!
 //! @warning    A function that throws terminates the program. Catch inside it.
+//! @see SDL_StorageInterface, SDL_OpenStorage
 class StorageInterface
 {
   public:
@@ -74,45 +74,58 @@ class StorageInterface
     virtual Uint64 getSpaceRemaining();
 };
 
-//! A wrapper for an SDL_Storage: an owner, a borrowed handle, or empty.
+//! A storage container: an owner, a borrowed handle, or empty.
 //!
 //! An empty Storage (default-constructed, moved-from, reset, closed, or a failed factory) refers to no storage. An
-//! owner refers to a storage and closes it with SDL_CloseStorage when it is destroyed, reset, move-assigned or
-//! close()d. A borrowed handle (see borrow) refers to a storage it never closes.
+//! owner refers to a storage and closes it when it is destroyed, reset, move-assigned or close()d. A borrowed handle
+//! (see borrow) refers to a storage it never closes.
 //!
 //! Nothing but the owner closes a storage, and storages survive SDL_Quit, so an owner's storage stays open until the
 //! owner closes it. A Storage works with SDL never initialized, as far as the backend does.
 //!
-//! Sdlx makes the checks that SDL makes only when parameter checking is compiled in: an empty Storage, a nullptr path,
-//! a path with a backslash or a relative component, and the like. A failed check sets SDL's own message and makes no
-//! SDL call. No exception crosses the API: a failed factory gives an empty Storage, and the other functions return a
-//! failure value; the reason is in SDL_GetError.
+//! The arguments are always checked: an empty Storage, a nullptr path, a path with a backslash or a relative component,
+//! and the like are refused. A failed check sets the error and makes no SDL call. No exception crosses the API: a
+//! failed factory gives an empty Storage, and the other functions return a failure value; the reason is in
+//! SDL_GetError.
 //!
 //! All paths are UTF-8, `/`-separated and relative to the root of the storage.
 //!
 //! @warning    Use a storage from one thread at a time.
+//! @see SDL_Storage, SDL_CloseStorage
 class Storage
 {
   public:
     //! Adopts a storage.
     explicit Storage(SDL_Storage *storage = nullptr) noexcept;
 
-    //! Opens the read-only title storage (wraps SDL_OpenTitleStorage).
+    //! Opens the read-only title storage.
+    //!
+    //! @see SDL_OpenTitleStorage
     [[nodiscard]] static Storage openTitle(char const *override = nullptr) noexcept;
 
-    //! Opens the read-only title storage, with properties (wraps SDL_OpenTitleStorage).
+    //! Opens the read-only title storage, with properties.
+    //!
+    //! @see SDL_OpenTitleStorage
     [[nodiscard]] static Storage openTitle(char const *override, Properties const &props) noexcept;
 
-    //! Opens the user storage (wraps SDL_OpenUserStorage).
+    //! Opens the user storage.
+    //!
+    //! @see SDL_OpenUserStorage
     [[nodiscard]] static Storage openUser(char const *org, char const *app) noexcept;
 
-    //! Opens the user storage, with properties (wraps SDL_OpenUserStorage).
+    //! Opens the user storage, with properties.
+    //!
+    //! @see SDL_OpenUserStorage
     [[nodiscard]] static Storage openUser(char const *org, char const *app, Properties const &props) noexcept;
 
-    //! Opens a storage on the local filesystem (wraps SDL_OpenFileStorage).
+    //! Opens a storage on the local filesystem.
+    //!
+    //! @see SDL_OpenFileStorage
     [[nodiscard]] static Storage openFile(char const *path) noexcept;
 
-    //! Opens a storage with custom operations (wraps SDL_OpenStorage).
+    //! Opens a storage with custom operations.
+    //!
+    //! @see SDL_OpenStorage
     [[nodiscard]] static Storage open(std::unique_ptr<StorageInterface> iface) noexcept;
 
     //! Refers to a storage without owning it.
@@ -150,7 +163,9 @@ class Storage
     //! Gains ownership of a new storage, closing the old one if this Storage owns it.
     void reset(SDL_Storage *storage = nullptr) noexcept;
 
-    //! Closes the storage if this Storage owns it, and leaves the Storage empty (wraps SDL_CloseStorage).
+    //! Closes the storage if this Storage owns it, and leaves the Storage empty.
+    //!
+    //! @see SDL_CloseStorage
     bool close() noexcept;
 
     //! Exchanges the storages of two Storages.
@@ -167,52 +182,78 @@ class Storage
     //! @return true if get() is not nullptr.
     explicit operator bool() const noexcept { return storage_ != nullptr; }
 
-    //! Returns whether the storage is ready for access (wraps SDL_StorageReady).
+    //! Returns whether the storage is ready for access.
+    //!
+    //! @see SDL_StorageReady
     bool isReady() const noexcept;
 
     //! Waits until the storage is ready, polling every millisecond.
     bool waitUntilReady(Sint32 timeoutMS) const noexcept;
 
-    //! Gets the size of a file (wraps SDL_GetStorageFileSize).
+    //! Gets the size of a file.
+    //!
+    //! @see SDL_GetStorageFileSize
     bool getFileSize(char const *path, Uint64 *length) const noexcept;
 
-    //! Gets information about a path (wraps SDL_GetStoragePathInfo).
+    //! Gets information about a path.
+    //!
+    //! @see SDL_GetStoragePathInfo
     bool getPathInfo(char const *path, SDL_PathInfo *info = nullptr) const noexcept;
 
-    //! Reads a file into a buffer (wraps SDL_ReadStorageFile).
+    //! Reads a file into a buffer.
+    //!
+    //! @see SDL_ReadStorageFile
     bool readFile(char const *path, void *destination, Uint64 length) const noexcept;
 
     //! Reads a whole file.
     [[nodiscard]] std::optional<std::vector<Uint8>> readFile(char const *path) const noexcept;
 
-    //! Writes a file, creating it or truncating it (wraps SDL_WriteStorageFile).
+    //! Writes a file, creating it or truncating it.
+    //!
+    //! @see SDL_WriteStorageFile
     bool writeFile(char const *path, void const *source, Uint64 length) noexcept;
 
-    //! Writes a file from a vector, creating it or truncating it (wraps SDL_WriteStorageFile).
+    //! Writes a file from a vector, creating it or truncating it.
+    //!
+    //! @see SDL_WriteStorageFile
     bool writeFile(char const *path, std::vector<Uint8> const &data) noexcept;
 
-    //! Creates a directory (wraps SDL_CreateStorageDirectory).
+    //! Creates a directory.
+    //!
+    //! @see SDL_CreateStorageDirectory
     bool createDirectory(char const *path) noexcept;
 
     //! The callback of enumerateDirectory.
     using EnumerateCallback = std::function<SDL_EnumerationResult(char const *dirname, char const *fname)>;
 
-    //! Enumerates a directory (wraps SDL_EnumerateStorageDirectory).
+    //! Enumerates a directory.
+    //!
+    //! @see SDL_EnumerateStorageDirectory
     bool enumerateDirectory(char const *path, EnumerateCallback const &callback) const noexcept;
 
-    //! Removes a file or an empty directory (wraps SDL_RemoveStoragePath).
+    //! Removes a file or an empty directory.
+    //!
+    //! @see SDL_RemoveStoragePath
     bool removePath(char const *path) noexcept;
 
-    //! Renames a path (wraps SDL_RenameStoragePath).
+    //! Renames a path.
+    //!
+    //! @see SDL_RenameStoragePath
     bool renamePath(char const *oldpath, char const *newpath) noexcept;
 
-    //! Copies a file (wraps SDL_CopyStorageFile).
+    //! Copies a file.
+    //!
+    //! @see SDL_CopyStorageFile
     bool copyFile(char const *oldpath, char const *newpath) noexcept;
 
-    //! Returns the space remaining in bytes, or 0 on failure (wraps SDL_GetStorageSpaceRemaining).
+    //! Returns the space remaining in bytes, or 0 on failure.
+    //!
+    //! @see SDL_GetStorageSpaceRemaining
     Uint64 getSpaceRemaining() const noexcept;
 
-    //! Lists the paths in a directory that match a pattern (wraps SDL_GlobStorageDirectory).
+    //! Lists the paths in a directory that match a pattern.
+    //!
+    //! @see SDL_GlobStorageDirectory
     [[nodiscard]] std::vector<std::string> globDirectory(char const *path = nullptr, char const *pattern = nullptr,
                                                          SDL_GlobFlags flags = 0) const noexcept;
 

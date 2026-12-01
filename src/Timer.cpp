@@ -17,11 +17,12 @@ using RegistrationNS = detail::CallbackRegistration<Uint64(SDL_TimerID, Uint64)>
 
 } // namespace
 
-//! @details Wraps SDL_AddTimer. The callable may run before the constructor returns. The result is empty on failure
-//! (an empty function, out of memory, or an SDL failure); call SDL_GetError for the reason.
+//! @details The callable may run before the constructor returns. The result is empty on failure (an empty function, out
+//! of memory, or a failure to start the timer); call SDL_GetError for the reason.
 //!
 //! @param	interval	The time before the first call, in milliseconds
 //! @param	function	The callable, which returns the next interval in milliseconds, or 0 to stop
+//! @see SDL_AddTimer
 Timer::Timer(Uint32 interval, Function function) noexcept
 {
     if (!function)
@@ -74,12 +75,13 @@ Timer::Timer(Uint32 interval, Function function) noexcept
     registration_ = std::move(registration);
 }
 
-//! @details Wraps SDL_AddTimerNS. The callable may run before the constructor returns. The result is empty on
-//! failure (an empty function, out of memory, or an SDL failure); call SDL_GetError for the reason.
+//! @details The callable may run before the constructor returns. The result is empty on failure (an empty function, out
+//! of memory, or a failure to start the timer); call SDL_GetError for the reason.
 //!
 //! @param	tag			Timer::NANOSECONDS
 //! @param	interval	The time before the first call, in nanoseconds
 //! @param	function	The callable, which returns the next interval in nanoseconds, or 0 to stop
+//! @see SDL_AddTimerNS
 Timer::Timer(Nanoseconds, Uint64 interval, FunctionNS function) noexcept
 {
     if (!function)
@@ -140,10 +142,11 @@ Timer::Timer(Timer &&other) noexcept
 {
 }
 
-//! @details Wraps SDL_RemoveTimer for this Timer's timer, if any.
+//! @details Removes this Timer's timer, if any.
 //!
 //! @param	other	The source
 //! @return This Timer.
+//! @see SDL_RemoveTimer
 Timer &Timer::operator=(Timer &&other) noexcept
 {
     if (this != &other)
@@ -158,8 +161,9 @@ Timer &Timer::operator=(Timer &&other) noexcept
     return *this;
 }
 
-//! @details Wraps SDL_RemoveTimer. It never waits for a call in progress; the callable stays alive until that call
-//! returns and is then destroyed on SDL's timer thread.
+//! @details It never waits for a call in progress; the callable stays alive until that call returns and is then
+//! destroyed on the timer thread.
+//! @see SDL_RemoveTimer
 Timer::~Timer()
 {
     reset();
@@ -178,9 +182,10 @@ Timer::operator bool() const noexcept
     return get() != 0;
 }
 
-//! @details Wraps SDL_RemoveTimer. It never waits for a call in progress, and is safe to call from inside the
-//! callable. After the callable returned 0, the Timer still reads true until reset (SDL freed the timer; reset makes
-//! no SDL call).
+//! @details It never waits for a call in progress, and is safe to call from inside the callable. After the callable
+//! returned 0, the Timer still reads true until reset (the timer has already been freed, so reset has nothing to
+//! remove).
+//! @see SDL_RemoveTimer
 void Timer::reset() noexcept
 {
     SDL_TimerID id = std::exchange(id_, 0);

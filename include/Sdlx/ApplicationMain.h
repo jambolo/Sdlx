@@ -1,4 +1,4 @@
-// The SDL_MAIN_USE_CALLBACKS entry point for an Application: SDL provides main and calls the app through its callbacks.
+// The entry point for an Application where SDL provides main (SDL_MAIN_USE_CALLBACKS).
 
 #pragma once
 
@@ -12,12 +12,29 @@
 
 #include "Application.h"
 
-//! Defines SDL's four main callbacks (SDL_AppInit, SDL_AppIterate, SDL_AppEvent, SDL_AppQuit) for an Application.
-//
-//! Use it once, at global scope, in the one translation unit of the program that includes this header. That unit
-//! must not define main (SDL_main.h defines it, and WinMain on Windows) and must not include <SDL3/SDL_main.h>
-//! itself. SDL constructs T inside its init callback, before Application::init, and destroys it after
+//! Defines the program's entry points (SDL_AppInit, SDL_AppIterate, SDL_AppEvent and SDL_AppQuit) for an Application.
+//!
+//! Use it where SDL must provide main (iOS, Emscripten and the other SDL_MAIN_NEEDED platforms), or anywhere a program
+//! leaves main to SDL. Use it once, at global scope, in the one translation unit of the program that includes this
+//! header. That unit must not define main (SDL_main.h defines it, and WinMain on Windows) and must not include
+//! <SDL3/SDL_main.h> itself. T is constructed immediately before Application::init, and destroyed after
 //! Application::quit, before SDL_Quit.
+//!
+//! @code{.cpp}
+//! #include <Sdlx/ApplicationMain.h>
+//!
+//! class MyApp : public Sdlx::Application
+//! {
+//!   public:
+//!     Result iterate() override
+//!     {
+//!         // ... one frame ...
+//!         return Result::CONTINUE;
+//!     }
+//! };
+//!
+//! SDLX_APPLICATION_MAIN(MyApp)
+//! @endcode
 //!
 //! @param	T	The application class: derived from Sdlx::Application and default-constructible.
 #define SDLX_APPLICATION_MAIN(T)                                                                                    \

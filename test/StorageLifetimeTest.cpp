@@ -1,4 +1,4 @@
-// Lifetime tests for Storage across SDL sessions.
+// Lifetime tests for Storage across sessions.
 
 #include <Sdlx/Storage.h>
 

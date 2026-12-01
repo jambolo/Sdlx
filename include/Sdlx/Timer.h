@@ -1,4 +1,4 @@
-// A move-only registration of a callable that SDL calls repeatedly from its timer thread.
+// A move-only registration of a callable that is called repeatedly from the timer thread.
 #pragma once
 
 #include "Memory.h"
@@ -13,32 +13,33 @@
 namespace Sdlx
 {
 
-//! A registration of a callable that SDL calls after an interval, on SDL's timer thread.
+//! A registration of a callable that is called after an interval, on the timer thread.
 //!
-//! The callable may run before the constructor returns. It receives the timer ID SDL assigned (equal to get() once
-//! construction returned) and the current interval. It returns the next interval (milliseconds for Function,
-//! nanoseconds for FunctionNS), or 0 to stop the timer. A callable that throws terminates the program.
+//! The callable may run before the constructor returns. It receives the timer's ID (equal to get() once construction
+//! returned) and the current interval. It returns the next interval (milliseconds for Function, nanoseconds for
+//! FunctionNS), or 0 to stop the timer. A callable that throws terminates the program.
 //!
 //! Ending a Timer (reset, destruction, move assignment) never waits for a call in progress; the callable stays alive
-//! until that call returns and is then destroyed on SDL's timer thread. The callable may end its own Timer (reset or
+//! until that call returns and is then destroyed on the timer thread. The callable may end its own Timer (reset or
 //! destruction) from inside a call; the calls then stop.
 //!
-//! After the callable returned 0, the Timer still reads true until reset (SDL freed the timer; reset makes no SDL
-//! call). After SDL_Quit, which frees every timer and waits for a call in progress, the Timer reads as empty (get()
-//! returns 0) and ends without an SDL call; a callable must not wait for the thread that calls SDL_Quit.
+//! After the callable returned 0, the Timer still reads true until reset (the timer has already been freed, so reset
+//! has nothing to remove). After SDL_Quit, which frees every timer and waits for a call in progress, the Timer reads as
+//! empty (get() returns 0) and has nothing to remove when it ends; a callable must not wait for the thread that calls
+//! SDL_Quit.
 //!
-//! A Timer wraps an SDL_TimerID made with SDL_AddTimer or SDL_AddTimerNS and removed with SDL_RemoveTimer. It takes
-//! no subsystem hold.
+//! A Timer is a running timer. It takes no subsystem hold.
 //!
 //! @warning    The Timer object itself is not synchronized; when the callable ends its own Timer, no other thread may
 //!             use that Timer at the same time.
+//! @see SDL_TimerID, SDL_AddTimer, SDL_AddTimerNS, SDL_RemoveTimer
 class Timer
 {
   public:
-    //! The type of the callable for a millisecond timer. It runs on SDL's timer thread.
+    //! The type of the callable for a millisecond timer. It runs on the timer thread.
     using Function = std::function<Uint32(SDL_TimerID timerID, Uint32 interval)>;
 
-    //! The type of the callable for a nanosecond timer. It runs on SDL's timer thread.
+    //! The type of the callable for a nanosecond timer. It runs on the timer thread.
     using FunctionNS = std::function<Uint64(SDL_TimerID timerID, Uint64 interval)>;
 
     //! Selects the constructor that uses nanoseconds.
@@ -89,7 +90,7 @@ class Timer
 
   private:
     SDL_TimerID id_ = 0;                                                       // The timer ID; 0 if empty.
-    std::uint64_t session_ = 0;                                                // The SDL session at creation.
+    std::uint64_t session_ = 0;                                                // The session at creation.
     std::shared_ptr<std::atomic<bool>> stopped_;                               // True once the callable returned 0.
     std::shared_ptr<void> registration_;   // The millisecond callable's registration token; else empty.
     std::shared_ptr<void> registrationNS_; // The nanosecond callable's registration token; else empty.

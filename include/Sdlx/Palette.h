@@ -5,45 +5,47 @@
 namespace Sdlx
 {
 
-//! An owning wrapper for an SDL_Palette.
+//! A palette.
 //!
-//! A Palette owns one reference to at most one SDL_Palette, and releases it with SDL_DestroyPalette when the Palette
-//! is destroyed or given a different palette. SDL frees the palette when its last reference is released. A
-//! default-constructed or moved-from Palette owns nothing.
+//! A Palette owns one reference to at most one palette, and releases it when the Palette is destroyed or given a
+//! different palette. The palette is freed when its last reference is released. A default-constructed or moved-from
+//! Palette owns nothing.
 //!
-//! Copying a Palette adds a reference (using the SDL_Palette's refcount), so the copies share one SDL_Palette: a
-//! change to its colors made through one is seen through all of them, and by every surface and texture that uses it.
-//! Use clone for an independent copy. Moving a Palette transfers its reference without changing the count.
+//! Copying a Palette adds a reference, so the copies share one palette: a change to its colors made through one is seen
+//! through all of them, and by every surface and texture that uses it. Use clone for an independent copy. Moving a
+//! Palette transfers its reference without changing the count.
 //!
-//! The wrapper never converts implicitly to SDL_Palette *. Call get to pass the palette to an SDL function, such as
-//! SDL_SetSurfacePalette, or release to give up ownership of it. Surfaces and textures add their own reference to a
-//! palette they are given, so the Palette may be destroyed while they still use it.
+//! A Palette never converts implicitly to SDL_Palette *. Call get for the pointer, or release to give up ownership of
+//! it. Surfaces and textures add their own reference to a palette they are given, so the Palette may be destroyed while
+//! they still use it.
 //!
-//! A Palette stays valid after SDL_Quit, because SDL neither frees nor invalidates palettes. There is no borrow: SDL
-//! holds every palette it uses by reference, so use share for a palette that something else holds.
+//! A Palette stays valid after SDL_Quit, which neither frees nor invalidates palettes. There is no borrow: everything
+//! that uses a palette holds its own reference to it, so use share for a palette that something else holds.
 //!
-//! @warning    SDL's reference count is not atomic. Don't copy or destroy Palettes that share an SDL_Palette on
-//!             different threads at the same time.
+//! @warning    The reference count is not atomic. Don't copy or destroy Palettes that share a palette on different
+//!             threads at the same time.
+//! @see SDL_Palette, SDL_DestroyPalette
 
 class Palette
 {
   public:
-    //! Creates a palette with every color set to opaque white (wraps SDL_CreatePalette).
+    //! Creates a palette with every color set to opaque white.
     //!
     //! On failure, the Palette owns nothing; call SDL_GetError for the reason.
     //! @param	count	The number of colors. It must be at least 1.
+    //! @see SDL_CreatePalette
     explicit Palette(int count) : palette_(SDL_CreatePalette(count)) {}
 
     //! Creates a palette with a copy of colors.
     Palette(SDL_Color const *colors, int count);
 
-    //! Takes ownership of an SDL_Palette.
+    //! Takes ownership of a palette.
     //!
     //! @param	palette		The palette to own. It may be nullptr.
     //! @warning   Ownership is transferred. Do not call SDL_DestroyPalette.
     explicit Palette(SDL_Palette *palette = nullptr) noexcept : palette_(palette) {}
 
-    //! Returns a Palette that shares an SDL_Palette, adding a reference to it, rather than taking ownership of it.
+    //! Returns a Palette that shares a palette, adding a reference to it, rather than taking ownership of it.
     //!
     //! @param	palette		The palette to share. It may be nullptr, in which case the Palette owns nothing.
     //! @return A Palette that holds its own reference to the palette.
@@ -57,10 +59,12 @@ class Palette
         return Palette(palette);
     }
 
-    //! Releases the palette's reference (wraps SDL_DestroyPalette).
+    //! Releases the palette's reference.
+    //!
+    //! @see SDL_DestroyPalette
     ~Palette() { SDL_DestroyPalette(palette_); }
 
-    //! Copies a Palette by sharing its SDL_Palette.
+    //! Copies a Palette by sharing its palette.
     //!
     //! @param	other	The Palette to share
     Palette(Palette const &other) noexcept : palette_(other.palette_)
@@ -71,7 +75,7 @@ class Palette
         }
     }
 
-    //! Assigns a Palette by sharing its SDL_Palette.
+    //! Assigns a Palette by sharing its palette.
     Palette &operator=(Palette const &other) noexcept;
 
     //! Moves a Palette, transferring its reference.
@@ -88,16 +92,16 @@ class Palette
     //! @note   The returned pointer is borrowed. Do not call SDL_DestroyPalette on it.
     SDL_Palette *get() const noexcept { return palette_; }
 
-    //! Releases ownership of the owned SDL_Palette.
+    //! Releases ownership of the owned palette.
     SDL_Palette *release() noexcept;
 
-    //! Gains ownership of a new SDL_Palette, releasing the old one if there is one.
+    //! Gains ownership of a new palette, releasing the old one if there is one.
     void reset(SDL_Palette *palette = nullptr) noexcept;
 
-    //! Exchanges the SDL_Palettes of two Palettes.
+    //! Exchanges the palettes of two Palettes.
     void swap(Palette &other) noexcept;
 
-    //! Exchanges the SDL_Palettes of two Palettes.
+    //! Exchanges the palettes of two Palettes.
     //!
     //! Found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
@@ -110,7 +114,7 @@ class Palette
     //! @return True if get is not nullptr.
     explicit operator bool() const noexcept { return palette_ != nullptr; }
 
-    //! Accesses the members of the owned SDL_Palette.
+    //! Accesses the members of the owned palette.
     SDL_Palette *operator->() const noexcept;
 
     //! @name Colors
@@ -130,11 +134,12 @@ class Palette
     //! Gets a color.
     bool getColor(int index, SDL_Color &color) const;
 
-    //! Sets a color (wraps SDL_SetPaletteColors).
+    //! Sets a color.
     //!
     //! @param	index	The index of the color
     //! @param	color	The color
     //! @return false if no palette is owned or the index is out of range; call SDL_GetError for the reason.
+    //! @see SDL_SetPaletteColors
     bool setColor(int index, SDL_Color color) { return setColors(&color, index, 1); }
 
     //! Sets a range of colors.

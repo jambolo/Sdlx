@@ -1,6 +1,5 @@
-// Tests for GPUTexture, the owning SDL_GPUTexture wrapper. These run headless: they create a GPU device without a
-// window. A machine without a usable GPU driver (such as a CI runner with no GPU) can't create a device, so the tests
-// that need one are skipped there.
+// Tests for GPUTexture. These run headless: they create a GPU device without a window. A machine without a usable GPU
+// driver (such as a CI runner with no GPU) can't create a device, so the tests that need one are skipped there.
 //
 // SDL can't tell whether a GPU texture has been released, so the ownership tests check only which pointers each
 // GPUTexture holds. The upload and download test checks that a texture works.

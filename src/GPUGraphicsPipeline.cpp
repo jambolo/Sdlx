@@ -22,11 +22,11 @@ SDL_GPUGraphicsPipelineCreateInfo withoutPointers(SDL_GPUGraphicsPipelineCreateI
 namespace Sdlx
 {
 
-//! @details Wraps SDL_CreateGPUGraphicsPipeline. On failure, the GPUGraphicsPipeline owns nothing; call SDL_GetError
-//! for the reason.
+//! @details On failure, the GPUGraphicsPipeline owns nothing; call SDL_GetError for the reason.
 //! @param	device	The device that creates the pipeline (see also GPUDevice::createGraphicsPipeline)
 //! @param	info	The description of the pipeline. The shaders and the arrays it points to are needed only
 //!					while the pipeline is created; the shaders can be released afterward (see GPUShader).
+//! @see SDL_CreateGPUGraphicsPipeline
 GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphicsPipelineCreateInfo const &info)
     : info_{}
 {
@@ -57,7 +57,7 @@ GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphic
 
 GPUGraphicsPipeline::GPUGraphicsPipeline() noexcept : info_{} {}
 
-//! @details Wraps SDL_ReleaseGPUGraphicsPipeline.
+//! @see SDL_ReleaseGPUGraphicsPipeline
 GPUGraphicsPipeline::~GPUGraphicsPipeline()
 {
     if (SDL_GPUGraphicsPipeline *pipeline = get())
@@ -112,7 +112,7 @@ SDL_GPUGraphicsPipeline *GPUGraphicsPipeline::release() noexcept
     return result;
 }
 
-//! @details Wraps SDL_ReleaseGPUGraphicsPipeline.
+//! @see SDL_ReleaseGPUGraphicsPipeline
 void GPUGraphicsPipeline::reset() noexcept
 {
     GPUGraphicsPipeline empty;

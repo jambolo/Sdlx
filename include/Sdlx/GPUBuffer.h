@@ -7,25 +7,26 @@
 namespace Sdlx
 {
 
-//! An owning wrapper for an SDL_GPUBuffer.
+//! A GPU buffer.
 //!
-//! A GPUBuffer owns at most one SDL_GPUBuffer, and keeps a copy of the GPUDevice that created it. It releases the
-//! buffer with SDL_ReleaseGPUBuffer when the GPUBuffer is destroyed or given a different buffer. SDL frees the buffer
-//! once the GPU has finished with it. A default-constructed or moved-from GPUBuffer owns nothing.
+//! A GPUBuffer owns at most one buffer, and keeps a copy of the GPUDevice that created it. It releases the buffer when
+//! the GPUBuffer is destroyed or given a different buffer. The buffer is freed once the GPU has finished with it. A
+//! default-constructed or moved-from GPUBuffer owns nothing.
 //!
 //! Because the GPUBuffer keeps a copy of its GPUDevice, the device lives at least as long as the buffer. A GPUBuffer
-//! reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device) and, for a buffer of
-//! a borrowed GPUDevice, once SDL destroys that device.
+//! reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device) and, for a buffer of a
+//! borrowed GPUDevice, once that device is destroyed.
 //!
-//! An SDL_GPUBuffer has no reference count, so a GPUBuffer can be moved but not copied.
+//! A buffer has no reference count, so a GPUBuffer can be moved but not copied.
 //!
-//! An SDL_GPUBuffer can't be asked for its size or usage, so a GPUBuffer keeps a copy of the description it was
-//! created with (see getInfo).
+//! A buffer can't be asked for its size or usage, so a GPUBuffer keeps a copy of the description it was created with
+//! (see getInfo).
 //!
-//! The wrapper never converts implicitly to SDL_GPUBuffer *. Call get to pass the buffer to an SDL function, such as
-//! SDL_UploadToGPUBuffer or SDL_BindGPUVertexBuffers, or release to give up ownership of it.
+//! A GPUBuffer never converts implicitly to SDL_GPUBuffer *. Call get for the pointer, or release to give up ownership
+//! of it.
 //!
 //! @warning    A buffer of a borrowed GPUDevice does not keep the device alive.
+//! @see SDL_GPUBuffer, SDL_ReleaseGPUBuffer
 
 class GPUBuffer
 {
@@ -71,19 +72,19 @@ class GPUBuffer
     //! @return	The description
     SDL_GPUBufferCreateInfo const &getInfo() const noexcept { return info_; }
 
-    //! Releases ownership of the owned SDL_GPUBuffer and returns it, or nullptr if there is none.
+    //! Releases ownership of the owned buffer and returns it, or nullptr if there is none.
     SDL_GPUBuffer *release() noexcept;
 
     //! Releases the owned buffer, if there is one, leaving the GPUBuffer empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new SDL_GPUBuffer, releasing the old one if there is one.
+    //! Gains ownership of a new buffer, releasing the old one if there is one.
     void reset(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info = {}) noexcept;
 
-    //! Exchanges the SDL_GPUBuffers of two GPUBuffers.
+    //! Exchanges the buffers of two GPUBuffers.
     void swap(GPUBuffer &other) noexcept;
 
-    //! Exchanges the SDL_GPUBuffers of two GPUBuffers.
+    //! Exchanges the buffers of two GPUBuffers.
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!

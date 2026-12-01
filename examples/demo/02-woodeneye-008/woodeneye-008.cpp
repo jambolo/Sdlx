@@ -2,17 +2,18 @@
  * This code is public domain. Feel free to use it for any purpose!
  */
 
-#define SDL_MAIN_USE_CALLBACKS 1 /* use the callbacks instead of main() */
-#include <SDL3/SDL_main.h>
-
+#include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
+#include <Sdlx/Hints.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
+#include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <memory>
+#include <string>
+#include <vector>
 
 constexpr int MAP_BOX_SCALE = 16;
 constexpr int MAP_BOX_EDGES_LEN = 12 + MAP_BOX_SCALE * 2;
@@ -35,20 +36,6 @@ struct Player
 
 using Players = std::array<Player, MAX_PLAYER_COUNT>;
 using Edges = std::array<std::array<float, 6>, MAP_BOX_EDGES_LEN>;
-
-struct AppState
-{
-    Sdlx::Session session{SDL_INIT_VIDEO};
-    Sdlx::Window window;
-    Sdlx::Renderer renderer;
-    int player_count = 0;
-    Players players{};
-    Edges edges{};
-    char debug_string[32] = {};
-    Uint64 accu = 0;
-    Uint64 last = 0;
-    Uint64 past = 0;
-};
 
 static const struct
 {
@@ -234,7 +221,7 @@ static void draw(Sdlx::Renderer &renderer, const Edges &edges, const Players &pl
             rect.y = static_cast<int>(ver_offset);
             rect.w = static_cast<int>(size_hor);
             rect.h = static_cast<int>(size_ver);
-            renderer.setClipRect(&rect);
+            Sdlx::Renderer::ClipRectGuard clip(renderer, &rect); /* clips this player's view until the next one */
             double x0 = player->pos[0];
             double y0 = player->pos[1];
             double z0 = player->pos[2];
@@ -282,7 +269,6 @@ static void draw(Sdlx::Renderer &renderer, const Edges &edges, const Players &pl
             renderer.drawLine(hor_origin - 10, ver_origin, hor_origin + 10, ver_origin);
         }
     }
-    renderer.setClipRect(nullptr);
     renderer.setDrawColor(255, 255, 255, 255);
     renderer.drawDebugText(0, 0, debug_string);
     renderer.present();
@@ -336,165 +322,178 @@ static void initEdges(int scale, Edges &edges)
     }
 }
 
-SDL_AppResult SDL_AppInit(void **appstate, int, char *[])
+/* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
+   members are declared in the order they must be created: they are destroyed in reverse. */
+class WoodeneyeApp : public Sdlx::Application
 {
-    if (!Sdlx::Session::setAppMetadata("Example splitscreen shooter game", "1.0", "com.example.woodeneye-008")) {
-        return SDL_APP_FAILURE;
-    }
-    for (auto const &metadata : extended_metadata) {
-        if (!Sdlx::Session::setAppMetadataProperty(metadata.key, metadata.value)) {
-            return SDL_APP_FAILURE;
+  public:
+    Result init(std::vector<std::string> const &) override
+    {
+        if (!Sdlx::Session::setAppMetadata("Example splitscreen shooter game", "1.0", "com.example.woodeneye-008")) {
+            return Result::FAILURE;
         }
-    }
-
-    /* The hint must be set before video starts, because the Session initializes it. */
-    SDL_SetHintWithPriority(SDL_HINT_WINDOWS_RAW_KEYBOARD, "1", SDL_HINT_OVERRIDE);
-
-    auto as = std::make_unique<AppState>();
-    if (!as->session) {
-        return SDL_APP_FAILURE;
-    }
-    if (!Sdlx::Renderer::createWithWindow("examples/demo/woodeneye-008", 640, 480, SDL_WINDOW_RESIZABLE, as->window,
-                                          as->renderer)) {
-        return SDL_APP_FAILURE;
-    }
-
-    as->player_count = 1;
-    initPlayers(as->players);
-    initEdges(MAP_BOX_SCALE, as->edges);
-    as->debug_string[0] = 0;
-
-    as->renderer.setVSync(0);
-    as->window.setRelativeMouseMode(true);
-
-    *appstate = as.release();
-    return SDL_APP_CONTINUE;
-}
-
-SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
-{
-    AppState *as = static_cast<AppState *>(appstate);
-    Players &players = as->players;
-    int player_count = as->player_count;
-    switch (event->type) {
-    case SDL_EVENT_QUIT:
-        return SDL_APP_SUCCESS;
-    case SDL_EVENT_MOUSE_REMOVED:
-        for (int i = 0; i < player_count; i++) {
-            if (players[i].mouse == event->mdevice.which) {
-                players[i].mouse = 0;
+        for (auto const &metadata : extended_metadata) {
+            if (!Sdlx::Session::setAppMetadataProperty(metadata.key, metadata.value)) {
+                return Result::FAILURE;
             }
         }
-        break;
-    case SDL_EVENT_KEYBOARD_REMOVED:
-        for (int i = 0; i < player_count; i++) {
-            if (players[i].keyboard == event->kdevice.which) {
-                players[i].keyboard = 0;
-            }
+
+        /* The hint must be set before video starts, because the Subsystem initializes it. */
+        Sdlx::Hints::set(SDL_HINT_WINDOWS_RAW_KEYBOARD, "1", SDL_HINT_OVERRIDE);
+
+        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        if (!video_) {
+            return Result::FAILURE;
         }
-        break;
-    case SDL_EVENT_MOUSE_MOTION: {
-        SDL_MouseID id = event->motion.which;
-        int index = whoseMouse(id, players, player_count);
-        if (index >= 0) {
-            players[index].yaw -= static_cast<unsigned int>(static_cast<int>(event->motion.xrel) * 0x00080000);
-            players[index].pitch = std::max(
-                -0x40000000, std::min(0x40000000, players[index].pitch - static_cast<int>(event->motion.yrel) * 0x00080000));
-        } else if (id) {
-            for (int i = 0; i < MAX_PLAYER_COUNT; i++) {
-                if (players[i].mouse == 0) {
-                    players[i].mouse = id;
-                    as->player_count = std::max(as->player_count, i + 1);
-                    break;
+        if (!Sdlx::Renderer::createWithWindow("examples/demo/woodeneye-008", 640, 480, SDL_WINDOW_RESIZABLE, window_,
+                                              renderer_)) {
+            return Result::FAILURE;
+        }
+
+        playerCount_ = 1;
+        initPlayers(players_);
+        initEdges(MAP_BOX_SCALE, edges_);
+        debugString_[0] = 0;
+
+        renderer_.setVSync(0);
+        window_.setRelativeMouseMode(true);
+
+        return Result::CONTINUE;
+    }
+
+    Result event(Sdlx::Event const &event) override
+    {
+        Players &players = players_;
+        int player_count = playerCount_;
+        switch (event.type()) {
+        case SDL_EVENT_QUIT:
+            return Result::SUCCESS;
+        case SDL_EVENT_MOUSE_REMOVED:
+            for (int i = 0; i < player_count; i++) {
+                if (players[i].mouse == event->mdevice.which) {
+                    players[i].mouse = 0;
                 }
             }
-        }
-        break;
-    }
-    case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-        SDL_MouseID id = event->button.which;
-        int index = whoseMouse(id, players, player_count);
-        if (index >= 0) {
-            shoot(index, players, player_count);
-        }
-        break;
-    }
-    case SDL_EVENT_KEY_DOWN: {
-        SDL_Scancode scancode = event->key.scancode;
-        SDL_KeyboardID id = event->key.which;
-        int index = whoseKeyboard(id, players, player_count);
-        if (index >= 0) {
-            if (scancode == SDL_SCANCODE_W)
-                players[index].wasd |= 1;
-            if (scancode == SDL_SCANCODE_A)
-                players[index].wasd |= 2;
-            if (scancode == SDL_SCANCODE_S)
-                players[index].wasd |= 4;
-            if (scancode == SDL_SCANCODE_D)
-                players[index].wasd |= 8;
-            if (scancode == SDL_SCANCODE_SPACE)
-                players[index].wasd |= 16;
-        } else if (id) {
-            for (int i = 0; i < MAX_PLAYER_COUNT; i++) {
-                if (players[i].keyboard == 0) {
-                    players[i].keyboard = id;
-                    as->player_count = std::max(as->player_count, i + 1);
-                    break;
+            break;
+        case SDL_EVENT_KEYBOARD_REMOVED:
+            for (int i = 0; i < player_count; i++) {
+                if (players[i].keyboard == event->kdevice.which) {
+                    players[i].keyboard = 0;
                 }
             }
+            break;
+        case SDL_EVENT_MOUSE_MOTION: {
+            SDL_MouseID id = event->motion.which;
+            int index = whoseMouse(id, players, player_count);
+            if (index >= 0) {
+                players[index].yaw -= static_cast<unsigned int>(static_cast<int>(event->motion.xrel) * 0x00080000);
+                players[index].pitch =
+                    std::max(-0x40000000, std::min(0x40000000, players[index].pitch -
+                                                                   static_cast<int>(event->motion.yrel) * 0x00080000));
+            } else if (id) {
+                for (int i = 0; i < MAX_PLAYER_COUNT; i++) {
+                    if (players[i].mouse == 0) {
+                        players[i].mouse = id;
+                        playerCount_ = std::max(playerCount_, i + 1);
+                        break;
+                    }
+                }
+            }
+            break;
         }
-        break;
-    }
-    case SDL_EVENT_KEY_UP: {
-        SDL_Scancode scancode = event->key.scancode;
-        SDL_KeyboardID id = event->key.which;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+            SDL_MouseID id = event->button.which;
+            int index = whoseMouse(id, players, player_count);
+            if (index >= 0) {
+                shoot(index, players, player_count);
+            }
+            break;
+        }
+        case SDL_EVENT_KEY_DOWN: {
+            SDL_Scancode scancode = event->key.scancode;
+            SDL_KeyboardID id = event->key.which;
+            int index = whoseKeyboard(id, players, player_count);
+            if (index >= 0) {
+                if (scancode == SDL_SCANCODE_W)
+                    players[index].wasd |= 1;
+                if (scancode == SDL_SCANCODE_A)
+                    players[index].wasd |= 2;
+                if (scancode == SDL_SCANCODE_S)
+                    players[index].wasd |= 4;
+                if (scancode == SDL_SCANCODE_D)
+                    players[index].wasd |= 8;
+                if (scancode == SDL_SCANCODE_SPACE)
+                    players[index].wasd |= 16;
+            } else if (id) {
+                for (int i = 0; i < MAX_PLAYER_COUNT; i++) {
+                    if (players[i].keyboard == 0) {
+                        players[i].keyboard = id;
+                        playerCount_ = std::max(playerCount_, i + 1);
+                        break;
+                    }
+                }
+            }
+            break;
+        }
+        case SDL_EVENT_KEY_UP: {
+            SDL_Scancode scancode = event->key.scancode;
+            SDL_KeyboardID id = event->key.which;
 #ifndef SDL_PLATFORM_EMSCRIPTEN
-        if (scancode == SDL_SCANCODE_ESCAPE)
-            return SDL_APP_SUCCESS;
+            if (scancode == SDL_SCANCODE_ESCAPE)
+                return Result::SUCCESS;
 #endif
-        int index = whoseKeyboard(id, players, player_count);
-        if (index >= 0) {
-            if (scancode == SDL_SCANCODE_W)
-                players[index].wasd &= 30;
-            if (scancode == SDL_SCANCODE_A)
-                players[index].wasd &= 29;
-            if (scancode == SDL_SCANCODE_S)
-                players[index].wasd &= 27;
-            if (scancode == SDL_SCANCODE_D)
-                players[index].wasd &= 23;
-            if (scancode == SDL_SCANCODE_SPACE)
-                players[index].wasd &= 15;
+            int index = whoseKeyboard(id, players, player_count);
+            if (index >= 0) {
+                if (scancode == SDL_SCANCODE_W)
+                    players[index].wasd &= 30;
+                if (scancode == SDL_SCANCODE_A)
+                    players[index].wasd &= 29;
+                if (scancode == SDL_SCANCODE_S)
+                    players[index].wasd &= 27;
+                if (scancode == SDL_SCANCODE_D)
+                    players[index].wasd &= 23;
+                if (scancode == SDL_SCANCODE_SPACE)
+                    players[index].wasd &= 15;
+            }
+            break;
         }
-        break;
+        default:
+            break;
+        }
+        return Result::CONTINUE;
     }
-    default:
-        break;
-    }
-    return SDL_APP_CONTINUE;
-}
 
-SDL_AppResult SDL_AppIterate(void *appstate)
-{
-    AppState *as = static_cast<AppState *>(appstate);
-    Uint64 now = SDL_GetTicksNS();
-    Uint64 dt_ns = now - as->past;
-    update(as->players, as->player_count, dt_ns);
-    draw(as->renderer, as->edges, as->players, as->player_count, as->debug_string);
-    if (now - as->last > 999999999) {
-        as->last = now;
-        SDL_snprintf(as->debug_string, sizeof(as->debug_string), "%" SDL_PRIu64 " fps", as->accu);
-        as->accu = 0;
+    Result iterate() override
+    {
+        Uint64 now = SDL_GetTicksNS();
+        Uint64 dt_ns = now - past_;
+        update(players_, playerCount_, dt_ns);
+        draw(renderer_, edges_, players_, playerCount_, debugString_);
+        if (now - last_ > 999999999) {
+            last_ = now;
+            SDL_snprintf(debugString_, sizeof(debugString_), "%" SDL_PRIu64 " fps", accu_);
+            accu_ = 0;
+        }
+        past_ = now;
+        accu_ += 1;
+        Uint64 elapsed = SDL_GetTicksNS() - now;
+        if (elapsed < 999999) {
+            SDL_DelayNS(999999 - elapsed);
+        }
+        return Result::CONTINUE;
     }
-    as->past = now;
-    as->accu += 1;
-    Uint64 elapsed = SDL_GetTicksNS() - now;
-    if (elapsed < 999999) {
-        SDL_DelayNS(999999 - elapsed);
-    }
-    return SDL_APP_CONTINUE;
-}
 
-void SDL_AppQuit(void *appstate, SDL_AppResult)
-{
-    delete static_cast<AppState *>(appstate);
-}
+  private:
+    Sdlx::Subsystem video_;
+    Sdlx::Window window_;
+    Sdlx::Renderer renderer_;
+    int playerCount_ = 0;
+    Players players_{};
+    Edges edges_{};
+    char debugString_[32] = {};
+    Uint64 accu_ = 0;
+    Uint64 last_ = 0;
+    Uint64 past_ = 0;
+};
+
+SDLX_APPLICATION_MAIN(WoodeneyeApp)

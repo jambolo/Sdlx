@@ -1,5 +1,5 @@
-// Tests for Window, the owning SDL_Window wrapper. These run headless: the tests that need a window use SDL's dummy
-// video driver, which creates windows without a display. If the driver isn't available, those tests are skipped.
+// Tests for Window. These run headless: the tests that need a window use SDL's dummy video driver, which creates
+// windows without a display. If the driver isn't available, those tests are skipped.
 //
 // A test can tell whether a window was destroyed by looking up its ID: SDL_GetWindowFromID returns nullptr for a
 // destroyed window.

@@ -125,7 +125,7 @@ Gamepad &Gamepad::operator=(Gamepad &&other) noexcept
     return *this;
 }
 
-//! @details Wraps SDL_CloseGamepad.
+//! @see SDL_CloseGamepad
 Gamepad::~Gamepad()
 {
     if (owns_ && get() != nullptr)
@@ -135,9 +135,9 @@ Gamepad::~Gamepad()
     // The hold is dropped after the close
 }
 
-//! @details If the ID is already open SDL returns the same gamepad and counts another reference. If the subsystem
-//! cannot be initialized, the device is not a connected gamepad or SDL fails, the result is empty and the
-//! reason is in SDL_GetError.
+//! @details If the ID is already open the same gamepad is returned and another reference is counted. If the subsystem
+//! cannot be initialized, the device is not a connected gamepad or the open fails, the result is empty and the reason
+//! is in SDL_GetError.
 //! @param	id	The joystick instance ID.
 //! @return The gamepad, or an empty Gamepad on failure.
 Gamepad Gamepad::open(SDL_JoystickID id) noexcept
@@ -178,10 +178,9 @@ Gamepad Gamepad::share(SDL_Gamepad *gamepad) noexcept
 }
 
 //! @details The handle never closes the gamepad and holds no subsystem. It is not told when the owners close the
-//! gamepad, so a stale handle is rejected by SDL unless a new gamepad reuses the address. It reads as empty after
-//! SDL_Quit.
+//! gamepad, so a stale handle is rejected unless a new gamepad reuses the address. It reads as empty after SDL_Quit.
 //! @param	gamepad	The gamepad, or nullptr for an empty handle.
-//! @return A borrowed handle; empty if SDL has no session.
+//! @return A borrowed handle; empty if there is no session.
 Gamepad Gamepad::borrow(SDL_Gamepad *gamepad) noexcept
 {
     Gamepad result;
@@ -232,10 +231,11 @@ SDL_Gamepad *Gamepad::release() noexcept
     return raw;
 }
 
-//! @details Wraps SDL_CloseGamepad for the old reference. Does nothing if this is an owner of the gamepad already.
+//! @details Does nothing if this is an owner of the gamepad already.
 //! @param	gamepad	The new gamepad, or nullptr to become empty.
 //! @warning   Don't pass the gamepad this Gamepad owns with a reference of its own (from SDL_OpenGamepad); that
 //!            reference is never closed.
+//! @see SDL_CloseGamepad
 void Gamepad::reset(SDL_Gamepad *gamepad) noexcept
 {
     // Adopting first and closing the old reference would release this Gamepad's only reference to the same pointer.
@@ -256,7 +256,7 @@ void Gamepad::swap(Gamepad &other) noexcept
     hold_.swap(other.hold_);
 }
 
-//! @details SDL owns it.
+//! @details The gamepad owns it.
 //! @return A borrowed Joystick; empty if this Gamepad is empty.
 Joystick Gamepad::getJoystick() const noexcept
 {
@@ -268,7 +268,7 @@ Joystick Gamepad::getJoystick() const noexcept
     return Joystick::borrow(SDL_GetGamepadJoystick(g));
 }
 
-//! @details SDL owns it.
+//! @details The gamepad owns it.
 //! @return A borrowed Properties; empty if this Gamepad is empty.
 Properties Gamepad::getProperties() const noexcept
 {
@@ -861,7 +861,7 @@ std::string Gamepad::getMappingForGUID(SDL_GUID guid) noexcept
 
 //! @details Needs the gamepad subsystem initialized.
 //! @param	id	The joystick instance ID.
-//! @param	mapping	The mapping string, or nullptr to clear it (SDL then sets a placeholder mapping).
+//! @param	mapping	The mapping string, or nullptr to clear it (a placeholder mapping is then set).
 //! @return true on success.
 bool Gamepad::setMapping(SDL_JoystickID id, char const *mapping) noexcept
 {

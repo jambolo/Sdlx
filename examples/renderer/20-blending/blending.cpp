@@ -24,17 +24,17 @@
  * This code is public domain. Feel free to use it for any purpose!
  */
 
-#define SDL_MAIN_USE_CALLBACKS 1
-#include <SDL3/SDL_main.h>
-
+#include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
+#include <Sdlx/Subsystem.h>
 #include <Sdlx/Surface.h>
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
 #include <array>
-#include <memory>
+#include <string>
+#include <vector>
 
 constexpr int WINDOW_WIDTH = 640;
 constexpr int WINDOW_HEIGHT = 480;
@@ -54,17 +54,179 @@ constexpr float BLUE_OFFSET = RECT_SIZE * 2 / 3 + GRID_SIZE;
 constexpr std::array<char const *, ROWS * COLS> BLEND_MODE_NAMES{"NONE", "BLEND", "ADD", "MOD", "MUL",
                                                                  "SCREEN \"CUSTOM\""};
 
-struct AppState
+/* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
+   members are declared in the order they must be created: they are destroyed in reverse. When the window is closed, the
+   event handler below ends the program. */
+class BlendingApp : public Sdlx::Application
 {
-    Sdlx::Session session{SDL_INIT_VIDEO};
-    Sdlx::Window window;
-    Sdlx::Renderer renderer;
-    Sdlx::Texture redRectTexture;
-    Sdlx::Texture greenRectTexture;
-    Sdlx::Texture blueRectTexture;
-    std::array<SDL_FRect, ROWS * COLS> panels{};
-    Uint8 alpha = 255;
-    std::array<SDL_BlendMode, ROWS * COLS> blendModes{
+  public:
+    /* This function runs once at startup. */
+    Result init(std::vector<std::string> const &) override
+    {
+        Sdlx::Session::setAppMetadata("Example Blending", "1.0", "com.example.blending");
+
+        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        if (!video_) {
+            SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        if (!Sdlx::Renderer::createWithWindow("examples/renderer/blending", WINDOW_WIDTH, WINDOW_HEIGHT,
+                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+            SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+
+        for (int row = 0; row < ROWS; row++) {
+            for (int col = 0; col < COLS; col++) {
+                panels_[col + row * COLS] = {col * PANEL_SIZE + col * COL_OFFSET,
+                                             row * PANEL_SIZE + (row + 1) * ROW_OFFSET, PANEL_SIZE, PANEL_SIZE};
+            }
+        }
+
+        /* Create 'screen blend' mode */
+        blendModes_[ROWS * COLS - 1] = SDL_ComposeCustomBlendMode(
+            SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR, /* srcRGB factor    := (1 - dstRGB) */
+            SDL_BLENDFACTOR_ONE,                 /* dstRGB factor    := 1            */
+            SDL_BLENDOPERATION_ADD,              /* RGB    operation := +            */
+            SDL_BLENDFACTOR_ZERO,                /* srcA   factor    := 0            */
+            SDL_BLENDFACTOR_ONE,                 /* dstA   factor    := dstA         */
+            SDL_BLENDOPERATION_ADD               /* A      operation := +            */
+        );
+
+        Sdlx::Surface surface(static_cast<int>(RECT_SIZE), static_cast<int>(RECT_SIZE), SDL_PIXELFORMAT_RGBA8888);
+        if (!surface) {
+            SDL_Log("Couldn't create surface: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        surface.fillRect(nullptr, 0xFF0000FF); /* Red */
+        redRectTexture_ = Sdlx::Texture(renderer_, surface);
+        if (!redRectTexture_) {
+            SDL_Log("Couldn't create texture: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        surface.fillRect(nullptr, 0x00FF00FF); /* Green */
+        greenRectTexture_ = Sdlx::Texture(renderer_, surface);
+        if (!greenRectTexture_) {
+            SDL_Log("Couldn't create texture: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        surface.fillRect(nullptr, 0x0000FFFF); /* Blue */
+        blueRectTexture_ = Sdlx::Texture(renderer_, surface);
+        if (!blueRectTexture_) {
+            SDL_Log("Couldn't create texture: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        return Result::CONTINUE;
+    }
+
+    Result event(Sdlx::Event const &event) override
+    {
+        if (event.type() == SDL_EVENT_QUIT) {
+            return Result::SUCCESS;
+        }
+
+        if (event.type() == SDL_EVENT_KEY_DOWN) {
+            /* UP arrow increase alpha */
+            if (event->key.key == SDLK_UP && alpha_ <= 255 - 8) {
+                alpha_ += 8;
+            }
+            /* DOWN arrow decrease alpha */
+            if (event->key.key == SDLK_DOWN && alpha_ >= 8) {
+                alpha_ -= 8;
+            }
+        }
+
+        return Result::CONTINUE;
+    }
+
+    Result iterate() override
+    {
+        renderer_.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
+        renderer_.clear();
+
+        /* Render checkerboard panels */
+        for (int i = 0; i < ROWS * COLS; i++) {
+            /* Loop through the panel pixels */
+            for (float y = panels_[i].y; y < PANEL_SIZE + panels_[i].y; y += GRID_SIZE) {
+                for (float x = panels_[i].x; x < PANEL_SIZE + panels_[i].x; x += GRID_SIZE) {
+                    SDL_FRect grid{x, y, GRID_SIZE, GRID_SIZE};
+                    bool dark = static_cast<int>(x / GRID_SIZE + y / GRID_SIZE) % 2;
+                    if (dark) {
+                        renderer_.setDrawColor(70, 70, 70, 255); /* Darker color  */
+                    } else {
+                        renderer_.setDrawColor(110, 110, 110, 255); /* Lighter color */
+                    }
+                    renderer_.fillRect(&grid);
+                }
+            }
+
+            /* Label the blend mode */
+            renderer_.setDrawColor(255, 255, 255, SDL_ALPHA_OPAQUE);
+            renderer_.drawDebugText(panels_[i].x, panels_[i].y - 15, BLEND_MODE_NAMES[i]);
+        }
+
+        /* Render panels */
+        renderer_.drawRects(panels_.data(), ROWS * COLS);
+
+        /* Render UI text */
+        renderer_.drawDebugText((WINDOW_WIDTH - 176) / 2, WINDOW_HEIGHT - 30, "UP/DOWN: CHANGE ALPHA");
+        renderer_.drawDebugTextFormat((WINDOW_WIDTH - 80) / 2, WINDOW_HEIGHT - 20, "ALPHA: %d", alpha_);
+
+        /* Update textures alpha mod */
+        redRectTexture_.setAlphaMod(alpha_);
+        greenRectTexture_.setAlphaMod(alpha_);
+        blueRectTexture_.setAlphaMod(alpha_);
+
+        /* Render panels */
+        for (int i = 0; i < ROWS * COLS; i++) {
+            /* Update rects destination */
+            SDL_FRect redDst{panels_[i].x + RED_OFFSET, panels_[i].y + RED_OFFSET, RECT_SIZE, RECT_SIZE};
+            SDL_FRect greenDst{panels_[i].x + GREEN_OFFSET, panels_[i].y + GREEN_OFFSET, RECT_SIZE, RECT_SIZE};
+            SDL_FRect blueDst{panels_[i].x + BLUE_OFFSET, panels_[i].y + BLUE_OFFSET, RECT_SIZE, RECT_SIZE};
+
+            /* Apply the current blend mode */
+            const bool supported = redRectTexture_.setBlendMode(blendModes_[i]); /* just make sure the renderer supports this blend mode */
+            greenRectTexture_.setBlendMode(blendModes_[i]);
+            blueRectTexture_.setBlendMode(blendModes_[i]);
+
+            /* Render textures */
+            renderer_.drawTexture(redRectTexture_, nullptr, &redDst);
+            renderer_.drawTexture(greenRectTexture_, nullptr, &greenDst);
+            renderer_.drawTexture(blueRectTexture_, nullptr, &blueDst);
+
+            /* Not all renderers support all blend modes. The renderer will try to pick something close in this case,
+               but it should be noted that the results might be unexpected, so we add "[UNSUPPORTED]" to this panel. */
+            if (!supported) {
+                const float textWidth = 104.0f;
+                const SDL_FRect dst{panels_[i].x + ((panels_[i].w - textWidth) / 2.0f),
+                                    panels_[i].y + (panels_[i].h - 8), textWidth, 8};
+                renderer_.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
+                renderer_.fillRect(&dst);
+                renderer_.setDrawColor(255, 255, 255, SDL_ALPHA_OPAQUE);
+                renderer_.drawDebugText(dst.x, dst.y, "[UNSUPPORTED]");
+            }
+        }
+
+        renderer_.present();
+        return Result::CONTINUE;
+    }
+
+  private:
+    Sdlx::Subsystem video_;
+    Sdlx::Window window_;
+    Sdlx::Renderer renderer_;
+    Sdlx::Texture redRectTexture_;
+    Sdlx::Texture greenRectTexture_;
+    Sdlx::Texture blueRectTexture_;
+    std::array<SDL_FRect, ROWS * COLS> panels_{};
+    Uint8 alpha_ = 255;
+    std::array<SDL_BlendMode, ROWS * COLS> blendModes_{
         /* The default no blending: dstRGB := srcRGB
                                     dstA   := srcA   */
         SDL_BLENDMODE_NONE,
@@ -90,169 +252,4 @@ struct AppState
         0};
 };
 
-SDL_AppResult SDL_AppInit(void **appstate, int, char *[])
-{
-    Sdlx::Session::setAppMetadata("Example Blending", "1.0", "com.example.blending");
-
-    auto state = std::make_unique<AppState>();
-    if (!state->session) {
-        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (!Sdlx::Renderer::createWithWindow("examples/renderer/blending", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                          SDL_WINDOW_RESIZABLE, state->window, state->renderer)) {
-        SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-    state->renderer.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-
-    for (int row = 0; row < ROWS; row++) {
-        for (int col = 0; col < COLS; col++) {
-            state->panels[col + row * COLS] = {col * PANEL_SIZE + col * COL_OFFSET,
-                                               row * PANEL_SIZE + (row + 1) * ROW_OFFSET, PANEL_SIZE, PANEL_SIZE};
-        }
-    }
-
-    /* Create 'screen blend' mode */
-    state->blendModes[ROWS * COLS - 1] = SDL_ComposeCustomBlendMode(
-        SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR, /* srcRGB factor    := (1 - dstRGB) */
-        SDL_BLENDFACTOR_ONE,                 /* dstRGB factor    := 1            */
-        SDL_BLENDOPERATION_ADD,              /* RGB    operation := +            */
-        SDL_BLENDFACTOR_ZERO,                /* srcA   factor    := 0            */
-        SDL_BLENDFACTOR_ONE,                 /* dstA   factor    := dstA         */
-        SDL_BLENDOPERATION_ADD               /* A      operation := +            */
-    );
-
-    Sdlx::Surface surface(static_cast<int>(RECT_SIZE), static_cast<int>(RECT_SIZE), SDL_PIXELFORMAT_RGBA8888);
-    if (!surface) {
-        SDL_Log("Couldn't create surface: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    surface.fillRect(nullptr, 0xFF0000FF); /* Red */
-    state->redRectTexture = Sdlx::Texture(state->renderer, surface);
-    if (!state->redRectTexture) {
-        SDL_Log("Couldn't create texture: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    surface.fillRect(nullptr, 0x00FF00FF); /* Green */
-    state->greenRectTexture = Sdlx::Texture(state->renderer, surface);
-    if (!state->greenRectTexture) {
-        SDL_Log("Couldn't create texture: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    surface.fillRect(nullptr, 0x0000FFFF); /* Blue */
-    state->blueRectTexture = Sdlx::Texture(state->renderer, surface);
-    if (!state->blueRectTexture) {
-        SDL_Log("Couldn't create texture: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    *appstate = state.release();
-    return SDL_APP_CONTINUE;
-}
-
-SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
-{
-    auto &alpha = static_cast<AppState *>(appstate)->alpha;
-
-    if (event->type == SDL_EVENT_QUIT) {
-        return SDL_APP_SUCCESS;
-    }
-
-    if (event->type == SDL_EVENT_KEY_DOWN) {
-        /* UP arrow increase alpha */
-        if (event->key.key == SDLK_UP && alpha <= 255 - 8) {
-            alpha += 8;
-        }
-        /* DOWN arrow decrease alpha */
-        if (event->key.key == SDLK_DOWN && alpha >= 8) {
-            alpha -= 8;
-        }
-    }
-
-    return SDL_APP_CONTINUE;
-}
-
-SDL_AppResult SDL_AppIterate(void *appstate)
-{
-    auto &state = *static_cast<AppState *>(appstate);
-    auto &renderer = state.renderer;
-
-    renderer.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
-    renderer.clear();
-
-    /* Render checkerboard panels */
-    for (int i = 0; i < ROWS * COLS; i++) {
-        /* Loop through the panel pixels */
-        for (float y = state.panels[i].y; y < PANEL_SIZE + state.panels[i].y; y += GRID_SIZE) {
-            for (float x = state.panels[i].x; x < PANEL_SIZE + state.panels[i].x; x += GRID_SIZE) {
-                SDL_FRect grid{x, y, GRID_SIZE, GRID_SIZE};
-                bool dark = static_cast<int>(x / GRID_SIZE + y / GRID_SIZE) % 2;
-                if (dark) {
-                    renderer.setDrawColor(70, 70, 70, 255); /* Darker color  */
-                } else {
-                    renderer.setDrawColor(110, 110, 110, 255); /* Lighter color */
-                }
-                renderer.fillRect(&grid);
-            }
-        }
-
-        /* Label the blend mode */
-        renderer.setDrawColor(255, 255, 255, SDL_ALPHA_OPAQUE);
-        renderer.drawDebugText(state.panels[i].x, state.panels[i].y - 15, BLEND_MODE_NAMES[i]);
-    }
-
-    /* Render panels */
-    renderer.drawRects(state.panels.data(), ROWS * COLS);
-
-    /* Render UI text */
-    renderer.drawDebugText((WINDOW_WIDTH - 176) / 2, WINDOW_HEIGHT - 30, "UP/DOWN: CHANGE ALPHA");
-    renderer.drawDebugTextFormat((WINDOW_WIDTH - 80) / 2, WINDOW_HEIGHT - 20, "ALPHA: %d", state.alpha);
-
-    /* Update textures alpha mod */
-    state.redRectTexture.setAlphaMod(state.alpha);
-    state.greenRectTexture.setAlphaMod(state.alpha);
-    state.blueRectTexture.setAlphaMod(state.alpha);
-
-    /* Render panels */
-    for (int i = 0; i < ROWS * COLS; i++) {
-        /* Update rects destination */
-        SDL_FRect redDst{state.panels[i].x + RED_OFFSET, state.panels[i].y + RED_OFFSET, RECT_SIZE, RECT_SIZE};
-        SDL_FRect greenDst{state.panels[i].x + GREEN_OFFSET, state.panels[i].y + GREEN_OFFSET, RECT_SIZE, RECT_SIZE};
-        SDL_FRect blueDst{state.panels[i].x + BLUE_OFFSET, state.panels[i].y + BLUE_OFFSET, RECT_SIZE, RECT_SIZE};
-
-        /* Apply the current blend mode */
-        const bool supported = state.redRectTexture.setBlendMode(state.blendModes[i]); /* just make sure the renderer supports this blend mode */
-        state.greenRectTexture.setBlendMode(state.blendModes[i]);
-        state.blueRectTexture.setBlendMode(state.blendModes[i]);
-
-        /* Render textures */
-        renderer.drawTexture(state.redRectTexture, nullptr, &redDst);
-        renderer.drawTexture(state.greenRectTexture, nullptr, &greenDst);
-        renderer.drawTexture(state.blueRectTexture, nullptr, &blueDst);
-
-        /* Not all renderers support all blend modes. The renderer will try to pick something close in this case, but
-           it should be noted that the results might be unexpected, so we add "[UNSUPPORTED]" to this panel. */
-        if (!supported) {
-            const float textWidth = 104.0f;
-            const SDL_FRect dst{state.panels[i].x + ((state.panels[i].w - textWidth) / 2.0f),
-                                state.panels[i].y + (state.panels[i].h - 8), textWidth, 8};
-            renderer.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
-            renderer.fillRect(&dst);
-            renderer.setDrawColor(255, 255, 255, SDL_ALPHA_OPAQUE);
-            renderer.drawDebugText(dst.x, dst.y, "[UNSUPPORTED]");
-        }
-    }
-
-    renderer.present();
-    return SDL_APP_CONTINUE;
-}
-
-void SDL_AppQuit(void *appstate, SDL_AppResult)
-{
-    delete static_cast<AppState *>(appstate);
-}
+SDLX_APPLICATION_MAIN(BlendingApp)

@@ -22,24 +22,21 @@ static_assert(!std::is_convertible_v<Event, SDL_Event>, "Event must not convert 
 
 // These need no events subsystem.
 
-TEST(EventTest, DefaultIsZero)
-{
+TEST(EventTest, DefaultIsZero) {
     Event e;
     EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_FIRST));
     EXPECT_EQ(e.timestamp(), 0u);
     EXPECT_EQ(e->common.reserved, 0u);
 }
 
-TEST(EventTest, CreatesAnEventOfAType)
-{
+TEST(EventTest, CreatesAnEventOfAType) {
     Event e(SDL_EVENT_QUIT);
     EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_QUIT));
     EXPECT_EQ(e->type, static_cast<Uint32>(SDL_EVENT_QUIT));
     EXPECT_EQ(e.timestamp(), 0u);
 }
 
-TEST(EventTest, CopiesAnSDLEvent)
-{
+TEST(EventTest, CopiesAnSDLEvent) {
     SDL_Event raw{};
     raw.type = SDL_EVENT_KEY_DOWN;
     raw.key.key = SDLK_A;
@@ -49,8 +46,7 @@ TEST(EventTest, CopiesAnSDLEvent)
     EXPECT_NE(e.get(), &raw);
 }
 
-TEST(EventTest, CopiesAreIndependent)
-{
+TEST(EventTest, CopiesAreIndependent) {
     Event a(SDL_EVENT_KEY_DOWN);
     a->key.key = SDLK_A;
     Event b = a;
@@ -59,54 +55,46 @@ TEST(EventTest, CopiesAreIndependent)
     EXPECT_EQ(b->key.key, SDLK_B);
 }
 
-TEST(EventTest, Description)
-{
+TEST(EventTest, Description) {
     Event e(SDL_EVENT_QUIT);
     std::string const description = e.getDescription();
     EXPECT_NE(description.find("SDL_EVENT_QUIT"), std::string::npos) << description;
 }
 
-TEST(EventTest, NoWindow)
-{
+TEST(EventTest, NoWindow) {
     Event e(SDL_EVENT_QUIT);
     EXPECT_FALSE(e.getWindow());
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST(EventWithoutEventsTest, WaitFails)
-{
+TEST(EventWithoutEventsTest, WaitFails) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);
     Event e;
     EXPECT_FALSE(e.wait());
 }
 
-namespace
-{
+namespace {
 
 // Initializes the events subsystem for each test, so each starts with an empty queue and no filter
-class EventWithQueueTest : public ::testing::Test
-{
+class EventWithQueueTest : public ::testing::Test {
   protected:
     void SetUp() override { ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError(); }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         Event::setFilter(nullptr, nullptr);
         SDL_QuitSubSystem(SDL_INIT_EVENTS);
     }
 };
 
 // Counts the events it sees, and drops SDL_EVENT_USER events
-bool SDLCALL countAndDropUser(void *userdata, SDL_Event *event)
-{
+bool SDLCALL countAndDropUser(void *userdata, SDL_Event *event) {
     ++*static_cast<int *>(userdata);
     return event->type != SDL_EVENT_USER;
 }
 
 } // namespace
 
-TEST_F(EventWithQueueTest, PushThenPoll)
-{
+TEST_F(EventWithQueueTest, PushThenPoll) {
     Event sent(SDL_EVENT_USER);
     sent->user.code = 42;
     EXPECT_TRUE(sent.push());
@@ -119,8 +107,7 @@ TEST_F(EventWithQueueTest, PushThenPoll)
     EXPECT_EQ(received.timestamp(), sent.timestamp());
 }
 
-TEST_F(EventWithQueueTest, PollWithoutAnEventLeavesItUnchanged)
-{
+TEST_F(EventWithQueueTest, PollWithoutAnEventLeavesItUnchanged) {
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     Event e(SDL_EVENT_USER);
     e->user.code = 7;
@@ -129,8 +116,7 @@ TEST_F(EventWithQueueTest, PollWithoutAnEventLeavesItUnchanged)
     EXPECT_EQ(e->user.code, 7);
 }
 
-TEST_F(EventWithQueueTest, Wait)
-{
+TEST_F(EventWithQueueTest, Wait) {
     Event sent(SDL_EVENT_USER);
     ASSERT_TRUE(sent.push());
     Event received;
@@ -138,8 +124,7 @@ TEST_F(EventWithQueueTest, Wait)
     EXPECT_EQ(received.type(), static_cast<Uint32>(SDL_EVENT_USER));
 }
 
-TEST_F(EventWithQueueTest, WaitTimeout)
-{
+TEST_F(EventWithQueueTest, WaitTimeout) {
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     Event e;
     EXPECT_FALSE(e.waitTimeout(0));
@@ -149,8 +134,7 @@ TEST_F(EventWithQueueTest, WaitTimeout)
     EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_USER));
 }
 
-TEST_F(EventWithQueueTest, HasAndFlush)
-{
+TEST_F(EventWithQueueTest, HasAndFlush) {
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     EXPECT_FALSE(Event::has(SDL_EVENT_USER));
     Event e(SDL_EVENT_USER);
@@ -166,8 +150,7 @@ TEST_F(EventWithQueueTest, HasAndFlush)
     EXPECT_FALSE(Event::has(SDL_EVENT_USER));
 }
 
-TEST_F(EventWithQueueTest, Peep)
-{
+TEST_F(EventWithQueueTest, Peep) {
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     SDL_Event events[2]{};
     events[0].type = SDL_EVENT_USER;
@@ -179,8 +162,7 @@ TEST_F(EventWithQueueTest, Peep)
     EXPECT_FALSE(Event::has(SDL_EVENT_USER));
 }
 
-TEST_F(EventWithQueueTest, DisablingATypeRemovesItsEvents)
-{
+TEST_F(EventWithQueueTest, DisablingATypeRemovesItsEvents) {
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     EXPECT_TRUE(Event::isEnabled(SDL_EVENT_USER));
     Event e(SDL_EVENT_USER);
@@ -196,8 +178,7 @@ TEST_F(EventWithQueueTest, DisablingATypeRemovesItsEvents)
     EXPECT_TRUE(Event::isEnabled(SDL_EVENT_USER));
 }
 
-TEST_F(EventWithQueueTest, FailedWaitLeavesItUnchanged)
-{
+TEST_F(EventWithQueueTest, FailedWaitLeavesItUnchanged) {
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     Event e(SDL_EVENT_USER);
     e->user.code = 7;
@@ -206,8 +187,7 @@ TEST_F(EventWithQueueTest, FailedWaitLeavesItUnchanged)
     EXPECT_EQ(e->user.code, 7);
 }
 
-TEST_F(EventWithQueueTest, RegisteredEvents)
-{
+TEST_F(EventWithQueueTest, RegisteredEvents) {
     Uint32 const type = Event::registerEvents(2);
     ASSERT_NE(type, 0u);
     EXPECT_GE(type, static_cast<Uint32>(SDL_EVENT_USER));
@@ -218,8 +198,7 @@ TEST_F(EventWithQueueTest, RegisteredEvents)
     EXPECT_EQ(received.type(), type + 1);
 }
 
-TEST_F(EventWithQueueTest, Filter)
-{
+TEST_F(EventWithQueueTest, Filter) {
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     int count = 0;
     Event::setFilter(countAndDropUser, &count);
@@ -241,8 +220,7 @@ TEST_F(EventWithQueueTest, Filter)
     EXPECT_FALSE(Event::getFilter(filter, userdata));
 }
 
-TEST_F(EventWithQueueTest, Watch)
-{
+TEST_F(EventWithQueueTest, Watch) {
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     int count = 0;
     ASSERT_TRUE(Event::addWatch(countAndDropUser, &count));
@@ -255,8 +233,7 @@ TEST_F(EventWithQueueTest, Watch)
     EXPECT_EQ(count, 1);
 }
 
-TEST_F(EventWithQueueTest, FilterQueue)
-{
+TEST_F(EventWithQueueTest, FilterQueue) {
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     Event user(SDL_EVENT_USER);
     Event quit(SDL_EVENT_QUIT);
@@ -269,8 +246,7 @@ TEST_F(EventWithQueueTest, FilterQueue)
     EXPECT_TRUE(Event::has(SDL_EVENT_QUIT));
 }
 
-TEST_F(EventWithQueueTest, RendererConvertsAnEvent)
-{
+TEST_F(EventWithQueueTest, RendererConvertsAnEvent) {
     Sdlx::Surface target(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(target);
     Sdlx::Renderer renderer(target);
@@ -280,25 +256,20 @@ TEST_F(EventWithQueueTest, RendererConvertsAnEvent)
     EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_QUIT));
 }
 
-namespace
-{
+namespace {
 
 // Initializes video with the dummy driver for each test, and quits SDL afterwards
-class EventWindow : public ::testing::Test
-{
+class EventWindow : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
-        if (!video_)
-        {
+        if (!video_) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         video_.reset();
         SDL_Quit();
     }
@@ -308,8 +279,7 @@ class EventWindow : public ::testing::Test
 
 } // namespace
 
-TEST_F(EventWindow, WindowEventGivesBorrowedWindow)
-{
+TEST_F(EventWindow, WindowEventGivesBorrowedWindow) {
     Sdlx::Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w) << SDL_GetError();
     Event e(SDL_EVENT_WINDOW_SHOWN);
@@ -330,8 +300,7 @@ TEST_F(EventWindow, WindowEventGivesBorrowedWindow)
     EXPECT_FALSE(e.getWindow());
 }
 
-TEST_F(EventWindow, KeyEventGivesItsWindow)
-{
+TEST_F(EventWindow, KeyEventGivesItsWindow) {
     Sdlx::Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w) << SDL_GetError();
     Event e(SDL_EVENT_KEY_DOWN);
@@ -341,8 +310,7 @@ TEST_F(EventWindow, KeyEventGivesItsWindow)
     EXPECT_FALSE(b.owns());
 }
 
-TEST_F(EventWindow, ZeroWindowIdGivesEmptyWindow)
-{
+TEST_F(EventWindow, ZeroWindowIdGivesEmptyWindow) {
     Sdlx::Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w) << SDL_GetError();
     Event e(SDL_EVENT_WINDOW_SHOWN);

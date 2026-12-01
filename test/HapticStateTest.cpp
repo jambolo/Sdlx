@@ -10,28 +10,21 @@
 
 #include <vector>
 
-namespace
-{
+namespace {
 
 // Initializes the haptic subsystem for each test and quits SDL afterwards.
-class HapticState : public ::testing::Test
-{
+class HapticState : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         if (!SDL_InitSubSystem(SDL_INIT_HAPTIC))
             GTEST_SKIP() << SDL_GetError();
     }
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
     int local = 0;
     SDL_Haptic *fake = reinterpret_cast<SDL_Haptic *>(&local); // never passed to SDL
 };
 
-TEST_F(HapticState, LiveReturnsHaptic)
-{
+TEST_F(HapticState, LiveReturnsHaptic) {
     Sdlx::detail::HapticState state;
     state.session = Sdlx::detail::currentSession();
     ASSERT_NE(state.session, 0u);
@@ -39,8 +32,7 @@ TEST_F(HapticState, LiveReturnsHaptic)
     EXPECT_EQ(state.live(), fake);
 }
 
-TEST_F(HapticState, NullHapticReadsNull)
-{
+TEST_F(HapticState, NullHapticReadsNull) {
     Sdlx::detail::HapticState state;
     state.session = Sdlx::detail::currentSession();
     ASSERT_NE(state.session, 0u);
@@ -48,8 +40,7 @@ TEST_F(HapticState, NullHapticReadsNull)
     EXPECT_EQ(state.live(), nullptr);
 }
 
-TEST_F(HapticState, TrackAndUntrack)
-{
+TEST_F(HapticState, TrackAndUntrack) {
     Sdlx::detail::HapticState state;
     state.session = Sdlx::detail::currentSession();
     ASSERT_NE(state.session, 0u);
@@ -60,8 +51,7 @@ TEST_F(HapticState, TrackAndUntrack)
     EXPECT_EQ(state.effects, std::vector<SDL_HapticEffectID>{1});
 }
 
-TEST_F(HapticState, CloseReturnsEffects)
-{
+TEST_F(HapticState, CloseReturnsEffects) {
     Sdlx::detail::HapticState state;
     state.session = Sdlx::detail::currentSession();
     ASSERT_NE(state.session, 0u);
@@ -75,8 +65,7 @@ TEST_F(HapticState, CloseReturnsEffects)
     EXPECT_TRUE(state.effects.empty());
 }
 
-TEST_F(HapticState, LiveIsNullAfterQuit)
-{
+TEST_F(HapticState, LiveIsNullAfterQuit) {
     Sdlx::detail::HapticState state;
     state.session = Sdlx::detail::currentSession();
     ASSERT_NE(state.session, 0u);

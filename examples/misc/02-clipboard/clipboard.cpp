@@ -26,12 +26,10 @@ constexpr char const *PASTE_BUTTON_STR = "Click here to paste!";
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed, the
    event handler below ends the program. */
-class ClipboardApp : public Sdlx::Application
-{
+class ClipboardApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Misc Clipboard", "1.0", "com.example.misc-clipboard");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -71,8 +69,7 @@ class ClipboardApp : public Sdlx::Application
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         /* the event is read-only, so convert a copy of it to drawing coordinates. */
         Sdlx::Event converted = event;
         renderer_.convertEventToRenderCoordinates(converted);
@@ -100,8 +97,7 @@ class ClipboardApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         calculateCurrentTimeString();
 
         renderer_.setDrawColor(0, 0, 0, 255); /* black */
@@ -165,8 +161,7 @@ class ClipboardApp : public Sdlx::Application
     }
 
   private:
-    void calculateCurrentTimeString()
-    {
+    void calculateCurrentTimeString() {
         SDL_Time ticks = 0;
         SDL_DateTime dt;
         if (!SDL_GetCurrentTime(&ticks) || !SDL_TimeToDateTime(ticks, &dt, true)) {
@@ -180,8 +175,7 @@ class ClipboardApp : public Sdlx::Application
         }
     }
 
-    void renderPastedText()
-    {
+    void renderPastedText() {
         if (pastedStr_.empty()) {
             return;
         }

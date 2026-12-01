@@ -16,27 +16,20 @@ static_assert(std::is_nothrow_move_assignable_v<Sdlx::HapticEffect>);
 static_assert(std::is_nothrow_default_constructible_v<Sdlx::HapticEffect>);
 static_assert(!std::is_convertible_v<Sdlx::HapticEffect, bool>);
 
-namespace
-{
+namespace {
 
 // Initializes the haptic subsystem for each test and quits SDL afterwards.
-class HapticEffectTest : public ::testing::Test
-{
+class HapticEffectTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         if (!SDL_InitSubSystem(SDL_INIT_HAPTIC))
             GTEST_SKIP() << SDL_GetError();
     }
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 };
 
 // Returns a constant effect.
-SDL_HapticEffect constantEffect()
-{
+SDL_HapticEffect constantEffect() {
     SDL_HapticEffect e;
     SDL_zero(e);
     e.type = SDL_HAPTIC_CONSTANT;
@@ -44,8 +37,7 @@ SDL_HapticEffect constantEffect()
     return e;
 }
 
-TEST_F(HapticEffectTest, DefaultIsEmpty)
-{
+TEST_F(HapticEffectTest, DefaultIsEmpty) {
     Sdlx::HapticEffect e;
     EXPECT_EQ(e.get(), -1);
     EXPECT_FALSE(e);
@@ -55,8 +47,7 @@ TEST_F(HapticEffectTest, DefaultIsEmpty)
     EXPECT_EQ(e.get(), -1);
 }
 
-TEST_F(HapticEffectTest, EmptyOperationsFail)
-{
+TEST_F(HapticEffectTest, EmptyOperationsFail) {
     Sdlx::HapticEffect e;
     SDL_HapticEffect const effect = constantEffect();
 
@@ -81,8 +72,7 @@ TEST_F(HapticEffectTest, EmptyOperationsFail)
     EXPECT_STREQ(SDL_GetError(), "Haptic: Invalid effect identifier.");
 }
 
-TEST_F(HapticEffectTest, EmptyHapticRefused)
-{
+TEST_F(HapticEffectTest, EmptyHapticRefused) {
     SDL_ClearError();
     Sdlx::HapticEffect e(Sdlx::Haptic(), constantEffect());
     EXPECT_FALSE(e);
@@ -90,8 +80,7 @@ TEST_F(HapticEffectTest, EmptyHapticRefused)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'haptic' is invalid");
 }
 
-TEST_F(HapticEffectTest, BorrowedHapticRefused)
-{
+TEST_F(HapticEffectTest, BorrowedHapticRefused) {
     int local = 0;
     SDL_Haptic *fake = reinterpret_cast<SDL_Haptic *>(&local);
     Sdlx::Haptic b = Sdlx::Haptic::borrow(fake);
@@ -103,8 +92,7 @@ TEST_F(HapticEffectTest, BorrowedHapticRefused)
     EXPECT_STREQ(SDL_GetError(), "The haptic effect needs an owned, open haptic device");
 }
 
-TEST_F(HapticEffectTest, MoveAndSwapEmpty)
-{
+TEST_F(HapticEffectTest, MoveAndSwapEmpty) {
     Sdlx::HapticEffect a;
     Sdlx::HapticEffect b(std::move(a));
     EXPECT_EQ(b.get(), -1);
@@ -120,8 +108,7 @@ TEST_F(HapticEffectTest, MoveAndSwapEmpty)
     EXPECT_EQ(a.get(), -1);
 }
 
-TEST_F(HapticEffectTest, StateDoesNotSurviveQuit)
-{
+TEST_F(HapticEffectTest, StateDoesNotSurviveQuit) {
     Sdlx::HapticEffect e;
     SDL_Quit();
     e.reset();

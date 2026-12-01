@@ -12,27 +12,21 @@ using Sdlx::Keyboard;
 
 static_assert(!std::is_default_constructible_v<Sdlx::Keyboard>);
 
-namespace
-{
+namespace {
 
 // Initializes the video subsystem with the dummy driver for each test
-class KeyboardWithVideoTest : public ::testing::Test
-{
+class KeyboardWithVideoTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         initialized_ = true;
     }
 
-    void TearDown() override
-    {
-        if (initialized_)
-        {
+    void TearDown() override {
+        if (initialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -43,8 +37,7 @@ class KeyboardWithVideoTest : public ::testing::Test
 
 } // namespace
 
-TEST(KeyboardTest, DevicesWithoutVideo)
-{
+TEST(KeyboardTest, DevicesWithoutVideo) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     EXPECT_FALSE(Keyboard::isConnected());
     EXPECT_TRUE(Keyboard::getAll().empty());
@@ -55,34 +48,29 @@ TEST(KeyboardTest, DevicesWithoutVideo)
     EXPECT_FALSE(Keyboard::getFocus());
 }
 
-TEST(KeyboardTest, StateIsAllReleased)
-{
+TEST(KeyboardTest, StateIsAllReleased) {
     int n = 0;
     bool const *s = Keyboard::getState(n);
     ASSERT_NE(s, nullptr);
     EXPECT_EQ(n, static_cast<int>(SDL_SCANCODE_COUNT));
-    for (int i = 0; i < n; ++i)
-    {
+    for (int i = 0; i < n; ++i) {
         EXPECT_FALSE(s[i]) << i;
     }
     EXPECT_EQ(Keyboard::getState(), s);
     EXPECT_FALSE(Keyboard::isPressed(SDL_SCANCODE_A));
     Keyboard::reset();
-    for (int i = 0; i < n; ++i)
-    {
+    for (int i = 0; i < n; ++i) {
         EXPECT_FALSE(s[i]) << i;
     }
 }
 
-TEST(KeyboardTest, IsPressedRefusesAnInvalidScancode)
-{
+TEST(KeyboardTest, IsPressedRefusesAnInvalidScancode) {
     SDL_SetError("unchanged");
     EXPECT_FALSE(Keyboard::isPressed(static_cast<SDL_Scancode>(SDL_SCANCODE_COUNT)));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'scancode' is invalid");
 }
 
-TEST(KeyboardTest, ModState)
-{
+TEST(KeyboardTest, ModState) {
     SDL_Keymod saved = Keyboard::getModState();
     SDL_Keymod mods = static_cast<SDL_Keymod>(SDL_KMOD_CAPS | SDL_KMOD_LSHIFT);
     Keyboard::setModState(mods);
@@ -91,8 +79,7 @@ TEST(KeyboardTest, ModState)
     EXPECT_EQ(Keyboard::getModState(), saved);
 }
 
-TEST(KeyboardTest, KeyAndScancodeConversion)
-{
+TEST(KeyboardTest, KeyAndScancodeConversion) {
     EXPECT_EQ(Keyboard::getKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, false), SDLK_A);
     EXPECT_EQ(Keyboard::getKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_SHIFT, false), static_cast<SDL_Keycode>('A'));
     EXPECT_EQ(Keyboard::getKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_SHIFT, true), SDLK_A);
@@ -105,8 +92,7 @@ TEST(KeyboardTest, KeyAndScancodeConversion)
     EXPECT_EQ(m, SDL_KMOD_NONE);
 }
 
-TEST(KeyboardTest, Names)
-{
+TEST(KeyboardTest, Names) {
     EXPECT_EQ(Keyboard::getScancodeName(SDL_SCANCODE_ESCAPE), "Escape");
     EXPECT_EQ(Keyboard::getScancodeFromName("Escape"), SDL_SCANCODE_ESCAPE);
     EXPECT_EQ(Keyboard::getScancodeFromName("escape"), SDL_SCANCODE_ESCAPE);
@@ -116,8 +102,7 @@ TEST(KeyboardTest, Names)
     EXPECT_EQ(Keyboard::getKeyFromName("a"), SDLK_A);
 }
 
-TEST(KeyboardTest, UnknownNamesFail)
-{
+TEST(KeyboardTest, UnknownNamesFail) {
     SDL_SetError("unchanged");
     EXPECT_EQ(Keyboard::getScancodeFromName("NoSuchKey"), SDL_SCANCODE_UNKNOWN);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'name' is invalid");
@@ -137,8 +122,7 @@ TEST(KeyboardTest, UnknownNamesFail)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'scancode' is invalid");
 }
 
-TEST(KeyboardTest, SetScancodeNameCopiesTheName)
-{
+TEST(KeyboardTest, SetScancodeNameCopiesTheName) {
     std::string original = Keyboard::getScancodeName(SDL_SCANCODE_F13);
     EXPECT_EQ(original, "F13");
     char buffer[] = "Thirteen";
@@ -153,8 +137,7 @@ TEST(KeyboardTest, SetScancodeNameCopiesTheName)
     EXPECT_EQ(Keyboard::getScancodeName(SDL_SCANCODE_F13), "F13");
 }
 
-TEST(KeyboardTest, ScreenKeyboardWithoutVideo)
-{
+TEST(KeyboardTest, ScreenKeyboardWithoutVideo) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     EXPECT_FALSE(Keyboard::hasScreenKeyboardSupport());
     SDL_SetError("unchanged");
@@ -162,12 +145,10 @@ TEST(KeyboardTest, ScreenKeyboardWithoutVideo)
     EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
 }
 
-TEST_F(KeyboardWithVideoTest, DevicesAreConsistent)
-{
+TEST_F(KeyboardWithVideoTest, DevicesAreConsistent) {
     std::vector<SDL_KeyboardID> ids = Keyboard::getAll();
     EXPECT_EQ(Keyboard::isConnected(), !ids.empty());
-    for (SDL_KeyboardID id : ids)
-    {
+    for (SDL_KeyboardID id : ids) {
         EXPECT_FALSE(Keyboard::getName(id).empty()) << id;
     }
     EXPECT_EQ(Keyboard::getName(0), "Keyboard");
@@ -176,8 +157,7 @@ TEST_F(KeyboardWithVideoTest, DevicesAreConsistent)
     EXPECT_STREQ(SDL_GetError(), "Keyboard 12345 not found");
 }
 
-TEST_F(KeyboardWithVideoTest, FocusFollowsAShownWindow)
-{
+TEST_F(KeyboardWithVideoTest, FocusFollowsAShownWindow) {
     EXPECT_FALSE(Keyboard::getFocus());
     Sdlx::Window w("test", 64, 48, 0);
     ASSERT_TRUE(w);
@@ -189,8 +169,7 @@ TEST_F(KeyboardWithVideoTest, FocusFollowsAShownWindow)
     EXPECT_FALSE(Keyboard::getFocus());
 }
 
-TEST_F(KeyboardWithVideoTest, ScreenKeyboard)
-{
+TEST_F(KeyboardWithVideoTest, ScreenKeyboard) {
     Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_FALSE(Keyboard::hasScreenKeyboardSupport());
@@ -200,15 +179,13 @@ TEST_F(KeyboardWithVideoTest, ScreenKeyboard)
     EXPECT_STREQ(SDL_GetError(), "Invalid window");
 }
 
-TEST_F(KeyboardWithVideoTest, NamesWithTheDummyDriver)
-{
+TEST_F(KeyboardWithVideoTest, NamesWithTheDummyDriver) {
     EXPECT_EQ(Keyboard::getKeyName(SDLK_A), "A");
     EXPECT_EQ(Keyboard::getKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, true), SDLK_A);
     EXPECT_EQ(Keyboard::getScancodeFromKey(SDLK_A), SDL_SCANCODE_A);
 }
 
-TEST(KeyboardLifetime, SetNameOutlivesTheCallerAndQuit)
-{
+TEST(KeyboardLifetime, SetNameOutlivesTheCallerAndQuit) {
     {
         std::string name = "Fourteen";
         ASSERT_TRUE(Keyboard::setScancodeName(SDL_SCANCODE_F14, name.c_str()));

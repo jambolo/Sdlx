@@ -29,12 +29,10 @@ static const SDL_FRect textureRects[TOTAL_TEXTURES] = {
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class LoadBitmapsApp : public Sdlx::Application
-{
+class LoadBitmapsApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
         if (!video_) {
             Sdlx::MessageDialog::showSimple(SDL_MESSAGEBOX_ERROR, "Couldn't initialize SDL!", SDL_GetError());
@@ -67,8 +65,7 @@ class LoadBitmapsApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         /* a .png file load has finished? The outcome owns the loaded data and frees it when it goes away. */
         if (std::optional<Sdlx::AsyncIOOutcome> outcome = queue_.getResult()) {
             if (outcome->result == SDL_ASYNCIO_COMPLETE) {

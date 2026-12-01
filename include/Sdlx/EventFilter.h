@@ -9,8 +9,7 @@
 #include <functional>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A scoped event filter: a callable that decides which events are added to the event queue.
 //!
@@ -28,8 +27,7 @@ namespace Sdlx
 //! @note   The filter is cleared when the events subsystem quits.
 //! @warning    Create and end EventFilters on one thread: replacing and restoring the filter are not atomic.
 //! @see SDL_SetEventFilter, SDL_EventFilter
-class EventFilter
-{
+class EventFilter {
   public:
     //! The type of the callable.
     //!
@@ -71,9 +69,9 @@ class EventFilter
     // The filter SDL calls; it looks up the callable and lets the event through if the callable is gone.
     static bool SDLCALL trampoline(void *userdata, SDL_Event *event) noexcept;
 
-    std::shared_ptr<void> registration_; // The registered callable's token: get() is its userdata; empty if none.
-    SDL_EventFilter previousFilter_ = nullptr;                     // The filter this one replaced.
-    void *previousUserdata_ = nullptr;                             // The userdata of the filter this one replaced.
+    std::shared_ptr<void> registration_;       // The registered callable's token: get() is its userdata; empty if none.
+    SDL_EventFilter previousFilter_ = nullptr; // The filter this one replaced.
+    void *previousUserdata_ = nullptr;         // The userdata of the filter this one replaced.
 };
 
 } // namespace Sdlx

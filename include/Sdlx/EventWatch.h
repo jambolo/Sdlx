@@ -9,8 +9,7 @@
 #include <functional>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A registration of a callable that sees every event added to the event queue.
 //!
@@ -27,8 +26,7 @@ namespace Sdlx
 //! @note   Every watch is dropped when the events subsystem quits. The EventWatch then stays true but is never called
 //!         again, even if events are initialized again, and ending it is harmless.
 //! @see SDL_AddEventWatch, SDL_RemoveEventWatch
-class EventWatch
-{
+class EventWatch {
   public:
     //! The type of the callable.
     //!
@@ -51,7 +49,7 @@ class EventWatch
 
     //! Moves the registration from another EventWatch, which becomes empty.
     //!
-    //! @param	other	The EventWatch to move from
+    //! @param other The EventWatch to move from
     EventWatch(EventWatch &&other) noexcept = default;
 
     //! Ends this registration, then moves the registration from another EventWatch, which becomes empty.

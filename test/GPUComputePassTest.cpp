@@ -39,12 +39,20 @@ static_assert(std::is_nothrow_move_assignable_v<GPUComputePass>, "GPUComputePass
 static_assert(std::is_nothrow_swappable_v<GPUComputePass>, "GPUComputePass must be nothrow swappable");
 static_assert(!std::is_convertible_v<SDL_GPUComputePass *, GPUComputePass>, "Taking over a pass must be explicit");
 static_assert(!std::is_convertible_v<GPUComputePass, bool>, "operator bool must be explicit");
-static_assert(std::is_constructible_v<GPUComputePass, Sdlx::GPUCommandBuffer &, SDL_GPUStorageTextureReadWriteBinding const *, Uint32, SDL_GPUStorageBufferReadWriteBinding const *, Uint32>, "A compute pass is begun from a GPUCommandBuffer");
-static_assert(!std::is_constructible_v<GPUComputePass, SDL_GPUCommandBuffer *, SDL_GPUStorageTextureReadWriteBinding const *, Uint32, SDL_GPUStorageBufferReadWriteBinding const *, Uint32>, "A compute pass is not begun from a raw command buffer");
-static_assert(!std::is_constructible_v<GPUComputePass, Sdlx::GPUCommandBuffer, SDL_GPUStorageTextureReadWriteBinding const *, Uint32, SDL_GPUStorageBufferReadWriteBinding const *, Uint32>, "A compute pass is not begun from a temporary buffer");
+static_assert(
+    std::is_constructible_v<GPUComputePass, Sdlx::GPUCommandBuffer &, SDL_GPUStorageTextureReadWriteBinding const *,
+                            Uint32, SDL_GPUStorageBufferReadWriteBinding const *, Uint32>,
+    "A compute pass is begun from a GPUCommandBuffer");
+static_assert(
+    !std::is_constructible_v<GPUComputePass, SDL_GPUCommandBuffer *, SDL_GPUStorageTextureReadWriteBinding const *,
+                             Uint32, SDL_GPUStorageBufferReadWriteBinding const *, Uint32>,
+    "A compute pass is not begun from a raw command buffer");
+static_assert(
+    !std::is_constructible_v<GPUComputePass, Sdlx::GPUCommandBuffer, SDL_GPUStorageTextureReadWriteBinding const *,
+                             Uint32, SDL_GPUStorageBufferReadWriteBinding const *, Uint32>,
+    "A compute pass is not begun from a temporary buffer");
 
-namespace
-{
+namespace {
 
 constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
@@ -56,8 +64,7 @@ constexpr Uint32 BYTE_COUNT = FILL_THREAD_COUNT * sizeof(Uint32); // The size of
 
 // These need no device.
 
-TEST(GPUComputePassTest, DefaultHoldsNothing)
-{
+TEST(GPUComputePassTest, DefaultHoldsNothing) {
     GPUComputePass p;
     EXPECT_EQ(p.get(), nullptr);
     EXPECT_FALSE(p);
@@ -65,15 +72,13 @@ TEST(GPUComputePassTest, DefaultHoldsNothing)
     p.end(); // does nothing
 }
 
-TEST(GPUComputePassTest, BeginningWithoutACommandBufferFails)
-{
+TEST(GPUComputePassTest, BeginningWithoutACommandBufferFails) {
     Sdlx::GPUCommandBuffer none;
     GPUComputePass p(none, nullptr, 0, nullptr, 0);
     EXPECT_FALSE(p);
 }
 
-TEST(GPUComputePassTest, EndingNothingKeepsTheError)
-{
+TEST(GPUComputePassTest, EndingNothingKeepsTheError) {
     SDL_SetError("unchanged");
     {
         GPUComputePass p;
@@ -83,31 +88,25 @@ TEST(GPUComputePassTest, EndingNothingKeepsTheError)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-namespace
-{
+namespace {
 
 // Creates a device, the fill pipeline, an output buffer and a download transfer buffer for each test, or skips the
 // test if no driver works on this machine or the device accepts none of the fill shader's formats
-class GPUComputePassWithDeviceTest : public ::testing::Test
-{
+class GPUComputePassWithDeviceTest : public ::testing::Test {
   protected:
     // A GPU device needs the video subsystem, even without a window. The dummy driver keeps it headless.
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         videoInitialized_ = true;
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
         SDL_GPUComputePipelineCreateInfo const info = fillPipelineInfo(device_.getShaderFormats());
-        if (info.code == nullptr)
-        {
+        if (info.code == nullptr) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the fill shader's formats";
         }
         pipeline_ = device_.createComputePipeline(info);
@@ -120,22 +119,19 @@ class GPUComputePassWithDeviceTest : public ::testing::Test
     }
 
     // Everything the device created is released before it, and the device before the video subsystem quits
-    void TearDown() override
-    {
+    void TearDown() override {
         download_.reset();
         output_.reset();
         pipeline_.reset();
         device_.reset();
-        if (videoInitialized_)
-        {
+        if (videoInitialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
 
     // Records a download of the output buffer, submits the command buffer, waits for it, and returns the buffer's
     // contents. Any pass must have ended.
-    std::vector<Uint32> finish(Sdlx::GPUCommandBuffer &commands)
-    {
+    std::vector<Uint32> finish(Sdlx::GPUCommandBuffer &commands) {
         std::vector<Uint32> values;
         {
             GPUCopyPass copyPass(commands);
@@ -143,15 +139,13 @@ class GPUComputePassWithDeviceTest : public ::testing::Test
                                         SDL_GPUTransferBufferLocation{download_.get(), 0});
         }
         Sdlx::GPUFence fence = commands.submitAndAcquireFence();
-        if (!fence)
-        {
+        if (!fence) {
             ADD_FAILURE() << SDL_GetError();
             return values;
         }
         EXPECT_TRUE(fence.wait());
         auto map = download_.map(false);
-        if (!map)
-        {
+        if (!map) {
             ADD_FAILURE() << SDL_GetError();
             return values;
         }
@@ -161,19 +155,17 @@ class GPUComputePassWithDeviceTest : public ::testing::Test
     }
 
     // Expects the output buffer to hold what the fill shader writes
-    static void expectFilled(std::vector<Uint32> const &values)
-    {
+    static void expectFilled(std::vector<Uint32> const &values) {
         ASSERT_EQ(values.size(), FILL_THREAD_COUNT);
-        for (Uint32 i = 0; i < FILL_THREAD_COUNT; ++i)
-        {
+        for (Uint32 i = 0; i < FILL_THREAD_COUNT; ++i) {
             EXPECT_EQ(values[i], i * 3 + 1) << "element " << i;
         }
     }
 
     GPUDevice device_;
     GPUComputePipeline pipeline_;
-    GPUBuffer output_;                              // Written by the fill shader
-    GPUTransferBuffer download_;                    // Receives the output
+    GPUBuffer output_;                               // Written by the fill shader
+    GPUTransferBuffer download_;                     // Receives the output
     SDL_GPUStorageBufferReadWriteBinding binding_{}; // Binds the output buffer to a compute pass
 
   private:
@@ -182,8 +174,7 @@ class GPUComputePassWithDeviceTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUComputePassWithDeviceTest, Dispatches)
-{
+TEST_F(GPUComputePassWithDeviceTest, Dispatches) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
@@ -195,11 +186,10 @@ TEST_F(GPUComputePassWithDeviceTest, Dispatches)
     expectFilled(finish(commands));
 }
 
-TEST_F(GPUComputePassWithDeviceTest, DispatchesIndirectly)
-{
+TEST_F(GPUComputePassWithDeviceTest, DispatchesIndirectly) {
     SDL_GPUIndirectDispatchCommand const command{1, 1, 1};
-    GPUBuffer indirect = device_.createBuffer(
-        SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_INDIRECT, Uint32(sizeof(command)), 0});
+    GPUBuffer indirect =
+        device_.createBuffer(SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_INDIRECT, Uint32(sizeof(command)), 0});
     GPUTransferBuffer upload = device_.createTransferBuffer(
         SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, Uint32(sizeof(command)), 0});
     ASSERT_TRUE(indirect && upload) << SDL_GetError();
@@ -225,8 +215,7 @@ TEST_F(GPUComputePassWithDeviceTest, DispatchesIndirectly)
     expectFilled(finish(commands));
 }
 
-TEST_F(GPUComputePassWithDeviceTest, EndLetsAnotherPassBegin)
-{
+TEST_F(GPUComputePassWithDeviceTest, EndLetsAnotherPassBegin) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     GPUComputePass first(commands, nullptr, 0, &binding_, 1);
@@ -242,8 +231,7 @@ TEST_F(GPUComputePassWithDeviceTest, EndLetsAnotherPassBegin)
     expectFilled(finish(commands));
 }
 
-TEST_F(GPUComputePassWithDeviceTest, MoveConstructionTransfersTheDutyToEnd)
-{
+TEST_F(GPUComputePassWithDeviceTest, MoveConstructionTransfersTheDutyToEnd) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
@@ -259,8 +247,7 @@ TEST_F(GPUComputePassWithDeviceTest, MoveConstructionTransfersTheDutyToEnd)
     expectFilled(finish(commands));
 }
 
-TEST_F(GPUComputePassWithDeviceTest, MoveAssignmentTransfersTheDutyToEnd)
-{
+TEST_F(GPUComputePassWithDeviceTest, MoveAssignmentTransfersTheDutyToEnd) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
@@ -280,8 +267,7 @@ TEST_F(GPUComputePassWithDeviceTest, MoveAssignmentTransfersTheDutyToEnd)
     expectFilled(finish(commands));
 }
 
-TEST_F(GPUComputePassWithDeviceTest, ReleaseGivesUpTheDutyToEnd)
-{
+TEST_F(GPUComputePassWithDeviceTest, ReleaseGivesUpTheDutyToEnd) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     SDL_GPUComputePass *raw = nullptr;
@@ -298,8 +284,7 @@ TEST_F(GPUComputePassWithDeviceTest, ReleaseGivesUpTheDutyToEnd)
     expectFilled(finish(commands));
 }
 
-TEST_F(GPUComputePassWithDeviceTest, TakesOverAPass)
-{
+TEST_F(GPUComputePassWithDeviceTest, TakesOverAPass) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
@@ -316,8 +301,7 @@ TEST_F(GPUComputePassWithDeviceTest, TakesOverAPass)
     expectFilled(finish(commands));
 }
 
-TEST_F(GPUComputePassWithDeviceTest, SwapExchangesPasses)
-{
+TEST_F(GPUComputePassWithDeviceTest, SwapExchangesPasses) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     {
@@ -338,26 +322,21 @@ TEST_F(GPUComputePassWithDeviceTest, SwapExchangesPasses)
     expectFilled(finish(commands));
 }
 
-namespace
-{
+namespace {
 
-class GPUPassLifetime : public ::testing::Test
-{
+class GPUPassLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
         commands_ = device_.acquireCommandBuffer();
         ASSERT_TRUE(commands_) << SDL_GetError();
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         // Each test ends with SDL fully quit, so the executable also passes as one process.
         commands_.reset();
         device_.reset();
@@ -370,8 +349,7 @@ class GPUPassLifetime : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUPassLifetime, ComputePassIsEmptyOnceAnotherPassBegins)
-{
+TEST_F(GPUPassLifetime, ComputePassIsEmptyOnceAnotherPassBegins) {
     GPUComputePass pass(commands_, nullptr, 0, nullptr, 0);
     ASSERT_TRUE(pass) << SDL_GetError();
     GPUCopyPass next(commands_);
@@ -385,8 +363,7 @@ TEST_F(GPUPassLifetime, ComputePassIsEmptyOnceAnotherPassBegins)
     EXPECT_TRUE(commands_.submit());
 }
 
-TEST_F(GPUPassLifetime, ComputePassIsEmptyAfterSubmit)
-{
+TEST_F(GPUPassLifetime, ComputePassIsEmptyAfterSubmit) {
     GPUComputePass pass(commands_, nullptr, 0, nullptr, 0);
     ASSERT_TRUE(pass) << SDL_GetError();
     EXPECT_TRUE(commands_.submit());
@@ -396,16 +373,14 @@ TEST_F(GPUPassLifetime, ComputePassIsEmptyAfterSubmit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GPUPassLifetime, ComputePassOnAnEmptyBufferBeginsNothing)
-{
+TEST_F(GPUPassLifetime, ComputePassOnAnEmptyBufferBeginsNothing) {
     Sdlx::GPUCommandBuffer none;
     GPUComputePass p(none, nullptr, 0, nullptr, 0);
     EXPECT_FALSE(p);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'command_buffer' is invalid");
 }
 
-TEST_F(GPUPassLifetime, ComputePassIsEmptyAfterQuit)
-{
+TEST_F(GPUPassLifetime, ComputePassIsEmptyAfterQuit) {
     GPUComputePass pass(commands_, nullptr, 0, nullptr, 0);
     ASSERT_TRUE(pass) << SDL_GetError();
     SDL_Quit();
@@ -417,8 +392,7 @@ TEST_F(GPUPassLifetime, ComputePassIsEmptyAfterQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GPUComputePassWithDeviceTest, WrapperBindingsRefuseEmptyWrappers)
-{
+TEST_F(GPUComputePassWithDeviceTest, WrapperBindingsRefuseEmptyWrappers) {
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
     info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;

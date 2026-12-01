@@ -9,12 +9,10 @@
 #include <cstdint>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 class GPUCommandBuffer;
-namespace detail
-{
+namespace detail {
 struct GPUCommandBufferState;
 } // namespace detail
 
@@ -44,8 +42,7 @@ struct GPUCommandBufferState;
 //!             uses the transfer buffer.
 //! @see SDL_BeginGPUCopyPass, SDL_EndGPUCopyPass
 
-class GPUCopyPass
-{
+class GPUCopyPass {
   public:
     //! Begins a copy pass on the buffer.
     //!
@@ -54,7 +51,7 @@ class GPUCopyPass
 
     //! Takes over a copy pass, to end it.
     //!
-    //! @param	copyPass	The copy pass to end. It may be nullptr.
+    //! @param copyPass The copy pass to end. It may be nullptr.
     //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPUCopyPass. The pass isn't tracked by
     //!            its command buffer: end it before another pass begins or the buffer is finished.
     explicit GPUCopyPass(SDL_GPUCopyPass *copyPass = nullptr) noexcept : copyPass_(copyPass) {}
@@ -96,7 +93,7 @@ class GPUCopyPass
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPUCopyPasses to exchange
+    //! @param a,b The GPUCopyPasses to exchange
     friend void swap(GPUCopyPass &a, GPUCopyPass &b) noexcept { a.swap(b); }
 
     //! Returns true if a copy pass is held (it began and hasn't ended).
@@ -114,26 +111,23 @@ class GPUCopyPass
 
     //! Uploads data from a transfer buffer to a texture.
     //!
-    //! @param	source		The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD), and the layout of the data
-    //!						in it
-    //! @param	destination	The region of the texture to fill
-    //! @param	cycle		true to cycle the texture if it is in use
+    //! @param source The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD), and the layout of the data in it
+    //! @param destination The region of the texture to fill
+    //! @param cycle true to cycle the texture if it is in use
     //! @see SDL_UploadToGPUTexture
-    void uploadToTexture(SDL_GPUTextureTransferInfo const &source, SDL_GPUTextureRegion const &destination, bool cycle)
-    {
+    void uploadToTexture(SDL_GPUTextureTransferInfo const &source, SDL_GPUTextureRegion const &destination,
+                         bool cycle) {
         SDL_UploadToGPUTexture(get(), &source, &destination, cycle);
     }
 
     //! Uploads data from a transfer buffer to a buffer.
     //!
-    //! @param	source		The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD), and the offset of the data
-    //!						in it
-    //! @param	destination	The region of the buffer to fill
-    //! @param	cycle		true to cycle the buffer if it is in use
+    //! @param source The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD), and the offset of the data in it
+    //! @param destination The region of the buffer to fill
+    //! @param cycle true to cycle the buffer if it is in use
     //! @see SDL_UploadToGPUBuffer
     void uploadToBuffer(SDL_GPUTransferBufferLocation const &source, SDL_GPUBufferRegion const &destination,
-                        bool cycle)
-    {
+                        bool cycle) {
         SDL_UploadToGPUBuffer(get(), &source, &destination, cycle);
     }
 
@@ -141,50 +135,46 @@ class GPUCopyPass
     //!
     //! The textures must have compatible formats.
     //!
-    //! @param	source			The texture, level, layer and corner of the region to copy
-    //! @param	destination		The texture, level, layer and corner to copy it to
-    //! @param	width,height	The size of the region, in texels
-    //! @param	depth			The depth of the region, or 1 for a 2D texture
-    //! @param	cycle			true to cycle the destination texture if it is in use
+    //! @param source The texture, level, layer and corner of the region to copy
+    //! @param destination The texture, level, layer and corner to copy it to
+    //! @param width,height The size of the region, in texels
+    //! @param depth The depth of the region, or 1 for a 2D texture
+    //! @param cycle true to cycle the destination texture if it is in use
     //! @see SDL_CopyGPUTextureToTexture
     void copyTextureToTexture(SDL_GPUTextureLocation const &source, SDL_GPUTextureLocation const &destination,
-                              Uint32 width, Uint32 height, Uint32 depth, bool cycle)
-    {
+                              Uint32 width, Uint32 height, Uint32 depth, bool cycle) {
         SDL_CopyGPUTextureToTexture(get(), &source, &destination, width, height, depth, cycle);
     }
 
     //! Copies data from one buffer to another, or within one buffer.
     //!
-    //! @param	source		The buffer and offset to copy from
-    //! @param	destination	The buffer and offset to copy to
-    //! @param	size		The number of bytes to copy
-    //! @param	cycle		true to cycle the destination buffer if it is in use
+    //! @param source The buffer and offset to copy from
+    //! @param destination The buffer and offset to copy to
+    //! @param size The number of bytes to copy
+    //! @param cycle true to cycle the destination buffer if it is in use
     //! @see SDL_CopyGPUBufferToBuffer
     void copyBufferToBuffer(SDL_GPUBufferLocation const &source, SDL_GPUBufferLocation const &destination, Uint32 size,
-                            bool cycle)
-    {
+                            bool cycle) {
         SDL_CopyGPUBufferToBuffer(get(), &source, &destination, size, cycle);
     }
 
     //! Downloads a region of a texture to a transfer buffer.
     //!
-    //! @param	source		The region of the texture to download
-    //! @param	destination	The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD), and the layout to write
-    //!						the data in
+    //! @param source The region of the texture to download
+    //! @param destination The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD), and the layout to write the
+    //! data in
     //! @see SDL_DownloadFromGPUTexture
-    void downloadFromTexture(SDL_GPUTextureRegion const &source, SDL_GPUTextureTransferInfo const &destination)
-    {
+    void downloadFromTexture(SDL_GPUTextureRegion const &source, SDL_GPUTextureTransferInfo const &destination) {
         SDL_DownloadFromGPUTexture(get(), &source, &destination);
     }
 
     //! Downloads a region of a buffer to a transfer buffer.
     //!
-    //! @param	source		The region of the buffer to download
-    //! @param	destination	The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD), and the offset to write
-    //!						the data at
+    //! @param source The region of the buffer to download
+    //! @param destination The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD), and the offset to write the
+    //! data at
     //! @see SDL_DownloadFromGPUBuffer
-    void downloadFromBuffer(SDL_GPUBufferRegion const &source, SDL_GPUTransferBufferLocation const &destination)
-    {
+    void downloadFromBuffer(SDL_GPUBufferRegion const &source, SDL_GPUTransferBufferLocation const &destination) {
         SDL_DownloadFromGPUBuffer(get(), &source, &destination);
     }
 

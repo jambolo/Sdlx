@@ -2,8 +2,7 @@
 
 #include <SDL3/SDL.h>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A palette.
 //!
@@ -26,13 +25,12 @@ namespace Sdlx
 //!             threads at the same time.
 //! @see SDL_Palette, SDL_DestroyPalette
 
-class Palette
-{
+class Palette {
   public:
     //! Creates a palette with every color set to opaque white.
     //!
     //! On failure, the Palette owns nothing; call SDL_GetError for the reason.
-    //! @param	count	The number of colors. It must be at least 1.
+    //! @param count The number of colors. It must be at least 1.
     //! @see SDL_CreatePalette
     explicit Palette(int count) : palette_(SDL_CreatePalette(count)) {}
 
@@ -41,19 +39,17 @@ class Palette
 
     //! Takes ownership of a palette.
     //!
-    //! @param	palette		The palette to own. It may be nullptr.
+    //! @param palette The palette to own. It may be nullptr.
     //! @warning   Ownership is transferred. Do not call SDL_DestroyPalette.
     explicit Palette(SDL_Palette *palette = nullptr) noexcept : palette_(palette) {}
 
     //! Returns a Palette that shares a palette, adding a reference to it, rather than taking ownership of it.
     //!
-    //! @param	palette		The palette to share. It may be nullptr, in which case the Palette owns nothing.
+    //! @param palette The palette to share. It may be nullptr, in which case the Palette owns nothing.
     //! @return A Palette that holds its own reference to the palette.
     //! @note   Use this for a palette that something else, such as a surface or texture, holds a reference to.
-    [[nodiscard]] static Palette share(SDL_Palette *palette) noexcept
-    {
-        if (palette != nullptr)
-        {
+    [[nodiscard]] static Palette share(SDL_Palette *palette) noexcept {
+        if (palette != nullptr) {
             ++palette->refcount;
         }
         return Palette(palette);
@@ -66,11 +62,9 @@ class Palette
 
     //! Copies a Palette by sharing its palette.
     //!
-    //! @param	other	The Palette to share
-    Palette(Palette const &other) noexcept : palette_(other.palette_)
-    {
-        if (palette_ != nullptr)
-        {
+    //! @param other The Palette to share
+    Palette(Palette const &other) noexcept : palette_(other.palette_) {
+        if (palette_ != nullptr) {
             ++palette_->refcount;
         }
     }
@@ -80,7 +74,7 @@ class Palette
 
     //! Moves a Palette, transferring its reference.
     //!
-    //! @param	other	The Palette to move from; it owns nothing afterward.
+    //! @param other The Palette to move from; it owns nothing afterward.
     Palette(Palette &&other) noexcept : palette_(other.release()) {}
 
     //! Move-assigns a Palette, transferring its reference.
@@ -106,7 +100,7 @@ class Palette
     //! Found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The Palettes to exchange
+    //! @param a,b The Palettes to exchange
     friend void swap(Palette &a, Palette &b) noexcept { a.swap(b); }
 
     //! Returns true if a palette is owned.
@@ -136,8 +130,8 @@ class Palette
 
     //! Sets a color.
     //!
-    //! @param	index	The index of the color
-    //! @param	color	The color
+    //! @param index The index of the color
+    //! @param color The color
     //! @return false if no palette is owned or the index is out of range; call SDL_GetError for the reason.
     //! @see SDL_SetPaletteColors
     bool setColor(int index, SDL_Color color) { return setColors(&color, index, 1); }

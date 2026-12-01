@@ -25,12 +25,10 @@ constexpr int WINDOW_HEIGHT = 480;
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class AffineTexturesApp : public Sdlx::Application
-{
+class AffineTexturesApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Affine Textures", "1.0",
                                       "com.example.renderer-affine-textures");
 
@@ -60,8 +58,7 @@ class AffineTexturesApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const float x0 = 0.5f * WINDOW_WIDTH;
         const float y0 = 0.5f * WINDOW_HEIGHT;
         const float px = static_cast<float>(std::min(WINDOW_WIDTH, WINDOW_HEIGHT)) / std::sqrt(3.0f);
@@ -73,9 +70,11 @@ class AffineTexturesApp : public Sdlx::Application
 
         const std::array<float, 3> k{3.0f / std::sqrt(50.0f), 4.0f / std::sqrt(50.0f), 5.0f / std::sqrt(50.0f)};
         const std::array<float, 9> mat{
-            cos + (1.0f - cos) * k[0] * k[0],        -sin * k[2] + (1.0f - cos) * k[0] * k[1], sin * k[1] + (1.0f - cos) * k[0] * k[2],
-            sin * k[2] + (1.0f - cos) * k[0] * k[1], cos + (1.0f - cos) * k[1] * k[1],         -sin * k[0] + (1.0f - cos) * k[1] * k[2],
-            -sin * k[1] + (1.0f - cos) * k[0] * k[2], sin * k[0] + (1.0f - cos) * k[1] * k[2], cos + (1.0f - cos) * k[2] * k[2],
+            cos + (1.0f - cos) * k[0] * k[0],         -sin * k[2] + (1.0f - cos) * k[0] * k[1],
+            sin * k[1] + (1.0f - cos) * k[0] * k[2],  sin * k[2] + (1.0f - cos) * k[0] * k[1],
+            cos + (1.0f - cos) * k[1] * k[1],         -sin * k[0] + (1.0f - cos) * k[1] * k[2],
+            -sin * k[1] + (1.0f - cos) * k[0] * k[2], sin * k[0] + (1.0f - cos) * k[1] * k[2],
+            cos + (1.0f - cos) * k[2] * k[2],
         };
 
         std::array<float, 16> corners;

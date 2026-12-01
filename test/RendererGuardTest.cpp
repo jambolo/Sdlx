@@ -27,12 +27,9 @@ using Sdlx::Surface;
 using Sdlx::Texture;
 using Sdlx::Window;
 
-namespace
-{
+namespace {
 
-template <class G, class... Args>
-constexpr bool followsGuardRules()
-{
+template <class G, class... Args> constexpr bool followsGuardRules() {
     return !std::is_copy_constructible_v<G> && !std::is_copy_assignable_v<G> &&
            std::is_nothrow_move_constructible_v<G> && std::is_nothrow_move_assignable_v<G> &&
            std::is_nothrow_default_constructible_v<G> && !std::is_constructible_v<G, Renderer &&, Args...> &&
@@ -53,17 +50,12 @@ constexpr int SIZE = 8;
 constexpr int TEX_SIZE = 4;
 
 // A renderer (on an in-memory surface, or on a hidden window) and two render target textures
-struct World
-{
-    explicit World(bool useWindow = false) : surface(SIZE, SIZE, SDL_PIXELFORMAT_RGBA32)
-    {
-        if (useWindow)
-        {
+struct World {
+    explicit World(bool useWindow = false) : surface(SIZE, SIZE, SDL_PIXELFORMAT_RGBA32) {
+        if (useWindow) {
             window = std::make_unique<Window>("w", 16, 16, SDL_WINDOW_HIDDEN);
             renderer = Renderer(*window, SDL_SOFTWARE_RENDERER);
-        }
-        else
-        {
+        } else {
             renderer = Renderer(surface);
         }
         tex1 = renderer.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, TEX_SIZE, TEX_SIZE);
@@ -73,8 +65,7 @@ struct World
     bool ready() const { return surface && renderer && tex1 && tex2 && (window == nullptr || *window); }
 
     // Returns the color of a pixel of the surface (the output) after drawing finishes
-    SDL_Color px(int x, int y)
-    {
+    SDL_Color px(int x, int y) {
         renderer.flush();
         SDL_Color color{0, 0, 0, 0};
         EXPECT_TRUE(surface.readPixel(x, y, color.r, color.g, color.b, color.a));
@@ -82,15 +73,13 @@ struct World
     }
 
     // Clears the current target to black
-    void blank()
-    {
+    void blank() {
         EXPECT_TRUE(renderer.setDrawColor(0, 0, 0, 255));
         EXPECT_TRUE(renderer.clear());
     }
 
     // Fills the current target's viewport, clipped by the clip rect, with a color
-    void fillAll(Uint8 r, Uint8 g, Uint8 b)
-    {
+    void fillAll(Uint8 r, Uint8 g, Uint8 b) {
         EXPECT_TRUE(renderer.setDrawColor(r, g, b, 255));
         EXPECT_TRUE(renderer.fillRect(nullptr));
     }
@@ -102,37 +91,32 @@ struct World
     Texture tex2;
 };
 
-void expectColor(SDL_Color actual, Uint8 r, Uint8 g, Uint8 b)
-{
+void expectColor(SDL_Color actual, Uint8 r, Uint8 g, Uint8 b) {
     EXPECT_EQ(actual.r, r);
     EXPECT_EQ(actual.g, g);
     EXPECT_EQ(actual.b, b);
 }
 
-void expectRect(SDL_Rect const &actual, SDL_Rect const &expected)
-{
+void expectRect(SDL_Rect const &actual, SDL_Rect const &expected) {
     EXPECT_EQ(actual.x, expected.x);
     EXPECT_EQ(actual.y, expected.y);
     EXPECT_EQ(actual.w, expected.w);
     EXPECT_EQ(actual.h, expected.h);
 }
 
-SDL_Rect viewportOf(Renderer const &r)
-{
+SDL_Rect viewportOf(Renderer const &r) {
     SDL_Rect rect{0, 0, 0, 0};
     EXPECT_TRUE(r.getViewport(rect));
     return rect;
 }
 
-SDL_Rect clipRectOf(Renderer const &r)
-{
+SDL_Rect clipRectOf(Renderer const &r) {
     SDL_Rect rect{0, 0, 0, 0};
     EXPECT_TRUE(r.getClipRect(rect));
     return rect;
 }
 
-std::array<float, 4> drawColorOf(Renderer const &r)
-{
+std::array<float, 4> drawColorOf(Renderer const &r) {
     std::array<float, 4> c{0.0f, 0.0f, 0.0f, 0.0f};
     EXPECT_TRUE(r.getDrawColorFloat(c[0], c[1], c[2], c[3]));
     return c;
@@ -143,8 +127,7 @@ using State = std::vector<double>;
 // The kinds. For each, variant 1 and 2 are two different values that differ from the renderer's initial state.
 // make(...) makes the guard for a variant, set(...) sets the same value directly, state(...) reads the setting.
 
-struct TargetKind
-{
+struct TargetKind {
     using Guard = Renderer::TargetGuard;
     static constexpr char const *NAME = "TargetGuard";
 
@@ -152,62 +135,49 @@ struct TargetKind
 
     static void set(Renderer &r, World &w, int variant) { r.setTarget(variant == 1 ? w.tex1 : w.tex2); }
 
-    static State state(Renderer &r)
-    {
+    static State state(Renderer &r) {
         return {static_cast<double>(reinterpret_cast<std::uintptr_t>(r.getTarget().get()))};
     }
 };
 
-struct DrawColorKind
-{
+struct DrawColorKind {
     using Guard = Renderer::DrawColorGuard;
     static constexpr char const *NAME = "DrawColorGuard";
 
-    static Guard make(Renderer &r, World &, int variant)
-    {
-        if (variant == 1)
-        {
+    static Guard make(Renderer &r, World &, int variant) {
+        if (variant == 1) {
             return Guard(r, SDL_FColor{0.25f, 0.5f, 0.75f, 1.0f});
         }
         return Guard(r, 10, 20, 30, 255);
     }
 
-    static void set(Renderer &r, World &, int variant)
-    {
-        if (variant == 1)
-        {
+    static void set(Renderer &r, World &, int variant) {
+        if (variant == 1) {
             r.setDrawColorFloat(0.25f, 0.5f, 0.75f, 1.0f);
-        }
-        else
-        {
+        } else {
             r.setDrawColor(10, 20, 30, 255);
         }
     }
 
-    static State state(Renderer &r)
-    {
+    static State state(Renderer &r) {
         std::array<float, 4> const c = drawColorOf(r);
         return {c[0], c[1], c[2], c[3]};
     }
 };
 
-struct BlendModeKind
-{
+struct BlendModeKind {
     using Guard = Renderer::DrawBlendModeGuard;
     static constexpr char const *NAME = "DrawBlendModeGuard";
 
-    static Guard make(Renderer &r, World &, int variant)
-    {
+    static Guard make(Renderer &r, World &, int variant) {
         return Guard(r, variant == 1 ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_MOD);
     }
 
-    static void set(Renderer &r, World &, int variant)
-    {
+    static void set(Renderer &r, World &, int variant) {
         r.setDrawBlendMode(variant == 1 ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_MOD);
     }
 
-    static State state(Renderer &r)
-    {
+    static State state(Renderer &r) {
         SDL_BlendMode mode = SDL_BLENDMODE_INVALID;
         EXPECT_TRUE(r.getDrawBlendMode(mode));
         return {static_cast<double>(mode)};
@@ -217,8 +187,7 @@ struct BlendModeKind
 SDL_Rect const RECT1{1, 1, 4, 4};
 SDL_Rect const RECT2{2, 2, 3, 3};
 
-struct ViewportKind
-{
+struct ViewportKind {
     using Guard = Renderer::ViewportGuard;
     static constexpr char const *NAME = "ViewportGuard";
 
@@ -226,15 +195,13 @@ struct ViewportKind
 
     static void set(Renderer &r, World &, int variant) { r.setViewport(variant == 1 ? &RECT1 : &RECT2); }
 
-    static State state(Renderer &r)
-    {
+    static State state(Renderer &r) {
         SDL_Rect const v = viewportOf(r);
         return {r.isViewportSet() ? 1.0 : 0.0, double(v.x), double(v.y), double(v.w), double(v.h)};
     }
 };
 
-struct ClipRectKind
-{
+struct ClipRectKind {
     using Guard = Renderer::ClipRectGuard;
     static constexpr char const *NAME = "ClipRectGuard";
 
@@ -242,37 +209,29 @@ struct ClipRectKind
 
     static void set(Renderer &r, World &, int variant) { r.setClipRect(variant == 1 ? &RECT1 : &RECT2); }
 
-    static State state(Renderer &r)
-    {
+    static State state(Renderer &r) {
         SDL_Rect const c = clipRectOf(r);
         return {r.isClipEnabled() ? 1.0 : 0.0, double(c.x), double(c.y), double(c.w), double(c.h)};
     }
 };
 
-struct ScaleKind
-{
+struct ScaleKind {
     using Guard = Renderer::ScaleGuard;
     static constexpr char const *NAME = "ScaleGuard";
 
-    static Guard make(Renderer &r, World &, int variant)
-    {
+    static Guard make(Renderer &r, World &, int variant) {
         return variant == 1 ? Guard(r, 2.0f, 3.0f) : Guard(r, 4.0f, 5.0f);
     }
 
-    static void set(Renderer &r, World &, int variant)
-    {
-        if (variant == 1)
-        {
+    static void set(Renderer &r, World &, int variant) {
+        if (variant == 1) {
             r.setScale(2.0f, 3.0f);
-        }
-        else
-        {
+        } else {
             r.setScale(4.0f, 5.0f);
         }
     }
 
-    static State state(Renderer &r)
-    {
+    static State state(Renderer &r) {
         float x = 0.0f;
         float y = 0.0f;
         EXPECT_TRUE(r.getScale(x, y));
@@ -280,8 +239,7 @@ struct ScaleKind
     }
 };
 
-struct ColorScaleKind
-{
+struct ColorScaleKind {
     using Guard = Renderer::ColorScaleGuard;
     static constexpr char const *NAME = "ColorScaleGuard";
 
@@ -289,8 +247,7 @@ struct ColorScaleKind
 
     static void set(Renderer &r, World &, int variant) { r.setColorScale(variant == 1 ? 0.5f : 0.25f); }
 
-    static State state(Renderer &r)
-    {
+    static State state(Renderer &r) {
         float s = 0.0f;
         EXPECT_TRUE(r.getColorScale(s));
         return {s};
@@ -307,9 +264,7 @@ struct ColorScaleKind
     FUNC<ScaleKind>(__VA_ARGS__);                                                                                      \
     FUNC<ColorScaleKind>(__VA_ARGS__)
 
-template <class K>
-void checkRestores()
-{
+template <class K> void checkRestores() {
     SCOPED_TRACE(K::NAME);
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
@@ -324,9 +279,7 @@ void checkRestores()
     EXPECT_EQ(K::state(w.renderer), s0);
 }
 
-template <class K>
-void checkNests()
-{
+template <class K> void checkNests() {
     SCOPED_TRACE(K::NAME);
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
@@ -346,9 +299,7 @@ void checkNests()
     EXPECT_EQ(K::state(w.renderer), s0);
 }
 
-template <class K>
-void checkDefault()
-{
+template <class K> void checkDefault() {
     SCOPED_TRACE(K::NAME);
     typename K::Guard g;
     EXPECT_FALSE(g);
@@ -358,9 +309,7 @@ void checkDefault()
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-template <class K>
-void checkMoveConstruction()
-{
+template <class K> void checkMoveConstruction() {
     SCOPED_TRACE(K::NAME);
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
@@ -385,9 +334,7 @@ void checkMoveConstruction()
     EXPECT_EQ(K::state(w.renderer), changed);
 }
 
-template <class K>
-void checkMoveAssignment()
-{
+template <class K> void checkMoveAssignment() {
     SCOPED_TRACE(K::NAME);
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
@@ -409,9 +356,7 @@ void checkMoveAssignment()
     EXPECT_EQ(K::state(w.renderer), s1);
 }
 
-template <class K>
-void checkReset()
-{
+template <class K> void checkReset() {
     SCOPED_TRACE(K::NAME);
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
@@ -430,9 +375,7 @@ void checkReset()
     EXPECT_EQ(K::state(w.renderer), changed);
 }
 
-template <class K>
-void checkEmptyRenderer()
-{
+template <class K> void checkEmptyRenderer() {
     SCOPED_TRACE(K::NAME);
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
@@ -451,43 +394,21 @@ void checkEmptyRenderer()
 
 } // namespace
 
-TEST(RendererGuardTest, EveryGuardRestoresTheSavedValue)
-{
-    FOR_EACH_KIND(checkRestores);
-}
+TEST(RendererGuardTest, EveryGuardRestoresTheSavedValue) { FOR_EACH_KIND(checkRestores); }
 
-TEST(RendererGuardTest, GuardsOfOneKindNest)
-{
-    FOR_EACH_KIND(checkNests);
-}
+TEST(RendererGuardTest, GuardsOfOneKindNest) { FOR_EACH_KIND(checkNests); }
 
-TEST(RendererGuardTest, DefaultGuardIsEmpty)
-{
-    FOR_EACH_KIND(checkDefault);
-}
+TEST(RendererGuardTest, DefaultGuardIsEmpty) { FOR_EACH_KIND(checkDefault); }
 
-TEST(RendererGuardTest, MoveConstruction)
-{
-    FOR_EACH_KIND(checkMoveConstruction);
-}
+TEST(RendererGuardTest, MoveConstruction) { FOR_EACH_KIND(checkMoveConstruction); }
 
-TEST(RendererGuardTest, MoveAssignment)
-{
-    FOR_EACH_KIND(checkMoveAssignment);
-}
+TEST(RendererGuardTest, MoveAssignment) { FOR_EACH_KIND(checkMoveAssignment); }
 
-TEST(RendererGuardTest, ResetRestoresNow)
-{
-    FOR_EACH_KIND(checkReset);
-}
+TEST(RendererGuardTest, ResetRestoresNow) { FOR_EACH_KIND(checkReset); }
 
-TEST(RendererGuardTest, EmptyRendererFails)
-{
-    FOR_EACH_KIND(checkEmptyRenderer);
-}
+TEST(RendererGuardTest, EmptyRendererFails) { FOR_EACH_KIND(checkEmptyRenderer); }
 
-TEST(RendererGuardTest, DrawColorGuardRestoresNonByteFloats)
-{
+TEST(RendererGuardTest, DrawColorGuardRestoresNonByteFloats) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -508,8 +429,7 @@ TEST(RendererGuardTest, DrawColorGuardRestoresNonByteFloats)
     EXPECT_EQ(c[3], 0.75f);
 }
 
-TEST(RendererGuardTest, DrawColorGuardByteConstructor)
-{
+TEST(RendererGuardTest, DrawColorGuardByteConstructor) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -530,8 +450,7 @@ TEST(RendererGuardTest, DrawColorGuardByteConstructor)
     EXPECT_EQ(c[3], 0.75f);
 }
 
-TEST(RendererGuardTest, DrawColorGuardPixels)
-{
+TEST(RendererGuardTest, DrawColorGuardPixels) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -548,8 +467,7 @@ TEST(RendererGuardTest, DrawColorGuardPixels)
     expectColor(w.px(SIZE - 1, SIZE - 1), 255, 0, 0);
 }
 
-TEST(RendererGuardTest, BlendModeGuardValues)
-{
+TEST(RendererGuardTest, BlendModeGuardValues) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -565,8 +483,7 @@ TEST(RendererGuardTest, BlendModeGuardValues)
     EXPECT_EQ(mode, SDL_BLENDMODE_BLEND);
 }
 
-TEST(RendererGuardTest, ViewportGuardValues)
-{
+TEST(RendererGuardTest, ViewportGuardValues) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -602,8 +519,7 @@ TEST(RendererGuardTest, ViewportGuardValues)
     expectRect(viewportOf(r), RECT1);
 }
 
-TEST(RendererGuardTest, ViewportGuardPixels)
-{
+TEST(RendererGuardTest, ViewportGuardPixels) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -638,8 +554,7 @@ TEST(RendererGuardTest, ViewportGuardPixels)
     expectColor(w.px(5, 5), 0, 0, 0);
 }
 
-TEST(RendererGuardTest, ClipRectGuardValues)
-{
+TEST(RendererGuardTest, ClipRectGuardValues) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -674,8 +589,7 @@ TEST(RendererGuardTest, ClipRectGuardValues)
     expectRect(clipRectOf(r), RECT1);
 }
 
-TEST(RendererGuardTest, ClipRectGuardPixels)
-{
+TEST(RendererGuardTest, ClipRectGuardPixels) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -708,8 +622,7 @@ TEST(RendererGuardTest, ClipRectGuardPixels)
     expectColor(w.px(5, 5), 0, 0, 0);
 }
 
-TEST(RendererGuardTest, ScaleGuardValues)
-{
+TEST(RendererGuardTest, ScaleGuardValues) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -728,8 +641,7 @@ TEST(RendererGuardTest, ScaleGuardValues)
     EXPECT_EQ(y, 0.5f);
 }
 
-TEST(RendererGuardTest, ColorScaleGuardValues)
-{
+TEST(RendererGuardTest, ColorScaleGuardValues) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -745,8 +657,7 @@ TEST(RendererGuardTest, ColorScaleGuardValues)
     EXPECT_EQ(s, 0.75f);
 }
 
-TEST(RendererGuardTest, TargetGuardNoneToTextureToNone)
-{
+TEST(RendererGuardTest, TargetGuardNoneToTextureToNone) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -759,8 +670,7 @@ TEST(RendererGuardTest, TargetGuardNoneToTextureToNone)
     EXPECT_FALSE(r.getTarget());
 }
 
-TEST(RendererGuardTest, TargetGuardTextureToTextureToTexture)
-{
+TEST(RendererGuardTest, TargetGuardTextureToTextureToTexture) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -773,8 +683,7 @@ TEST(RendererGuardTest, TargetGuardTextureToTextureToTexture)
     EXPECT_EQ(r.getTarget().get(), w.tex1.get());
 }
 
-TEST(RendererGuardTest, TargetGuardWithAnEmptyTextureDrawsToTheOutput)
-{
+TEST(RendererGuardTest, TargetGuardWithAnEmptyTextureDrawsToTheOutput) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -787,8 +696,7 @@ TEST(RendererGuardTest, TargetGuardWithAnEmptyTextureDrawsToTheOutput)
     EXPECT_EQ(r.getTarget().get(), w.tex1.get());
 }
 
-TEST(RendererGuardTest, TargetGuardKeepsThePreviousTargetAlive)
-{
+TEST(RendererGuardTest, TargetGuardKeepsThePreviousTargetAlive) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -809,8 +717,7 @@ TEST(RendererGuardTest, TargetGuardKeepsThePreviousTargetAlive)
     EXPECT_FALSE(r.getTarget());
 }
 
-TEST(RendererGuardTest, TargetGuardRestoresThePreviousTargetThatStaysAlive)
-{
+TEST(RendererGuardTest, TargetGuardRestoresThePreviousTargetThatStaysAlive) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -827,8 +734,7 @@ TEST(RendererGuardTest, TargetGuardRestoresThePreviousTargetThatStaysAlive)
     EXPECT_EQ(keeper.get(), raw);
 }
 
-TEST(RendererGuardTest, TargetGuardPixels)
-{
+TEST(RendererGuardTest, TargetGuardPixels) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -851,8 +757,7 @@ TEST(RendererGuardTest, TargetGuardPixels)
     expectColor(w.px(SIZE - 1, SIZE - 1), 255, 0, 0);
 }
 
-TEST(RendererGuardTest, BlendModeGuardInvalidMode)
-{
+TEST(RendererGuardTest, BlendModeGuardInvalidMode) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -865,8 +770,7 @@ TEST(RendererGuardTest, BlendModeGuardInvalidMode)
     EXPECT_EQ(mode, SDL_BLENDMODE_NONE);
 }
 
-TEST(RendererGuardTest, TargetGuardTextureOfAnotherRenderer)
-{
+TEST(RendererGuardTest, TargetGuardTextureOfAnotherRenderer) {
     World a;
     World b;
     ASSERT_TRUE(a.ready()) << SDL_GetError();
@@ -879,8 +783,7 @@ TEST(RendererGuardTest, TargetGuardTextureOfAnotherRenderer)
     EXPECT_FALSE(b.renderer.getTarget());
 }
 
-TEST(RendererGuardTest, TargetGuardNonTargetTexture)
-{
+TEST(RendererGuardTest, TargetGuardNonTargetTexture) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Texture staticTexture = w.renderer.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 4, 4);
@@ -892,8 +795,7 @@ TEST(RendererGuardTest, TargetGuardNonTargetTexture)
     EXPECT_FALSE(w.renderer.getTarget());
 }
 
-TEST(RendererGuardTest, ViewportGuardFailingSetter)
-{
+TEST(RendererGuardTest, ViewportGuardFailingSetter) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -907,8 +809,7 @@ TEST(RendererGuardTest, ViewportGuardFailingSetter)
     expectRect(viewportOf(r), RECT1);
 }
 
-TEST(RendererGuardSdlBehavior, TextureHasItsOwnViewportAndClipRect)
-{
+TEST(RendererGuardSdlBehavior, TextureHasItsOwnViewportAndClipRect) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -956,8 +857,7 @@ TEST(RendererGuardSdlBehavior, TextureHasItsOwnViewportAndClipRect)
     expectColor(w.px(6, 6), 0, 0, 0);
 }
 
-TEST(RendererGuardSdlBehavior, TextureHasItsOwnScale)
-{
+TEST(RendererGuardSdlBehavior, TextureHasItsOwnScale) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -986,8 +886,7 @@ TEST(RendererGuardSdlBehavior, TextureHasItsOwnScale)
     EXPECT_EQ(y, 3.0f);
 }
 
-TEST(RendererGuardSdlBehavior, DrawColorBlendModeAndColorScaleBelongToTheRenderer)
-{
+TEST(RendererGuardSdlBehavior, DrawColorBlendModeAndColorScaleBelongToTheRenderer) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
@@ -1008,16 +907,13 @@ TEST(RendererGuardSdlBehavior, DrawColorBlendModeAndColorScaleBelongToTheRendere
     EXPECT_EQ(s, 0.5f);
 }
 
-namespace
-{
+namespace {
 
 using Prepare = std::function<void()>;
 using Kill = std::function<void(World &)>;
 
 // A guard whose renderer dies ends without any SDL call, and reads false from the moment its renderer dies
-template <class K>
-void checkDies(Prepare const &prepare, bool useWindow, Kill const &kill)
-{
+template <class K> void checkDies(Prepare const &prepare, bool useWindow, Kill const &kill) {
     SCOPED_TRACE(K::NAME);
     prepare();
     World w(useWindow);
@@ -1033,9 +929,7 @@ void checkDies(Prepare const &prepare, bool useWindow, Kill const &kill)
 }
 
 // The same, ending the guard by its destructor
-template <class K>
-void checkDiesAndDestructs(Prepare const &prepare)
-{
+template <class K> void checkDiesAndDestructs(Prepare const &prepare) {
     SCOPED_TRACE(K::NAME);
     prepare();
     World w;
@@ -1051,9 +945,7 @@ void checkDiesAndDestructs(Prepare const &prepare)
 }
 
 // A guard follows the renderer when the Renderer object is moved
-template <class K>
-void checkRendererMoved(Prepare const &prepare)
-{
+template <class K> void checkRendererMoved(Prepare const &prepare) {
     SCOPED_TRACE(K::NAME);
     prepare();
     World w;
@@ -1083,27 +975,22 @@ void checkRendererMoved(Prepare const &prepare)
 }
 
 // Provides video (the dummy driver) for each test, and shuts SDL down after it
-class RendererGuardLifetime : public ::testing::Test
-{
+class RendererGuardLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         prepare_ = [this]() { restartVideo(); };
         restartVideo();
-        if (!video_)
-        {
+        if (!video_) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         video_.reset();
         SDL_Quit();
     }
 
-    void restartVideo()
-    {
+    void restartVideo() {
         video_.reset();
         SDL_Quit();
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
@@ -1116,24 +1003,16 @@ class RendererGuardLifetime : public ::testing::Test
 
 } // namespace
 
-TEST_F(RendererGuardLifetime, RendererResetWhileGuardLives)
-{
+TEST_F(RendererGuardLifetime, RendererResetWhileGuardLives) {
     Kill kill = [](World &w) { w.renderer.reset(); };
     FOR_EACH_KIND(checkDies, prepare_, false, kill);
 }
 
-TEST_F(RendererGuardLifetime, RendererDestroyedBeforeGuardDestructs)
-{
-    FOR_EACH_KIND(checkDiesAndDestructs, prepare_);
-}
+TEST_F(RendererGuardLifetime, RendererDestroyedBeforeGuardDestructs) { FOR_EACH_KIND(checkDiesAndDestructs, prepare_); }
 
-TEST_F(RendererGuardLifetime, RendererMovedWhileGuardLives)
-{
-    FOR_EACH_KIND(checkRendererMoved, prepare_);
-}
+TEST_F(RendererGuardLifetime, RendererMovedWhileGuardLives) { FOR_EACH_KIND(checkRendererMoved, prepare_); }
 
-TEST_F(RendererGuardLifetime, TargetGuardWhoseRendererIsDestroyed)
-{
+TEST_F(RendererGuardLifetime, TargetGuardWhoseRendererIsDestroyed) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     ASSERT_TRUE(w.renderer.setTarget(w.tex1));
@@ -1148,20 +1027,17 @@ TEST_F(RendererGuardLifetime, TargetGuardWhoseRendererIsDestroyed)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(RendererGuardLifetime, VideoQuits)
-{
+TEST_F(RendererGuardLifetime, VideoQuits) {
     Kill kill = [this](World &) { video_.reset(); };
     FOR_EACH_KIND(checkDies, prepare_, false, kill);
 }
 
-TEST_F(RendererGuardLifetime, WindowDestroyedFirst)
-{
+TEST_F(RendererGuardLifetime, WindowDestroyedFirst) {
     Kill kill = [](World &w) { w.window->reset(); };
     FOR_EACH_KIND(checkDies, prepare_, true, kill);
 }
 
-TEST_F(RendererGuardLifetime, SdlQuitWithGuardAlive)
-{
+TEST_F(RendererGuardLifetime, SdlQuitWithGuardAlive) {
     Kill kill = [](World &) { SDL_Quit(); };
     FOR_EACH_KIND(checkDies, prepare_, true, kill);
 }

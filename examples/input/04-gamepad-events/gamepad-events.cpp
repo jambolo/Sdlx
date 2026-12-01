@@ -28,15 +28,13 @@
 
 constexpr Uint64 MOTION_EVENT_COOLDOWN = 40;
 
-struct EventMessage
-{
+struct EventMessage {
     std::string str;
     SDL_Color color;
     Uint64 startTicks;
 };
 
-static char const *batteryStateString(SDL_PowerState state)
-{
+static char const *batteryStateString(SDL_PowerState state) {
     switch (state) {
     case SDL_POWERSTATE_ERROR:
         return "ERROR";
@@ -60,12 +58,10 @@ static char const *batteryStateString(SDL_PowerState state)
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse, so the gamepads close first,
    then the renderer and window. */
-class GamepadEventsApp : public Sdlx::Application
-{
+class GamepadEventsApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Input Gamepad Events", "1.0", "com.example.input-gamepad-events");
 
         subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
@@ -74,8 +70,8 @@ class GamepadEventsApp : public Sdlx::Application
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/input/gamepad-events", 640, 480, SDL_WINDOW_RESIZABLE,
-                                              window_, renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/input/gamepad-events", 640, 480, SDL_WINDOW_RESIZABLE, window_,
+                                              renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -94,8 +90,7 @@ class GamepadEventsApp : public Sdlx::Application
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         if (event.type() == SDL_EVENT_QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
         } else if (event.type() == SDL_EVENT_GAMEPAD_ADDED) {
@@ -135,7 +130,8 @@ class GamepadEventsApp : public Sdlx::Application
                        event->gbutton.down ? "PRESSED" : "RELEASED");
         } else if (event.type() == SDL_EVENT_JOYSTICK_BATTERY_UPDATED) {
             const SDL_JoystickID which = event->jbattery.which;
-            if (Sdlx::Gamepad::isGamepad(which)) { /* this is only reported for joysticks, so make sure this joystick is _actually_ a gamepad. */
+            if (Sdlx::Gamepad::isGamepad(which)) { /* this is only reported for joysticks, so make sure this joystick is
+                                                      _actually_ a gamepad. */
                 addMessage(which, "Gamepad #%u battery -> %s - %d%%", static_cast<unsigned int>(which),
                            batteryStateString(event->jbattery.state), event->jbattery.percent);
             }
@@ -145,8 +141,7 @@ class GamepadEventsApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const Uint64 now = SDL_GetTicks();
         const float msgLifetime = 3500.0f; /* milliseconds a message lives for. */
         float prevY = 0.0f;
@@ -197,8 +192,7 @@ class GamepadEventsApp : public Sdlx::Application
     Uint64 axisMotionCooldownTime_ = 0; /* these are spammy, only show every X milliseconds. */
 };
 
-void GamepadEventsApp::addMessage(SDL_JoystickID jid, char const *fmt, ...)
-{
+void GamepadEventsApp::addMessage(SDL_JoystickID jid, char const *fmt, ...) {
     char str[256];
     va_list ap;
     va_start(ap, fmt);

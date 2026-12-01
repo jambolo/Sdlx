@@ -9,11 +9,9 @@
 #include <functional>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 struct SubsystemHoldState;
 } // namespace detail
 
@@ -25,16 +23,14 @@ struct SubsystemHoldState;
 //! the reason in SDL_GetError.
 //!
 //! @see SDL_AttachVirtualJoystick, SDL_DetachVirtualJoystick
-class VirtualJoystick
-{
+class VirtualJoystick {
   public:
     //! The callbacks of a virtual joystick.
     //!
     //! An empty callable is not installed, so the device's capability properties and "not supported" errors stay
     //! truthful. All callbacks run with the joystick lock held. A callable that throws terminates the program.
     // It terminates because the trampolines are noexcept.
-    struct Callbacks
-    {
+    struct Callbacks {
         //! Runs on the thread that calls SDL_UpdateJoysticks, while the joystick is open.
         std::function<void()> update;
 
@@ -88,8 +84,8 @@ class VirtualJoystick
 
     //! Exchanges two VirtualJoysticks.
     //!
-    //! @param	a	The first VirtualJoystick.
-    //! @param	b	The second VirtualJoystick.
+    //! @param a The first VirtualJoystick.
+    //! @param b The second VirtualJoystick.
     friend void swap(VirtualJoystick &a, VirtualJoystick &b) noexcept { a.swap(b); }
 
     //! Gives up the duty to detach the device and drops the open joystick and the subsystem hold.

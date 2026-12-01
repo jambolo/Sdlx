@@ -26,14 +26,12 @@ static_assert(std::is_nothrow_default_constructible_v<Timer>);
 static_assert(!std::is_convertible_v<Timer, bool>);
 static_assert(!std::is_convertible_v<Timer::Function, Timer>);
 
-namespace
-{
+namespace {
 
 using namespace std::chrono_literals;
 
 // State shared between the test thread and the timer thread
-struct State
-{
+struct State {
     std::mutex m;
     std::condition_variable cv;
     std::atomic<int> count{0};
@@ -48,8 +46,7 @@ struct State
     std::optional<Timer> *optTimer = nullptr;
 
     // Counts a call and records its arguments
-    void record(SDL_TimerID callId, Uint64 interval)
-    {
+    void record(SDL_TimerID callId, Uint64 interval) {
         {
             std::lock_guard<std::mutex> lock(m);
             ++count;
@@ -61,8 +58,7 @@ struct State
     }
 
     // Counts a call without recording
-    void bump()
-    {
+    void bump() {
         {
             std::lock_guard<std::mutex> lock(m);
             ++count;
@@ -71,32 +67,27 @@ struct State
     }
 
     // Waits up to about 5 seconds for the predicate
-    template <typename Pred> bool waitFor(Pred pred)
-    {
+    template <typename Pred> bool waitFor(Pred pred) {
         std::unique_lock<std::mutex> lock(m);
         return cv.wait_for(lock, 5s, pred);
     }
 
-    bool waitCount(int n)
-    {
+    bool waitCount(int n) {
         return waitFor([&] { return count.load() >= n; });
     }
 
-    bool waitProbe()
-    {
+    bool waitProbe() {
         return waitFor([&] { return probe.load(); });
     }
 };
 
 // Sets State::probe when the last copy is destroyed
-struct Token
-{
+struct Token {
     explicit Token(std::shared_ptr<State> s) : state(std::move(s)) {}
     Token(Token const &) = delete;
     Token &operator=(Token const &) = delete;
 
-    ~Token()
-    {
+    ~Token() {
         {
             std::lock_guard<std::mutex> lock(state->m);
             state->probe = true;
@@ -107,14 +98,10 @@ struct Token
     std::shared_ptr<State> state;
 };
 
-std::shared_ptr<Token> makeProbe(std::shared_ptr<State> const &s)
-{
-    return std::make_shared<Token>(s);
-}
+std::shared_ptr<Token> makeProbe(std::shared_ptr<State> const &s) { return std::make_shared<Token>(s); }
 
 // A callable that counts calls and keeps its interval, holding a probe
-Timer::Function counter(std::shared_ptr<State> const &st)
-{
+Timer::Function counter(std::shared_ptr<State> const &st) {
     return [st, tok = makeProbe(st)](SDL_TimerID, Uint32 interval) -> Uint32 {
         (void)tok;
         st->bump();
@@ -122,28 +109,19 @@ Timer::Function counter(std::shared_ptr<State> const &st)
     };
 }
 
-class TimerTest : public ::testing::Test
-{
+class TimerTest : public ::testing::Test {
   protected:
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 };
 
-class TimerLifetime : public ::testing::Test
-{
+class TimerLifetime : public ::testing::Test {
   protected:
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 };
 
 } // namespace
 
-TEST_F(TimerTest, DefaultIsEmpty)
-{
+TEST_F(TimerTest, DefaultIsEmpty) {
     Timer t;
     EXPECT_FALSE(t);
     EXPECT_EQ(t.get(), 0u);
@@ -152,8 +130,7 @@ TEST_F(TimerTest, DefaultIsEmpty)
     EXPECT_STREQ(SDL_GetError(), "");
 }
 
-TEST_F(TimerTest, EmptyFunctionRefused)
-{
+TEST_F(TimerTest, EmptyFunctionRefused) {
     SDL_ClearError();
     Timer a(10, Timer::Function{});
     EXPECT_FALSE(a);
@@ -165,8 +142,7 @@ TEST_F(TimerTest, EmptyFunctionRefused)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST_F(TimerTest, MillisecondTimerRepeats)
-{
+TEST_F(TimerTest, MillisecondTimerRepeats) {
     auto st = std::make_shared<State>();
     Timer t(1, [st](SDL_TimerID id, Uint32 interval) -> Uint32 {
         st->record(id, interval);
@@ -180,8 +156,7 @@ TEST_F(TimerTest, MillisecondTimerRepeats)
     EXPECT_NE(st->threadId, std::this_thread::get_id());
 }
 
-TEST_F(TimerTest, NanosecondTimerRepeats)
-{
+TEST_F(TimerTest, NanosecondTimerRepeats) {
     auto st = std::make_shared<State>();
     Timer t(Timer::NANOSECONDS, 1000000, [st](SDL_TimerID id, Uint64 interval) -> Uint64 {
         st->record(id, interval);
@@ -195,8 +170,7 @@ TEST_F(TimerTest, NanosecondTimerRepeats)
     EXPECT_NE(st->threadId, std::this_thread::get_id());
 }
 
-TEST_F(TimerTest, ReturnValueBecomesNextInterval)
-{
+TEST_F(TimerTest, ReturnValueBecomesNextInterval) {
     auto st = std::make_shared<State>();
     Timer t(1, [st](SDL_TimerID id, Uint32 interval) -> Uint32 {
         st->record(id, interval);
@@ -210,8 +184,7 @@ TEST_F(TimerTest, ReturnValueBecomesNextInterval)
     EXPECT_EQ(st->intervals[1], 2u);
 }
 
-TEST_F(TimerTest, ReturningZeroStops)
-{
+TEST_F(TimerTest, ReturningZeroStops) {
     auto st = std::make_shared<State>();
     Timer t(1, [st](SDL_TimerID, Uint32) -> Uint32 {
         st->bump();
@@ -227,8 +200,7 @@ TEST_F(TimerTest, ReturningZeroStops)
     EXPECT_STREQ(SDL_GetError(), "");
 }
 
-TEST_F(TimerTest, ZeroIntervalReturningZeroRunsOnce)
-{
+TEST_F(TimerTest, ZeroIntervalReturningZeroRunsOnce) {
     auto st = std::make_shared<State>();
     Timer t(0, [st](SDL_TimerID, Uint32) -> Uint32 {
         st->bump();
@@ -239,8 +211,7 @@ TEST_F(TimerTest, ZeroIntervalReturningZeroRunsOnce)
     EXPECT_EQ(st->count.load(), 1);
 }
 
-TEST_F(TimerTest, ResetStopsCallsAndDestroysCallable)
-{
+TEST_F(TimerTest, ResetStopsCallsAndDestroysCallable) {
     auto st = std::make_shared<State>();
     Timer t(1, counter(st));
     ASSERT_TRUE(t);
@@ -253,8 +224,7 @@ TEST_F(TimerTest, ResetStopsCallsAndDestroysCallable)
     EXPECT_EQ(st->count.load(), c);
 }
 
-TEST_F(TimerTest, DestructionStopsCallsAndDestroysCallable)
-{
+TEST_F(TimerTest, DestructionStopsCallsAndDestroysCallable) {
     auto st = std::make_shared<State>();
     {
         Timer t(1, counter(st));
@@ -278,8 +248,7 @@ TEST_F(TimerTest, DestructionStopsCallsAndDestroysCallable)
     EXPECT_EQ(st2->count.load(), c);
 }
 
-TEST_F(TimerTest, MoveConstructionKeepsTimerRunning)
-{
+TEST_F(TimerTest, MoveConstructionKeepsTimerRunning) {
     auto st = std::make_shared<State>();
     Timer a(1, counter(st));
     ASSERT_TRUE(a);
@@ -292,8 +261,7 @@ TEST_F(TimerTest, MoveConstructionKeepsTimerRunning)
     ASSERT_TRUE(st->waitCount(c + 2));
 }
 
-TEST_F(TimerTest, MoveAssignmentEndsTargetsPreviousTimer)
-{
+TEST_F(TimerTest, MoveAssignmentEndsTargetsPreviousTimer) {
     auto st1 = std::make_shared<State>();
     auto st2 = std::make_shared<State>();
     Timer a(1, counter(st1));
@@ -313,8 +281,7 @@ TEST_F(TimerTest, MoveAssignmentEndsTargetsPreviousTimer)
     EXPECT_EQ(st2->count.load(), c2);
 }
 
-TEST_F(TimerTest, SwapExchangesTimers)
-{
+TEST_F(TimerTest, SwapExchangesTimers) {
     auto st1 = std::make_shared<State>();
     auto st2 = std::make_shared<State>();
     Timer a(1, counter(st1));
@@ -328,8 +295,7 @@ TEST_F(TimerTest, SwapExchangesTimers)
     EXPECT_EQ(b.get(), ida);
 }
 
-TEST_F(TimerTest, ResetFromInsideCallback)
-{
+TEST_F(TimerTest, ResetFromInsideCallback) {
     auto st = std::make_shared<State>();
     Timer t(1, [st](SDL_TimerID, Uint32 interval) -> Uint32 {
         Timer *p = nullptr;
@@ -338,8 +304,7 @@ TEST_F(TimerTest, ResetFromInsideCallback)
             p = st->timer;
             st->timer = nullptr;
         }
-        if (p == nullptr)
-        {
+        if (p == nullptr) {
             return interval;
         }
         st->bump();
@@ -363,8 +328,7 @@ TEST_F(TimerTest, ResetFromInsideCallback)
     EXPECT_EQ(st->count.load(), c);
 }
 
-TEST_F(TimerTest, DestroyFromInsideCallback)
-{
+TEST_F(TimerTest, DestroyFromInsideCallback) {
     auto st = std::make_shared<State>();
     std::optional<Timer> opt;
     opt.emplace(1, [st](SDL_TimerID, Uint32 interval) -> Uint32 {
@@ -374,8 +338,7 @@ TEST_F(TimerTest, DestroyFromInsideCallback)
             p = st->optTimer;
             st->optTimer = nullptr;
         }
-        if (p == nullptr)
-        {
+        if (p == nullptr) {
             return interval;
         }
         st->bump();
@@ -398,16 +361,14 @@ TEST_F(TimerTest, DestroyFromInsideCallback)
     EXPECT_EQ(st->count.load(), c);
 }
 
-TEST_F(TimerLifetime, DestroyWhileCallbackRuns)
-{
+TEST_F(TimerLifetime, DestroyWhileCallbackRuns) {
     auto st = std::make_shared<State>();
     std::optional<Timer> opt;
     opt.emplace(1, [st, tok = makeProbe(st)](SDL_TimerID, Uint32) -> Uint32 {
         (void)tok;
         st->bump();
         std::unique_lock<std::mutex> lock(st->m);
-        if (!st->entered)
-        {
+        if (!st->entered) {
             st->entered = true;
             st->cv.notify_all();
             st->cv.wait_for(lock, 5s, [&] { return st->released; });
@@ -429,8 +390,7 @@ TEST_F(TimerLifetime, DestroyWhileCallbackRuns)
     EXPECT_EQ(st->count.load(), c);
 }
 
-TEST_F(TimerLifetime, QuitWithLiveTimer)
-{
+TEST_F(TimerLifetime, QuitWithLiveTimer) {
     auto st = std::make_shared<State>();
     Timer t(1, counter(st));
     ASSERT_TRUE(t);

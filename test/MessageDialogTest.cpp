@@ -13,45 +13,36 @@ static_assert(std::is_copy_constructible_v<MessageDialog>);
 static_assert(std::is_copy_assignable_v<MessageDialog>);
 static_assert(std::is_nothrow_move_constructible_v<MessageDialog>);
 
-namespace
-{
+namespace {
 
 // Safety net: forces the dummy driver; returns true when the environment names a real driver (test must skip).
-bool realDriverRequested()
-{
+bool realDriverRequested() {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     char const *env = SDL_getenv("SDL_VIDEO_DRIVER");
     return env && SDL_strcmp(env, "dummy") != 0;
 }
 
 #define MESSAGE_DIALOG_SAFETY_NET()                                                                                    \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        if (realDriverRequested())                                                                                     \
-        {                                                                                                              \
+    do {                                                                                                               \
+        if (realDriverRequested()) {                                                                                   \
             GTEST_SKIP() << "SDL_VIDEO_DRIVER names a real driver";                                                    \
         }                                                                                                              \
     } while (false)
 
 // Initializes the video subsystem with the dummy driver for each test
-class MessageDialogWithVideoTest : public ::testing::Test
-{
+class MessageDialogWithVideoTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         MESSAGE_DIALOG_SAFETY_NET();
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "Video is not available: " << SDL_GetError();
         }
         initialized_ = true;
     }
 
-    void TearDown() override
-    {
-        if (initialized_)
-        {
+    void TearDown() override {
+        if (initialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -60,8 +51,7 @@ class MessageDialogWithVideoTest : public ::testing::Test
     bool initialized_ = false;
 };
 
-TEST(MessageDialogTest, Defaults)
-{
+TEST(MessageDialogTest, Defaults) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     MessageDialog dialog;
     EXPECT_EQ(dialog.getFlags(), 0u);
@@ -73,8 +63,7 @@ TEST(MessageDialogTest, Defaults)
     EXPECT_EQ(dialog.getParentID(), 0u);
 }
 
-TEST(MessageDialogTest, ThreeArgConstructor)
-{
+TEST(MessageDialogTest, ThreeArgConstructor) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     MessageDialog dialog(SDL_MESSAGEBOX_WARNING, "title", "message");
     EXPECT_EQ(dialog.getFlags(), static_cast<SDL_MessageBoxFlags>(SDL_MESSAGEBOX_WARNING));
@@ -83,8 +72,7 @@ TEST(MessageDialogTest, ThreeArgConstructor)
     EXPECT_TRUE(dialog.getButtons().empty());
 }
 
-TEST(MessageDialogTest, SettersStoreAndChain)
-{
+TEST(MessageDialogTest, SettersStoreAndChain) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     MessageDialog dialog;
     SDL_MessageBoxColorScheme scheme{};
@@ -104,8 +92,7 @@ TEST(MessageDialogTest, SettersStoreAndChain)
     EXPECT_TRUE(dialog.getButtons().empty());
 }
 
-TEST(MessageDialogTest, AddButtonKeepsOrderAndFields)
-{
+TEST(MessageDialogTest, AddButtonKeepsOrderAndFields) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     MessageDialog dialog;
     dialog.addButton(5, "first", SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT)
@@ -123,8 +110,7 @@ TEST(MessageDialogTest, AddButtonKeepsOrderAndFields)
     EXPECT_EQ(buttons[2].flags, 0u);
 }
 
-TEST(MessageDialogTest, CopyIsIndependent)
-{
+TEST(MessageDialogTest, CopyIsIndependent) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     MessageDialog original(0, "a", "b");
     original.addButton(1, "x");
@@ -136,8 +122,7 @@ TEST(MessageDialogTest, CopyIsIndependent)
     EXPECT_EQ(copy.getButtons().size(), 2u);
 }
 
-TEST(MessageDialogTest, EmptyParentIsRecordedWithZeroID)
-{
+TEST(MessageDialogTest, EmptyParentIsRecordedWithZeroID) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     MessageDialog dialog;
     dialog.setParent(Window());
@@ -148,8 +133,7 @@ TEST(MessageDialogTest, EmptyParentIsRecordedWithZeroID)
     EXPECT_EQ(dialog.getParentID(), 0u);
 }
 
-TEST(MessageDialogTest, ShowRefusesEmptyParent)
-{
+TEST(MessageDialogTest, ShowRefusesEmptyParent) {
     MESSAGE_DIALOG_SAFETY_NET();
     MessageDialog dialog(SDL_MESSAGEBOX_INFORMATION, "title", "message");
     dialog.addButton(1, "ok").setParent(Window());
@@ -158,16 +142,14 @@ TEST(MessageDialogTest, ShowRefusesEmptyParent)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'window' is invalid");
 }
 
-TEST(MessageDialogTest, ShowSimpleRefusesEmptyParent)
-{
+TEST(MessageDialogTest, ShowSimpleRefusesEmptyParent) {
     MESSAGE_DIALOG_SAFETY_NET();
     SDL_ClearError();
     EXPECT_FALSE(MessageDialog::showSimple(SDL_MESSAGEBOX_ERROR, "t", "m", Window()));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'window' is invalid");
 }
 
-TEST_F(MessageDialogWithVideoTest, SetParentRecordsWindowID)
-{
+TEST_F(MessageDialogWithVideoTest, SetParentRecordsWindowID) {
     Window window("t", 64, 64);
     ASSERT_TRUE(window) << SDL_GetError();
     MessageDialog dialog;
@@ -177,8 +159,7 @@ TEST_F(MessageDialogWithVideoTest, SetParentRecordsWindowID)
     EXPECT_EQ(dialog.getParentID(), window.getID());
 }
 
-TEST_F(MessageDialogWithVideoTest, ShowRefusesDestroyedParent)
-{
+TEST_F(MessageDialogWithVideoTest, ShowRefusesDestroyedParent) {
     Window window("t", 64, 64);
     ASSERT_TRUE(window) << SDL_GetError();
     MessageDialog dialog(SDL_MESSAGEBOX_INFORMATION, "title", "message");

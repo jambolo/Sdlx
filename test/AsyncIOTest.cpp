@@ -21,50 +21,41 @@
 #include <thread>
 #include <vector>
 
-class AsyncIOFixture : public ::testing::Test
-{
+class AsyncIOFixture : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         dir_ = std::filesystem::temp_directory_path() /
                ("SdlxAsyncIO_" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()) + "_" +
                 std::to_string(std::random_device{}()));
         std::filesystem::create_directories(dir_);
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         std::error_code ec;
         std::filesystem::remove_all(dir_, ec);
     }
 
-    std::string file(char const *name) const
-    {
+    std::string file(char const *name) const {
         auto const path = (dir_ / name).u8string();
         return std::string(path.begin(), path.end());
     }
 
-    void writeFile(char const *name, std::string const &content) const
-    {
+    void writeFile(char const *name, std::string const &content) const {
         std::ofstream out(dir_ / name, std::ios::binary);
         out.write(content.data(), static_cast<std::streamsize>(content.size()));
     }
 
-    std::string readFile(char const *name) const
-    {
+    std::string readFile(char const *name) const {
         std::ifstream in(dir_ / name, std::ios::binary);
         return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
 
     // Loops queue.waitResult(100) until it returns a value or a 10 s steady_clock deadline passes.
-    static std::optional<Sdlx::AsyncIOOutcome> waitFor(Sdlx::AsyncIOQueue &queue)
-    {
+    static std::optional<Sdlx::AsyncIOOutcome> waitFor(Sdlx::AsyncIOQueue &queue) {
         auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-        while (std::chrono::steady_clock::now() < deadline)
-        {
+        while (std::chrono::steady_clock::now() < deadline) {
             std::optional<Sdlx::AsyncIOOutcome> outcome = queue.waitResult(100);
-            if (outcome.has_value())
-            {
+            if (outcome.has_value()) {
                 return outcome;
             }
         }
@@ -74,20 +65,13 @@ class AsyncIOFixture : public ::testing::Test
     std::filesystem::path dir_;
 };
 
-class AsyncIOQueueTest : public AsyncIOFixture
-{
-};
+class AsyncIOQueueTest : public AsyncIOFixture {};
 
-class AsyncIOTest : public AsyncIOFixture
-{
-};
+class AsyncIOTest : public AsyncIOFixture {};
 
-class AsyncIOLoadFileTest : public AsyncIOFixture
-{
-};
+class AsyncIOLoadFileTest : public AsyncIOFixture {};
 
-TEST_F(AsyncIOQueueTest, CreateAndCopy)
-{
+TEST_F(AsyncIOQueueTest, CreateAndCopy) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     Sdlx::AsyncIOQueue c = q;
@@ -97,8 +81,7 @@ TEST_F(AsyncIOQueueTest, CreateAndCopy)
     EXPECT_TRUE(c);
 }
 
-TEST_F(AsyncIOTest, WriteThenReadRoundTrip)
-{
+TEST_F(AsyncIOTest, WriteThenReadRoundTrip) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("a.bin");
@@ -131,8 +114,7 @@ TEST_F(AsyncIOTest, WriteThenReadRoundTrip)
     EXPECT_EQ(std::any_cast<std::string>(closed->userValue), "c");
 }
 
-TEST_F(AsyncIOTest, EmptyAsyncIO)
-{
+TEST_F(AsyncIOTest, EmptyAsyncIO) {
     Sdlx::AsyncIO io;
     EXPECT_FALSE(io);
     EXPECT_EQ(io.get(), nullptr);
@@ -161,8 +143,7 @@ TEST_F(AsyncIOTest, EmptyAsyncIO)
     EXPECT_FALSE(io);
 }
 
-TEST_F(AsyncIOTest, OpenChecks)
-{
+TEST_F(AsyncIOTest, OpenChecks) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("o.bin");
@@ -211,8 +192,7 @@ TEST_F(AsyncIOTest, OpenChecks)
     EXPECT_NE(std::string(SDL_GetError()), "");
 }
 
-TEST_F(AsyncIOTest, AdoptChecks)
-{
+TEST_F(AsyncIOTest, AdoptChecks) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("adopt.bin");
@@ -240,8 +220,7 @@ TEST_F(AsyncIOTest, AdoptChecks)
     EXPECT_EQ(closed->type, SDL_ASYNCIO_TASK_CLOSE);
 }
 
-TEST_F(AsyncIOTest, AdoptTakesHandle)
-{
+TEST_F(AsyncIOTest, AdoptTakesHandle) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("take.bin");
@@ -257,8 +236,7 @@ TEST_F(AsyncIOTest, AdoptTakesHandle)
     EXPECT_EQ(closed->type, SDL_ASYNCIO_TASK_CLOSE);
 }
 
-TEST_F(AsyncIOTest, GetSize)
-{
+TEST_F(AsyncIOTest, GetSize) {
     writeFile("s.bin", std::string(10, 'x'));
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
@@ -268,8 +246,7 @@ TEST_F(AsyncIOTest, GetSize)
     EXPECT_EQ(io.getSize(), 10);
 }
 
-TEST_F(AsyncIOTest, RawWriteAndRead)
-{
+TEST_F(AsyncIOTest, RawWriteAndRead) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("raw.bin");
@@ -304,8 +281,7 @@ TEST_F(AsyncIOTest, RawWriteAndRead)
     EXPECT_EQ(readFile("raw.bin"), "\x09\x08\x07");
 }
 
-TEST_F(AsyncIOTest, NullBufferChecks)
-{
+TEST_F(AsyncIOTest, NullBufferChecks) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("n.bin");
@@ -332,8 +308,7 @@ TEST_F(AsyncIOTest, NullBufferChecks)
     EXPECT_TRUE(v.empty());
 }
 
-TEST_F(AsyncIOTest, RefusedVectorTaskGivesItBack)
-{
+TEST_F(AsyncIOTest, RefusedVectorTaskGivesItBack) {
     writeFile("r.bin", "abcd");
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
@@ -366,8 +341,7 @@ TEST_F(AsyncIOTest, RefusedVectorTaskGivesItBack)
     EXPECT_NE(io.release(), nullptr);
 }
 
-TEST_F(AsyncIOTest, CloseWithPendingReadIsDeferred)
-{
+TEST_F(AsyncIOTest, CloseWithPendingReadIsDeferred) {
     writeFile("c.bin", "abcd");
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
@@ -395,8 +369,7 @@ TEST_F(AsyncIOTest, CloseWithPendingReadIsDeferred)
     EXPECT_NE(std::string(SDL_GetError()).find("asyncio"), std::string::npos);
 }
 
-TEST_F(AsyncIOTest, DestructorClosesAndKeepsError)
-{
+TEST_F(AsyncIOTest, DestructorClosesAndKeepsError) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("d.bin");
@@ -413,8 +386,7 @@ TEST_F(AsyncIOTest, DestructorClosesAndKeepsError)
     EXPECT_FALSE(closed->userValue.has_value());
 }
 
-TEST_F(AsyncIOTest, ResetCloses)
-{
+TEST_F(AsyncIOTest, ResetCloses) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("reset.bin");
@@ -428,8 +400,7 @@ TEST_F(AsyncIOTest, ResetCloses)
     EXPECT_FALSE(closed->userValue.has_value());
 }
 
-TEST_F(AsyncIOTest, MoveConstructAndAssign)
-{
+TEST_F(AsyncIOTest, MoveConstructAndAssign) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const pathA = file("a.bin");
@@ -463,8 +434,7 @@ TEST_F(AsyncIOTest, MoveConstructAndAssign)
     EXPECT_FALSE(c);
 }
 
-TEST_F(AsyncIOTest, ReleaseHandsBackHandle)
-{
+TEST_F(AsyncIOTest, ReleaseHandsBackHandle) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("rel.bin");
@@ -480,8 +450,7 @@ TEST_F(AsyncIOTest, ReleaseHandsBackHandle)
     EXPECT_EQ(closed->type, SDL_ASYNCIO_TASK_CLOSE);
 }
 
-TEST_F(AsyncIOTest, ShortReadAtEnd)
-{
+TEST_F(AsyncIOTest, ShortReadAtEnd) {
     writeFile("short.bin", "abc");
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
@@ -498,8 +467,7 @@ TEST_F(AsyncIOTest, ShortReadAtEnd)
     EXPECT_EQ(outcome->buffer[2], 'c');
 }
 
-TEST_F(AsyncIOTest, UserValueLivesUntilOutcomeDies)
-{
+TEST_F(AsyncIOTest, UserValueLivesUntilOutcomeDies) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("uv.bin");
@@ -517,8 +485,7 @@ TEST_F(AsyncIOTest, UserValueLivesUntilOutcomeDies)
     EXPECT_TRUE(w.expired());
 }
 
-TEST_F(AsyncIOTest, WriteAtOffset)
-{
+TEST_F(AsyncIOTest, WriteAtOffset) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::string const path = file("off.bin");
@@ -545,8 +512,7 @@ TEST_F(AsyncIOTest, WriteAtOffset)
     EXPECT_EQ(content[5], 3);
 }
 
-TEST_F(AsyncIOLoadFileTest, LoadsFileAndSwallowsHiddenClose)
-{
+TEST_F(AsyncIOLoadFileTest, LoadsFileAndSwallowsHiddenClose) {
     writeFile("l.txt", "hello");
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
@@ -566,8 +532,7 @@ TEST_F(AsyncIOLoadFileTest, LoadsFileAndSwallowsHiddenClose)
     EXPECT_FALSE(q.waitResult(300).has_value());
 }
 
-TEST_F(AsyncIOQueueTest, EmptyQueue)
-{
+TEST_F(AsyncIOQueueTest, EmptyQueue) {
     Sdlx::AsyncIOQueue q;
     EXPECT_FALSE(q);
     EXPECT_EQ(q.get(), nullptr);
@@ -583,14 +548,12 @@ TEST_F(AsyncIOQueueTest, EmptyQueue)
     EXPECT_FALSE(q);
 }
 
-TEST_F(AsyncIOQueueTest, AdoptNullIsEmpty)
-{
+TEST_F(AsyncIOQueueTest, AdoptNullIsEmpty) {
     Sdlx::AsyncIOQueue q(nullptr);
     EXPECT_FALSE(q);
 }
 
-TEST_F(AsyncIOQueueTest, AdoptRawQueue)
-{
+TEST_F(AsyncIOQueueTest, AdoptRawQueue) {
     SDL_AsyncIOQueue *raw = SDL_CreateAsyncIOQueue();
     ASSERT_NE(raw, nullptr);
     Sdlx::AsyncIOQueue q(raw);
@@ -598,8 +561,7 @@ TEST_F(AsyncIOQueueTest, AdoptRawQueue)
     EXPECT_TRUE(static_cast<bool>(q));
 }
 
-TEST_F(AsyncIOQueueTest, CopyAndMoveShare)
-{
+TEST_F(AsyncIOQueueTest, CopyAndMoveShare) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     Sdlx::AsyncIOQueue c = q;
@@ -614,8 +576,7 @@ TEST_F(AsyncIOQueueTest, CopyAndMoveShare)
     EXPECT_FALSE(m);
 }
 
-TEST_F(AsyncIOQueueTest, NoResultKeepsError)
-{
+TEST_F(AsyncIOQueueTest, NoResultKeepsError) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     SDL_SetError("before");
@@ -626,8 +587,7 @@ TEST_F(AsyncIOQueueTest, NoResultKeepsError)
     EXPECT_EQ(std::string(SDL_GetError()), "before");
 }
 
-TEST_F(AsyncIOQueueTest, SignalWakesWaiter)
-{
+TEST_F(AsyncIOQueueTest, SignalWakesWaiter) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     std::atomic<bool> done{false};
@@ -639,8 +599,7 @@ TEST_F(AsyncIOQueueTest, SignalWakesWaiter)
         done = true;
     });
     auto const deadline = start + std::chrono::seconds(8);
-    while (!done && std::chrono::steady_clock::now() < deadline)
-    {
+    while (!done && std::chrono::steady_clock::now() < deadline) {
         q.signal();
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
@@ -652,8 +611,7 @@ TEST_F(AsyncIOQueueTest, SignalWakesWaiter)
     EXPECT_LT(elapsed, std::chrono::seconds(8));
 }
 
-TEST_F(AsyncIOQueueTest, ReleaseDisownsEveryCopy)
-{
+TEST_F(AsyncIOQueueTest, ReleaseDisownsEveryCopy) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     Sdlx::AsyncIOQueue c = q;
@@ -665,8 +623,7 @@ TEST_F(AsyncIOQueueTest, ReleaseDisownsEveryCopy)
     SDL_DestroyAsyncIOQueue(raw);
 }
 
-TEST_F(AsyncIOLoadFileTest, NullFileFails)
-{
+TEST_F(AsyncIOLoadFileTest, NullFileFails) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     SDL_SetError("before");
@@ -677,15 +634,13 @@ TEST_F(AsyncIOLoadFileTest, NullFileFails)
     EXPECT_EQ(std::string(SDL_GetError()), "Parameter 'file' is invalid");
 }
 
-TEST_F(AsyncIOLoadFileTest, EmptyQueueFails)
-{
+TEST_F(AsyncIOLoadFileTest, EmptyQueueFails) {
     SDL_SetError("before");
     EXPECT_FALSE(Sdlx::loadFileAsync(file("x").c_str(), Sdlx::AsyncIOQueue{}));
     EXPECT_EQ(std::string(SDL_GetError()), "Parameter 'queue' is invalid");
 }
 
-TEST_F(AsyncIOLoadFileTest, MissingFileFailsAndDestroysUserValue)
-{
+TEST_F(AsyncIOLoadFileTest, MissingFileFailsAndDestroysUserValue) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     auto p = std::make_shared<int>(1);
@@ -698,8 +653,7 @@ TEST_F(AsyncIOLoadFileTest, MissingFileFailsAndDestroysUserValue)
     EXPECT_FALSE(q.getResult().has_value());
 }
 
-TEST_F(AsyncIOLoadFileTest, LoadsEmptyFile)
-{
+TEST_F(AsyncIOLoadFileTest, LoadsEmptyFile) {
     writeFile("e.txt", "");
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
@@ -713,8 +667,7 @@ TEST_F(AsyncIOLoadFileTest, LoadsEmptyFile)
     EXPECT_EQ(loaded->data[0], 0);
 }
 
-TEST_F(AsyncIOLoadFileTest, UserValueMovesIntoOutcome)
-{
+TEST_F(AsyncIOLoadFileTest, UserValueMovesIntoOutcome) {
     writeFile("u.txt", "u");
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
@@ -731,16 +684,14 @@ TEST_F(AsyncIOLoadFileTest, UserValueMovesIntoOutcome)
     EXPECT_TRUE(w.expired());
 }
 
-TEST_F(AsyncIOLoadFileTest, TwoLoadsOnOneQueue)
-{
+TEST_F(AsyncIOLoadFileTest, TwoLoadsOnOneQueue) {
     writeFile("a.txt", "aa");
     writeFile("b.txt", "bbb");
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     ASSERT_TRUE(Sdlx::loadFileAsync(file("a.txt").c_str(), q, std::string("a")));
     ASSERT_TRUE(Sdlx::loadFileAsync(file("b.txt").c_str(), q, std::string("b")));
-    for (int i = 0; i < 2; ++i)
-    {
+    for (int i = 0; i < 2; ++i) {
         std::optional<Sdlx::AsyncIOOutcome> loaded = waitFor(q);
         ASSERT_TRUE(loaded.has_value());
         ASSERT_TRUE(loaded->data);
@@ -752,19 +703,16 @@ TEST_F(AsyncIOLoadFileTest, TwoLoadsOnOneQueue)
     EXPECT_FALSE(q.waitResult(300).has_value());
 }
 
-TEST_F(AsyncIOLoadFileTest, GetResultSwallowsHiddenClose)
-{
+TEST_F(AsyncIOLoadFileTest, GetResultSwallowsHiddenClose) {
     writeFile("c.txt", "c");
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     ASSERT_TRUE(Sdlx::loadFileAsync(file("c.txt").c_str(), q));
     std::optional<Sdlx::AsyncIOOutcome> loaded;
     auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    while (!loaded.has_value() && std::chrono::steady_clock::now() < deadline)
-    {
+    while (!loaded.has_value() && std::chrono::steady_clock::now() < deadline) {
         loaded = q.getResult();
-        if (!loaded.has_value())
-        {
+        if (!loaded.has_value()) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }
@@ -773,8 +721,7 @@ TEST_F(AsyncIOLoadFileTest, GetResultSwallowsHiddenClose)
     EXPECT_EQ(loaded->bytesTransferred, 1u);
     EXPECT_EQ(loaded->data[0], static_cast<Uint8>('c'));
     auto const end = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-    while (std::chrono::steady_clock::now() < end)
-    {
+    while (std::chrono::steady_clock::now() < end) {
         EXPECT_FALSE(q.getResult().has_value());
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }

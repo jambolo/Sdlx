@@ -160,7 +160,7 @@ src/                 Implementation files and internal headers (not installed)
 test/                GoogleTest tests; each .cpp becomes its own executable
 cmake/               Package config template (SdlxConfig.cmake.in)
 Doxyfile.in          Doxygen configuration, filled in by CMake
-.clang-format        Formatting style (Microsoft)
+.clang-format        Formatting style (LLVM, 4-space indent, 120 columns)
 .clang-tidy          Lint checks
 .github/workflows/   CI and CD
 tools/               Verification scripts: build-and-test, Linux check in WSL, SDL coverage
@@ -468,8 +468,8 @@ Branches are `master`, `develop` and `release/**`.
 | Docs | `master` only, after build and test | Builds Doxygen and deploys to GitHub Pages |
 | Coverage | `develop` only, after build and test | Builds with `--coverage`, uploads to Codecov |
 
-Formatting uses `clang-format` with the Microsoft style (4-space indent, no tabs, 120 columns, braces on their own
-line), which is set in `.clang-format` at the repository root. Run `clang-format -i` on the files you change before
+Formatting uses `clang-format` with the LLVM style (4-space indent, no tabs, 120 columns, braces on the same
+line as the statement), which is set in `.clang-format` at the repository root. Run `clang-format -i` on the files you change before
 opening a pull request. The lint checks are set in `.clang-tidy`: the compiler's diagnostics and the Clang static
 analyzer, with every finding treated as an error. The workflows run the [presets](#presets) in `CMakePresets.json`,
 so change a CI build's settings there. The test steps fail if no tests are found, and compiler warnings in Sdlx or

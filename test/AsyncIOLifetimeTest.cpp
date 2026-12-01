@@ -20,14 +20,11 @@
 #include <thread>
 #include <vector>
 
-namespace
-{
+namespace {
 
-class AsyncIOLifetimeBase : public ::testing::Test
-{
+class AsyncIOLifetimeBase : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         std::random_device rd;
         dir_ = std::filesystem::temp_directory_path() /
                ("SdlxAsyncIO_" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()) + "_" +
@@ -35,20 +32,17 @@ class AsyncIOLifetimeBase : public ::testing::Test
         std::filesystem::create_directories(dir_);
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         std::error_code ec;
         std::filesystem::remove_all(dir_, ec);
     }
 
-    std::string file(char const *name) const
-    {
+    std::string file(char const *name) const {
         auto const u = (dir_ / name).u8string();
         return std::string(u.begin(), u.end());
     }
 
-    void writeFile(char const *name, std::string const &content) const
-    {
+    void writeFile(char const *name, std::string const &content) const {
         std::ofstream out(dir_ / name, std::ios::binary);
         out.write(content.data(), static_cast<std::streamsize>(content.size()));
     }
@@ -56,32 +50,23 @@ class AsyncIOLifetimeBase : public ::testing::Test
     std::filesystem::path dir_;
 };
 
-class AsyncIOLifetimeSdlBehavior : public AsyncIOLifetimeBase
-{
-};
+class AsyncIOLifetimeSdlBehavior : public AsyncIOLifetimeBase {};
 
-bool waitOutcome(SDL_AsyncIOQueue *queue, SDL_AsyncIOOutcome &outcome)
-{
+bool waitOutcome(SDL_AsyncIOQueue *queue, SDL_AsyncIOOutcome &outcome) {
     auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    while (std::chrono::steady_clock::now() < deadline)
-    {
-        if (SDL_WaitAsyncIOResult(queue, &outcome, 100))
-        {
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (SDL_WaitAsyncIOResult(queue, &outcome, 100)) {
             return true;
         }
     }
     return false;
 }
 
-void *ud(std::uintptr_t n)
-{
-    return reinterpret_cast<void *>(n);
-}
+void *ud(std::uintptr_t n) { return reinterpret_cast<void *>(n); }
 
 char g_marker;
 
-TEST_F(AsyncIOLifetimeSdlBehavior, CloseDeferredUntilResultTaken)
-{
+TEST_F(AsyncIOLifetimeSdlBehavior, CloseDeferredUntilResultTaken) {
     writeFile("a.bin", "abcd");
     SDL_AsyncIOQueue *q = SDL_CreateAsyncIOQueue();
     ASSERT_NE(q, nullptr);
@@ -118,8 +103,7 @@ TEST_F(AsyncIOLifetimeSdlBehavior, CloseDeferredUntilResultTaken)
     SDL_DestroyAsyncIOQueue(q);
 }
 
-TEST_F(AsyncIOLifetimeSdlBehavior, GetResultLeavesOutcomeUntouched)
-{
+TEST_F(AsyncIOLifetimeSdlBehavior, GetResultLeavesOutcomeUntouched) {
     SDL_AsyncIOQueue *q = SDL_CreateAsyncIOQueue();
     ASSERT_NE(q, nullptr);
     auto *const sentinel = reinterpret_cast<SDL_AsyncIO *>(&g_marker);
@@ -146,8 +130,7 @@ TEST_F(AsyncIOLifetimeSdlBehavior, GetResultLeavesOutcomeUntouched)
     SDL_DestroyAsyncIOQueue(q);
 }
 
-TEST_F(AsyncIOLifetimeSdlBehavior, LoadFileHiddenCloseReturnsFalse)
-{
+TEST_F(AsyncIOLifetimeSdlBehavior, LoadFileHiddenCloseReturnsFalse) {
     writeFile("l.txt", "abc");
     SDL_AsyncIOQueue *q = SDL_CreateAsyncIOQueue();
     ASSERT_NE(q, nullptr);
@@ -171,17 +154,14 @@ TEST_F(AsyncIOLifetimeSdlBehavior, LoadFileHiddenCloseReturnsFalse)
     auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     bool broke = false;
     SDL_AsyncIOOutcome h{};
-    while (std::chrono::steady_clock::now() < deadline)
-    {
+    while (std::chrono::steady_clock::now() < deadline) {
         h = SDL_AsyncIOOutcome{};
         h.asyncio = sentinel;
         bool const r = SDL_WaitAsyncIOResult(q, &h, 100);
-        if (r)
-        {
+        if (r) {
             FAIL() << "unexpected further real result";
         }
-        if (h.asyncio == nullptr)
-        {
+        if (h.asyncio == nullptr) {
             broke = true;
             break;
         }
@@ -193,12 +173,10 @@ TEST_F(AsyncIOLifetimeSdlBehavior, LoadFileHiddenCloseReturnsFalse)
     SDL_DestroyAsyncIOQueue(q);
 }
 
-TEST_F(AsyncIOLifetimeSdlBehavior, DestroyQueueWaitsForPendingRead)
-{
+TEST_F(AsyncIOLifetimeSdlBehavior, DestroyQueueWaitsForPendingRead) {
     constexpr std::size_t size = 256 * 1024;
     std::vector<Uint8> expected(size);
-    for (std::size_t i = 0; i < size; ++i)
-    {
+    for (std::size_t i = 0; i < size; ++i) {
         expected[i] = static_cast<Uint8>((i * 7) % 251);
     }
     writeFile("big.bin", std::string(expected.begin(), expected.end()));
@@ -222,8 +200,7 @@ TEST_F(AsyncIOLifetimeSdlBehavior, DestroyQueueWaitsForPendingRead)
     SDL_DestroyAsyncIOQueue(q2);
 }
 
-TEST_F(AsyncIOLifetimeSdlBehavior, NewSessionRunsTasks)
-{
+TEST_F(AsyncIOLifetimeSdlBehavior, NewSessionRunsTasks) {
     writeFile("s.txt", "xyz");
 
     SDL_AsyncIOQueue *q = SDL_CreateAsyncIOQueue();
@@ -253,26 +230,20 @@ TEST_F(AsyncIOLifetimeSdlBehavior, NewSessionRunsTasks)
     SDL_Quit();
 }
 
-class AsyncIOLifetime : public AsyncIOLifetimeBase
-{
-};
+class AsyncIOLifetime : public AsyncIOLifetimeBase {};
 
-std::optional<Sdlx::AsyncIOOutcome> waitFor(Sdlx::AsyncIOQueue &queue)
-{
+std::optional<Sdlx::AsyncIOOutcome> waitFor(Sdlx::AsyncIOQueue &queue) {
     auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    while (std::chrono::steady_clock::now() < deadline)
-    {
+    while (std::chrono::steady_clock::now() < deadline) {
         auto result = queue.waitResult(100);
-        if (result.has_value())
-        {
+        if (result.has_value()) {
             return result;
         }
     }
     return std::nullopt;
 }
 
-TEST_F(AsyncIOLifetime, QuitEmptiesQueuesAndHandles)
-{
+TEST_F(AsyncIOLifetime, QuitEmptiesQueuesAndHandles) {
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
     ASSERT_TRUE(q);
     Sdlx::AsyncIOQueue c = q;
@@ -307,8 +278,7 @@ TEST_F(AsyncIOLifetime, QuitEmptiesQueuesAndHandles)
     SDL_Quit();
 }
 
-TEST_F(AsyncIOLifetime, QuitLeaksUntakenUserValue)
-{
+TEST_F(AsyncIOLifetime, QuitLeaksUntakenUserValue) {
     auto p = std::make_shared<int>(1);
     std::weak_ptr<int> w = p;
     {
@@ -324,8 +294,7 @@ TEST_F(AsyncIOLifetime, QuitLeaksUntakenUserValue)
     SDL_Quit();
 }
 
-TEST_F(AsyncIOLifetime, NewSessionWorksAfterQuit)
-{
+TEST_F(AsyncIOLifetime, NewSessionWorksAfterQuit) {
     SDL_Quit();
     writeFile("n.txt", "new");
     Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
@@ -340,8 +309,7 @@ TEST_F(AsyncIOLifetime, NewSessionWorksAfterQuit)
     SDL_Quit();
 }
 
-TEST_F(AsyncIOLifetime, DroppingLastCopyDestroysUntakenResults)
-{
+TEST_F(AsyncIOLifetime, DroppingLastCopyDestroysUntakenResults) {
     writeFile("d.txt", "data");
     auto p1 = std::make_shared<int>(1);
     auto p2 = std::make_shared<int>(2);
@@ -370,8 +338,7 @@ TEST_F(AsyncIOLifetime, DroppingLastCopyDestroysUntakenResults)
     EXPECT_TRUE(w3.expired());
 }
 
-TEST_F(AsyncIOLifetime, AsyncIOKeepsQueueAlive)
-{
+TEST_F(AsyncIOLifetime, AsyncIOKeepsQueueAlive) {
     {
         Sdlx::AsyncIOQueue q = Sdlx::AsyncIOQueue::create();
         ASSERT_TRUE(q);
@@ -389,8 +356,7 @@ TEST_F(AsyncIOLifetime, AsyncIOKeepsQueueAlive)
     EXPECT_FALSE(ec);
 }
 
-TEST_F(AsyncIOLifetime, ReleaseLeaksRecords)
-{
+TEST_F(AsyncIOLifetime, ReleaseLeaksRecords) {
     writeFile("r.txt", "r");
     auto p = std::make_shared<int>(1);
     std::weak_ptr<int> w = p;

@@ -10,11 +10,9 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 class ObjectState;
 class SubsystemHold;
 struct SubsystemHoldState;
@@ -28,8 +26,7 @@ struct SubsystemHoldState;
 //!
 //! @warning A raw pointer from get() or release() is not tracked.
 //! @see SDL_Joystick
-class Joystick
-{
+class Joystick {
   public:
     //! A scoped, recursive lock on the joystick list.
     //!
@@ -37,8 +34,7 @@ class Joystick
     //! thread and works with the subsystem down.
     //!
     //! @warning End a Lock on the thread that made it.
-    class Lock
-    {
+    class Lock {
       public:
         //! Locks the joysticks.
         //!
@@ -121,8 +117,8 @@ class Joystick
 
     //! Exchanges two Joysticks.
     //!
-    //! @param	a	The first Joystick.
-    //! @param	b	The second Joystick.
+    //! @param a The first Joystick.
+    //! @param b The second Joystick.
     friend void swap(Joystick &a, Joystick &b) noexcept { a.swap(b); }
 
     //! Tells whether there is a joystick.
@@ -357,9 +353,9 @@ class Joystick
     // Takes a joystick and observes it; becomes empty if the observation fails (an owner then closes the reference).
     void take(SDL_Joystick *joystick, bool owns, detail::SubsystemHold hold) noexcept;
 
-    SDL_Joystick *joystick_ = nullptr;           // The joystick, or nullptr.
-    bool owns_ = false;                          // Whether this object closes the reference.
-    std::shared_ptr<detail::ObjectState> state_; // Observes the joystick.
+    SDL_Joystick *joystick_ = nullptr;                 // The joystick, or nullptr.
+    bool owns_ = false;                                // Whether this object closes the reference.
+    std::shared_ptr<detail::ObjectState> state_;       // Observes the joystick.
     std::shared_ptr<detail::SubsystemHoldState> hold_; // Keeps the joystick subsystem up for an owner.
 };
 

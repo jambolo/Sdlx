@@ -25,12 +25,10 @@ static const std::vector<Sdlx::FileDialog::Filter> filters = {{"JPG images", "jp
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed, the
    event handler below ends the program. The file dialog's callback captures the application, which outlives it. */
-class DialogApp : public Sdlx::Application
-{
+class DialogApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
         if (!video_) {
             Sdlx::MessageDialog::showSimple(SDL_MESSAGEBOX_ERROR, "Couldn't initialize SDL!", SDL_GetError());
@@ -63,8 +61,7 @@ class DialogApp : public Sdlx::Application
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         if (event.type() == SDL_EVENT_QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
         }
@@ -74,8 +71,8 @@ class DialogApp : public Sdlx::Application
             if (SDL_PointInRectFloat(&p, &OPEN_FILE_RECT)) {
                 /* FileDialog keeps the filters and the callable alive until the dialog is done. */
                 Sdlx::FileDialog::openFile(
-                    window_, [this](Sdlx::FileDialog::Result result) { onFilesChosen(result); }, filters,
-                    initialPath_, true);
+                    window_, [this](Sdlx::FileDialog::Result result) { onFilesChosen(result); }, filters, initialPath_,
+                    true);
             }
         }
 
@@ -83,8 +80,7 @@ class DialogApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         renderer_.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
         renderer_.clear();
 
@@ -105,8 +101,7 @@ class DialogApp : public Sdlx::Application
 
   private:
     /* This function runs when files are chosen (or dialog is canceled, or error happens). */
-    void onFilesChosen(Sdlx::FileDialog::Result const &result)
-    {
+    void onFilesChosen(Sdlx::FileDialog::Result const &result) {
         if (result.status != Sdlx::FileDialog::Status::FAILED) {
             if (!result.paths.empty()) {
                 Sdlx::Surface surface = Sdlx::Surface::load(result.paths.front().c_str());

@@ -8,8 +8,7 @@
 #include <functional>
 #include <string>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! The scope of a program's use of Sdlx: everything quits when it is destroyed.
 //!
@@ -22,8 +21,7 @@ namespace Sdlx
 //!
 //! @warning A raw SDL_Quit skips the pending pre-destroy steps of the Sdlx objects. Using a Session from several
 //! threads needs outside synchronization.
-class Session
-{
+class Session {
   public:
     //! Begins a session, initializing the given subsystems.
     explicit Session(SDL_InitFlags flags = 0) noexcept;

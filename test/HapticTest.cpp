@@ -18,8 +18,7 @@ static_assert(std::is_nothrow_move_constructible_v<Sdlx::Haptic>);
 static_assert(std::is_nothrow_move_assignable_v<Sdlx::Haptic>);
 static_assert(!std::is_convertible_v<Sdlx::Haptic, bool>);
 
-namespace
-{
+namespace {
 
 constexpr char const *invalidHaptic = "Parameter 'haptic' is invalid";
 constexpr char const *notFound = "Haptic device 0 not found";
@@ -27,28 +26,19 @@ constexpr char const *mouseNotHaptic = "Haptic: Mouse isn't a haptic device.";
 constexpr char const *joystickNotHaptic = "Haptic: Joystick isn't a haptic device.";
 
 // Initializes the haptic subsystem for each test and quits SDL afterwards.
-class HapticFixture : public ::testing::Test
-{
+class HapticFixture : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         if (!SDL_InitSubSystem(SDL_INIT_HAPTIC))
             GTEST_SKIP() << SDL_GetError();
     }
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 };
 
-bool initJoystick()
-{
-    return SDL_InitSubSystem(SDL_INIT_JOYSTICK);
-}
+bool initJoystick() { return SDL_InitSubSystem(SDL_INIT_JOYSTICK); }
 
 // Attaches a virtual joystick, which is never haptic.
-SDL_JoystickID attachVirtual()
-{
+SDL_JoystickID attachVirtual() {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_UNKNOWN;
@@ -58,23 +48,16 @@ SDL_JoystickID attachVirtual()
     return SDL_AttachVirtualJoystick(&desc);
 }
 
-class HapticTest : public HapticFixture
-{
-};
+class HapticTest : public HapticFixture {};
 
-class HapticLifetime : public HapticFixture
-{
-};
+class HapticLifetime : public HapticFixture {};
 
 // These assert SDL facts Haptic relies on; re-run them when the SDL pin moves.
-class HapticLifetimeSdlBehavior : public HapticFixture
-{
-};
+class HapticLifetimeSdlBehavior : public HapticFixture {};
 
 } // namespace
 
-TEST_F(HapticTest, EmptyObject)
-{
+TEST_F(HapticTest, EmptyObject) {
     Sdlx::Haptic h;
     EXPECT_EQ(h.get(), nullptr);
     EXPECT_FALSE(h.owns());
@@ -95,8 +78,7 @@ TEST_F(HapticTest, EmptyObject)
     EXPECT_FALSE(other.owns());
 }
 
-TEST_F(HapticTest, EmptyMembersFail)
-{
+TEST_F(HapticTest, EmptyMembersFail) {
     Sdlx::Haptic h;
     SDL_HapticEffect effect;
     SDL_zero(effect);
@@ -141,8 +123,7 @@ TEST_F(HapticTest, EmptyMembersFail)
     expectError();
 }
 
-TEST_F(HapticTest, GetAllMatchesSdl)
-{
+TEST_F(HapticTest, GetAllMatchesSdl) {
     int count = 0;
     SDL_HapticID *ids = SDL_GetHaptics(&count);
     std::vector<SDL_HapticID> expected;
@@ -152,17 +133,14 @@ TEST_F(HapticTest, GetAllMatchesSdl)
     EXPECT_EQ(Sdlx::Haptic::getAll(), expected);
 }
 
-TEST_F(HapticTest, NameForIDMatchesSdl)
-{
-    for (SDL_HapticID id : Sdlx::Haptic::getAll())
-    {
+TEST_F(HapticTest, NameForIDMatchesSdl) {
+    for (SDL_HapticID id : Sdlx::Haptic::getAll()) {
         char const *name = SDL_GetHapticNameForID(id);
         EXPECT_EQ(Sdlx::Haptic::getNameForID(id), std::string(name != nullptr ? name : ""));
     }
 }
 
-TEST_F(HapticTest, InvalidID)
-{
+TEST_F(HapticTest, InvalidID) {
     SDL_ClearError();
     EXPECT_EQ(Sdlx::Haptic::getNameForID(0), "");
     EXPECT_STREQ(SDL_GetError(), notFound);
@@ -176,13 +154,9 @@ TEST_F(HapticTest, InvalidID)
     EXPECT_EQ(borrowed.get(), nullptr);
 }
 
-TEST_F(HapticTest, MouseHapticMatchesSdl)
-{
-    EXPECT_EQ(Sdlx::Haptic::isMouseHaptic(), SDL_IsMouseHaptic());
-}
+TEST_F(HapticTest, MouseHapticMatchesSdl) { EXPECT_EQ(Sdlx::Haptic::isMouseHaptic(), SDL_IsMouseHaptic()); }
 
-TEST_F(HapticTest, OpenFromMouseFails)
-{
+TEST_F(HapticTest, OpenFromMouseFails) {
     if (SDL_IsMouseHaptic())
         GTEST_SKIP() << "mouse is haptic";
     SDL_ClearError();
@@ -191,8 +165,7 @@ TEST_F(HapticTest, OpenFromMouseFails)
     EXPECT_STREQ(SDL_GetError(), mouseNotHaptic);
 }
 
-TEST_F(HapticTest, JoystickNotHaptic)
-{
+TEST_F(HapticTest, JoystickNotHaptic) {
     if (!initJoystick())
         GTEST_SKIP() << SDL_GetError();
     SDL_JoystickID id = attachVirtual();
@@ -203,8 +176,7 @@ TEST_F(HapticTest, JoystickNotHaptic)
     EXPECT_FALSE(Sdlx::Haptic::isJoystickHaptic(Sdlx::Joystick()));
 }
 
-TEST_F(HapticTest, OpenFromVirtualJoystickFails)
-{
+TEST_F(HapticTest, OpenFromVirtualJoystickFails) {
     if (!initJoystick())
         GTEST_SKIP() << SDL_GetError();
     SDL_JoystickID id = attachVirtual();
@@ -218,24 +190,21 @@ TEST_F(HapticTest, OpenFromVirtualJoystickFails)
     EXPECT_TRUE(static_cast<bool>(j));
 }
 
-TEST_F(HapticTest, OpenFromEmptyJoystickFails)
-{
+TEST_F(HapticTest, OpenFromEmptyJoystickFails) {
     SDL_ClearError();
     Sdlx::Haptic h = Sdlx::Haptic::openFromJoystick(Sdlx::Joystick());
     EXPECT_EQ(h.get(), nullptr);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'joystick' is invalid");
 }
 
-TEST_F(HapticLifetime, OpenAfterQuitDropsHold)
-{
+TEST_F(HapticLifetime, OpenAfterQuitDropsHold) {
     SDL_Quit();
     Sdlx::Haptic h = Sdlx::Haptic::open(0);
     EXPECT_EQ(h.get(), nullptr);
     EXPECT_EQ(SDL_WasInit(SDL_INIT_HAPTIC), 0u);
 }
 
-TEST_F(HapticLifetime, OpenFromJoystickFailureReleasesAll)
-{
+TEST_F(HapticLifetime, OpenFromJoystickFailureReleasesAll) {
     SDL_Quit();
     if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK))
         GTEST_SKIP() << SDL_GetError();
@@ -250,8 +219,7 @@ TEST_F(HapticLifetime, OpenFromJoystickFailureReleasesAll)
     EXPECT_EQ(SDL_GetJoystickFromID(id), nullptr);
 }
 
-TEST_F(HapticLifetime, BorrowReadsEmptyAfterQuit)
-{
+TEST_F(HapticLifetime, BorrowReadsEmptyAfterQuit) {
     int local = 0;
     SDL_Haptic *fake = reinterpret_cast<SDL_Haptic *>(&local);
     Sdlx::Haptic b = Sdlx::Haptic::borrow(fake);
@@ -263,23 +231,20 @@ TEST_F(HapticLifetime, BorrowReadsEmptyAfterQuit)
     EXPECT_FALSE(static_cast<bool>(b));
 }
 
-TEST_F(HapticLifetimeSdlBehavior, InitHapticAloneInitsNothingElse)
-{
+TEST_F(HapticLifetimeSdlBehavior, InitHapticAloneInitsNothingElse) {
     SDL_Quit();
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_HAPTIC));
     EXPECT_EQ(SDL_WasInit(SDL_INIT_JOYSTICK | SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(HapticLifetimeSdlBehavior, OpenUnknownIDFails)
-{
+TEST_F(HapticLifetimeSdlBehavior, OpenUnknownIDFails) {
     SDL_ClearError();
     EXPECT_EQ(SDL_OpenHaptic(0), nullptr);
     EXPECT_STREQ(SDL_GetError(), notFound);
     EXPECT_EQ(SDL_GetHapticFromID(0), nullptr);
 }
 
-TEST_F(HapticLifetimeSdlBehavior, NoDevicesWithoutSubsystem)
-{
+TEST_F(HapticLifetimeSdlBehavior, NoDevicesWithoutSubsystem) {
     SDL_Quit();
     int count = -1;
     SDL_HapticID *ids = SDL_GetHaptics(&count);
@@ -287,8 +252,7 @@ TEST_F(HapticLifetimeSdlBehavior, NoDevicesWithoutSubsystem)
     SDL_free(ids);
 }
 
-TEST_F(HapticLifetimeSdlBehavior, VirtualJoystickNotHaptic)
-{
+TEST_F(HapticLifetimeSdlBehavior, VirtualJoystickNotHaptic) {
     if (!initJoystick())
         GTEST_SKIP() << SDL_GetError();
     SDL_JoystickID id = attachVirtual();
@@ -302,8 +266,7 @@ TEST_F(HapticLifetimeSdlBehavior, VirtualJoystickNotHaptic)
     SDL_CloseJoystick(js);
 }
 
-TEST_F(HapticLifetimeSdlBehavior, MouseNotHapticFails)
-{
+TEST_F(HapticLifetimeSdlBehavior, MouseNotHapticFails) {
     if (SDL_IsMouseHaptic())
         GTEST_SKIP() << "mouse is haptic";
     SDL_ClearError();

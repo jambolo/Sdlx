@@ -1,7 +1,6 @@
 #include "Video.h"
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! @details Some of the drivers may not work on this system. This doesn't need the video subsystem.
 //! @return The number of video drivers.
@@ -9,7 +8,7 @@ namespace Sdlx
 int Video::getNumDrivers() noexcept { return SDL_GetNumVideoDrivers(); }
 
 //! @details This doesn't need the video subsystem.
-//! @param	index	The index of the driver, from 0 to getNumDrivers() - 1.
+//! @param index The index of the driver, from 0 to getNumDrivers() - 1.
 //! @return A static string such as "windows", "offscreen" or "dummy", or nullptr if the index is out of range.
 //! @see SDL_GetVideoDriver
 char const *Video::getDriverName(int index) noexcept { return SDL_GetVideoDriver(index); }

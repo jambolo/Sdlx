@@ -5,13 +5,11 @@
 #include <cstdint>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 class Renderer;
 
-namespace detail
-{
+namespace detail {
 class ObjectState;
 struct GPURenderStateRegistry;
 } // namespace detail
@@ -48,8 +46,7 @@ struct GPURenderStateRegistry;
 //!             shader tools name by location (TEXCOORD0 for the color, TEXCOORD1 for the texture coordinates).
 //! @see SDL_GPURenderState, SDL_DestroyGPURenderState
 
-class GPURenderState
-{
+class GPURenderState {
   public:
     //! Creates an empty GPURenderState, which owns nothing.
     GPURenderState() noexcept = default;
@@ -102,20 +99,19 @@ class GPURenderState
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPURenderStates to exchange
+    //! @param a,b The GPURenderStates to exchange
     friend void swap(GPURenderState &a, GPURenderState &b) noexcept { a.swap(b); }
 
     //! Sets the data of one of the fragment shader's uniform buffers.
     //!
     //! The data is copied, and used by the drawing that follows.
     //!
-    //! @param	slot	The uniform buffer slot
-    //! @param	data	The data
-    //! @param	length	The length of the data in bytes
+    //! @param slot The uniform buffer slot
+    //! @param data The data
+    //! @param length The length of the data in bytes
     //! @return false on failure (for example, when no state is owned); call SDL_GetError for the reason.
     //! @see SDL_SetGPURenderStateFragmentUniforms
-    bool setFragmentUniforms(Uint32 slot, void const *data, Uint32 length)
-    {
+    bool setFragmentUniforms(Uint32 slot, void const *data, Uint32 length) {
         return SDL_SetGPURenderStateFragmentUniforms(get(), slot, data, length);
     }
 

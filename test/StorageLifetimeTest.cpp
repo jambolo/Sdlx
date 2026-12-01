@@ -14,17 +14,14 @@
 #include <string>
 #include <vector>
 
-namespace
-{
+namespace {
 
 using StorageTestSupport::MemoryStorage;
 using StorageTestSupport::StorageLog;
 
-class LifetimeBase : public ::testing::Test
-{
+class LifetimeBase : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         std::random_device rd;
         dir_ = std::filesystem::temp_directory_path() /
                ("SdlxStorageTest_" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()) +
@@ -33,14 +30,12 @@ class LifetimeBase : public ::testing::Test
         SDL_ClearError();
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         std::error_code ec;
         std::filesystem::remove_all(dir_, ec);
     }
 
-    std::string path() const
-    {
+    std::string path() const {
         auto const u = dir_.u8string();
         return std::string(u.begin(), u.end());
     }
@@ -48,24 +43,18 @@ class LifetimeBase : public ::testing::Test
     std::filesystem::path dir_;
 };
 
-class StorageLifetime : public LifetimeBase
-{
-};
+class StorageLifetime : public LifetimeBase {};
 
-class StorageLifetimeSdlBehavior : public LifetimeBase
-{
-};
+class StorageLifetimeSdlBehavior : public LifetimeBase {};
 
 std::vector<Uint8> bytes(std::string const &s) { return std::vector<Uint8>(s.begin(), s.end()); }
 
-bool SDLCALL failingClose(void *userdata)
-{
+bool SDLCALL failingClose(void *userdata) {
     ++*static_cast<int *>(userdata);
     return false;
 }
 
-TEST_F(StorageLifetime, WorksWithSdlNeverInitialized)
-{
+TEST_F(StorageLifetime, WorksWithSdlNeverInitialized) {
     ASSERT_EQ(SDL_WasInit(0), 0u);
     {
         Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
@@ -87,8 +76,7 @@ TEST_F(StorageLifetime, WorksWithSdlNeverInitialized)
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-TEST_F(StorageLifetime, FileStorageSurvivesQuit)
-{
+TEST_F(StorageLifetime, FileStorageSurvivesQuit) {
     ASSERT_TRUE(SDL_Init(0));
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
@@ -104,8 +92,7 @@ TEST_F(StorageLifetime, FileStorageSurvivesQuit)
     EXPECT_TRUE(s.close());
 }
 
-TEST_F(StorageLifetime, CustomStorageSurvivesQuit)
-{
+TEST_F(StorageLifetime, CustomStorageSurvivesQuit) {
     ASSERT_TRUE(SDL_Init(0));
     auto log = std::make_shared<StorageLog>();
     Sdlx::Storage s = Sdlx::Storage::open(std::make_unique<MemoryStorage>(log));
@@ -120,8 +107,7 @@ TEST_F(StorageLifetime, CustomStorageSurvivesQuit)
     EXPECT_EQ(log->destroys, 1);
 }
 
-TEST_F(StorageLifetime, DestroyAfterQuitCloses)
-{
+TEST_F(StorageLifetime, DestroyAfterQuitCloses) {
     ASSERT_TRUE(SDL_Init(0));
     auto log = std::make_shared<StorageLog>();
     {
@@ -133,8 +119,7 @@ TEST_F(StorageLifetime, DestroyAfterQuitCloses)
     EXPECT_EQ(log->destroys, 1);
 }
 
-TEST_F(StorageLifetimeSdlBehavior, OpenFileStorageWithoutInit)
-{
+TEST_F(StorageLifetimeSdlBehavior, OpenFileStorageWithoutInit) {
     ASSERT_EQ(SDL_WasInit(0), 0u);
     SDL_Storage *s = SDL_OpenFileStorage(path().c_str());
     ASSERT_NE(s, nullptr);
@@ -146,8 +131,7 @@ TEST_F(StorageLifetimeSdlBehavior, OpenFileStorageWithoutInit)
     EXPECT_TRUE(SDL_CloseStorage(s));
 }
 
-TEST_F(StorageLifetimeSdlBehavior, StorageUsableAcrossQuit)
-{
+TEST_F(StorageLifetimeSdlBehavior, StorageUsableAcrossQuit) {
     ASSERT_TRUE(SDL_Init(0));
     SDL_Storage *s = SDL_OpenFileStorage(path().c_str());
     ASSERT_NE(s, nullptr);
@@ -160,8 +144,7 @@ TEST_F(StorageLifetimeSdlBehavior, StorageUsableAcrossQuit)
     EXPECT_TRUE(SDL_CloseStorage(s));
 }
 
-TEST_F(StorageLifetimeSdlBehavior, CloseStorageReturnsCloseFailure)
-{
+TEST_F(StorageLifetimeSdlBehavior, CloseStorageReturnsCloseFailure) {
     SDL_StorageInterface iface;
     SDL_INIT_INTERFACE(&iface);
     iface.close = failingClose;
@@ -172,8 +155,7 @@ TEST_F(StorageLifetimeSdlBehavior, CloseStorageReturnsCloseFailure)
     EXPECT_EQ(count, 1);
 }
 
-TEST_F(StorageLifetimeSdlBehavior, ReadLargerLengthFails)
-{
+TEST_F(StorageLifetimeSdlBehavior, ReadLargerLengthFails) {
     SDL_Storage *s = SDL_OpenFileStorage(path().c_str());
     ASSERT_NE(s, nullptr);
     char const data[] = "12345";
@@ -185,8 +167,7 @@ TEST_F(StorageLifetimeSdlBehavior, ReadLargerLengthFails)
     EXPECT_TRUE(SDL_CloseStorage(s));
 }
 
-TEST_F(StorageLifetimeSdlBehavior, TitleStorageRefusesWrites)
-{
+TEST_F(StorageLifetimeSdlBehavior, TitleStorageRefusesWrites) {
     SDL_Storage *s = SDL_OpenTitleStorage(path().c_str(), 0);
     ASSERT_NE(s, nullptr);
     char const data[] = "abc";

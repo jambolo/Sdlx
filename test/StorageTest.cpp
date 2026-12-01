@@ -16,17 +16,15 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
-#include <set>
 #include <random>
+#include <set>
 #include <string>
 #include <system_error>
 #include <vector>
 
-class StorageTest : public ::testing::Test
-{
+class StorageTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         std::random_device device;
         dir_ = std::filesystem::temp_directory_path() /
                ("SdlxStorageTest_" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()) +
@@ -34,16 +32,14 @@ class StorageTest : public ::testing::Test
         std::filesystem::create_directories(dir_);
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         std::error_code ec;
         std::filesystem::remove_all(dir_, ec);
     }
 
     std::string path() const { return dir_.u8string(); }
 
-    void writeText(std::string const &relative, std::string const &content) const
-    {
+    void writeText(std::string const &relative, std::string const &content) const {
         std::ofstream file(dir_ / relative, std::ios::binary);
         file << content;
     }
@@ -51,8 +47,7 @@ class StorageTest : public ::testing::Test
     std::filesystem::path dir_;
 };
 
-TEST_F(StorageTest, EmptyStorageFails)
-{
+TEST_F(StorageTest, EmptyStorageFails) {
     Sdlx::Storage s;
     EXPECT_FALSE(s);
     EXPECT_FALSE(s.owns());
@@ -63,8 +58,7 @@ TEST_F(StorageTest, EmptyStorageFails)
     EXPECT_TRUE(s.close());
 }
 
-TEST_F(StorageTest, FileStorageRoundTrip)
-{
+TEST_F(StorageTest, FileStorageRoundTrip) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.owns());
@@ -75,24 +69,20 @@ TEST_F(StorageTest, FileStorageRoundTrip)
     EXPECT_EQ(*data, (std::vector<Uint8>{1, 2, 3}));
 }
 
-TEST_F(StorageTest, OpenNullInterfaceFails)
-{
+TEST_F(StorageTest, OpenNullInterfaceFails) {
     SDL_ClearError();
     Sdlx::Storage s = Sdlx::Storage::open(nullptr);
     EXPECT_FALSE(s);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'iface' is invalid");
 }
 
-namespace
-{
-std::vector<Uint8> readDisk(std::filesystem::path const &p)
-{
+namespace {
+std::vector<Uint8> readDisk(std::filesystem::path const &p) {
     std::ifstream f(p, std::ios::binary);
     return std::vector<Uint8>(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
 }
 
-Sdlx::Storage::EnumerateCallback collector(std::set<std::string> &out)
-{
+Sdlx::Storage::EnumerateCallback collector(std::set<std::string> &out) {
     return [&out](char const *, char const *fname) {
         out.insert(fname);
         return SDL_ENUM_CONTINUE;
@@ -103,8 +93,7 @@ char const *const notSupported = "That operation is not supported";
 std::vector<Uint8> const titleBytes = {116, 105, 116, 108, 101};
 } // namespace
 
-TEST_F(StorageTest, OpenFileOnTempDirectory)
-{
+TEST_F(StorageTest, OpenFileOnTempDirectory) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.owns());
@@ -112,8 +101,7 @@ TEST_F(StorageTest, OpenFileOnTempDirectory)
     EXPECT_TRUE(s.waitUntilReady(0));
 }
 
-TEST_F(StorageTest, OpenFileMissingDirectory)
-{
+TEST_F(StorageTest, OpenFileMissingDirectory) {
     Sdlx::Storage s = Sdlx::Storage::openFile((dir_ / "missing").u8string().c_str());
     ASSERT_TRUE(s);
     SDL_ClearError();
@@ -122,8 +110,7 @@ TEST_F(StorageTest, OpenFileMissingDirectory)
     EXPECT_FALSE(s.writeFile("a.bin", std::vector<Uint8>{1}));
 }
 
-TEST_F(StorageTest, OpenTitleOverDirectoryReads)
-{
+TEST_F(StorageTest, OpenTitleOverDirectoryReads) {
     writeText("t.txt", "title");
     Sdlx::Storage s = Sdlx::Storage::openTitle(path().c_str());
     ASSERT_TRUE(s);
@@ -135,8 +122,7 @@ TEST_F(StorageTest, OpenTitleOverDirectoryReads)
     EXPECT_EQ(length, 5u);
 }
 
-TEST_F(StorageTest, OpenTitleWithPropertiesReads)
-{
+TEST_F(StorageTest, OpenTitleWithPropertiesReads) {
     writeText("t.txt", "title");
     Sdlx::Storage s = Sdlx::Storage::openTitle(path().c_str(), Sdlx::Properties::create());
     ASSERT_TRUE(s);
@@ -148,8 +134,7 @@ TEST_F(StorageTest, OpenTitleWithPropertiesReads)
     EXPECT_EQ(length, 5u);
 }
 
-TEST_F(StorageTest, OpenTitleRefusesWrites)
-{
+TEST_F(StorageTest, OpenTitleRefusesWrites) {
     writeText("t.txt", "title");
     Sdlx::Storage s = Sdlx::Storage::openTitle(path().c_str());
     ASSERT_TRUE(s);
@@ -173,16 +158,14 @@ TEST_F(StorageTest, OpenTitleRefusesWrites)
     EXPECT_STREQ(SDL_GetError(), notSupported);
 }
 
-TEST_F(StorageTest, OpenTitleBasePath)
-{
+TEST_F(StorageTest, OpenTitleBasePath) {
     Sdlx::Storage s = Sdlx::Storage::openTitle();
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.isReady());
     EXPECT_FALSE(s.globDirectory(nullptr, "Sdlx_StorageTest*").empty());
 }
 
-TEST_F(StorageTest, OpenTitleUnknownDriverFails)
-{
+TEST_F(StorageTest, OpenTitleUnknownDriverFails) {
     Sdlx::ScopedHint guard(SDL_HINT_STORAGE_TITLE_DRIVER, "sdlx-test-none");
     SDL_ClearError();
     Sdlx::Storage s = Sdlx::Storage::openTitle(path().c_str());
@@ -190,8 +173,7 @@ TEST_F(StorageTest, OpenTitleUnknownDriverFails)
     EXPECT_STREQ(SDL_GetError(), "sdlx-test-none not available");
 }
 
-TEST_F(StorageTest, OpenUserWithoutAppFails)
-{
+TEST_F(StorageTest, OpenUserWithoutAppFails) {
     SDL_ClearError();
     Sdlx::Storage a = Sdlx::Storage::openUser("SdlxTest", nullptr);
     EXPECT_FALSE(a);
@@ -202,8 +184,7 @@ TEST_F(StorageTest, OpenUserWithoutAppFails)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'app' is invalid");
 }
 
-TEST_F(StorageTest, OpenUserUnknownDriverFails)
-{
+TEST_F(StorageTest, OpenUserUnknownDriverFails) {
     Sdlx::ScopedHint guard(SDL_HINT_STORAGE_USER_DRIVER, "sdlx-test-none");
     SDL_ClearError();
     Sdlx::Storage a = Sdlx::Storage::openUser("SdlxTest", "StorageTest");
@@ -215,8 +196,7 @@ TEST_F(StorageTest, OpenUserUnknownDriverFails)
     EXPECT_STREQ(SDL_GetError(), "sdlx-test-none not available");
 }
 
-TEST_F(StorageTest, GetFileSizeAndPathInfo)
-{
+TEST_F(StorageTest, GetFileSizeAndPathInfo) {
     writeText("f.bin", "12345");
     std::filesystem::create_directory(dir_ / "sub");
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
@@ -238,8 +218,7 @@ TEST_F(StorageTest, GetFileSizeAndPathInfo)
     EXPECT_EQ(info.type, SDL_PATHTYPE_NONE);
 }
 
-TEST_F(StorageTest, ReadFileIntoBuffer)
-{
+TEST_F(StorageTest, ReadFileIntoBuffer) {
     writeText("f.bin", "12345");
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
@@ -254,8 +233,7 @@ TEST_F(StorageTest, ReadFileIntoBuffer)
     EXPECT_EQ(std::string(small, 3), "123");
 }
 
-TEST_F(StorageTest, ReadFileVector)
-{
+TEST_F(StorageTest, ReadFileVector) {
     std::vector<Uint8> bytes(300);
     for (size_t i = 0; i < bytes.size(); ++i)
         bytes[i] = static_cast<Uint8>(i % 256);
@@ -270,8 +248,7 @@ TEST_F(StorageTest, ReadFileVector)
     EXPECT_EQ(*data, bytes);
 }
 
-TEST_F(StorageTest, ReadFileVectorEmptyFile)
-{
+TEST_F(StorageTest, ReadFileVectorEmptyFile) {
     writeText("e.bin", "");
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
@@ -280,8 +257,7 @@ TEST_F(StorageTest, ReadFileVectorEmptyFile)
     EXPECT_TRUE(data->empty());
 }
 
-TEST_F(StorageTest, ReadFileVectorMissingFile)
-{
+TEST_F(StorageTest, ReadFileVectorMissingFile) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     SDL_ClearError();
@@ -289,8 +265,7 @@ TEST_F(StorageTest, ReadFileVectorMissingFile)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST_F(StorageTest, WriteFileOverloads)
-{
+TEST_F(StorageTest, WriteFileOverloads) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     Uint8 const raw[4] = {9, 8, 7, 6};
@@ -305,15 +280,13 @@ TEST_F(StorageTest, WriteFileOverloads)
     EXPECT_EQ(readDisk(dir_ / "v.bin"), (std::vector<Uint8>{5}));
 }
 
-TEST_F(StorageTest, WriteDoesNotCreateParents)
-{
+TEST_F(StorageTest, WriteDoesNotCreateParents) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     EXPECT_FALSE(s.writeFile("nodir/a.bin", std::vector<Uint8>{1}));
 }
 
-TEST_F(StorageTest, DirectoryOperations)
-{
+TEST_F(StorageTest, DirectoryOperations) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.createDirectory("sub"));
@@ -333,8 +306,7 @@ TEST_F(StorageTest, DirectoryOperations)
     EXPECT_FALSE(std::filesystem::exists(dir_ / "sub"));
 }
 
-TEST_F(StorageTest, EnumerateDirectory)
-{
+TEST_F(StorageTest, EnumerateDirectory) {
     writeText("a.txt", "a");
     writeText("b.txt", "b");
     std::filesystem::create_directory(dir_ / "sub");
@@ -353,8 +325,7 @@ TEST_F(StorageTest, EnumerateDirectory)
     EXPECT_EQ(names, (std::set<std::string>{"d.txt"}));
 }
 
-TEST_F(StorageTest, EnumerateStopsEarly)
-{
+TEST_F(StorageTest, EnumerateStopsEarly) {
     writeText("a.txt", "a");
     writeText("b.txt", "b");
     writeText("c.txt", "c");
@@ -374,8 +345,7 @@ TEST_F(StorageTest, EnumerateStopsEarly)
     EXPECT_EQ(calls, 1);
 }
 
-TEST_F(StorageTest, GlobDirectory)
-{
+TEST_F(StorageTest, GlobDirectory) {
     writeText("a.txt", "a");
     writeText("B.TXT", "b");
     writeText("c.bin", "c");
@@ -394,22 +364,19 @@ TEST_F(StorageTest, GlobDirectory)
     EXPECT_EQ(r, (V{"B.TXT", "a.txt", "c.bin", "sub", "sub/d.txt"}));
 }
 
-TEST_F(StorageTest, GetSpaceRemaining)
-{
+TEST_F(StorageTest, GetSpaceRemaining) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     EXPECT_EQ(s.getSpaceRemaining(), SDL_MAX_UINT64);
 }
 
-namespace
-{
+namespace {
 char const *const backslashMessage = "Windows-style path separators ('\\') not permitted, use '/' instead.";
 char const *const relativeMessage = "Relative paths not permitted";
 char const *const invalidStorage = "Invalid storage container";
 } // namespace
 
-TEST_F(StorageTest, EmptyStorageOperationsFail)
-{
+TEST_F(StorageTest, EmptyStorageOperationsFail) {
     Sdlx::Storage s;
     auto const expectInvalid = [] {
         EXPECT_STREQ(SDL_GetError(), invalidStorage);
@@ -464,8 +431,7 @@ TEST_F(StorageTest, EmptyStorageOperationsFail)
     expectInvalid();
 }
 
-TEST_F(StorageTest, NullPathsFail)
-{
+TEST_F(StorageTest, NullPathsFail) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     char const *const message = "Parameter 'path' is invalid";
@@ -510,8 +476,7 @@ TEST_F(StorageTest, NullPathsFail)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'newpath' is invalid");
 }
 
-TEST_F(StorageTest, BackslashPathsFail)
-{
+TEST_F(StorageTest, BackslashPathsFail) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     SDL_ClearError();
@@ -537,12 +502,10 @@ TEST_F(StorageTest, BackslashPathsFail)
     EXPECT_TRUE(std::filesystem::is_empty(dir_));
 }
 
-TEST_F(StorageTest, RelativePathsFail)
-{
+TEST_F(StorageTest, RelativePathsFail) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
-    for (char const *p : {"./a", "../a", "a/./b", "a/../b", ".", "..", "a/.", "a/.."})
-    {
+    for (char const *p : {"./a", "../a", "a/./b", "a/../b", ".", "..", "a/.", "a/.."}) {
         SCOPED_TRACE(p);
         SDL_ClearError();
         EXPECT_FALSE(s.getPathInfo(p));
@@ -556,8 +519,7 @@ TEST_F(StorageTest, RelativePathsFail)
     EXPECT_STREQ(SDL_GetError(), relativeMessage);
 }
 
-TEST_F(StorageTest, DotNamesAreValid)
-{
+TEST_F(StorageTest, DotNamesAreValid) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.writeFile(".hidden", std::vector<Uint8>{1}));
@@ -566,8 +528,7 @@ TEST_F(StorageTest, DotNamesAreValid)
     EXPECT_TRUE(std::filesystem::exists(dir_ / "a..b"));
 }
 
-TEST_F(StorageTest, NullBuffersFail)
-{
+TEST_F(StorageTest, NullBuffersFail) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     SDL_ClearError();
@@ -581,8 +542,7 @@ TEST_F(StorageTest, NullBuffersFail)
     EXPECT_TRUE(s.readFile("e.bin", nullptr, 0));
 }
 
-TEST_F(StorageTest, EnumerateEmptyCallbackFails)
-{
+TEST_F(StorageTest, EnumerateEmptyCallbackFails) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     SDL_ClearError();
@@ -590,8 +550,7 @@ TEST_F(StorageTest, EnumerateEmptyCallbackFails)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'callback' is invalid");
 }
 
-TEST_F(StorageTest, MoveConstructAndAssign)
-{
+TEST_F(StorageTest, MoveConstructAndAssign) {
     Sdlx::Storage a = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(a);
     SDL_Storage *const pa = a.get();
@@ -617,8 +576,7 @@ TEST_F(StorageTest, MoveConstructAndAssign)
     EXPECT_TRUE(b.writeFile("m2.bin", std::vector<Uint8>{2}));
 }
 
-TEST_F(StorageTest, BorrowNeverCloses)
-{
+TEST_F(StorageTest, BorrowNeverCloses) {
     Sdlx::Storage owner = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(owner);
     {
@@ -636,8 +594,7 @@ TEST_F(StorageTest, BorrowNeverCloses)
     EXPECT_TRUE(owner.readFile("b.bin").has_value());
 }
 
-TEST_F(StorageTest, ReleaseThenCloseRaw)
-{
+TEST_F(StorageTest, ReleaseThenCloseRaw) {
     Sdlx::Storage owner = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(owner);
     SDL_Storage *raw = owner.release();
@@ -647,8 +604,7 @@ TEST_F(StorageTest, ReleaseThenCloseRaw)
     EXPECT_TRUE(SDL_CloseStorage(raw));
 }
 
-TEST_F(StorageTest, ResetAdopts)
-{
+TEST_F(StorageTest, ResetAdopts) {
     Sdlx::Storage s;
     SDL_Storage *raw = SDL_OpenFileStorage(path().c_str());
     ASSERT_NE(raw, nullptr);
@@ -661,8 +617,7 @@ TEST_F(StorageTest, ResetAdopts)
     EXPECT_FALSE(s.owns());
 }
 
-TEST_F(StorageTest, CloseEmpties)
-{
+TEST_F(StorageTest, CloseEmpties) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.close());
@@ -671,8 +626,7 @@ TEST_F(StorageTest, CloseEmpties)
     EXPECT_TRUE(s.close());
 }
 
-TEST_F(StorageTest, Swap)
-{
+TEST_F(StorageTest, Swap) {
     std::filesystem::create_directory(dir_ / "one");
     std::filesystem::create_directory(dir_ / "two");
     Sdlx::Storage a = Sdlx::Storage::openFile((dir_ / "one").u8string().c_str());
@@ -690,8 +644,7 @@ TEST_F(StorageTest, Swap)
     EXPECT_EQ(b.get(), pb);
 }
 
-TEST_F(StorageTest, WaitUntilReadyOnFileStorage)
-{
+TEST_F(StorageTest, WaitUntilReadyOnFileStorage) {
     Sdlx::Storage s = Sdlx::Storage::openFile(path().c_str());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.waitUntilReady(0));
@@ -699,8 +652,7 @@ TEST_F(StorageTest, WaitUntilReadyOnFileStorage)
     EXPECT_TRUE(s.waitUntilReady(-1));
 }
 
-namespace
-{
+namespace {
 
 using StorageTestSupport::DefaultStorage;
 using StorageTestSupport::MemoryStorage;
@@ -708,15 +660,13 @@ using StorageTestSupport::StorageLog;
 
 constexpr char const *kUnsupported = "That operation is not supported";
 
-Sdlx::Storage openMemory(std::shared_ptr<StorageLog> const &log)
-{
+Sdlx::Storage openMemory(std::shared_ptr<StorageLog> const &log) {
     return Sdlx::Storage::open(std::make_unique<MemoryStorage>(log));
 }
 
 } // namespace
 
-TEST(StorageInterfaceTest, ForwardsEveryOperation)
-{
+TEST(StorageInterfaceTest, ForwardsEveryOperation) {
     auto log = std::make_shared<StorageLog>();
     Sdlx::Storage storage = openMemory(log);
     ASSERT_TRUE(storage);
@@ -776,8 +726,7 @@ TEST(StorageInterfaceTest, ForwardsEveryOperation)
         EXPECT_NE(std::find(log->calls.begin(), log->calls.end(), name), log->calls.end()) << name;
 }
 
-TEST(StorageInterfaceTest, DefaultsAreUnsupported)
-{
+TEST(StorageInterfaceTest, DefaultsAreUnsupported) {
     auto log = std::make_shared<StorageLog>();
     {
         Sdlx::Storage storage = Sdlx::Storage::open(std::make_unique<DefaultStorage>(log));
@@ -833,8 +782,7 @@ TEST(StorageInterfaceTest, DefaultsAreUnsupported)
     EXPECT_EQ(log->destroys, 1);
 }
 
-TEST(StorageInterfaceTest, InvalidArgumentsNeverReachInterface)
-{
+TEST(StorageInterfaceTest, InvalidArgumentsNeverReachInterface) {
     auto log = std::make_shared<StorageLog>();
     Sdlx::Storage storage = openMemory(log);
     ASSERT_TRUE(storage);
@@ -876,8 +824,7 @@ TEST(StorageInterfaceTest, InvalidArgumentsNeverReachInterface)
     EXPECT_TRUE(log->calls.empty());
 }
 
-TEST(StorageInterfaceTest, CloseOnceOnDestruction)
-{
+TEST(StorageInterfaceTest, CloseOnceOnDestruction) {
     auto log = std::make_shared<StorageLog>();
     {
         Sdlx::Storage storage = openMemory(log);
@@ -889,8 +836,7 @@ TEST(StorageInterfaceTest, CloseOnceOnDestruction)
     EXPECT_EQ(log->destroys, 1);
 }
 
-TEST(StorageInterfaceTest, ResetToOwnStorageKeepsIt)
-{
+TEST(StorageInterfaceTest, ResetToOwnStorageKeepsIt) {
     auto log = std::make_shared<StorageLog>();
     Sdlx::Storage storage = openMemory(log);
     ASSERT_TRUE(storage);
@@ -907,8 +853,7 @@ TEST(StorageInterfaceTest, ResetToOwnStorageKeepsIt)
     EXPECT_EQ(log->destroys, 1);
 }
 
-TEST(StorageInterfaceTest, CloseOnceOnReset)
-{
+TEST(StorageInterfaceTest, CloseOnceOnReset) {
     auto log = std::make_shared<StorageLog>();
     Sdlx::Storage storage = openMemory(log);
     ASSERT_TRUE(storage);
@@ -918,8 +863,7 @@ TEST(StorageInterfaceTest, CloseOnceOnReset)
     EXPECT_FALSE(storage);
 }
 
-TEST(StorageInterfaceTest, CloseOnceOnClose)
-{
+TEST(StorageInterfaceTest, CloseOnceOnClose) {
     auto log = std::make_shared<StorageLog>();
     Sdlx::Storage storage = openMemory(log);
     ASSERT_TRUE(storage);
@@ -931,8 +875,7 @@ TEST(StorageInterfaceTest, CloseOnceOnClose)
     EXPECT_EQ(log->destroys, 1);
 }
 
-TEST(StorageInterfaceTest, CloseOnceOnMoveAssignment)
-{
+TEST(StorageInterfaceTest, CloseOnceOnMoveAssignment) {
     auto log = std::make_shared<StorageLog>();
     auto log2 = std::make_shared<StorageLog>();
     {
@@ -948,8 +891,7 @@ TEST(StorageInterfaceTest, CloseOnceOnMoveAssignment)
     EXPECT_EQ(log2->destroys, 1);
 }
 
-TEST(StorageInterfaceTest, CloseFailureIsReturned)
-{
+TEST(StorageInterfaceTest, CloseFailureIsReturned) {
     auto log = std::make_shared<StorageLog>();
     log->closeResult = false;
     Sdlx::Storage storage = openMemory(log);
@@ -960,16 +902,14 @@ TEST(StorageInterfaceTest, CloseFailureIsReturned)
     EXPECT_EQ(log->destroys, 1);
 }
 
-TEST(StorageInterfaceTest, OpenNullDeletesNothing)
-{
+TEST(StorageInterfaceTest, OpenNullDeletesNothing) {
     SDL_ClearError();
     Sdlx::Storage storage = Sdlx::Storage::open(std::unique_ptr<Sdlx::StorageInterface>{});
     EXPECT_FALSE(storage);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'iface' is invalid");
 }
 
-TEST(StorageInterfaceTest, WaitUntilReadyAfterPolls)
-{
+TEST(StorageInterfaceTest, WaitUntilReadyAfterPolls) {
     auto log = std::make_shared<StorageLog>();
     log->readyAfter = 3;
     Sdlx::Storage storage = openMemory(log);
@@ -984,8 +924,7 @@ TEST(StorageInterfaceTest, WaitUntilReadyAfterPolls)
     EXPECT_TRUE(storage2.waitUntilReady(-1));
 }
 
-TEST(StorageInterfaceTest, WaitUntilReadyTimesOut)
-{
+TEST(StorageInterfaceTest, WaitUntilReadyTimesOut) {
     auto log = std::make_shared<StorageLog>();
     log->readyAfter = -1;
     Sdlx::Storage storage = openMemory(log);
@@ -999,8 +938,7 @@ TEST(StorageInterfaceTest, WaitUntilReadyTimesOut)
     EXPECT_GE(log->readyCalls, 2);
 }
 
-TEST(StorageInterfaceTest, WaitUntilReadyZeroTimeoutChecksOnce)
-{
+TEST(StorageInterfaceTest, WaitUntilReadyZeroTimeoutChecksOnce) {
     auto log = std::make_shared<StorageLog>();
     log->readyAfter = -1;
     Sdlx::Storage storage = openMemory(log);

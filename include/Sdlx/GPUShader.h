@@ -7,21 +7,18 @@
 #include <cstddef>
 #include <string>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! Shader code in one format, in memory.
 //!
 //! A blob is missing when code is nullptr or size is 0.
-struct GPUShaderBlob
-{
+struct GPUShaderBlob {
     Uint8 const *code = nullptr; //!< The code; MSL is UTF-8 source text.
     std::size_t size = 0;        //!< Its size in bytes (for MSL, the source length).
 };
 
 //! The code of one shader (or compute pipeline) in several formats; any subset may be present.
-struct GPUShaderBlobs
-{
+struct GPUShaderBlobs {
     GPUShaderBlob spirv; //!< SPIR-V, entry point main.
     GPUShaderBlob dxil;  //!< DXIL, entry point main.
     GPUShaderBlob msl;   //!< MSL source, entry point main0.
@@ -52,8 +49,7 @@ struct GPUShaderBlobs
 //! @warning    A shader of a borrowed GPUDevice does not keep the device alive.
 //! @see SDL_GPUShader, SDL_ReleaseGPUShader
 
-class GPUShader
-{
+class GPUShader {
   public:
     //! Creates a shader.
     GPUShader(GPUDevice const &device, SDL_GPUShaderCreateInfo const &info);
@@ -101,7 +97,7 @@ class GPUShader
     //! Its code, entrypoint and props fields are always nullptr or 0, since what they pointed to may no longer exist;
     //! code_size is kept.
     //!
-    //! @return	The description
+    //! @return The description
     SDL_GPUShaderCreateInfo const &getInfo() const noexcept { return info_; }
 
     //! Releases ownership of the owned shader and returns it, or nullptr if there is none.
@@ -120,12 +116,12 @@ class GPUShader
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPUShaders to exchange
+    //! @param a,b The GPUShaders to exchange
     friend void swap(GPUShader &a, GPUShader &b) noexcept { a.swap(b); }
 
     //! Returns true if a shader is owned.
     //!
-    //! @return	true if a shader is owned
+    //! @return true if a shader is owned
     explicit operator bool() const noexcept { return get() != nullptr; }
 
   private:

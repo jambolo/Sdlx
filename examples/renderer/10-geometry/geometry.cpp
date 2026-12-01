@@ -24,12 +24,10 @@ constexpr int WINDOW_HEIGHT = 480;
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class GeometryApp : public Sdlx::Application
-{
+class GeometryApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Geometry", "1.0", "com.example.renderer-geometry");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -38,8 +36,8 @@ class GeometryApp : public Sdlx::Application
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/renderer/geometry", WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/renderer/geometry", WINDOW_WIDTH, WINDOW_HEIGHT,
+                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -59,8 +57,7 @@ class GeometryApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const Uint64 now = SDL_GetTicks();
 
         /* we'll have the triangle grow and shrink over a few seconds. */
@@ -91,8 +88,8 @@ class GeometryApp : public Sdlx::Application
 
         renderer_.drawGeometry(Sdlx::Texture(), vertices.data(), 3, nullptr, 0);
 
-        /* you can also map a texture to the geometry! Texture coordinates go from 0.0f to 1.0f. That will be the location
-           in the texture bound to this vertex. */
+        /* you can also map a texture to the geometry! Texture coordinates go from 0.0f to 1.0f. That will be the
+           location in the texture bound to this vertex. */
         vertices = {};
         vertices[0].position.x = 10.0f;
         vertices[0].position.y = 10.0f;
@@ -128,7 +125,8 @@ class GeometryApp : public Sdlx::Application
         vertices[3].tex_coord.y = 1.0f;
 
         /* And an index to tell it to reuse some of the vertices between triangles... */
-        /* 4 vertices, but 6 actual places they used. Indices need less bandwidth to transfer and can reorder vertices easily! */
+        /* 4 vertices, but 6 actual places they used. Indices need less bandwidth to transfer and can reorder vertices
+         * easily! */
         static constexpr std::array<int, 6> indices{0, 1, 2, 1, 2, 3};
         renderer_.drawGeometry(texture_, vertices.data(), 4, indices.data(), static_cast<int>(indices.size()));
 

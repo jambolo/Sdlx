@@ -23,13 +23,12 @@ constexpr int WINDOW_HEIGHT = 480;
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class RotatingTexturesApp : public Sdlx::Application
-{
+class RotatingTexturesApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
-        Sdlx::Session::setAppMetadata("Example Renderer Rotating Textures", "1.0", "com.example.renderer-rotating-textures");
+    Result init(std::vector<std::string> const &) override {
+        Sdlx::Session::setAppMetadata("Example Renderer Rotating Textures", "1.0",
+                                      "com.example.renderer-rotating-textures");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
         if (!video_) {
@@ -37,8 +36,8 @@ class RotatingTexturesApp : public Sdlx::Application
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/renderer/rotating-textures", WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/renderer/rotating-textures", WINDOW_WIDTH, WINDOW_HEIGHT,
+                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -60,8 +59,7 @@ class RotatingTexturesApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const float w = static_cast<float>(textureWidth_);
         const float h = static_cast<float>(textureHeight_);
         const Uint64 now = SDL_GetTicks();

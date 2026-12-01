@@ -8,11 +8,9 @@
 
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 class ObjectState;
 } // namespace detail
 
@@ -40,8 +38,7 @@ class Renderer;
 //!             Textures only on their renderer's thread.
 //! @warning    A raw SDL_DestroyTexture on get bypasses the reference count.
 //! @see SDL_Texture, SDL_DestroyTexture
-class Texture
-{
+class Texture {
   public:
     //! Creates a texture with undefined pixels.
     //!
@@ -98,7 +95,7 @@ class Texture
     //! Found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The Textures to exchange
+    //! @param a,b The Textures to exchange
     friend void swap(Texture &a, Texture &b) noexcept { a.swap(b); }
 
     //! Returns true if a texture is owned and its renderer is not destroyed.
@@ -125,101 +122,98 @@ class Texture
 
     //! Gets the size of the texture, in pixels.
     //!
-    //! @param	width,height	Receive the size, or 0 on failure
+    //! @param width,height Receive the size, or 0 on failure
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureSize
     bool getSize(float &width, float &height) const { return SDL_GetTextureSize(get(), &width, &height); }
 
     //! Sets the color modulation.
     //!
-    //! @param	r,g,b	The values multiplied into each color component
+    //! @param r,g,b The values multiplied into each color component
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTextureColorMod
     bool setColorMod(Uint8 r, Uint8 g, Uint8 b) { return SDL_SetTextureColorMod(get(), r, g, b); }
 
     //! Sets the color modulation, as values from 0 to 1.
     //!
-    //! @param	r,g,b	The values multiplied into each color component
+    //! @param r,g,b The values multiplied into each color component
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTextureColorModFloat
     bool setColorModFloat(float r, float g, float b) { return SDL_SetTextureColorModFloat(get(), r, g, b); }
 
     //! Gets the color modulation.
     //!
-    //! @param	r,g,b	Receive the values multiplied into each color component
+    //! @param r,g,b Receive the values multiplied into each color component
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureColorMod
     bool getColorMod(Uint8 &r, Uint8 &g, Uint8 &b) const { return SDL_GetTextureColorMod(get(), &r, &g, &b); }
 
     //! Gets the color modulation, as values from 0 to 1.
     //!
-    //! @param	r,g,b	Receive the values multiplied into each color component
+    //! @param r,g,b Receive the values multiplied into each color component
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureColorModFloat
-    bool getColorModFloat(float &r, float &g, float &b) const
-    {
-        return SDL_GetTextureColorModFloat(get(), &r, &g, &b);
-    }
+    bool getColorModFloat(float &r, float &g, float &b) const { return SDL_GetTextureColorModFloat(get(), &r, &g, &b); }
 
     //! Sets the alpha modulation.
     //!
-    //! @param	alpha	The value multiplied into the alpha component
+    //! @param alpha The value multiplied into the alpha component
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTextureAlphaMod
     bool setAlphaMod(Uint8 alpha) { return SDL_SetTextureAlphaMod(get(), alpha); }
 
     //! Sets the alpha modulation, as a value from 0 to 1.
     //!
-    //! @param	alpha	The value multiplied into the alpha component
+    //! @param alpha The value multiplied into the alpha component
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTextureAlphaModFloat
     bool setAlphaModFloat(float alpha) { return SDL_SetTextureAlphaModFloat(get(), alpha); }
 
     //! Gets the alpha modulation.
     //!
-    //! @param	alpha	Receives the value multiplied into the alpha component
+    //! @param alpha Receives the value multiplied into the alpha component
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureAlphaMod
     bool getAlphaMod(Uint8 &alpha) const { return SDL_GetTextureAlphaMod(get(), &alpha); }
 
     //! Gets the alpha modulation, as a value from 0 to 1.
     //!
-    //! @param	alpha	Receives the value multiplied into the alpha component
+    //! @param alpha Receives the value multiplied into the alpha component
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureAlphaModFloat
     bool getAlphaModFloat(float &alpha) const { return SDL_GetTextureAlphaModFloat(get(), &alpha); }
 
     //! Sets the blend mode.
     //!
-    //! @param	blendMode	The blend mode
+    //! @param blendMode The blend mode
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTextureBlendMode
     bool setBlendMode(SDL_BlendMode blendMode) { return SDL_SetTextureBlendMode(get(), blendMode); }
 
     //! Gets the blend mode.
     //!
-    //! @param	blendMode	Receives the blend mode
+    //! @param blendMode Receives the blend mode
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureBlendMode
     bool getBlendMode(SDL_BlendMode &blendMode) const { return SDL_GetTextureBlendMode(get(), &blendMode); }
 
     //! Sets the scale mode used when the texture is scaled.
     //!
-    //! @param	scaleMode	The scale mode
+    //! @param scaleMode The scale mode
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTextureScaleMode
     bool setScaleMode(SDL_ScaleMode scaleMode) { return SDL_SetTextureScaleMode(get(), scaleMode); }
 
     //! Gets the scale mode used when the texture is scaled.
     //!
-    //! @param	scaleMode	Receives the scale mode
+    //! @param scaleMode Receives the scale mode
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureScaleMode
     bool getScaleMode(SDL_ScaleMode &scaleMode) const { return SDL_GetTextureScaleMode(get(), &scaleMode); }
 
     //! Sets the palette of a texture with an indexed format.
     //!
-    //! @param	palette		The palette
+    //! @param palette The palette
     //! @note   The texture adds its own reference to the palette, so the Palette may be destroyed afterward.
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTexturePalette
@@ -243,39 +237,36 @@ class Texture
 
     //! Copies pixels into a rectangle of the texture.
     //!
-    //! @param	rect	The rectangle to update, or nullptr for the whole texture
-    //! @param	pixels	The pixel data, in the texture's format
-    //! @param	pitch	The distance in bytes between rows of the pixel data
+    //! @param rect The rectangle to update, or nullptr for the whole texture
+    //! @param pixels The pixel data, in the texture's format
+    //! @param pitch The distance in bytes between rows of the pixel data
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_UpdateTexture
-    bool update(SDL_Rect const *rect, void const *pixels, int pitch)
-    {
+    bool update(SDL_Rect const *rect, void const *pixels, int pitch) {
         return SDL_UpdateTexture(get(), rect, pixels, pitch);
     }
 
     //! Copies planar YUV pixels into a rectangle of a YV12 or IYUV texture.
     //!
-    //! @param	rect			The rectangle to update, or nullptr for the whole texture
-    //! @param	yPlane,yPitch	The Y plane and the distance in bytes between its rows
-    //! @param	uPlane,uPitch	The U plane and the distance in bytes between its rows
-    //! @param	vPlane,vPitch	The V plane and the distance in bytes between its rows
+    //! @param rect The rectangle to update, or nullptr for the whole texture
+    //! @param yPlane,yPitch The Y plane and the distance in bytes between its rows
+    //! @param uPlane,uPitch The U plane and the distance in bytes between its rows
+    //! @param vPlane,vPitch The V plane and the distance in bytes between its rows
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_UpdateYUVTexture
     bool updateYUV(SDL_Rect const *rect, Uint8 const *yPlane, int yPitch, Uint8 const *uPlane, int uPitch,
-                   Uint8 const *vPlane, int vPitch)
-    {
+                   Uint8 const *vPlane, int vPitch) {
         return SDL_UpdateYUVTexture(get(), rect, yPlane, yPitch, uPlane, uPitch, vPlane, vPitch);
     }
 
     //! Copies planar Y and interleaved UV pixels into a rectangle of an NV12 or NV21 texture.
     //!
-    //! @param	rect				The rectangle to update, or nullptr for the whole texture
-    //! @param	yPlane,yPitch		The Y plane and the distance in bytes between its rows
-    //! @param	uvPlane,uvPitch		The UV plane and the distance in bytes between its rows
+    //! @param rect The rectangle to update, or nullptr for the whole texture
+    //! @param yPlane,yPitch The Y plane and the distance in bytes between its rows
+    //! @param uvPlane,uvPitch The UV plane and the distance in bytes between its rows
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_UpdateNVTexture
-    bool updateNV(SDL_Rect const *rect, Uint8 const *yPlane, int yPitch, Uint8 const *uvPlane, int uvPitch)
-    {
+    bool updateNV(SDL_Rect const *rect, Uint8 const *yPlane, int yPitch, Uint8 const *uvPlane, int uvPitch) {
         return SDL_UpdateNVTexture(get(), rect, yPlane, yPitch, uvPlane, uvPitch);
     }
 
@@ -287,7 +278,7 @@ class Texture
     //!
     //! The texture stays locked for the lifetime of the returned Lock. On failure, the Lock is not valid; call
     //! SDL_GetError for the reason.
-    //! @param	rect	The rectangle to lock, or nullptr for the whole texture
+    //! @param rect The rectangle to lock, or nullptr for the whole texture
     //! @return A Lock on this Texture: `auto lock = texture.lock();`
     //! @warning    Keep the result. A discarded Lock unlocks the texture at the end of the statement.
     //! @see SDL_LockTexture
@@ -295,14 +286,14 @@ class Texture
 
     //! Deleted: a temporary Texture would be destroyed at the end of the statement.
     //!
-    //! @param	rect	The rectangle to lock
+    //! @param rect The rectangle to lock
     Lock lock(SDL_Rect const *rect = nullptr) && = delete;
 
     //! Locks a rectangle of a streaming texture for access to its pixels through a surface.
     //!
     //! The texture stays locked for the lifetime of the returned Lock. On failure, the Lock is not valid; call
     //! SDL_GetError for the reason.
-    //! @param	rect	The rectangle to lock, or nullptr for the whole texture
+    //! @param rect The rectangle to lock, or nullptr for the whole texture
     //! @return A Lock on this Texture, whose surface is the locked rectangle: `auto lock = texture.lockToSurface();`
     //! @warning    Keep the result. A discarded Lock unlocks the texture at the end of the statement.
     //! @see SDL_LockTextureToSurface
@@ -310,7 +301,7 @@ class Texture
 
     //! Deleted: a temporary Texture would be destroyed at the end of the statement.
     //!
-    //! @param	rect	The rectangle to lock
+    //! @param rect The rectangle to lock
     Lock lockToSurface(SDL_Rect const *rect = nullptr) && = delete;
 
   private:
@@ -335,8 +326,7 @@ class Texture
 //!
 //! @warning    Locks don't nest. Don't lock a texture that is already locked, and don't render a locked texture.
 //! @warning    Pointers to the pixels must not be used after the Lock is destroyed.
-class Texture::Lock
-{
+class Texture::Lock {
   public:
     //! Unlocks the texture, if it was locked.
     //!
@@ -373,14 +363,8 @@ class Texture::Lock
     Surface surface_;        // lockToSurface only: the locked rectangle as a borrowed Surface.
 };
 
-inline Texture::Lock Texture::lock(SDL_Rect const *rect) &
-{
-    return Lock(*this, rect, false);
-}
+inline Texture::Lock Texture::lock(SDL_Rect const *rect) & { return Lock(*this, rect, false); }
 
-inline Texture::Lock Texture::lockToSurface(SDL_Rect const *rect) &
-{
-    return Lock(*this, rect, true);
-}
+inline Texture::Lock Texture::lockToSurface(SDL_Rect const *rect) & { return Lock(*this, rect, true); }
 
 } // namespace Sdlx

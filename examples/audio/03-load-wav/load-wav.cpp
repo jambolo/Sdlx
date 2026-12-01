@@ -29,12 +29,10 @@
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class LoadWavApp : public Sdlx::Application
-{
+class LoadWavApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Audio Load Wave", "1.0", "com.example.audio-load-wav");
 
         subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
@@ -75,8 +73,7 @@ class LoadWavApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         /* see if we need to feed the audio stream more data yet.
            We're being lazy here, but if there's less than the entire wav file left to play,
            just shove a whole copy of it into the queue, so we always have _tons_ of

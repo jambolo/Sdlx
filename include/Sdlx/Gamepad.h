@@ -13,11 +13,9 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 struct SubsystemHoldState;
 } // namespace detail
 
@@ -31,8 +29,7 @@ struct SubsystemHoldState;
 //! @warning A raw pointer from get() or release() is not tracked.
 //! @warning Destruction that bypasses Sdlx (a raw SDL_CloseGamepad on get(), a raw SDL_QuitSubSystem) is not detected.
 //! @see SDL_Gamepad
-class Gamepad
-{
+class Gamepad {
   public:
     //! Makes an empty Gamepad.
     Gamepad() noexcept = default;
@@ -99,8 +96,8 @@ class Gamepad
 
     //! Exchanges two Gamepads.
     //!
-    //! @param	a	The first Gamepad.
-    //! @param	b	The second Gamepad.
+    //! @param a The first Gamepad.
+    //! @param b The second Gamepad.
     friend void swap(Gamepad &a, Gamepad &b) noexcept { a.swap(b); }
 
     //! Tells whether there is a gamepad.
@@ -454,9 +451,9 @@ class Gamepad
     static bool setMapping(SDL_JoystickID id, char const *mapping) noexcept;
 
   private:
-    SDL_Gamepad *gamepad_ = nullptr; // The gamepad, or nullptr.
-    std::uint64_t session_ = 0;      // The session the gamepad was taken in; 0 if empty.
-    bool owns_ = false;              // Whether this object closes one reference.
+    SDL_Gamepad *gamepad_ = nullptr;                   // The gamepad, or nullptr.
+    std::uint64_t session_ = 0;                        // The session the gamepad was taken in; 0 if empty.
+    bool owns_ = false;                                // Whether this object closes one reference.
     std::shared_ptr<detail::SubsystemHoldState> hold_; // Keeps the gamepad subsystem up for an owner.
 };
 

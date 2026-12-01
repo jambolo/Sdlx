@@ -1,18 +1,15 @@
 #include "Event.h"
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 // SDL_PollEvent, SDL_WaitEvent and SDL_WaitEventTimeout can overwrite the event even when they return false (with
 // SDL's internal SDL_EVENT_POLL_SENTINEL, for example), so they fill a temporary that is copied only on success.
 
 //! @return true if there was an event. If not, this Event is unchanged.
 //! @note   This pumps events first, which frees the strings of the last event returned (see the class warning).
-bool Event::poll()
-{
+bool Event::poll() {
     SDL_Event event;
-    if (!SDL_PollEvent(&event))
-    {
+    if (!SDL_PollEvent(&event)) {
         return false;
     }
     event_ = event;
@@ -22,25 +19,21 @@ bool Event::poll()
 //! @return false on failure (for example, when the events subsystem isn't initialized); call SDL_GetError for the
 //!         reason. If so, this Event is unchanged.
 //! @note   This pumps events first, which frees the strings of the last event returned (see the class warning).
-bool Event::wait()
-{
+bool Event::wait() {
     SDL_Event event;
-    if (!SDL_WaitEvent(&event))
-    {
+    if (!SDL_WaitEvent(&event)) {
         return false;
     }
     event_ = event;
     return true;
 }
 
-//! @param	timeoutMS	The longest time to wait, in milliseconds, or a negative time to wait indefinitely
+//! @param timeoutMS The longest time to wait, in milliseconds, or a negative time to wait indefinitely
 //! @return false if no event arrived in time, or on failure. If so, this Event is unchanged.
 //! @note   This pumps events first, which frees the strings of the last event returned (see the class warning).
-bool Event::waitTimeout(Sint32 timeoutMS)
-{
+bool Event::waitTimeout(Sint32 timeoutMS) {
     SDL_Event event;
-    if (!SDL_WaitEventTimeout(&event, timeoutMS))
-    {
+    if (!SDL_WaitEventTimeout(&event, timeoutMS)) {
         return false;
     }
     event_ = event;
@@ -50,11 +43,9 @@ bool Event::waitTimeout(Sint32 timeoutMS)
 //! @return The description, such as `SDL_EVENT_QUIT (timestamp=...)`, or an empty string on failure.
 // SDL_GetEventDescription returns the length of the whole description, like snprintf, so it is called twice: once to
 // get the length and once to fill the string.
-std::string Event::getDescription() const
-{
+std::string Event::getDescription() const {
     int const length = SDL_GetEventDescription(&event_, nullptr, 0);
-    if (length <= 0)
-    {
+    if (length <= 0) {
         return std::string();
     }
     std::string description(static_cast<std::size_t>(length) + 1, '\0');

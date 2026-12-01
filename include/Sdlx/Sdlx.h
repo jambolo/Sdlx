@@ -9,8 +9,7 @@
 #include <functional>
 
 //! An adaptation of SDL3 to C++ that maintains compatibility with SDL3.
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! Loads an image file (using SDL3_image).
 [[nodiscard]] Surface loadSurface(char const *filename);

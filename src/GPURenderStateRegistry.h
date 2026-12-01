@@ -12,12 +12,10 @@
 #include <map>
 #include <memory>
 
-namespace Sdlx::detail
-{
+namespace Sdlx::detail {
 
 //! The GPU render state bookkeeping of one renderer, attached to the renderer's ObjectState.
-struct GPURenderStateRegistry
-{
+struct GPURenderStateRegistry {
     SDL_Renderer *renderer = nullptr;                   //!< The renderer; valid while its ObjectState is alive.
     std::map<std::uint64_t, SDL_GPURenderState *> live; //!< The tracked states not yet destroyed, by token.
     std::uint64_t current = 0;                          //!< The token of the tracked state that is current, or 0.

@@ -4,8 +4,7 @@
 
 #include <SDL3/SDL.h>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! Static functions for the video subsystem: the video drivers, the system theme and the screen saver.
 //!
@@ -13,8 +12,7 @@ namespace Sdlx
 //! a Session or a Subsystem for it.
 //!
 //! @warning    Call these functions only on the main thread.
-class Video
-{
+class Video {
   public:
     //! Video only has static functions, so it can't be created.
     Video() = delete;

@@ -5,23 +5,16 @@
 #include <string>
 #include <vector>
 
-namespace
-{
+namespace {
 //! An application that succeeds on its third iteration.
-class CountingApp final : public Sdlx::Application
-{
-public:
+class CountingApp final : public Sdlx::Application {
+  public:
     //! Selects the dummy video driver; no window is created.
-    CountingApp()
-    {
-        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-    }
+    CountingApp() { SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy"); }
 
     //! Fails if called twice or without arguments.
-    Result init(std::vector<std::string> const &args) override
-    {
-        if (initCalled_ || args.empty())
-        {
+    Result init(std::vector<std::string> const &args) override {
+        if (initCalled_ || args.empty()) {
             return Result::FAILURE;
         }
         initCalled_ = true;
@@ -29,17 +22,15 @@ public:
     }
 
     //! Succeeds on the third iteration; fails if init was not called or past the cap.
-    Result iterate() override
-    {
-        if (!initCalled_ || iterations_ >= MaxIterations)
-        {
+    Result iterate() override {
+        if (!initCalled_ || iterations_ >= MaxIterations) {
             return Result::FAILURE;
         }
         ++iterations_;
         return iterations_ == 3 ? Result::SUCCESS : Result::CONTINUE;
     }
 
-private:
+  private:
     //! The most iterations allowed before failing.
     static constexpr int MaxIterations = 1000;
 

@@ -5,8 +5,7 @@
 
 #include <string>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A guard that copies the error string when it is made and restores it when it ends.
 //!
@@ -15,8 +14,7 @@ namespace Sdlx
 //!
 //! @warning    The error string is thread-local, so an ErrorSaver must end on the thread that made it.
 //! @see SDL_GetError, SDL_SetError
-class ErrorSaver
-{
+class ErrorSaver {
   public:
     //! Copies the current error string and becomes active.
     //!
@@ -44,12 +42,12 @@ class ErrorSaver
 
     //! Returns true if the ErrorSaver is active, meaning it still holds an error to restore.
     //!
-    //! @return	True if the ErrorSaver is active.
+    //! @return True if the ErrorSaver is active.
     explicit operator bool() const noexcept { return active_; }
 
     //! Returns the saved error string.
     //!
-    //! @return	The copy of the error string.
+    //! @return The copy of the error string.
     std::string const &saved() const noexcept { return saved_; }
 
     //! Restores the saved error and becomes empty.

@@ -19,12 +19,10 @@ constexpr int WINDOW_HEIGHT = 480;
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class DebugTextApp : public Sdlx::Application
-{
+class DebugTextApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Debug Texture", "1.0", "com.example.renderer-debug-text");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -44,8 +42,7 @@ class DebugTextApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const int charsize = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
 
         /* as you can see from this, rendering draws over whatever was drawn before it. */

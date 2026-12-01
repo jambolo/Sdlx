@@ -9,8 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A property set.
 //!
@@ -21,8 +20,7 @@ namespace Sdlx
 //! thread at any time.
 //!
 //! @see SDL_PropertiesID
-class Properties
-{
+class Properties {
   private:
     struct LockState;
 
@@ -35,8 +33,7 @@ class Properties
     //!
     //! @warning End a Lock on the thread that made it.
     //! @see SDL_LockProperties, SDL_UnlockProperties
-    class Lock
-    {
+    class Lock {
       public:
         //! Locks a property set.
         explicit Lock(Properties const &properties) noexcept;
@@ -115,12 +112,9 @@ class Properties
 
     //! Exchanges two Properties.
     //!
-    //! @param	a	The first.
-    //! @param	b	The second.
-    friend void swap(Properties &a, Properties &b) noexcept
-    {
-        a.swap(b);
-    }
+    //! @param a The first.
+    //! @param b The second.
+    friend void swap(Properties &a, Properties &b) noexcept { a.swap(b); }
 
     //! Tells whether the object holds an ID.
     explicit operator bool() const noexcept;
@@ -177,18 +171,14 @@ class Properties
     //!
     //! @return The Lock.
     //! @see SDL_LockProperties
-    [[nodiscard]] Lock lock() const & noexcept
-    {
-        return Lock(*this);
-    }
+    [[nodiscard]] Lock lock() const & noexcept { return Lock(*this); }
 
     //! Not allowed on a temporary.
     Lock lock() const && = delete;
 
   private:
     // The state shared between a Properties and its Locks.
-    struct LockState
-    {
+    struct LockState {
         SDL_PropertiesID props = 0; // The locked set; 0 once the owner ended the locks.
         int count = 0;              // Live Locks on the set made through this handle (changed only while locked).
     };

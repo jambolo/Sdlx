@@ -4,8 +4,7 @@
 
 #include <SDL3/SDL.h>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A GPU buffer.
 //!
@@ -28,8 +27,7 @@ namespace Sdlx
 //! @warning    A buffer of a borrowed GPUDevice does not keep the device alive.
 //! @see SDL_GPUBuffer, SDL_ReleaseGPUBuffer
 
-class GPUBuffer
-{
+class GPUBuffer {
   public:
     //! Creates a buffer.
     GPUBuffer(GPUDevice const &device, SDL_GPUBufferCreateInfo const &info);
@@ -69,7 +67,7 @@ class GPUBuffer
     //!
     //! Its props field is always 0, since the properties may no longer exist.
     //!
-    //! @return	The description
+    //! @return The description
     SDL_GPUBufferCreateInfo const &getInfo() const noexcept { return info_; }
 
     //! Releases ownership of the owned buffer and returns it, or nullptr if there is none.
@@ -88,12 +86,12 @@ class GPUBuffer
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPUBuffers to exchange
+    //! @param a,b The GPUBuffers to exchange
     friend void swap(GPUBuffer &a, GPUBuffer &b) noexcept { a.swap(b); }
 
     //! Returns true if a buffer is owned.
     //!
-    //! @return	true if a buffer is owned
+    //! @return true if a buffer is owned
     explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Sets the name of the buffer, shown by graphics debuggers.

@@ -30,13 +30,11 @@ constexpr int SDL_WINDOW_HEIGHT = SNAKE_BLOCK_SIZE_IN_PIXELS * SNAKE_GAME_HEIGHT
 constexpr unsigned SNAKE_CELL_MAX_BITS = 3U; /* floor(log2(SNAKE_CELL_FOOD)) + 1 */
 constexpr unsigned SNAKE_CELL_SET_BITS = ~(~0u << SNAKE_CELL_MAX_BITS);
 
-constexpr int shift(int x, int y)
-{
+constexpr int shift(int x, int y) {
     return (x + (y * static_cast<int>(SNAKE_GAME_WIDTH))) * static_cast<int>(SNAKE_CELL_MAX_BITS);
 }
 
-enum SnakeCell : unsigned
-{
+enum SnakeCell : unsigned {
     SNAKE_CELL_NOTHING = 0U,
     SNAKE_CELL_SRIGHT = 1U,
     SNAKE_CELL_SUP = 2U,
@@ -45,16 +43,9 @@ enum SnakeCell : unsigned
     SNAKE_CELL_FOOD = 5U
 };
 
-enum SnakeDirection
-{
-    SNAKE_DIR_RIGHT,
-    SNAKE_DIR_UP,
-    SNAKE_DIR_LEFT,
-    SNAKE_DIR_DOWN
-};
+enum SnakeDirection { SNAKE_DIR_RIGHT, SNAKE_DIR_UP, SNAKE_DIR_LEFT, SNAKE_DIR_DOWN };
 
-struct SnakeContext
-{
+struct SnakeContext {
     std::array<unsigned char, (SNAKE_MATRIX_SIZE * SNAKE_CELL_MAX_BITS) / 8U> cells;
     char head_xpos;
     char head_ypos;
@@ -65,22 +56,19 @@ struct SnakeContext
     unsigned occupied_cells;
 };
 
-SnakeCell snake_cell_at(const SnakeContext *ctx, char x, char y)
-{
+SnakeCell snake_cell_at(const SnakeContext *ctx, char x, char y) {
     const int s = shift(x, y);
     unsigned short range;
     std::memcpy(&range, ctx->cells.data() + (s / 8), sizeof(range));
     return static_cast<SnakeCell>((range >> (s % 8)) & SNAKE_CELL_SET_BITS);
 }
 
-static void set_rect_xy_(SDL_FRect *r, short x, short y)
-{
+static void set_rect_xy_(SDL_FRect *r, short x, short y) {
     r->x = static_cast<float>(x * SNAKE_BLOCK_SIZE_IN_PIXELS);
     r->y = static_cast<float>(y * SNAKE_BLOCK_SIZE_IN_PIXELS);
 }
 
-static void put_cell_at_(SnakeContext *ctx, char x, char y, SnakeCell ct)
-{
+static void put_cell_at_(SnakeContext *ctx, char x, char y, SnakeCell ct) {
     const int s = shift(x, y);
     const int adjust = s % 8;
     unsigned char *const pos = ctx->cells.data() + (s / 8);
@@ -91,13 +79,9 @@ static void put_cell_at_(SnakeContext *ctx, char x, char y, SnakeCell ct)
     std::memcpy(pos, &range, sizeof(range));
 }
 
-static bool are_cells_full_(SnakeContext *ctx)
-{
-    return ctx->occupied_cells == SNAKE_GAME_WIDTH * SNAKE_GAME_HEIGHT;
-}
+static bool are_cells_full_(SnakeContext *ctx) { return ctx->occupied_cells == SNAKE_GAME_WIDTH * SNAKE_GAME_HEIGHT; }
 
-static void new_food_pos_(SnakeContext *ctx)
-{
+static void new_food_pos_(SnakeContext *ctx) {
     while (true) {
         const char x = static_cast<char>(SDL_rand(SNAKE_GAME_WIDTH));
         const char y = static_cast<char>(SDL_rand(SNAKE_GAME_HEIGHT));
@@ -108,8 +92,7 @@ static void new_food_pos_(SnakeContext *ctx)
     }
 }
 
-void snake_initialize(SnakeContext *ctx)
-{
+void snake_initialize(SnakeContext *ctx) {
     ctx->cells.fill(0);
     ctx->head_xpos = ctx->tail_xpos = SNAKE_GAME_WIDTH / 2;
     ctx->head_ypos = ctx->tail_ypos = SNAKE_GAME_HEIGHT / 2;
@@ -123,8 +106,7 @@ void snake_initialize(SnakeContext *ctx)
     }
 }
 
-void snake_redir(SnakeContext *ctx, SnakeDirection dir)
-{
+void snake_redir(SnakeContext *ctx, SnakeDirection dir) {
     SnakeCell ct = snake_cell_at(ctx, ctx->head_xpos, ctx->head_ypos);
     if ((dir == SNAKE_DIR_RIGHT && ct != SNAKE_CELL_SLEFT) || (dir == SNAKE_DIR_UP && ct != SNAKE_CELL_SDOWN) ||
         (dir == SNAKE_DIR_LEFT && ct != SNAKE_CELL_SRIGHT) || (dir == SNAKE_DIR_DOWN && ct != SNAKE_CELL_SUP)) {
@@ -132,8 +114,7 @@ void snake_redir(SnakeContext *ctx, SnakeDirection dir)
     }
 }
 
-static void wrap_around_(char *val, char max)
-{
+static void wrap_around_(char *val, char max) {
     if (*val < 0) {
         *val = static_cast<char>(max - 1);
     } else if (*val > max - 1) {
@@ -141,8 +122,7 @@ static void wrap_around_(char *val, char max)
     }
 }
 
-void snake_step(SnakeContext *ctx)
-{
+void snake_step(SnakeContext *ctx) {
     const SnakeCell dir_as_cell = static_cast<SnakeCell>(ctx->next_dir + 1);
     SnakeCell ct;
     char prev_xpos;
@@ -211,8 +191,7 @@ void snake_step(SnakeContext *ctx)
     }
 }
 
-static Sdlx::Application::Result handle_key_event_(SnakeContext *ctx, SDL_Keycode key_code)
-{
+static Sdlx::Application::Result handle_key_event_(SnakeContext *ctx, SDL_Keycode key_code) {
     switch (key_code) {
 #ifndef SDL_PLATFORM_EMSCRIPTEN
     /* Quit. */
@@ -243,8 +222,7 @@ static Sdlx::Application::Result handle_key_event_(SnakeContext *ctx, SDL_Keycod
     return Sdlx::Application::Result::CONTINUE;
 }
 
-static Sdlx::Application::Result handle_hat_event_(SnakeContext *ctx, Uint8 hat)
-{
+static Sdlx::Application::Result handle_hat_event_(SnakeContext *ctx, Uint8 hat) {
     switch (hat) {
     case SDL_HAT_RIGHT:
         snake_redir(ctx, SNAKE_DIR_RIGHT);
@@ -264,8 +242,7 @@ static Sdlx::Application::Result handle_hat_event_(SnakeContext *ctx, Uint8 hat)
     return Sdlx::Application::Result::CONTINUE;
 }
 
-static const struct
-{
+static const struct {
     const char *key;
     const char *value;
 } extended_metadata[] = {{SDL_PROP_APP_METADATA_URL_STRING, "https://examples.libsdl.org/SDL3/demo/01-snake/"},
@@ -275,11 +252,9 @@ static const struct
 
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. */
-class SnakeApp : public Sdlx::Application
-{
+class SnakeApp : public Sdlx::Application {
   public:
-    Result iterate() override
-    {
+    Result iterate() override {
         SnakeContext *ctx = &snakeCtx_;
         const Uint64 now = SDL_GetTicks();
         SDL_FRect r;
@@ -315,8 +290,7 @@ class SnakeApp : public Sdlx::Application
         return Result::CONTINUE;
     }
 
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         if (!Sdlx::Session::setAppMetadata("Example Snake game", "1.0", "com.example.Snake")) {
             return Result::FAILURE;
         }
@@ -346,8 +320,7 @@ class SnakeApp : public Sdlx::Application
         return Result::CONTINUE;
     }
 
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         SnakeContext *ctx = &snakeCtx_;
         switch (event.type()) {
         case SDL_EVENT_QUIT:

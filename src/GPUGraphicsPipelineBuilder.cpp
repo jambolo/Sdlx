@@ -2,8 +2,7 @@
 
 #include <utility>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 GPUGraphicsPipelineBuilder::GPUGraphicsPipelineBuilder() = default;
 
@@ -15,45 +14,41 @@ GPUGraphicsPipelineBuilder::GPUGraphicsPipelineBuilder(GPUGraphicsPipelineBuilde
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::operator=(GPUGraphicsPipelineBuilder &&) noexcept = default;
 
-//! @param	shader	The shader, whose ownership the builder takes
+//! @param shader The shader, whose ownership the builder takes
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexShader(GPUShader &&shader)
-{
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexShader(GPUShader &&shader) {
     vertexShader_ = std::move(shader);
     return *this;
 }
 
-//! @param	shader	The shader, whose ownership the builder takes
+//! @param shader The shader, whose ownership the builder takes
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::fragmentShader(GPUShader &&shader)
-{
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::fragmentShader(GPUShader &&shader) {
     fragmentShader_ = std::move(shader);
     return *this;
 }
 
-//! @param	type	The primitive type
+//! @param type The primitive type
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::primitiveType(SDL_GPUPrimitiveType type)
-{
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::primitiveType(SDL_GPUPrimitiveType type) {
     info_.primitive_type = type;
     return *this;
 }
 
-//! @param	description	The vertex buffer description
+//! @param description The vertex buffer description
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexBuffer(SDL_GPUVertexBufferDescription const &description)
-{
+GPUGraphicsPipelineBuilder &
+GPUGraphicsPipelineBuilder::vertexBuffer(SDL_GPUVertexBufferDescription const &description) {
     vertexBuffers_.push_back(description);
     return *this;
 }
 
-//! @param	slot		The binding slot of the buffer
-//! @param	pitch		The size in bytes of one element
-//! @param	inputRate	Whether the buffer advances per vertex or per instance
+//! @param slot The binding slot of the buffer
+//! @param pitch The size in bytes of one element
+//! @param inputRate Whether the buffer advances per vertex or per instance
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexBuffer(Uint32 slot, Uint32 pitch,
-                                                                     SDL_GPUVertexInputRate inputRate)
-{
+                                                                     SDL_GPUVertexInputRate inputRate) {
     SDL_GPUVertexBufferDescription description{};
     description.slot = slot;
     description.pitch = pitch;
@@ -63,23 +58,21 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexBuffer(Uint32 slot
     return *this;
 }
 
-//! @param	attribute	The vertex attribute
+//! @param attribute The vertex attribute
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexAttribute(SDL_GPUVertexAttribute const &attribute)
-{
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexAttribute(SDL_GPUVertexAttribute const &attribute) {
     vertexAttributes_.push_back(attribute);
     return *this;
 }
 
-//! @param	location	The shader input location
-//! @param	bufferSlot	The slot of the vertex buffer the attribute reads
-//! @param	format		The element format
-//! @param	offset		The byte offset of the attribute in the element
+//! @param location The shader input location
+//! @param bufferSlot The slot of the vertex buffer the attribute reads
+//! @param format The element format
+//! @param offset The byte offset of the attribute in the element
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexAttribute(Uint32 location, Uint32 bufferSlot,
                                                                         SDL_GPUVertexElementFormat format,
-                                                                        Uint32 offset)
-{
+                                                                        Uint32 offset) {
     SDL_GPUVertexAttribute attribute{};
     attribute.location = location;
     attribute.buffer_slot = bufferSlot;
@@ -89,36 +82,32 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexAttribute(Uint32 l
     return *this;
 }
 
-//! @param	state	The rasterizer state
+//! @param state The rasterizer state
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::rasterizer(SDL_GPURasterizerState const &state)
-{
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::rasterizer(SDL_GPURasterizerState const &state) {
     info_.rasterizer_state = state;
     return *this;
 }
 
-//! @param	state	The multisample state
+//! @param state The multisample state
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::multisample(SDL_GPUMultisampleState const &state)
-{
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::multisample(SDL_GPUMultisampleState const &state) {
     info_.multisample_state = state;
     return *this;
 }
 
-//! @param	state	The depth and stencil state
+//! @param state The depth and stencil state
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencil(SDL_GPUDepthStencilState const &state)
-{
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencil(SDL_GPUDepthStencilState const &state) {
     info_.depth_stencil_state = state;
     return *this;
 }
 
-//! @param	format	The texture format of the target
-//! @param	blend	The blend state of the target; the default does not blend
+//! @param format The texture format of the target
+//! @param blend The blend state of the target; the default does not blend
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::colorTarget(SDL_GPUTextureFormat format,
-                                                                    SDL_GPUColorTargetBlendState const &blend)
-{
+                                                                    SDL_GPUColorTargetBlendState const &blend) {
     SDL_GPUColorTargetDescription description{};
     description.format = format;
     description.blend_state = blend;
@@ -126,33 +115,25 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::colorTarget(SDL_GPUTextu
     return *this;
 }
 
-//! @param	format	The texture format of the depth-stencil target
+//! @param format The texture format of the depth-stencil target
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencilFormat(SDL_GPUTextureFormat format)
-{
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencilFormat(SDL_GPUTextureFormat format) {
     info_.target_info.depth_stencil_format = format;
     info_.target_info.has_depth_stencil_target = true;
     return *this;
 }
 
 //! @return The vertex shader.
-GPUShader const &GPUGraphicsPipelineBuilder::getVertexShader() const noexcept
-{
-    return vertexShader_;
-}
+GPUShader const &GPUGraphicsPipelineBuilder::getVertexShader() const noexcept { return vertexShader_; }
 
 //! @return The fragment shader.
-GPUShader const &GPUGraphicsPipelineBuilder::getFragmentShader() const noexcept
-{
-    return fragmentShader_;
-}
+GPUShader const &GPUGraphicsPipelineBuilder::getFragmentShader() const noexcept { return fragmentShader_; }
 
 //! @details Its pointers point into this builder and stay valid until the builder is modified, moved from or
 //! destroyed. Its props field is 0.
 //!
 //! @return The description.
-SDL_GPUGraphicsPipelineCreateInfo GPUGraphicsPipelineBuilder::getInfo() const noexcept
-{
+SDL_GPUGraphicsPipelineCreateInfo GPUGraphicsPipelineBuilder::getInfo() const noexcept {
     SDL_GPUGraphicsPipelineCreateInfo info = info_;
     info.vertex_shader = vertexShader_.get();
     info.fragment_shader = fragmentShader_.get();
@@ -170,32 +151,26 @@ SDL_GPUGraphicsPipelineCreateInfo GPUGraphicsPipelineBuilder::getInfo() const no
 //! device"), a missing shader and a shader of another device itself, since they are otherwise checked only on a device
 //! created in debug mode.
 //!
-//! @param	device	The device that creates the pipeline; it must be the device of both shaders
+//! @param device The device that creates the pipeline; it must be the device of both shaders
 //! @return The pipeline, or an empty GPUGraphicsPipeline on failure; call SDL_GetError for the reason.
-GPUGraphicsPipeline GPUGraphicsPipelineBuilder::build(GPUDevice const &device) const
-{
-    if (device.get() == nullptr)
-    {
+GPUGraphicsPipeline GPUGraphicsPipelineBuilder::build(GPUDevice const &device) const {
+    if (device.get() == nullptr) {
         SDL_SetError("Invalid GPU device");
         return GPUGraphicsPipeline();
     }
-    if (!vertexShader_)
-    {
+    if (!vertexShader_) {
         SDL_SetError("The pipeline has no vertex shader");
         return GPUGraphicsPipeline();
     }
-    if (!fragmentShader_)
-    {
+    if (!fragmentShader_) {
         SDL_SetError("The pipeline has no fragment shader");
         return GPUGraphicsPipeline();
     }
-    if (vertexShader_.getDevice().get() != device.get())
-    {
+    if (vertexShader_.getDevice().get() != device.get()) {
         SDL_SetError("The vertex shader belongs to another GPU device");
         return GPUGraphicsPipeline();
     }
-    if (fragmentShader_.getDevice().get() != device.get())
-    {
+    if (fragmentShader_.getDevice().get() != device.get()) {
         SDL_SetError("The fragment shader belongs to another GPU device");
         return GPUGraphicsPipeline();
     }

@@ -22,8 +22,7 @@
 #include <vector>
 
 /* This is the list of steps that will occur as part of saving or loading a game */
-enum SaveState
-{
+enum SaveState {
     SAVE_STATE_UNSTARTED,               /* blue */
     SAVE_STATE_PROCESSING_GAME_WORLD,   /* yellow */
     SAVE_STATE_PREPARING_STORAGE,       /* cyan */
@@ -35,12 +34,10 @@ constexpr char const *SAVE_FILE_NAME = "save.sav";
 
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. */
-class UserApp : public Sdlx::Application
-{
+class UserApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("User Storage Example", "1.0", "com.example.storage-user");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -62,8 +59,7 @@ class UserApp : public Sdlx::Application
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         if (event.type() == SDL_EVENT_QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
         } else if (event.type() == SDL_EVENT_MOUSE_BUTTON_DOWN) {
@@ -87,8 +83,7 @@ class UserApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         float red, green, blue;
         int const saveState = SDL_GetAtomicInt(&currentSaveState_);
 
@@ -114,42 +109,42 @@ class UserApp : public Sdlx::Application
 
         /* set the draw color based on the state of the save system */
         switch (saveState) {
-            case SAVE_STATE_UNSTARTED:
+        case SAVE_STATE_UNSTARTED:
+            red = 0.0f;
+            green = 0.0f;
+            blue = 1.0f;
+            break;
+        case SAVE_STATE_PROCESSING_GAME_WORLD:
+            red = 1.0f;
+            green = 1.0f;
+            blue = 0.0f;
+            break;
+        case SAVE_STATE_PREPARING_STORAGE:
+            red = 0.0f;
+            green = 1.0f;
+            blue = 1.0f;
+            break;
+        case SAVE_STATE_PROCESSING_STORAGE_FILE:
+            red = 1.0f;
+            green = 0.0f;
+            blue = 1.0f;
+            break;
+        case SAVE_STATE_FINAL_CHECK:
+            if (saveResult_ == 0) {
                 red = 0.0f;
-                green = 0.0f;
-                blue = 1.0f;
-                break;
-            case SAVE_STATE_PROCESSING_GAME_WORLD:
-                red = 1.0f;
                 green = 1.0f;
-                blue = 0.0f;
-                break;
-            case SAVE_STATE_PREPARING_STORAGE:
-                red = 0.0f;
-                green = 1.0f;
-                blue = 1.0f;
-                break;
-            case SAVE_STATE_PROCESSING_STORAGE_FILE:
+            } else {
                 red = 1.0f;
                 green = 0.0f;
-                blue = 1.0f;
-                break;
-            case SAVE_STATE_FINAL_CHECK:
-                if (saveResult_ == 0) {
-                    red = 0.0f;
-                    green = 1.0f;
-                } else {
-                    red = 1.0f;
-                    green = 0.0f;
-                }
-                blue = 0.0f;
-                break;
-            default:
-                red = 0.0f;
-                green = 0.0f;
-                blue = 0.0f;
-                SDL_assert(!"Unrecognized save state");
-                break;
+            }
+            blue = 0.0f;
+            break;
+        default:
+            red = 0.0f;
+            green = 0.0f;
+            blue = 0.0f;
+            SDL_assert(!"Unrecognized save state");
+            break;
         }
         renderer_.setDrawColorFloat(red, green, blue, SDL_ALPHA_OPAQUE_FLOAT); /* new color, full alpha. */
 
@@ -163,8 +158,7 @@ class UserApp : public Sdlx::Application
     }
 
     /* This function runs once at shutdown, before the members are destroyed. */
-    void quit(Result) override
-    {
+    void quit(Result) override {
         /* If saving/loading is still in progress, force the thread not to wait */
         SDL_SignalSemaphore(storageReady_);
         SDL_WaitThread(saveThread_, nullptr);
@@ -175,8 +169,7 @@ class UserApp : public Sdlx::Application
     /* This function pretends to serialize a fictional game world, then starts opening the filesystem to write the
      * serialized data
      */
-    int writeSaveData()
-    {
+    int writeSaveData() {
         SDL_SetAtomicInt(&currentSaveState_, SAVE_STATE_PROCESSING_GAME_WORLD);
 
         /* to keep things simple, let's just pretend that an entire game fits in 64-bits */
@@ -206,8 +199,7 @@ class UserApp : public Sdlx::Application
     /* This function opens the filesystem to read a save file, then deserializes the data into fictional game world
      * data
      */
-    int readSaveData()
-    {
+    int readSaveData() {
         Uint64 gameWorld = 0; /* to keep things simple, let's just pretend that an entire game fits in 64-bits */
         Uint64 saveLen = 0;
 

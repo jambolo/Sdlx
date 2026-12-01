@@ -8,8 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! Static access to the native file dialogs.
 //!
@@ -29,8 +28,7 @@ namespace Sdlx
 //! @warning Call the functions on the main thread; this class does not enforce it.
 //! @see SDL_ShowOpenFileDialog, SDL_ShowSaveFileDialog, SDL_ShowOpenFolderDialog, SDL_ShowFileDialogWithProperties,
 //! SDL_DialogFileCallback
-class FileDialog
-{
+class FileDialog {
   public:
     //! Not constructible: all members are static.
     FileDialog() = delete;
@@ -38,23 +36,20 @@ class FileDialog
     //! A file type filter.
     //!
     //! @see SDL_DialogFileFilter
-    struct Filter
-    {
+    struct Filter {
         std::string name;    //!< The name shown to the user, e.g. "Images".
         std::string pattern; //!< The extensions without "*." prefix separated by ';' (e.g. "png;jpg"), or "*".
     };
 
     //! The outcome of a dialog.
-    enum class Status
-    {
+    enum class Status {
         CHOSEN,    //!< The user chose one or more paths.
         CANCELLED, //!< The user chose nothing.
         FAILED     //!< The dialog failed; SDL_GetError() inside the callable has the reason.
     };
 
     //! The result delivered to the callable.
-    struct Result
-    {
+    struct Result {
         Status status = Status::FAILED; //!< How the dialog ended.
         std::vector<std::string> paths; //!< The chosen UTF-8 paths; non-empty only for CHOSEN.
         int filter = -1;                //!< The index of the selected filter, or -1.
@@ -64,8 +59,7 @@ class FileDialog
     using Callback = std::function<void(Result result)>;
 
     //! The options of show().
-    struct Options
-    {
+    struct Options {
         std::vector<Filter> filters; //!< The filters; ignored for SDL_FILEDIALOG_OPENFOLDER (still validated).
         std::string defaultLocation; //!< The initial folder or file; empty for the platform default.
         bool allowMany = false;      //!< Allows choosing several paths; ignored for SDL_FILEDIALOG_SAVEFILE.

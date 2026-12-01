@@ -28,15 +28,13 @@
 
 constexpr Uint64 MOTION_EVENT_COOLDOWN = 40;
 
-struct EventMessage
-{
+struct EventMessage {
     std::string str;
     SDL_Color color;
     Uint64 startTicks;
 };
 
-static char const *hatStateString(Uint8 state)
-{
+static char const *hatStateString(Uint8 state) {
     switch (state) {
     case SDL_HAT_CENTERED:
         return "CENTERED";
@@ -63,8 +61,7 @@ static char const *hatStateString(Uint8 state)
     return "UNKNOWN";
 }
 
-static char const *batteryStateString(SDL_PowerState state)
-{
+static char const *batteryStateString(SDL_PowerState state) {
     switch (state) {
     case SDL_POWERSTATE_ERROR:
         return "ERROR";
@@ -88,12 +85,10 @@ static char const *batteryStateString(SDL_PowerState state)
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse, so the joysticks close first,
    then the renderer and window. */
-class JoystickEventsApp : public Sdlx::Application
-{
+class JoystickEventsApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Input Joystick Events", "1.0", "com.example.input-joystick-events");
 
         subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
@@ -102,8 +97,8 @@ class JoystickEventsApp : public Sdlx::Application
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/input/joystick-events", 640, 480, SDL_WINDOW_RESIZABLE,
-                                              window_, renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/input/joystick-events", 640, 480, SDL_WINDOW_RESIZABLE, window_,
+                                              renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -122,8 +117,7 @@ class JoystickEventsApp : public Sdlx::Application
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         if (event.type() == SDL_EVENT_QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
         } else if (event.type() == SDL_EVENT_JOYSTICK_ADDED) {
@@ -178,8 +172,7 @@ class JoystickEventsApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const Uint64 now = SDL_GetTicks();
         const float msgLifetime = 3500.0f; /* milliseconds a message lives for. */
         float prevY = 0.0f;
@@ -231,8 +224,7 @@ class JoystickEventsApp : public Sdlx::Application
     Uint64 ballMotionCooldownTime_ = 0;
 };
 
-void JoystickEventsApp::addMessage(SDL_JoystickID jid, char const *fmt, ...)
-{
+void JoystickEventsApp::addMessage(SDL_JoystickID jid, char const *fmt, ...) {
     char str[256];
     va_list ap;
     va_start(ap, fmt);

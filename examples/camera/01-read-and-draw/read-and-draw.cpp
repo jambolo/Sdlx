@@ -23,12 +23,10 @@
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse (the texture, then the camera,
    renderer and window). */
-class ReadAndDrawApp : public Sdlx::Application
-{
+class ReadAndDrawApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Camera Read and Draw", "1.0", "com.example.camera-read-and-draw");
 
         subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_CAMERA);
@@ -59,8 +57,7 @@ class ReadAndDrawApp : public Sdlx::Application
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         if (event.type() == SDL_EVENT_QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
         } else if (event.type() == SDL_EVENT_CAMERA_DEVICE_APPROVED) {
@@ -73,8 +70,7 @@ class ReadAndDrawApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         /* The Frame gives the frame back to the camera when it goes out of scope. */
         Sdlx::Camera::Frame const cameraFrame = camera_.acquireFrame();
 

@@ -6,7 +6,8 @@
 
 /**
  * This is the vertex shader for each asteroid.
- * It reads the asteroid storage buffer (previously used in the compute shader), and displaces each asteroid by the buffer entry's "pos" field.
+ * It reads the asteroid storage buffer (previously used in the compute shader), and displaces each asteroid by the
+ * buffer entry's "pos" field.
  */
 const char *vtxShader = "\n\
 struct Asteroid {\n\

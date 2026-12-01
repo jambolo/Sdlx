@@ -24,13 +24,12 @@ constexpr int TEXTURE_SIZE = 150;
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class StreamingTexturesApp : public Sdlx::Application
-{
+class StreamingTexturesApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
-        Sdlx::Session::setAppMetadata("Example Renderer Streaming Textures", "1.0", "com.example.renderer-streaming-textures");
+    Result init(std::vector<std::string> const &) override {
+        Sdlx::Session::setAppMetadata("Example Renderer Streaming Textures", "1.0",
+                                      "com.example.renderer-streaming-textures");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
         if (!video_) {
@@ -38,15 +37,15 @@ class StreamingTexturesApp : public Sdlx::Application
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/renderer/streaming-textures", WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/renderer/streaming-textures", WINDOW_WIDTH, WINDOW_HEIGHT,
+                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
         renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
-        texture_ = Sdlx::Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING,
-                                 TEXTURE_SIZE, TEXTURE_SIZE);
+        texture_ =
+            Sdlx::Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, TEXTURE_SIZE, TEXTURE_SIZE);
         if (!texture_) {
             SDL_Log("Couldn't create streaming texture: %s", SDL_GetError());
             return Result::FAILURE;
@@ -56,8 +55,7 @@ class StreamingTexturesApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const Uint64 now = SDL_GetTicks();
 
         /* we'll have some color move around over a few seconds. */

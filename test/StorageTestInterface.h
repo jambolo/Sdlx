@@ -14,12 +14,10 @@
 #include <utility>
 #include <vector>
 
-namespace StorageTestSupport
-{
+namespace StorageTestSupport {
 
 // What a storage did, shared with the test, which outlives the interface
-struct StorageLog
-{
+struct StorageLog {
     std::map<std::string, std::vector<Uint8>> files; // path -> contents
     std::set<std::string> directories;               // created directories; "" (the root) always exists implicitly
     int closes = 0;                                  // close() calls
@@ -31,27 +29,23 @@ struct StorageLog
 };
 
 // A storage over a StorageLog that overrides every operation
-class MemoryStorage final : public Sdlx::StorageInterface
-{
+class MemoryStorage final : public Sdlx::StorageInterface {
   public:
     explicit MemoryStorage(std::shared_ptr<StorageLog> log) : log_(std::move(log)) {}
 
     ~MemoryStorage() override { ++log_->destroys; }
 
-    bool close() override
-    {
+    bool close() override {
         ++log_->closes;
         return log_->closeResult;
     }
 
-    bool ready() override
-    {
+    bool ready() override {
         ++log_->readyCalls;
         return log_->readyAfter >= 0 && log_->readyCalls >= log_->readyAfter;
     }
 
-    bool enumerateDirectory(char const *path, SDL_EnumerateDirectoryCallback callback, void *userdata) override
-    {
+    bool enumerateDirectory(char const *path, SDL_EnumerateDirectoryCallback callback, void *userdata) override {
         log_->calls.push_back("enumerateDirectory");
         std::string const dir = path;
         if (!directoryExists(dir))
@@ -64,8 +58,7 @@ class MemoryStorage final : public Sdlx::StorageInterface
         for (auto const &d : log_->directories)
             if (parentOf(d) == dir)
                 names.push_back(lastElement(d));
-        for (auto const &name : names)
-        {
+        for (auto const &name : names) {
             SDL_EnumerationResult const r = callback(userdata, dirname.c_str(), name.c_str());
             if (r == SDL_ENUM_SUCCESS)
                 return true;
@@ -75,31 +68,25 @@ class MemoryStorage final : public Sdlx::StorageInterface
         return true;
     }
 
-    bool getPathInfo(char const *path, SDL_PathInfo *info) override
-    {
+    bool getPathInfo(char const *path, SDL_PathInfo *info) override {
         log_->calls.push_back("getPathInfo");
         std::string const p = path;
         SDL_PathInfo result{};
         auto const it = log_->files.find(p);
-        if (it != log_->files.end())
-        {
+        if (it != log_->files.end()) {
             result.type = SDL_PATHTYPE_FILE;
             result.size = it->second.size();
-        }
-        else if (directoryExists(p))
-        {
+        } else if (directoryExists(p)) {
             result.type = SDL_PATHTYPE_DIRECTORY;
             result.size = 0;
-        }
-        else
+        } else
             return SDL_SetError("Path not found");
         if (info != nullptr)
             *info = result;
         return true;
     }
 
-    bool readFile(char const *path, void *destination, Uint64 length) override
-    {
+    bool readFile(char const *path, void *destination, Uint64 length) override {
         log_->calls.push_back("readFile");
         auto const it = log_->files.find(path);
         if (it == log_->files.end())
@@ -111,15 +98,13 @@ class MemoryStorage final : public Sdlx::StorageInterface
         return true;
     }
 
-    bool writeFile(char const *path, void const *source, Uint64 length) override
-    {
+    bool writeFile(char const *path, void const *source, Uint64 length) override {
         log_->calls.push_back("writeFile");
         std::string const p = path;
         if (!directoryExists(parentOf(p)))
             return SDL_SetError("Path not found");
         std::vector<Uint8> bytes;
-        if (length > 0)
-        {
+        if (length > 0) {
             auto const *s = static_cast<Uint8 const *>(source);
             bytes.assign(s, s + length);
         }
@@ -127,8 +112,7 @@ class MemoryStorage final : public Sdlx::StorageInterface
         return true;
     }
 
-    bool createDirectory(char const *path) override
-    {
+    bool createDirectory(char const *path) override {
         log_->calls.push_back("createDirectory");
         std::string const p = path;
         if (!directoryExists(parentOf(p)))
@@ -137,8 +121,7 @@ class MemoryStorage final : public Sdlx::StorageInterface
         return true;
     }
 
-    bool removePath(char const *path) override
-    {
+    bool removePath(char const *path) override {
         log_->calls.push_back("removePath");
         std::string const p = path;
         if (log_->files.erase(p) > 0)
@@ -148,8 +131,7 @@ class MemoryStorage final : public Sdlx::StorageInterface
         return SDL_SetError("Path not found");
     }
 
-    bool renamePath(char const *oldpath, char const *newpath) override
-    {
+    bool renamePath(char const *oldpath, char const *newpath) override {
         log_->calls.push_back("renamePath");
         auto const it = log_->files.find(oldpath);
         if (it == log_->files.end())
@@ -160,8 +142,7 @@ class MemoryStorage final : public Sdlx::StorageInterface
         return true;
     }
 
-    bool copyFile(char const *oldpath, char const *newpath) override
-    {
+    bool copyFile(char const *oldpath, char const *newpath) override {
         log_->calls.push_back("copyFile");
         auto const it = log_->files.find(oldpath);
         if (it == log_->files.end())
@@ -171,22 +152,19 @@ class MemoryStorage final : public Sdlx::StorageInterface
         return true;
     }
 
-    Uint64 getSpaceRemaining() override
-    {
+    Uint64 getSpaceRemaining() override {
         log_->calls.push_back("getSpaceRemaining");
         return 1000000;
     }
 
   private:
     // The parent of "a/b" is "a", of "a" is ""
-    static std::string parentOf(std::string const &p)
-    {
+    static std::string parentOf(std::string const &p) {
         auto const slash = p.rfind('/');
         return slash == std::string::npos ? std::string() : p.substr(0, slash);
     }
 
-    static std::string lastElement(std::string const &p)
-    {
+    static std::string lastElement(std::string const &p) {
         auto const slash = p.rfind('/');
         return slash == std::string::npos ? p : p.substr(slash + 1);
     }
@@ -197,8 +175,7 @@ class MemoryStorage final : public Sdlx::StorageInterface
 };
 
 // A storage that overrides nothing but the destructor
-class DefaultStorage final : public Sdlx::StorageInterface
-{
+class DefaultStorage final : public Sdlx::StorageInterface {
   public:
     explicit DefaultStorage(std::shared_ptr<StorageLog> log) : log_(std::move(log)) {}
 

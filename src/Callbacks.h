@@ -14,8 +14,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace Sdlx::detail
-{
+namespace Sdlx::detail {
 
 //! Stores a callable in the process-wide callback registry under a new key.
 void *registerCallback(std::shared_ptr<void> callable) noexcept;
@@ -33,7 +32,7 @@ std::shared_ptr<void> registerCallbackToken(std::shared_ptr<void> callable) noex
 //!
 //! The primary template is not defined; use the R(Args...) specialization.
 //!
-//! @tparam	Signature	The signature of the callable without the userdata parameter.
+//! @tparam Signature The signature of the callable without the userdata parameter.
 template <typename Signature> class CallbackRegistration;
 
 //! A move-only registration of a std::function in the callback registry.
@@ -45,10 +44,9 @@ template <typename Signature> class CallbackRegistration;
 //! registration converts to it, and the explicit constructor turns it back. On the token, get() is userdata(), reset()
 //! is unregister(), and operator bool is the registration's.
 //!
-//! @tparam	R		The return type.
-//! @tparam	Args	The parameter types after the userdata parameter.
-template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
-{
+//! @tparam R The return type.
+//! @tparam Args The parameter types after the userdata parameter.
+template <typename R, typename... Args> class CallbackRegistration<R(Args...)> {
   public:
     //! The callable type.
     using Function = std::function<R(Args...)>;
@@ -60,21 +58,16 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
 
     //! Registers a callable.
     //!
-    //! @param	function	The callable. If empty, the registration is empty and SDL_InvalidParamError is called.
-    explicit CallbackRegistration(Function function) noexcept
-    {
-        if (!function)
-        {
+    //! @param function The callable. If empty, the registration is empty and SDL_InvalidParamError is called.
+    explicit CallbackRegistration(Function function) noexcept {
+        if (!function) {
             SDL_InvalidParamError("function");
             return;
         }
         std::shared_ptr<Function> stored;
-        try
-        {
+        try {
             stored = std::make_shared<Function>(std::move(function));
-        }
-        catch (std::bad_alloc const &)
-        {
+        } catch (std::bad_alloc const &) {
             SDL_OutOfMemory();
             return;
         }
@@ -83,11 +76,9 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
 
     //! Takes over the token of a registration, as a class stores it.
     //!
-    //! @param	token	The token, or nullptr for an empty registration. It must come from a registration of the same
+    //! @param token The token, or nullptr for an empty registration. It must come from a registration of the same
     //!                 signature.
-    explicit CallbackRegistration(std::shared_ptr<void> token) noexcept : token_(std::move(token))
-    {
-    }
+    explicit CallbackRegistration(std::shared_ptr<void> token) noexcept : token_(std::move(token)) {}
 
     //! Not copyable.
     CallbackRegistration(CallbackRegistration const &) = delete;
@@ -96,17 +87,15 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
 
     //! Moves a registration; the source is left empty.
     //!
-    //! @param	other	The source.
+    //! @param other The source.
     CallbackRegistration(CallbackRegistration &&other) noexcept = default;
 
     //! Unregisters this registration's own callable, then takes over the other one; the source is left empty.
     //!
-    //! @param	other	The source.
+    //! @param other The source.
     //! @return This.
-    CallbackRegistration &operator=(CallbackRegistration &&other) noexcept
-    {
-        if (this != &other)
-        {
+    CallbackRegistration &operator=(CallbackRegistration &&other) noexcept {
+        if (this != &other) {
             unregister();
             token_ = std::move(other.token_);
         }
@@ -120,61 +109,41 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
     //! until the token goes.
     //!
     //! @return The token, or nullptr if the registration was empty.
-    operator std::shared_ptr<void>() && noexcept
-    {
-        return std::move(token_);
-    }
+    operator std::shared_ptr<void>() && noexcept { return std::move(token_); }
 
     //! The key to pass to SDL as userdata.
     //!
     //! @return The key; nullptr if empty or unregistered.
-    void *userdata() const noexcept
-    {
-        return token_.get();
-    }
+    void *userdata() const noexcept { return token_.get(); }
 
     //! Whether the registration holds a callable.
     //!
     //! @return userdata() != nullptr.
-    explicit operator bool() const noexcept
-    {
-        return token_ != nullptr;
-    }
+    explicit operator bool() const noexcept { return token_ != nullptr; }
 
     //! Unregisters the callable and becomes empty.
     //!
     //! Never waits. Safe to call from inside the callable.
-    void unregister() noexcept
-    {
-        token_.reset();
-    }
+    void unregister() noexcept { token_.reset(); }
 
     //! The function to give SDL as the callback.
     //!
-    //! @param	userdata	The key.
-    //! @param	args		The arguments SDL passes.
+    //! @param userdata The key.
+    //! @param args The arguments SDL passes.
     //! @return The result of the callable, or R{} if the key is not registered.
-    static R SDLCALL trampoline(void *userdata, Args... args) noexcept
-    {
-        return invoke(userdata, args...);
-    }
+    static R SDLCALL trampoline(void *userdata, Args... args) noexcept { return invoke(userdata, args...); }
 
     //! Looks the callable up and calls it.
     //!
-    //! @param	userdata	The key.
-    //! @param	args		The arguments to pass.
+    //! @param userdata The key.
+    //! @param args The arguments to pass.
     //! @return The result of the callable, or R{} (nothing for void) if the key is not registered.
-    static R invoke(void *userdata, Args... args) noexcept
-    {
+    static R invoke(void *userdata, Args... args) noexcept {
         std::shared_ptr<void> callable = findCallback(userdata);
-        if (!callable)
-        {
-            if constexpr (std::is_void_v<R>)
-            {
+        if (!callable) {
+            if constexpr (std::is_void_v<R>) {
                 return;
-            }
-            else
-            {
+            } else {
                 return R{};
             }
         }
@@ -189,7 +158,7 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)>
 //!
 //! The primary template is not defined; use the R(Args...) specialization.
 //!
-//! @tparam	Signature	The signature of the callable without the userdata parameter.
+//! @tparam Signature The signature of the callable without the userdata parameter.
 template <typename Signature> class OneShotCallback;
 
 //! A move-only record owning a std::function that SDL calls once.
@@ -211,10 +180,9 @@ template <typename Signature> class OneShotCallback;
 //! after the call. A record SDL accepted but never calls (a queued SDL_RunOnMainThread callback discarded when events
 //! quit) leaks, deliberately.
 //!
-//! @tparam	R		The return type.
-//! @tparam	Args	The parameter types after the userdata parameter.
-template <typename R, typename... Args> class OneShotCallback<R(Args...)>
-{
+//! @tparam R The return type.
+//! @tparam Args The parameter types after the userdata parameter.
+template <typename R, typename... Args> class OneShotCallback<R(Args...)> {
   public:
     //! The callable type.
     using Function = std::function<R(Args...)>;
@@ -226,20 +194,15 @@ template <typename R, typename... Args> class OneShotCallback<R(Args...)>
 
     //! Creates a record holding a callable.
     //!
-    //! @param	function	The callable. If empty, the record is empty and SDL_InvalidParamError is called.
-    explicit OneShotCallback(Function function) noexcept
-    {
-        if (!function)
-        {
+    //! @param function The callable. If empty, the record is empty and SDL_InvalidParamError is called.
+    explicit OneShotCallback(Function function) noexcept {
+        if (!function) {
             SDL_InvalidParamError("function");
             return;
         }
-        try
-        {
+        try {
             record_ = new Function(std::move(function));
-        }
-        catch (std::bad_alloc &)
-        {
+        } catch (std::bad_alloc &) {
             SDL_OutOfMemory();
         }
     }
@@ -251,91 +214,64 @@ template <typename R, typename... Args> class OneShotCallback<R(Args...)>
 
     //! Moves a record; the source is left empty.
     //!
-    //! @param	other	The source.
-    OneShotCallback(OneShotCallback &&other) noexcept : record_(std::exchange(other.record_, nullptr))
-    {
-    }
+    //! @param other The source.
+    OneShotCallback(OneShotCallback &&other) noexcept : record_(std::exchange(other.record_, nullptr)) {}
 
     //! Deletes this object's unreleased record, then takes over the other one; the source is left empty.
     //!
-    //! @param	other	The source.
+    //! @param other The source.
     //! @return This.
-    OneShotCallback &operator=(OneShotCallback &&other) noexcept
-    {
-        if (this != &other)
-        {
+    OneShotCallback &operator=(OneShotCallback &&other) noexcept {
+        if (this != &other) {
             delete std::exchange(record_, std::exchange(other.record_, nullptr));
         }
         return *this;
     }
 
     //! Deletes the record if it was not released; the callable is destroyed uncalled.
-    ~OneShotCallback()
-    {
-        delete record_;
-    }
+    ~OneShotCallback() { delete record_; }
 
     //! The address to pass to SDL as userdata.
     //!
     //! @return The record's address; nullptr if empty or released.
-    void *userdata() const noexcept
-    {
-        return record_;
-    }
+    void *userdata() const noexcept { return record_; }
 
     //! Whether the object holds a record.
     //!
     //! @return userdata() != nullptr.
-    explicit operator bool() const noexcept
-    {
-        return userdata() != nullptr;
-    }
+    explicit operator bool() const noexcept { return userdata() != nullptr; }
 
     //! Gives up the record without touching it (SDL may already have called, and deleted, it) and becomes empty.
     //!
     //! @return The record's address as userdata() returned it before; nullptr if empty.
-    void *release() noexcept
-    {
-        return std::exchange(record_, nullptr);
-    }
+    void *release() noexcept { return std::exchange(record_, nullptr); }
 
     //! The function to give SDL as the callback.
     //!
-    //! @param	userdata	The record's address.
-    //! @param	args		The arguments SDL passes.
+    //! @param userdata The record's address.
+    //! @param args The arguments SDL passes.
     //! @return The result of the callable, or R{} if userdata is nullptr.
-    static R SDLCALL trampoline(void *userdata, Args... args) noexcept
-    {
-        return invoke(userdata, args...);
-    }
+    static R SDLCALL trampoline(void *userdata, Args... args) noexcept { return invoke(userdata, args...); }
 
     //! Takes ownership of the record, calls the callable once and deletes the record on the calling thread.
     //!
     //! Called at most once per record.
     //!
-    //! @param	userdata	The record's address.
-    //! @param	args		The arguments to pass.
+    //! @param userdata The record's address.
+    //! @param args The arguments to pass.
     //! @return The result of the callable, or R{} (nothing for void) if userdata is nullptr.
-    static R invoke(void *userdata, Args... args) noexcept
-    {
-        if (userdata == nullptr)
-        {
-            if constexpr (std::is_void_v<R>)
-            {
+    static R invoke(void *userdata, Args... args) noexcept {
+        if (userdata == nullptr) {
+            if constexpr (std::is_void_v<R>) {
                 return;
-            }
-            else
-            {
+            } else {
                 return R{};
             }
         }
         std::unique_ptr<Function> owner(static_cast<Function *>(userdata));
-        if constexpr (std::is_void_v<R>)
-        {
+        if constexpr (std::is_void_v<R>) {
             (*owner)(args...);
-        }
-        else
-        {
+        } else {
             R result = (*owner)(args...);
             owner.reset();
             return result;

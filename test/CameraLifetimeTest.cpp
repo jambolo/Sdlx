@@ -12,22 +12,16 @@
 #include <atomic>
 #include <string>
 
-namespace
-{
+namespace {
 
 std::atomic<int> g_cleanups{0};
 
-void SDLCALL countCleanup(void *, void *)
-{
-    ++g_cleanups;
-}
+void SDLCALL countCleanup(void *, void *) { ++g_cleanups; }
 
 // Forces the dummy camera driver, initializes the camera subsystem for each test and quits SDL afterwards.
-class CameraFixture : public ::testing::Test
-{
+class CameraFixture : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         g_cleanups = 0;
         SDL_SetHintWithPriority(SDL_HINT_CAMERA_DRIVER, "dummy", SDL_HINT_OVERRIDE);
         if (!SDL_InitSubSystem(SDL_INIT_CAMERA))
@@ -36,13 +30,9 @@ class CameraFixture : public ::testing::Test
         if (driver == nullptr || std::string(driver) != "dummy")
             GTEST_SKIP() << "Camera driver is not dummy";
     }
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
     // Returns the first enumerated camera ID, or 0 when there is none.
-    static SDL_CameraID firstCamera()
-    {
+    static SDL_CameraID firstCamera() {
         int count = 0;
         SDL_CameraID *ids = SDL_GetCameras(&count);
         SDL_CameraID id = 0;
@@ -52,11 +42,9 @@ class CameraFixture : public ::testing::Test
         return id;
     }
     // Waits up to 5 s for a frame; returns an empty Frame on timeout.
-    static Sdlx::Camera::Frame waitForFrame(Sdlx::Camera const &camera)
-    {
+    static Sdlx::Camera::Frame waitForFrame(Sdlx::Camera const &camera) {
         Uint64 const start = SDL_GetTicks();
-        while (SDL_GetTicks() - start < 5000)
-        {
+        while (SDL_GetTicks() - start < 5000) {
             SDL_PumpEvents();
             Sdlx::Camera::Frame frame = camera.acquireFrame();
             if (frame)
@@ -66,11 +54,9 @@ class CameraFixture : public ::testing::Test
         return {};
     }
     // Waits up to 5 s for a raw frame; returns nullptr on timeout.
-    static SDL_Surface *waitForRawFrame(SDL_Camera *camera)
-    {
+    static SDL_Surface *waitForRawFrame(SDL_Camera *camera) {
         Uint64 const start = SDL_GetTicks();
-        while (SDL_GetTicks() - start < 5000)
-        {
+        while (SDL_GetTicks() - start < 5000) {
             SDL_PumpEvents();
             Uint64 timestamp = 0;
             SDL_Surface *frame = SDL_AcquireCameraFrame(camera, &timestamp);
@@ -82,21 +68,16 @@ class CameraFixture : public ::testing::Test
     }
 };
 
-class CameraLifetime : public CameraFixture
-{
-};
+class CameraLifetime : public CameraFixture {};
 
-class CameraLifetimeSdlBehavior : public CameraFixture
-{
-};
+class CameraLifetimeSdlBehavior : public CameraFixture {};
 
 char const *const notInitialized = "Camera subsystem is not initialized";
 char const *const invalidID = "Invalid camera device instance ID";
 
 } // namespace
 
-TEST_F(CameraLifetime, OpenWithoutSubsystemDropsHold)
-{
+TEST_F(CameraLifetime, OpenWithoutSubsystemDropsHold) {
     SDL_Quit();
     SDL_SetHintWithPriority(SDL_HINT_CAMERA_DRIVER, "dummy", SDL_HINT_OVERRIDE);
     Sdlx::Camera c = Sdlx::Camera::open(1);
@@ -104,8 +85,7 @@ TEST_F(CameraLifetime, OpenWithoutSubsystemDropsHold)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_CAMERA), 0u);
 }
 
-TEST_F(CameraLifetime, EndObservationEmptiesBorrowedSurface)
-{
+TEST_F(CameraLifetime, EndObservationEmptiesBorrowedSurface) {
     SDL_Surface *raw = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(raw, nullptr);
     Sdlx::Surface owner(raw);
@@ -119,8 +99,7 @@ TEST_F(CameraLifetime, EndObservationEmptiesBorrowedSurface)
     Sdlx::detail::endObservation(0);
 }
 
-TEST_F(CameraLifetime, OwnerHoldsSubsystem)
-{
+TEST_F(CameraLifetime, OwnerHoldsSubsystem) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -134,8 +113,7 @@ TEST_F(CameraLifetime, OwnerHoldsSubsystem)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_CAMERA), 0u);
 }
 
-TEST_F(CameraLifetime, EmptyAfterQuit)
-{
+TEST_F(CameraLifetime, EmptyAfterQuit) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -152,8 +130,7 @@ TEST_F(CameraLifetime, EmptyAfterQuit)
     c.reset();
 }
 
-TEST_F(CameraLifetime, FrameKeepsCameraOpen)
-{
+TEST_F(CameraLifetime, FrameKeepsCameraOpen) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -170,8 +147,7 @@ TEST_F(CameraLifetime, FrameKeepsCameraOpen)
     EXPECT_TRUE(again);
 }
 
-TEST_F(CameraLifetimeSdlBehavior, DummyDriverHasNoDevices)
-{
+TEST_F(CameraLifetimeSdlBehavior, DummyDriverHasNoDevices) {
     int count = -1;
     SDL_CameraID *ids = SDL_GetCameras(&count);
     EXPECT_NE(ids, nullptr);
@@ -179,8 +155,7 @@ TEST_F(CameraLifetimeSdlBehavior, DummyDriverHasNoDevices)
     SDL_free(ids);
 }
 
-TEST_F(CameraLifetimeSdlBehavior, NotInitializedErrors)
-{
+TEST_F(CameraLifetimeSdlBehavior, NotInitializedErrors) {
     SDL_Quit();
     int count = -1;
     SDL_ClearError();
@@ -195,8 +170,7 @@ TEST_F(CameraLifetimeSdlBehavior, NotInitializedErrors)
     EXPECT_STREQ(SDL_GetError(), notInitialized);
 }
 
-TEST_F(CameraLifetimeSdlBehavior, InvalidIDErrors)
-{
+TEST_F(CameraLifetimeSdlBehavior, InvalidIDErrors) {
     int n = 0;
     SDL_ClearError();
     EXPECT_EQ(SDL_OpenCamera(0, nullptr), nullptr);
@@ -212,22 +186,19 @@ TEST_F(CameraLifetimeSdlBehavior, InvalidIDErrors)
     EXPECT_STREQ(SDL_GetError(), invalidID);
 }
 
-TEST_F(CameraLifetimeSdlBehavior, CloseNullIsSilent)
-{
+TEST_F(CameraLifetimeSdlBehavior, CloseNullIsSilent) {
     SDL_SetError("before");
     SDL_CloseCamera(nullptr);
     EXPECT_STREQ(SDL_GetError(), "before");
 }
 
-TEST_F(CameraLifetimeSdlBehavior, ReleaseFrameNullIsSilent)
-{
+TEST_F(CameraLifetimeSdlBehavior, ReleaseFrameNullIsSilent) {
     SDL_SetError("before");
     SDL_ReleaseCameraFrame(nullptr, nullptr);
     EXPECT_STREQ(SDL_GetError(), "before");
 }
 
-TEST_F(CameraLifetimeSdlBehavior, ClearPropertyRunsCleanup)
-{
+TEST_F(CameraLifetimeSdlBehavior, ClearPropertyRunsCleanup) {
     int value = 0;
     SDL_PropertiesID const props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
@@ -238,8 +209,7 @@ TEST_F(CameraLifetimeSdlBehavior, ClearPropertyRunsCleanup)
     SDL_DestroyProperties(props);
 }
 
-TEST_F(CameraLifetimeSdlBehavior, CloseDestroysFrameSurfaces)
-{
+TEST_F(CameraLifetimeSdlBehavior, CloseDestroysFrameSurfaces) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -247,8 +217,7 @@ TEST_F(CameraLifetimeSdlBehavior, CloseDestroysFrameSurfaces)
     SDL_Camera *camera = SDL_OpenCamera(id, nullptr);
     ASSERT_NE(camera, nullptr);
     SDL_Surface *frame = waitForRawFrame(camera);
-    if (frame == nullptr)
-    {
+    if (frame == nullptr) {
         SDL_CloseCamera(camera);
         GTEST_SKIP() << "No frame";
     }
@@ -259,8 +228,7 @@ TEST_F(CameraLifetimeSdlBehavior, CloseDestroysFrameSurfaces)
     EXPECT_EQ(g_cleanups, 1);
 }
 
-TEST_F(CameraLifetimeSdlBehavior, ReopenReturnsSamePointer)
-{
+TEST_F(CameraLifetimeSdlBehavior, ReopenReturnsSamePointer) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -273,8 +241,7 @@ TEST_F(CameraLifetimeSdlBehavior, ReopenReturnsSamePointer)
     SDL_CloseCamera(b);
 }
 
-TEST_F(CameraLifetimeSdlBehavior, PropertiesIDStaleAfterReopen)
-{
+TEST_F(CameraLifetimeSdlBehavior, PropertiesIDStaleAfterReopen) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -290,8 +257,7 @@ TEST_F(CameraLifetimeSdlBehavior, PropertiesIDStaleAfterReopen)
     SDL_CloseCamera(b);
 }
 
-TEST_F(CameraLifetimeSdlBehavior, QuitClosesCameras)
-{
+TEST_F(CameraLifetimeSdlBehavior, QuitClosesCameras) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";

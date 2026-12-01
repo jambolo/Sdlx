@@ -7,23 +7,19 @@
 #include <string>
 #include <utility>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! @details If it fails the Session is empty and the reason stays in SDL_GetError.
 //!
-//! @param	flags	The subsystem flags (AUDIO, VIDEO, JOYSTICK, HAPTIC, GAMEPAD, EVENTS, SENSOR, CAMERA); 0
+//! @param flags The subsystem flags (AUDIO, VIDEO, JOYSTICK, HAPTIC, GAMEPAD, EVENTS, SENSOR, CAMERA); 0
 //!                 initializes no subsystem.
 //! @see SDL_Init
-Session::Session(SDL_InitFlags flags) noexcept
-{
+Session::Session(SDL_InitFlags flags) noexcept {
     std::uint64_t session = detail::currentSession();
-    if (session == 0)
-    {
+    if (session == 0) {
         return;
     }
-    if (!SDL_Init(flags))
-    {
+    if (!SDL_Init(flags)) {
         return;
     }
     session_ = session;
@@ -31,10 +27,8 @@ Session::Session(SDL_InitFlags flags) noexcept
 
 //! @details The pending pre-destroy steps of the Sdlx objects run first.
 //! @see SDL_Quit
-Session::~Session()
-{
-    if (!detail::isCurrentSession(session_))
-    {
+Session::~Session() {
+    if (!detail::isCurrentSession(session_)) {
         return;
     }
     detail::runPendingPreDestroySteps();
@@ -43,34 +37,28 @@ Session::~Session()
 }
 
 //! @return true if this Session is not empty and the session it began is still current.
-Session::operator bool() const noexcept
-{
-    return detail::isCurrentSession(session_);
-}
+Session::operator bool() const noexcept { return detail::isCurrentSession(session_); }
 
 //! @details The metadata is erased by SDL_Quit, so it is best set before the Session is constructed.
 //!
-//! @param	name		The application name, or nullptr to clear it.
-//! @param	version		The application version, or nullptr to clear it.
-//! @param	identifier	The application identifier, or nullptr to clear it.
+//! @param name The application name, or nullptr to clear it.
+//! @param version The application version, or nullptr to clear it.
+//! @param identifier The application identifier, or nullptr to clear it.
 //! @return true on success, false on failure (see SDL_GetError).
 //! @see SDL_SetAppMetadata
-bool Session::setAppMetadata(char const *name, char const *version, char const *identifier) noexcept
-{
+bool Session::setAppMetadata(char const *name, char const *version, char const *identifier) noexcept {
     return SDL_SetAppMetadata(name, version, identifier);
 }
 
 //! @details The metadata is erased by SDL_Quit, so it is best set before the Session is constructed. Names are the
 //! SDL_PROP_APP_METADATA_*_STRING constants.
 //!
-//! @param	name	The property name; nullptr gives an invalid-parameter error.
-//! @param	value	The new value, or nullptr to clear it.
+//! @param name The property name; nullptr gives an invalid-parameter error.
+//! @param value The new value, or nullptr to clear it.
 //! @return true on success, false on failure (see SDL_GetError).
 //! @see SDL_SetAppMetadataProperty
-bool Session::setAppMetadataProperty(char const *name, char const *value) noexcept
-{
-    if (name == nullptr)
-    {
+bool Session::setAppMetadataProperty(char const *name, char const *value) noexcept {
+    if (name == nullptr) {
         SDL_InvalidParamError("name");
         return false;
     }
@@ -79,23 +67,18 @@ bool Session::setAppMetadataProperty(char const *name, char const *value) noexce
 
 //! @details Names are the SDL_PROP_APP_METADATA_*_STRING constants.
 //!
-//! @param	name	The property name; nullptr gives an invalid-parameter error.
+//! @param name The property name; nullptr gives an invalid-parameter error.
 //! @return The value, or an empty string if it is not set, the name is unknown, or on failure.
 //! @see SDL_GetAppMetadataProperty
-std::string Session::getAppMetadataProperty(char const *name) noexcept
-{
-    if (name == nullptr)
-    {
+std::string Session::getAppMetadataProperty(char const *name) noexcept {
+    if (name == nullptr) {
         SDL_InvalidParamError("name");
         return std::string();
     }
-    try
-    {
+    try {
         char const *value = SDL_GetAppMetadataProperty(name);
         return value != nullptr ? std::string(value) : std::string();
-    }
-    catch (std::bad_alloc const &)
-    {
+    } catch (std::bad_alloc const &) {
         SDL_OutOfMemory();
         return std::string();
     }
@@ -103,10 +86,7 @@ std::string Session::getAppMetadataProperty(char const *name) noexcept
 
 //! @return true on the thread that initialized video or events (or the recorded main thread).
 //! @see SDL_IsMainThread
-bool Session::isMainThread() noexcept
-{
-    return SDL_IsMainThread();
-}
+bool Session::isMainThread() noexcept { return SDL_IsMainThread(); }
 
 //! @details The callable runs immediately on the calling thread when called from the main thread or when events are not
 //! initialized. With waitComplete it returns after the call, or false if events quit first (the callable is destroyed
@@ -115,20 +95,17 @@ bool Session::isMainThread() noexcept
 //!
 //! @warning A callable that throws terminates the program.
 //!
-//! @param	callback		The callable to run; an empty function gives an invalid-parameter error.
-//! @param	waitComplete	true to wait until the callable has run.
+//! @param callback The callable to run; an empty function gives an invalid-parameter error.
+//! @param waitComplete true to wait until the callable has run.
 //! @return true on success, false on failure (see SDL_GetError).
 //! @see SDL_RunOnMainThread
-bool Session::runOnMainThread(std::function<void()> callback, bool waitComplete) noexcept
-{
+bool Session::runOnMainThread(std::function<void()> callback, bool waitComplete) noexcept {
     detail::OneShotCallback<void()> record(std::move(callback));
-    if (!record)
-    {
+    if (!record) {
         return false;
     }
     bool ok = SDL_RunOnMainThread(detail::OneShotCallback<void()>::trampoline, record.userdata(), waitComplete);
-    if (ok)
-    {
+    if (ok) {
         record.release();
     }
     return ok;

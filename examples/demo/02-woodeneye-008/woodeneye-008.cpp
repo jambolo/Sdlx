@@ -21,8 +21,7 @@ constexpr int MAX_PLAYER_COUNT = 4;
 constexpr int CIRCLE_DRAW_SIDES = 32;
 constexpr int CIRCLE_DRAW_SIDES_LEN = CIRCLE_DRAW_SIDES + 1;
 
-struct Player
-{
+struct Player {
     SDL_MouseID mouse;
     SDL_KeyboardID keyboard;
     double pos[3];
@@ -37,8 +36,7 @@ struct Player
 using Players = std::array<Player, MAX_PLAYER_COUNT>;
 using Edges = std::array<std::array<float, 6>, MAP_BOX_EDGES_LEN>;
 
-static const struct
-{
+static const struct {
     const char *key;
     const char *value;
 } extended_metadata[] = {{SDL_PROP_APP_METADATA_URL_STRING, "https://examples.libsdl.org/SDL3/demo/02-woodeneye-008/"},
@@ -46,8 +44,7 @@ static const struct
                          {SDL_PROP_APP_METADATA_COPYRIGHT_STRING, "Placed in the public domain"},
                          {SDL_PROP_APP_METADATA_TYPE_STRING, "game"}};
 
-static int whoseMouse(SDL_MouseID mouse, const Players &players, int players_len)
-{
+static int whoseMouse(SDL_MouseID mouse, const Players &players, int players_len) {
     for (int i = 0; i < players_len; i++) {
         if (players[i].mouse == mouse)
             return i;
@@ -55,8 +52,7 @@ static int whoseMouse(SDL_MouseID mouse, const Players &players, int players_len
     return -1;
 }
 
-static int whoseKeyboard(SDL_KeyboardID keyboard, const Players &players, int players_len)
-{
+static int whoseKeyboard(SDL_KeyboardID keyboard, const Players &players, int players_len) {
     for (int i = 0; i < players_len; i++) {
         if (players[i].keyboard == keyboard)
             return i;
@@ -64,8 +60,7 @@ static int whoseKeyboard(SDL_KeyboardID keyboard, const Players &players, int pl
     return -1;
 }
 
-static void shoot(int shooter, Players &players, int players_len)
-{
+static void shoot(int shooter, Players &players, int players_len) {
     double x0 = players[shooter].pos[0];
     double y0 = players[shooter].pos[1];
     double z0 = players[shooter].pos[2];
@@ -107,8 +102,7 @@ static void shoot(int shooter, Players &players, int players_len)
     }
 }
 
-static void update(Players &players, int players_len, Uint64 dt_ns)
-{
+static void update(Players &players, int players_len, Uint64 dt_ns) {
     for (int i = 0; i < players_len; i++) {
         Player *player = &players[i];
         double rate = 6.0;
@@ -155,8 +149,7 @@ static void update(Players &players, int players_len, Uint64 dt_ns)
     }
 }
 
-static void drawCircle(Sdlx::Renderer &renderer, float r, float x, float y)
-{
+static void drawCircle(Sdlx::Renderer &renderer, float r, float x, float y) {
     SDL_FPoint points[CIRCLE_DRAW_SIDES_LEN];
     for (int i = 0; i < CIRCLE_DRAW_SIDES_LEN; i++) {
         float ang = 2.0f * SDL_PI_F * static_cast<float>(i) / static_cast<float>(CIRCLE_DRAW_SIDES);
@@ -167,8 +160,7 @@ static void drawCircle(Sdlx::Renderer &renderer, float r, float x, float y)
 }
 
 static void drawClippedSegment(Sdlx::Renderer &renderer, float ax, float ay, float az, float bx, float by, float bz,
-                               float x, float y, float z, float w)
-{
+                               float x, float y, float z, float w) {
     if (az >= -w && bz >= -w)
         return;
     float dx = ax - bx;
@@ -192,8 +184,7 @@ static void drawClippedSegment(Sdlx::Renderer &renderer, float ax, float ay, flo
 }
 
 static void draw(Sdlx::Renderer &renderer, const Edges &edges, const Players &players, int players_len,
-                 char const *debug_string)
-{
+                 char const *debug_string) {
     int w, h;
     if (!renderer.getOutputSize(w, h)) {
         return;
@@ -232,17 +223,30 @@ static void draw(Sdlx::Renderer &renderer, const Edges &edges, const Players &pl
             double sin_yaw = std::sin(yaw_rad);
             double cos_pitch = std::cos(pitch_rad);
             double sin_pitch = std::sin(pitch_rad);
-            double mat[9] = {cos_yaw,           0,          -sin_yaw,          sin_yaw * sin_pitch, cos_pitch,
-                             cos_yaw * sin_pitch, sin_yaw * cos_pitch, -sin_pitch, cos_yaw * cos_pitch};
+            double mat[9] = {cos_yaw,
+                             0,
+                             -sin_yaw,
+                             sin_yaw * sin_pitch,
+                             cos_pitch,
+                             cos_yaw * sin_pitch,
+                             sin_yaw * cos_pitch,
+                             -sin_pitch,
+                             cos_yaw * cos_pitch};
             renderer.setDrawColor(64, 64, 64, 255);
             for (int k = 0; k < MAP_BOX_EDGES_LEN; k++) {
                 const auto &line = edges[k];
-                float ax = static_cast<float>(mat[0] * (line[0] - x0) + mat[1] * (line[1] - y0) + mat[2] * (line[2] - z0));
-                float ay = static_cast<float>(mat[3] * (line[0] - x0) + mat[4] * (line[1] - y0) + mat[5] * (line[2] - z0));
-                float az = static_cast<float>(mat[6] * (line[0] - x0) + mat[7] * (line[1] - y0) + mat[8] * (line[2] - z0));
-                float bx = static_cast<float>(mat[0] * (line[3] - x0) + mat[1] * (line[4] - y0) + mat[2] * (line[5] - z0));
-                float by = static_cast<float>(mat[3] * (line[3] - x0) + mat[4] * (line[4] - y0) + mat[5] * (line[5] - z0));
-                float bz = static_cast<float>(mat[6] * (line[3] - x0) + mat[7] * (line[4] - y0) + mat[8] * (line[5] - z0));
+                float ax =
+                    static_cast<float>(mat[0] * (line[0] - x0) + mat[1] * (line[1] - y0) + mat[2] * (line[2] - z0));
+                float ay =
+                    static_cast<float>(mat[3] * (line[0] - x0) + mat[4] * (line[1] - y0) + mat[5] * (line[2] - z0));
+                float az =
+                    static_cast<float>(mat[6] * (line[0] - x0) + mat[7] * (line[1] - y0) + mat[8] * (line[2] - z0));
+                float bx =
+                    static_cast<float>(mat[0] * (line[3] - x0) + mat[1] * (line[4] - y0) + mat[2] * (line[5] - z0));
+                float by =
+                    static_cast<float>(mat[3] * (line[3] - x0) + mat[4] * (line[4] - y0) + mat[5] * (line[5] - z0));
+                float bz =
+                    static_cast<float>(mat[6] * (line[3] - x0) + mat[7] * (line[4] - y0) + mat[8] * (line[5] - z0));
                 drawClippedSegment(renderer, ax, ay, az, bx, by, bz, hor_origin, ver_origin, cam_origin, 1);
             }
             for (int j = 0; j < players_len; j++) {
@@ -252,7 +256,8 @@ static void draw(Sdlx::Renderer &renderer, const Edges &edges, const Players &pl
                 renderer.setDrawColor(target->color[0], target->color[1], target->color[2], 255);
                 for (int k = 0; k < 2; k++) {
                     double rx = target->pos[0] - player->pos[0];
-                    double ry = target->pos[1] - player->pos[1] + (target->radius - target->height) * static_cast<float>(k);
+                    double ry =
+                        target->pos[1] - player->pos[1] + (target->radius - target->height) * static_cast<float>(k);
                     double rz = target->pos[2] - player->pos[2];
                     double dx = mat[0] * rx + mat[1] * ry + mat[2] * rz;
                     double dy = mat[3] * rx + mat[4] * ry + mat[5] * rz;
@@ -260,7 +265,8 @@ static void draw(Sdlx::Renderer &renderer, const Edges &edges, const Players &pl
                     double r_eff = target->radius * cam_origin / dz;
                     if (!(dz < 0))
                         continue;
-                    drawCircle(renderer, static_cast<float>(r_eff), static_cast<float>(hor_origin - cam_origin * dx / dz),
+                    drawCircle(renderer, static_cast<float>(r_eff),
+                               static_cast<float>(hor_origin - cam_origin * dx / dz),
                                static_cast<float>(ver_origin + cam_origin * dy / dz));
                 }
             }
@@ -274,8 +280,7 @@ static void draw(Sdlx::Renderer &renderer, const Edges &edges, const Players &pl
     renderer.present();
 }
 
-static void initPlayers(Players &players)
-{
+static void initPlayers(Players &players) {
     for (int i = 0; i < static_cast<int>(players.size()); i++) {
         players[i].pos[0] = 8.0 * (i & 1 ? -1.0 : 1.0);
         players[i].pos[1] = 0;
@@ -299,8 +304,7 @@ static void initPlayers(Players &players)
     }
 }
 
-static void initEdges(int scale, Edges &edges)
-{
+static void initEdges(int scale, Edges &edges) {
     const float r = static_cast<float>(scale);
     const int map[24] = {0, 1, 1, 3, 3, 2, 2, 0, 7, 6, 6, 4, 4, 5, 5, 7, 6, 2, 3, 7, 0, 4, 5, 1};
     for (int i = 0; i < 12; i++) {
@@ -324,11 +328,9 @@ static void initEdges(int scale, Edges &edges)
 
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. */
-class WoodeneyeApp : public Sdlx::Application
-{
+class WoodeneyeApp : public Sdlx::Application {
   public:
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         if (!Sdlx::Session::setAppMetadata("Example splitscreen shooter game", "1.0", "com.example.woodeneye-008")) {
             return Result::FAILURE;
         }
@@ -361,8 +363,7 @@ class WoodeneyeApp : public Sdlx::Application
         return Result::CONTINUE;
     }
 
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         Players &players = players_;
         int player_count = playerCount_;
         switch (event.type()) {
@@ -463,8 +464,7 @@ class WoodeneyeApp : public Sdlx::Application
         return Result::CONTINUE;
     }
 
-    Result iterate() override
-    {
+    Result iterate() override {
         Uint64 now = SDL_GetTicksNS();
         Uint64 dt_ns = now - past_;
         update(players_, playerCount_, dt_ns);

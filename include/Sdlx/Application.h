@@ -12,8 +12,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! An application whose main loop is run for it: init, iterate, event and quit are called at the right times.
 //!
@@ -74,14 +73,12 @@ namespace Sdlx
 //!
 //! @warning An override that throws terminates the program.
 //! @see SDL_AppInit, SDL_AppIterate, SDL_AppEvent, SDL_AppQuit
-class Application
-{
+class Application {
   public:
     //! The outcome of init, iterate or event.
     //!
     //! @see SDL_AppResult, SDL_APP_CONTINUE, SDL_APP_SUCCESS, SDL_APP_FAILURE
-    enum class Result
-    {
+    enum class Result {
         CONTINUE, //!< Keep running.
         SUCCESS,  //!< End the app with exit code 0.
         FAILURE   //!< End the app with exit code 1.
@@ -138,12 +135,11 @@ class Application
     //! T must derive from Application and be default-constructible; it is constructed immediately before init. See
     //! run(int, char *[], Factory) for the rules.
     //!
-    //! @param	argc	The argument count from main.
-    //! @param	argv	The arguments from main.
+    //! @param argc The argument count from main.
+    //! @param argv The arguments from main.
     //! @return 0 if the app ended with SUCCESS, 1 if it ended with FAILURE or could not start (see SDL_GetError).
     //! @see SDL_EnterAppMainCallbacks
-    template <typename T> static int run(int argc, char *argv[]) noexcept
-    {
+    template <typename T> static int run(int argc, char *argv[]) noexcept {
         static_assert(std::is_base_of_v<Application, T>, "T must derive from Sdlx::Application");
         return run(argc, argv, &create<T>);
     }
@@ -156,8 +152,7 @@ class Application
     //! Makes an application of type T with its default constructor.
     //!
     //! @return The application, or nullptr if memory ran out.
-    template <typename T> static std::unique_ptr<Application> create() noexcept
-    {
+    template <typename T> static std::unique_ptr<Application> create() noexcept {
         static_assert(std::is_base_of_v<Application, T>, "T must derive from Sdlx::Application");
         return std::unique_ptr<Application>(new (std::nothrow) T());
     }

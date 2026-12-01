@@ -10,8 +10,7 @@
 #include <functional>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A registration of a callable that is called after an interval, on the timer thread.
 //!
@@ -33,8 +32,7 @@ namespace Sdlx
 //! @warning    The Timer object itself is not synchronized; when the callable ends its own Timer, no other thread may
 //!             use that Timer at the same time.
 //! @see SDL_TimerID, SDL_AddTimer, SDL_AddTimerNS, SDL_RemoveTimer
-class Timer
-{
+class Timer {
   public:
     //! The type of the callable for a millisecond timer. It runs on the timer thread.
     using Function = std::function<Uint32(SDL_TimerID timerID, Uint32 interval)>;
@@ -43,8 +41,7 @@ class Timer
     using FunctionNS = std::function<Uint64(SDL_TimerID timerID, Uint64 interval)>;
 
     //! Selects the constructor that uses nanoseconds.
-    struct Nanoseconds
-    {
+    struct Nanoseconds {
         //! Creates the tag.
         explicit Nanoseconds() = default;
     };
@@ -89,11 +86,11 @@ class Timer
     void swap(Timer &other) noexcept;
 
   private:
-    SDL_TimerID id_ = 0;                                                       // The timer ID; 0 if empty.
-    std::uint64_t session_ = 0;                                                // The session at creation.
-    std::shared_ptr<std::atomic<bool>> stopped_;                               // True once the callable returned 0.
-    std::shared_ptr<void> registration_;   // The millisecond callable's registration token; else empty.
-    std::shared_ptr<void> registrationNS_; // The nanosecond callable's registration token; else empty.
+    SDL_TimerID id_ = 0;                         // The timer ID; 0 if empty.
+    std::uint64_t session_ = 0;                  // The session at creation.
+    std::shared_ptr<std::atomic<bool>> stopped_; // True once the callable returned 0.
+    std::shared_ptr<void> registration_;         // The millisecond callable's registration token; else empty.
+    std::shared_ptr<void> registrationNS_;       // The nanosecond callable's registration token; else empty.
 };
 
 } // namespace Sdlx

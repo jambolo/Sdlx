@@ -9,16 +9,14 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! Static access to the system clipboard.
 //!
 //! Every member needs the video subsystem to be initialized; otherwise it fails with the error
 //! "Video subsystem has not been initialized".
 //! @warning The clipboard functions are main-thread only; this class does not enforce it.
-class Clipboard
-{
+class Clipboard {
   public:
     //! Provides the clipboard data for one of the offered MIME types; an empty vector means zero-length data.
     //!

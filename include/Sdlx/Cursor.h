@@ -7,11 +7,9 @@
 #include <cstdint>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 class SubsystemHold;
 struct SubsystemHoldState;
 } // namespace detail
@@ -40,8 +38,7 @@ struct SubsystemHoldState;
 //! @warning    Create, use and destroy Cursors only on the main thread.
 //! @see SDL_Cursor, SDL_DestroyCursor
 
-class Cursor
-{
+class Cursor {
   public:
     //! Creates a cursor from an image.
     //!
@@ -98,7 +95,7 @@ class Cursor
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The Cursors to exchange
+    //! @param a,b The Cursors to exchange
     friend void swap(Cursor &a, Cursor &b) noexcept { a.swap(b); }
 
     //! Returns true if there is a cursor, owned or borrowed.
@@ -120,8 +117,7 @@ class Cursor
     //!
     //! @return true if this is the current cursor.
     //! @see SDL_GetCursor
-    bool isCurrent() const noexcept
-    {
+    bool isCurrent() const noexcept {
         SDL_Cursor *cursor = get();
         return cursor != nullptr && SDL_GetCursor() == cursor;
     }
@@ -182,8 +178,8 @@ class Cursor
     // Becomes an owner of a non-null cursor given a non-empty hold. If there is no session, destroys the cursor.
     void adopt(SDL_Cursor *cursor, detail::SubsystemHold hold) noexcept;
 
-    SDL_Cursor *cursor_ = nullptr; // The cursor; nullptr if empty.
-    std::uint64_t session_ = 0;    // The session the cursor was taken in; 0 if empty.
+    SDL_Cursor *cursor_ = nullptr;                     // The cursor; nullptr if empty.
+    std::uint64_t session_ = 0;                        // The session the cursor was taken in; 0 if empty.
     std::shared_ptr<detail::SubsystemHoldState> hold_; // Owner only: the video hold; empty for a borrowed handle.
 };
 

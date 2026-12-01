@@ -4,8 +4,7 @@
 
 #include <SDL3/SDL.h>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A GPU fence.
 //!
@@ -28,8 +27,7 @@ namespace Sdlx
 //! @warning    A fence of a borrowed GPUDevice does not keep the device alive.
 //! @see SDL_GPUFence, SDL_ReleaseGPUFence
 
-class GPUFence
-{
+class GPUFence {
   public:
     //! Takes ownership of a fence.
     GPUFence(GPUDevice const &device, SDL_GPUFence *fence) noexcept;
@@ -75,12 +73,12 @@ class GPUFence
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPUFences to exchange
+    //! @param a,b The GPUFences to exchange
     friend void swap(GPUFence &a, GPUFence &b) noexcept { a.swap(b); }
 
     //! Returns true if a fence is owned.
     //!
-    //! @return	true if a fence is owned
+    //! @return true if a fence is owned
     explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Returns true if the fence is signaled, meaning that its command buffer's commands have finished.
@@ -90,8 +88,8 @@ class GPUFence
     bool wait() const;
 
   private:
-    GPUDevice device_;                // The device that created the fence
-    SDL_GPUFence *fence_ = nullptr;   // The owned fence
+    GPUDevice device_;              // The device that created the fence
+    SDL_GPUFence *fence_ = nullptr; // The owned fence
 };
 
 } // namespace Sdlx

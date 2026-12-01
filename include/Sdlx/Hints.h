@@ -9,8 +9,7 @@
 #include <optional>
 #include <string>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A static-only class of hint functions.
 //!
@@ -18,8 +17,7 @@ namespace Sdlx
 //! environment variable).
 //!
 //! @see SDL_hints.h
-class Hints
-{
+class Hints {
   public:
     //! Not constructible: all members are static.
     Hints() = delete;
@@ -69,8 +67,7 @@ class Hints
 //! @warning    A previous value that came from an environment variable is restored as a hint value.
 //! @warning    Reading the previous value and setting the new one is not atomic across threads.
 //! @see SDL_SetHintWithPriority, SDL_ResetHint
-class ScopedHint
-{
+class ScopedHint {
   public:
     //! Creates an empty ScopedHint.
     ScopedHint() noexcept = default;
@@ -126,8 +123,7 @@ class ScopedHint
 //!             during a call.
 //! @warning    The callable must not wait for another thread that changes hints.
 //! @see SDL_AddHintCallback, SDL_RemoveHintCallback, SDL_HintCallback
-class HintCallback
-{
+class HintCallback {
   public:
     //! The type of the callable: (name, oldValue, newValue); the values are nullptr when the hint is unset.
     using Function = std::function<void(char const *name, char const *oldValue, char const *newValue)>;

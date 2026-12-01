@@ -19,12 +19,10 @@
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class LocaleApp : public Sdlx::Application
-{
+class LocaleApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Misc Locale", "1.0", "com.example.misc-locale");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -44,8 +42,7 @@ class LocaleApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         constexpr float CHAR_SIZE = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
         const SDL_FRect frame = {0, 0, 640, 480};
         char msg[128] = {};

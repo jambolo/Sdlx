@@ -7,11 +7,9 @@
 
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 class ObjectState;
 template <typename T> struct SharedBlock;
 struct SubsystemHoldState;
@@ -48,8 +46,7 @@ class GPUTransferBuffer;
 //!             thread.
 //! @see SDL_GPUDevice, SDL_DestroyGPUDevice
 
-class GPUDevice
-{
+class GPUDevice {
   public:
     //! Creates a GPU device.
     GPUDevice(SDL_GPUShaderFormat formats, bool debugMode, char const *name = nullptr);
@@ -74,7 +71,7 @@ class GPUDevice
     //!
     //! A copy of an owner owns the same device; a copy of a borrowed GPUDevice is borrowed.
     //!
-    //! @param	other	The GPUDevice to copy
+    //! @param other The GPUDevice to copy
     GPUDevice(GPUDevice const &other) noexcept = default;
 
     //! Copy-assignment operator.
@@ -106,12 +103,12 @@ class GPUDevice
     //! Found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPUDevices to exchange
+    //! @param a,b The GPUDevices to exchange
     friend void swap(GPUDevice &a, GPUDevice &b) noexcept { a.swap(b); }
 
     //! Returns true if a device is available (see get).
     //!
-    //! @return	true if a device is available
+    //! @return true if a device is available
     explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! @name Drivers
@@ -123,33 +120,32 @@ class GPUDevice
     //!
     //! Some of them may not work on this system.
     //!
-    //! @return	The number of drivers
+    //! @return The number of drivers
     //! @see SDL_GetNumGPUDrivers
     static int getNumDrivers() { return SDL_GetNumGPUDrivers(); }
 
     //! Returns the name of a GPU driver built into SDL, such as "vulkan", "direct3d12" or "metal", or nullptr if the
     //! index is out of range.
     //!
-    //! @param	index	The index of the driver, from 0 to getNumDrivers() - 1
-    //! @return	The name of the driver, or nullptr
+    //! @param index The index of the driver, from 0 to getNumDrivers() - 1
+    //! @return The name of the driver, or nullptr
     //! @see SDL_GetGPUDriver
     static char const *getDriverName(int index) { return SDL_GetGPUDriver(index); }
 
     //! Returns true if a driver that accepts any of the shader formats is available on this system.
     //!
-    //! @param	formats		The shader formats (SDL_GPU_SHADERFORMAT_* flags, combined with |)
-    //! @param	name		The name of the driver to check, or nullptr to check them all
-    //! @return	true if a driver is available
+    //! @param formats The shader formats (SDL_GPU_SHADERFORMAT_* flags, combined with |)
+    //! @param name The name of the driver to check, or nullptr to check them all
+    //! @return true if a driver is available
     //! @see SDL_GPUSupportsShaderFormats
-    static bool supportsShaderFormats(SDL_GPUShaderFormat formats, char const *name = nullptr)
-    {
+    static bool supportsShaderFormats(SDL_GPUShaderFormat formats, char const *name = nullptr) {
         return SDL_GPUSupportsShaderFormats(formats, name);
     }
 
     //! Returns true if a device could be created with the properties.
     //!
-    //! @param	props	The properties
-    //! @return	true if a device could be created
+    //! @param props The properties
+    //! @return true if a device could be created
     //! @see SDL_GPUSupportsProperties
     static bool supportsProperties(Properties const &props) { return SDL_GPUSupportsProperties(props.get()); }
 
@@ -162,44 +158,42 @@ class GPUDevice
 
     //! Returns the name of the device's driver, or nullptr on failure.
     //!
-    //! @return	The name of the driver, or nullptr
+    //! @return The name of the driver, or nullptr
     //! @see SDL_GetGPUDeviceDriver
     char const *getDriver() const { return SDL_GetGPUDeviceDriver(get()); }
 
     //! Returns the shader formats the device accepts (SDL_GPU_SHADERFORMAT_* flags), or 0 on failure.
     //!
-    //! @return	The shader formats, or 0
+    //! @return The shader formats, or 0
     //! @see SDL_GetGPUShaderFormats
     SDL_GPUShaderFormat getShaderFormats() const { return SDL_GetGPUShaderFormats(get()); }
 
     //! Returns the device's properties, such as its name and driver version, as a borrowed Properties (it never
     //! destroys them; they are destroyed with the device), or an empty Properties if no device is owned.
     //!
-    //! @return	The device's properties
+    //! @return The device's properties
     //! @see SDL_GetGPUDeviceProperties
     Properties getProperties() const { return Properties::borrow(SDL_GetGPUDeviceProperties(get())); }
 
     //! Returns true if the device can create textures of a format, type and usage.
     //!
-    //! @param	format	The texture format
-    //! @param	type	The texture type
-    //! @param	usage	The texture usage (SDL_GPU_TEXTUREUSAGE_* flags, combined with |)
-    //! @return	true if the textures are supported
+    //! @param format The texture format
+    //! @param type The texture type
+    //! @param usage The texture usage (SDL_GPU_TEXTUREUSAGE_* flags, combined with |)
+    //! @return true if the textures are supported
     //! @see SDL_GPUTextureSupportsFormat
     bool textureSupportsFormat(SDL_GPUTextureFormat format, SDL_GPUTextureType type,
-                               SDL_GPUTextureUsageFlags usage) const
-    {
+                               SDL_GPUTextureUsageFlags usage) const {
         return SDL_GPUTextureSupportsFormat(get(), format, type, usage);
     }
 
     //! Returns true if the device can create multisampled textures of a format with a sample count.
     //!
-    //! @param	format		The texture format
-    //! @param	sampleCount	The sample count
-    //! @return	true if the textures are supported
+    //! @param format The texture format
+    //! @param sampleCount The sample count
+    //! @return true if the textures are supported
     //! @see SDL_GPUTextureSupportsSampleCount
-    bool textureSupportsSampleCount(SDL_GPUTextureFormat format, SDL_GPUSampleCount sampleCount) const
-    {
+    bool textureSupportsSampleCount(SDL_GPUTextureFormat format, SDL_GPUSampleCount sampleCount) const {
         return SDL_GPUTextureSupportsSampleCount(get(), format, sampleCount);
     }
 
@@ -219,54 +213,49 @@ class GPUDevice
 
     //! Returns true if a claimed window supports a swapchain composition.
     //!
-    //! @param	window		The window, claimed by the device
-    //! @param	composition	The swapchain composition
-    //! @return	true if the composition is supported
+    //! @param window The window, claimed by the device
+    //! @param composition The swapchain composition
+    //! @return true if the composition is supported
     //! @see SDL_WindowSupportsGPUSwapchainComposition
-    bool windowSupportsSwapchainComposition(Window const &window, SDL_GPUSwapchainComposition composition) const
-    {
+    bool windowSupportsSwapchainComposition(Window const &window, SDL_GPUSwapchainComposition composition) const {
         return SDL_WindowSupportsGPUSwapchainComposition(get(), window.get(), composition);
     }
 
     //! Returns true if a claimed window supports a present mode.
     //!
-    //! @param	window		The window, claimed by the device
-    //! @param	presentMode	The present mode
-    //! @return	true if the present mode is supported
+    //! @param window The window, claimed by the device
+    //! @param presentMode The present mode
+    //! @return true if the present mode is supported
     //! @see SDL_WindowSupportsGPUPresentMode
-    bool windowSupportsPresentMode(Window const &window, SDL_GPUPresentMode presentMode) const
-    {
+    bool windowSupportsPresentMode(Window const &window, SDL_GPUPresentMode presentMode) const {
         return SDL_WindowSupportsGPUPresentMode(get(), window.get(), presentMode);
     }
 
     //! Changes the swapchain composition and present mode of a claimed window.
     //!
-    //! @param	window		The window, claimed by the device
-    //! @param	composition	The swapchain composition. It must be supported (see
-    //!						windowSupportsSwapchainComposition).
-    //! @param	presentMode	The present mode. It must be supported (see windowSupportsPresentMode).
-    //! @return	true on success
+    //! @param window The window, claimed by the device
+    //! @param composition The swapchain composition. It must be supported (see windowSupportsSwapchainComposition).
+    //! @param presentMode The present mode. It must be supported (see windowSupportsPresentMode).
+    //! @return true on success
     //! @see SDL_SetGPUSwapchainParameters
     bool setSwapchainParameters(Window const &window, SDL_GPUSwapchainComposition composition,
-                                SDL_GPUPresentMode presentMode)
-    {
+                                SDL_GPUPresentMode presentMode) {
         return SDL_SetGPUSwapchainParameters(get(), window.get(), composition, presentMode);
     }
 
     //! Returns the texture format of a claimed window's swapchain, or SDL_GPU_TEXTUREFORMAT_INVALID on failure.
     //!
-    //! @param	window	The window, claimed by the device
-    //! @return	The texture format
+    //! @param window The window, claimed by the device
+    //! @return The texture format
     //! @see SDL_GetGPUSwapchainTextureFormat
-    SDL_GPUTextureFormat getSwapchainTextureFormat(Window const &window) const
-    {
+    SDL_GPUTextureFormat getSwapchainTextureFormat(Window const &window) const {
         return SDL_GetGPUSwapchainTextureFormat(get(), window.get());
     }
 
     //! Waits until a swapchain texture of a claimed window is available.
     //!
-    //! @param	window	The window, claimed by the device
-    //! @return	true on success
+    //! @param window The window, claimed by the device
+    //! @return true on success
     //! @see SDL_WaitForGPUSwapchain
     bool waitForSwapchain(Window const &window) { return SDL_WaitForGPUSwapchain(get(), window.get()); }
 
@@ -274,9 +263,9 @@ class GPUDevice
     //!
     //! The default is 2. Fewer frames lowers the latency, but may lower the frame rate.
     //!
-    //! @param	count	The number of frames. A value outside 1 to 3 is clamped, but on a device created in debug mode
-    //!					it fails an SDL assertion first.
-    //! @return	true on success
+    //! @param count The number of frames. A value outside 1 to 3 is clamped, but on a device created in debug mode it
+    //! fails an SDL assertion first.
+    //! @return true on success
     //! @see SDL_SetGPUAllowedFramesInFlight
     bool setAllowedFramesInFlight(Uint32 count) { return SDL_SetGPUAllowedFramesInFlight(get(), count); }
 
@@ -322,7 +311,7 @@ class GPUDevice
 
     //! Waits until the device has finished all of its work.
     //!
-    //! @return	true on success
+    //! @return true on success
     //! @see SDL_WaitForGPUIdle
     bool waitForIdle() { return SDL_WaitForGPUIdle(get()); }
 

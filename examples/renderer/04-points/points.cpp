@@ -24,12 +24,10 @@ constexpr float MAX_PIXELS_PER_SECOND = 60.0f; /* move this much at most a secon
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class PointsApp : public Sdlx::Application
-{
+class PointsApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Points", "1.0", "com.example.renderer-points");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -38,8 +36,8 @@ class PointsApp : public Sdlx::Application
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/renderer/points", WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/renderer/points", WINDOW_WIDTH, WINDOW_HEIGHT,
+                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -58,8 +56,7 @@ class PointsApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const Uint64 now = SDL_GetTicks();
         const float elapsed = static_cast<float>(now - lastTime_) / 1000.0f; /* seconds since last iteration */
 
@@ -86,10 +83,10 @@ class PointsApp : public Sdlx::Application
         lastTime_ = now;
 
         /* as you can see from this, rendering draws over whatever was drawn before it. */
-        renderer_.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE); /* black, full alpha */
-        renderer_.clear();                                 /* start with a blank canvas. */
+        renderer_.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);       /* black, full alpha */
+        renderer_.clear();                                       /* start with a blank canvas. */
         renderer_.setDrawColor(255, 255, 255, SDL_ALPHA_OPAQUE); /* white, full alpha */
-        renderer_.drawPoints(points_.data(), NUM_POINTS);   /* draw all the points! */
+        renderer_.drawPoints(points_.data(), NUM_POINTS);        /* draw all the points! */
 
         /* You can also draw single points with drawPoint(), but it's
            cheaper (sometimes significantly so) to do them all at once. */

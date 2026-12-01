@@ -11,19 +11,16 @@
 #include <string_view>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A texture together with an ordered list of named rectangular regions of it.
 //!
 //! A TextureAtlas is a copyable value class. It keeps one share of a Texture, so copies of an atlas share the
 //! texture, and the texture stays alive as long as any copy does. Regions are not checked against the texture size.
-class TextureAtlas
-{
+class TextureAtlas {
   public:
     //! A rectangular part of the texture.
-    struct Region
-    {
+    struct Region {
         //! The name of the region: unique among the non-empty names of the atlas. May be empty, and then the region
         //! cannot be found by name.
         std::string name;
@@ -36,8 +33,7 @@ class TextureAtlas
     //! A regular grid of equally sized cells, used by addGrid.
     //!
     //! It is an aggregate.
-    struct Grid
-    {
+    struct Grid {
         //! The number of columns.
         int columns = 0;
         //! The number of rows.

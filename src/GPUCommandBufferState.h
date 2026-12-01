@@ -10,13 +10,11 @@
 
 #include <cstdint>
 
-namespace Sdlx::detail
-{
+namespace Sdlx::detail {
 
 //! Bookkeeping that a GPUCommandBuffer shares with the passes it begins and the swapchain textures it acquires.
-struct GPUCommandBufferState
-{
-    GPUDevice device;                          //!< A copy of the command buffer's GPUDevice.
+struct GPUCommandBufferState {
+    GPUDevice device; //!< A copy of the command buffer's GPUDevice.
     //! False once the buffer is submitted, cancelled, released or destroyed.
     bool pending = true;
     std::uint64_t openToken = 0;               //!< The token of the open tracked pass, or 0 if none is open.

@@ -40,12 +40,14 @@ static_assert(std::is_nothrow_move_assignable_v<GPURenderPass>, "GPURenderPass m
 static_assert(std::is_nothrow_swappable_v<GPURenderPass>, "GPURenderPass must be nothrow swappable");
 static_assert(!std::is_convertible_v<SDL_GPURenderPass *, GPURenderPass>, "Taking over a pass must be explicit");
 static_assert(!std::is_convertible_v<GPURenderPass, bool>, "operator bool must be explicit");
-static_assert(std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer &, SDL_GPUColorTargetInfo const *, Uint32>, "A render pass is begun from a GPUCommandBuffer");
-static_assert(!std::is_constructible_v<GPURenderPass, SDL_GPUCommandBuffer *, SDL_GPUColorTargetInfo const *, Uint32>, "A render pass is not begun from a raw command buffer");
-static_assert(!std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer, SDL_GPUColorTargetInfo const *, Uint32>, "A render pass is not begun from a temporary buffer");
+static_assert(std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer &, SDL_GPUColorTargetInfo const *, Uint32>,
+              "A render pass is begun from a GPUCommandBuffer");
+static_assert(!std::is_constructible_v<GPURenderPass, SDL_GPUCommandBuffer *, SDL_GPUColorTargetInfo const *, Uint32>,
+              "A render pass is not begun from a raw command buffer");
+static_assert(!std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer, SDL_GPUColorTargetInfo const *, Uint32>,
+              "A render pass is not begun from a temporary buffer");
 
-namespace
-{
+namespace {
 
 constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
@@ -54,8 +56,7 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
 constexpr SDL_GPUTextureFormat TARGET_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 constexpr Uint32 SIZE = 8;
 
-struct Rgba
-{
+struct Rgba {
     Uint8 r, g, b, a;
 };
 
@@ -67,8 +68,7 @@ constexpr Rgba BLACK{0, 0, 0, 255};
 
 // These need no device.
 
-TEST(GPURenderPassTest, DefaultHoldsNothing)
-{
+TEST(GPURenderPassTest, DefaultHoldsNothing) {
     GPURenderPass p;
     EXPECT_EQ(p.get(), nullptr);
     EXPECT_FALSE(p);
@@ -76,15 +76,13 @@ TEST(GPURenderPassTest, DefaultHoldsNothing)
     p.end(); // does nothing
 }
 
-TEST(GPURenderPassTest, BeginningWithoutACommandBufferFails)
-{
+TEST(GPURenderPassTest, BeginningWithoutACommandBufferFails) {
     Sdlx::GPUCommandBuffer none;
     GPURenderPass p(none, nullptr, 0);
     EXPECT_FALSE(p);
 }
 
-TEST(GPURenderPassTest, EndingNothingKeepsTheError)
-{
+TEST(GPURenderPassTest, EndingNothingKeepsTheError) {
     SDL_SetError("unchanged");
     {
         GPURenderPass p;
@@ -94,26 +92,21 @@ TEST(GPURenderPassTest, EndingNothingKeepsTheError)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-namespace
-{
+namespace {
 
 // Creates a device and a render target for each test, and a pipeline that draws the test shaders if the device
 // accepts their format. Skips the test if no driver works on this machine.
-class GPURenderPassWithDeviceTest : public ::testing::Test
-{
+class GPURenderPassWithDeviceTest : public ::testing::Test {
   protected:
     // A GPU device needs the video subsystem, even without a window. The dummy driver keeps it headless.
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         videoInitialized_ = true;
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
 
@@ -133,8 +126,7 @@ class GPURenderPassWithDeviceTest : public ::testing::Test
 
         SDL_GPUShaderFormat const formats = device_.getShaderFormats();
         SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, SDL_GPU_SHADERSTAGE_VERTEX);
-        if (vertexInfo.code != nullptr)
-        {
+        if (vertexInfo.code != nullptr) {
             GPUShader vertexShader = device_.createShader(vertexInfo);
             GPUShader fragmentShader = device_.createShader(shaderInfo(formats, SDL_GPU_SHADERSTAGE_FRAGMENT));
             ASSERT_TRUE(vertexShader) << SDL_GetError();
@@ -154,21 +146,18 @@ class GPURenderPassWithDeviceTest : public ::testing::Test
     }
 
     // Everything the device created is released before it, and the device before the video subsystem quits
-    void TearDown() override
-    {
+    void TearDown() override {
         pipeline_.reset();
         download_.reset();
         target_.reset();
         device_.reset();
-        if (videoInitialized_)
-        {
+        if (videoInitialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
 
     // Returns a color target that clears the target to a color and stores the result
-    SDL_GPUColorTargetInfo clearTo(Rgba color) const
-    {
+    SDL_GPUColorTargetInfo clearTo(Rgba color) const {
         SDL_GPUColorTargetInfo info{};
         info.texture = target_.get();
         info.clear_color = SDL_FColor{color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, color.a / 255.0f};
@@ -179,8 +168,7 @@ class GPURenderPassWithDeviceTest : public ::testing::Test
 
     // Records a download of the target, submits the command buffer, waits for it, and returns the target's pixels.
     // Any render pass must have ended.
-    std::vector<Rgba> finish(Sdlx::GPUCommandBuffer &commands)
-    {
+    std::vector<Rgba> finish(Sdlx::GPUCommandBuffer &commands) {
         std::vector<Rgba> pixels;
         SDL_GPUCopyPass *copyPass = SDL_BeginGPUCopyPass(commands.get());
         SDL_GPUTextureRegion region{};
@@ -192,15 +180,13 @@ class GPURenderPassWithDeviceTest : public ::testing::Test
         SDL_DownloadFromGPUTexture(copyPass, &region, &destination);
         SDL_EndGPUCopyPass(copyPass);
         Sdlx::GPUFence fence = commands.submitAndAcquireFence();
-        if (!fence)
-        {
+        if (!fence) {
             ADD_FAILURE() << SDL_GetError();
             return pixels;
         }
         EXPECT_TRUE(fence.wait());
         auto map = download_.map(false);
-        if (!map)
-        {
+        if (!map) {
             ADD_FAILURE() << SDL_GetError();
             return pixels;
         }
@@ -210,13 +196,10 @@ class GPURenderPassWithDeviceTest : public ::testing::Test
     }
 
     // Expects every pixel in a range of columns of the target to have a color
-    static void expectColumns(std::vector<Rgba> const &pixels, Uint32 first, Uint32 last, Rgba color)
-    {
+    static void expectColumns(std::vector<Rgba> const &pixels, Uint32 first, Uint32 last, Rgba color) {
         ASSERT_EQ(pixels.size(), SIZE * SIZE);
-        for (Uint32 y = 0; y < SIZE; ++y)
-        {
-            for (Uint32 x = first; x < last; ++x)
-            {
+        for (Uint32 y = 0; y < SIZE; ++y) {
+            for (Uint32 x = first; x < last; ++x) {
                 Rgba const p = pixels[y * SIZE + x];
                 EXPECT_TRUE(p.r == color.r && p.g == color.g && p.b == color.b && p.a == color.a)
                     << "pixel (" << x << ", " << y << ") is " << int(p.r) << ", " << int(p.g) << ", " << int(p.b)
@@ -236,8 +219,7 @@ class GPURenderPassWithDeviceTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPURenderPassWithDeviceTest, ClearsTheTarget)
-{
+TEST_F(GPURenderPassWithDeviceTest, ClearsTheTarget) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     SDL_GPUColorTargetInfo const colorTarget = clearTo(GREEN);
@@ -248,10 +230,8 @@ TEST_F(GPURenderPassWithDeviceTest, ClearsTheTarget)
     expectColumns(finish(commands), 0, SIZE, GREEN);
 }
 
-TEST_F(GPURenderPassWithDeviceTest, Draws)
-{
-    if (!pipeline_)
-    {
+TEST_F(GPURenderPassWithDeviceTest, Draws) {
+    if (!pipeline_) {
         GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shaders' formats";
     }
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
@@ -266,10 +246,8 @@ TEST_F(GPURenderPassWithDeviceTest, Draws)
     expectColumns(finish(commands), 0, SIZE, RED);
 }
 
-TEST_F(GPURenderPassWithDeviceTest, Scissor)
-{
-    if (!pipeline_)
-    {
+TEST_F(GPURenderPassWithDeviceTest, Scissor) {
+    if (!pipeline_) {
         GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shaders' formats";
     }
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
@@ -287,10 +265,8 @@ TEST_F(GPURenderPassWithDeviceTest, Scissor)
     expectColumns(pixels, SIZE / 2, SIZE, BLACK);
 }
 
-TEST_F(GPURenderPassWithDeviceTest, Viewport)
-{
-    if (!pipeline_)
-    {
+TEST_F(GPURenderPassWithDeviceTest, Viewport) {
+    if (!pipeline_) {
         GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shaders' formats";
     }
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
@@ -310,8 +286,7 @@ TEST_F(GPURenderPassWithDeviceTest, Viewport)
     expectColumns(pixels, SIZE / 2, SIZE, RED);
 }
 
-TEST_F(GPURenderPassWithDeviceTest, EndLetsAnotherPassBegin)
-{
+TEST_F(GPURenderPassWithDeviceTest, EndLetsAnotherPassBegin) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     SDL_GPUColorTargetInfo const clearToBlack = clearTo(BLACK);
@@ -327,8 +302,7 @@ TEST_F(GPURenderPassWithDeviceTest, EndLetsAnotherPassBegin)
     expectColumns(finish(commands), 0, SIZE, GREEN);
 }
 
-TEST_F(GPURenderPassWithDeviceTest, MoveConstructionTransfersTheDutyToEnd)
-{
+TEST_F(GPURenderPassWithDeviceTest, MoveConstructionTransfersTheDutyToEnd) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     SDL_GPUColorTargetInfo const colorTarget = clearTo(GREEN);
@@ -343,8 +317,7 @@ TEST_F(GPURenderPassWithDeviceTest, MoveConstructionTransfersTheDutyToEnd)
     expectColumns(finish(commands), 0, SIZE, GREEN);
 }
 
-TEST_F(GPURenderPassWithDeviceTest, MoveAssignmentTransfersTheDutyToEnd)
-{
+TEST_F(GPURenderPassWithDeviceTest, MoveAssignmentTransfersTheDutyToEnd) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     SDL_GPUColorTargetInfo const colorTarget = clearTo(GREEN);
@@ -363,8 +336,7 @@ TEST_F(GPURenderPassWithDeviceTest, MoveAssignmentTransfersTheDutyToEnd)
     expectColumns(finish(commands), 0, SIZE, GREEN);
 }
 
-TEST_F(GPURenderPassWithDeviceTest, ReleaseGivesUpTheDutyToEnd)
-{
+TEST_F(GPURenderPassWithDeviceTest, ReleaseGivesUpTheDutyToEnd) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     SDL_GPUColorTargetInfo const colorTarget = clearTo(GREEN);
@@ -380,8 +352,7 @@ TEST_F(GPURenderPassWithDeviceTest, ReleaseGivesUpTheDutyToEnd)
     expectColumns(finish(commands), 0, SIZE, GREEN);
 }
 
-TEST_F(GPURenderPassWithDeviceTest, TakesOverAPass)
-{
+TEST_F(GPURenderPassWithDeviceTest, TakesOverAPass) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     SDL_GPUColorTargetInfo const colorTarget = clearTo(GREEN);
@@ -397,8 +368,7 @@ TEST_F(GPURenderPassWithDeviceTest, TakesOverAPass)
     expectColumns(finish(commands), 0, SIZE, GREEN);
 }
 
-TEST_F(GPURenderPassWithDeviceTest, SwapExchangesPasses)
-{
+TEST_F(GPURenderPassWithDeviceTest, SwapExchangesPasses) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     SDL_GPUColorTargetInfo const colorTarget = clearTo(GREEN);
@@ -418,18 +388,14 @@ TEST_F(GPURenderPassWithDeviceTest, SwapExchangesPasses)
     expectColumns(finish(commands), 0, SIZE, GREEN);
 }
 
-namespace
-{
+namespace {
 
-class GPUPassLifetime : public ::testing::Test
-{
+class GPUPassLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
         SDL_GPUTextureCreateInfo info = {};
@@ -446,8 +412,7 @@ class GPUPassLifetime : public ::testing::Test
         ASSERT_TRUE(commands_) << SDL_GetError();
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         // Each test ends with SDL fully quit, so the executable also passes as one process.
         commands_.reset();
         target_.reset();
@@ -455,8 +420,7 @@ class GPUPassLifetime : public ::testing::Test
         SDL_Quit();
     }
 
-    SDL_GPUColorTargetInfo clearTarget() const
-    {
+    SDL_GPUColorTargetInfo clearTarget() const {
         SDL_GPUColorTargetInfo info = {};
         info.texture = target_.get();
         info.clear_color = SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f};
@@ -470,8 +434,7 @@ class GPUPassLifetime : public ::testing::Test
     GPUTexture target_;
 };
 
-TEST_F(GPUPassLifetime, RenderPassIsEmptyOnceAnotherPassBegins)
-{
+TEST_F(GPUPassLifetime, RenderPassIsEmptyOnceAnotherPassBegins) {
     SDL_GPUColorTargetInfo const target = clearTarget();
     GPURenderPass pass(commands_, &target, 1);
     ASSERT_TRUE(pass) << SDL_GetError();
@@ -486,8 +449,7 @@ TEST_F(GPUPassLifetime, RenderPassIsEmptyOnceAnotherPassBegins)
     EXPECT_TRUE(commands_.submit());
 }
 
-TEST_F(GPUPassLifetime, RenderPassIsEmptyAfterSubmit)
-{
+TEST_F(GPUPassLifetime, RenderPassIsEmptyAfterSubmit) {
     SDL_GPUColorTargetInfo const target = clearTarget();
     GPURenderPass pass(commands_, &target, 1);
     ASSERT_TRUE(pass) << SDL_GetError();
@@ -498,8 +460,7 @@ TEST_F(GPUPassLifetime, RenderPassIsEmptyAfterSubmit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GPUPassLifetime, RenderPassMoveKeepsTheTracking)
-{
+TEST_F(GPUPassLifetime, RenderPassMoveKeepsTheTracking) {
     SDL_GPUColorTargetInfo const target = clearTarget();
     GPURenderPass a(commands_, &target, 1);
     ASSERT_TRUE(a) << SDL_GetError();
@@ -510,8 +471,7 @@ TEST_F(GPUPassLifetime, RenderPassMoveKeepsTheTracking)
     EXPECT_TRUE(commands_.submit());
 }
 
-TEST_F(GPUPassLifetime, RenderPassReleaseStopsTheTracking)
-{
+TEST_F(GPUPassLifetime, RenderPassReleaseStopsTheTracking) {
     SDL_GPUColorTargetInfo const target = clearTarget();
     GPURenderPass a(commands_, &target, 1);
     ASSERT_TRUE(a) << SDL_GetError();
@@ -524,8 +484,7 @@ TEST_F(GPUPassLifetime, RenderPassReleaseStopsTheTracking)
     EXPECT_TRUE(commands_.submit());
 }
 
-TEST_F(GPUPassLifetime, RenderPassOnAnEmptyBufferBeginsNothing)
-{
+TEST_F(GPUPassLifetime, RenderPassOnAnEmptyBufferBeginsNothing) {
     SDL_GPUColorTargetInfo const target = clearTarget();
     Sdlx::GPUCommandBuffer none;
     GPURenderPass p(none, &target, 1);
@@ -534,8 +493,7 @@ TEST_F(GPUPassLifetime, RenderPassOnAnEmptyBufferBeginsNothing)
 }
 
 // A 4x4 texture that can be sampled
-SDL_GPUTextureCreateInfo samplerTextureInfo()
-{
+SDL_GPUTextureCreateInfo samplerTextureInfo() {
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
     info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -547,8 +505,7 @@ SDL_GPUTextureCreateInfo samplerTextureInfo()
     return info;
 }
 
-TEST_F(GPURenderPassWithDeviceTest, WrapperBindingsRefuseEmptyWrappers)
-{
+TEST_F(GPURenderPassWithDeviceTest, WrapperBindingsRefuseEmptyWrappers) {
     GPUTexture texture = device_.createTexture(samplerTextureInfo());
     Sdlx::GPUSampler sampler = device_.createSampler(SDL_GPUSamplerCreateInfo{});
     Sdlx::GPUBuffer buffer = device_.createBuffer(SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_VERTEX, 16, 0});
@@ -576,8 +533,7 @@ TEST_F(GPURenderPassWithDeviceTest, WrapperBindingsRefuseEmptyWrappers)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'render_pass' is invalid");
 }
 
-TEST_F(GPURenderPassWithDeviceTest, BindsWrappers)
-{
+TEST_F(GPURenderPassWithDeviceTest, BindsWrappers) {
     Sdlx::GPUBuffer vertex = device_.createBuffer(SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_VERTEX, 16, 0});
     Sdlx::GPUBuffer index = device_.createBuffer(SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_INDEX, 16, 0});
     Sdlx::GPUBuffer storage =

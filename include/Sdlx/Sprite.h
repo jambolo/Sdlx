@@ -12,8 +12,7 @@
 #include <string_view>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! Draws one atlas region, or a whole texture, with a Renderer.
 //!
@@ -27,8 +26,7 @@ namespace Sdlx
 //!
 //! The position is where the pivot is drawn. Flip mirrors the image about the pivot, so the pivot pixel stays at the
 //! position. Rotation is clockwise, in degrees, about the pivot.
-class Sprite
-{
+class Sprite {
   public:
     //! Creates an empty sprite: draw fails.
     Sprite() = default;
@@ -120,28 +118,24 @@ class Sprite
 //! The animation copies the regions from the atlas and shares the atlas texture when it is created, so it outlives the
 //! atlas. In the mode PING_PONG the play order is 0, 1, ..., n-1, n-2, ..., 1 and then repeats: every frame is shown
 //! once per pass and the end frames are not doubled.
-class SpriteAnimation
-{
+class SpriteAnimation {
   public:
     //! How the animation behaves at the end of the frame list.
-    enum class Mode
-    {
+    enum class Mode {
         LOOP,      //!< Start again at the first frame.
         ONCE,      //!< Hold the last frame.
         PING_PONG, //!< Play forwards, then backwards, and repeat.
     };
 
     //! One frame of the animation.
-    struct Frame
-    {
+    struct Frame {
         std::size_t region; //!< The index of the region in the atlas given to create.
         double duration;    //!< The duration in seconds, finite and not negative.
     };
 
     //! Creates an animation.
-    [[nodiscard]] static std::shared_ptr<SpriteAnimation const> create(TextureAtlas const &atlas,
-                                                                     std::vector<Frame> const &frames,
-                                                                     Mode mode = Mode::LOOP);
+    [[nodiscard]] static std::shared_ptr<SpriteAnimation const>
+    create(TextureAtlas const &atlas, std::vector<Frame> const &frames, Mode mode = Mode::LOOP);
 
     //! Returns the mode.
     Mode getMode() const noexcept;
@@ -185,8 +179,7 @@ class SpriteAnimation
 //! texture, source rectangle and origin of the Sprite equal to the region of the current frame, so Sprite::draw, also
 //! through a Sprite reference, draws the current frame. The inherited setTexture, setRegion, setSource and setOrigin
 //! are overwritten at the next frame change.
-class AnimatedSprite : public Sprite
-{
+class AnimatedSprite : public Sprite {
   public:
     //! Creates a sprite without an animation: draw fails.
     AnimatedSprite() = default;

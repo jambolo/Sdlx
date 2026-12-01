@@ -13,11 +13,9 @@
 #include <cstdint>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 struct GPUCommandBufferState;
 } // namespace detail
 
@@ -53,8 +51,7 @@ struct GPUCommandBufferState;
 //!             explicitly.
 //! @see SDL_GPUCommandBuffer
 
-class GPUCommandBuffer
-{
+class GPUCommandBuffer {
   public:
     //! Acquires a command buffer.
     //!
@@ -106,7 +103,7 @@ class GPUCommandBuffer
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPUCommandBuffers to exchange
+    //! @param a,b The GPUCommandBuffers to exchange
     friend void swap(GPUCommandBuffer &a, GPUCommandBuffer &b) noexcept { a.swap(b); }
 
     //! Returns true if a command buffer is held (it was acquired and hasn't been finished).
@@ -146,14 +143,13 @@ class GPUCommandBuffer
 
     //! Begins a render pass (see the matching GPURenderPass constructor).
     //!
-    //! @param	colorTargets		The color targets, or nullptr if there are none
-    //! @param	count				The number of color targets
-    //! @param	depthStencilTarget	The depth-stencil target, or nullptr if there is none
+    //! @param colorTargets The color targets, or nullptr if there are none
+    //! @param count The number of color targets
+    //! @param depthStencilTarget The depth-stencil target, or nullptr if there is none
     //! @return The pass.
     //! @see SDL_BeginGPURenderPass
     [[nodiscard]] GPURenderPass beginRenderPass(SDL_GPUColorTargetInfo const *colorTargets, Uint32 count,
-                                                SDL_GPUDepthStencilTargetInfo const *depthStencilTarget = nullptr)
-    {
+                                                SDL_GPUDepthStencilTargetInfo const *depthStencilTarget = nullptr) {
         return GPURenderPass(*this, colorTargets, count, depthStencilTarget);
     }
 
@@ -165,17 +161,16 @@ class GPUCommandBuffer
 
     //! Begins a compute pass (see the matching GPUComputePass constructor).
     //!
-    //! @param	storageTextures			The textures the pipelines write, or nullptr if there are none
-    //! @param	storageTextureCount		The number of storage textures
-    //! @param	storageBuffers			The buffers the pipelines write, or nullptr if there are none
-    //! @param	storageBufferCount		The number of storage buffers
+    //! @param storageTextures The textures the pipelines write, or nullptr if there are none
+    //! @param storageTextureCount The number of storage textures
+    //! @param storageBuffers The buffers the pipelines write, or nullptr if there are none
+    //! @param storageBufferCount The number of storage buffers
     //! @return The pass.
     //! @see SDL_BeginGPUComputePass
     [[nodiscard]] GPUComputePass beginComputePass(SDL_GPUStorageTextureReadWriteBinding const *storageTextures,
                                                   Uint32 storageTextureCount,
                                                   SDL_GPUStorageBufferReadWriteBinding const *storageBuffers,
-                                                  Uint32 storageBufferCount)
-    {
+                                                  Uint32 storageBufferCount) {
         return GPUComputePass(*this, storageTextures, storageTextureCount, storageBuffers, storageBufferCount);
     }
 
@@ -187,34 +182,31 @@ class GPUCommandBuffer
 
     //! Sets the data of one of the vertex shaders' uniform buffers, for the draws that follow in this buffer.
     //!
-    //! @param	slot	The uniform buffer slot
-    //! @param	data	The data. It is copied.
-    //! @param	length	The length of the data in bytes
+    //! @param slot The uniform buffer slot
+    //! @param data The data. It is copied.
+    //! @param length The length of the data in bytes
     //! @see SDL_PushGPUVertexUniformData
-    void pushVertexUniformData(Uint32 slot, void const *data, Uint32 length)
-    {
+    void pushVertexUniformData(Uint32 slot, void const *data, Uint32 length) {
         SDL_PushGPUVertexUniformData(get(), slot, data, length);
     }
 
     //! Sets the data of one of the fragment shaders' uniform buffers, for the draws that follow in this buffer.
     //!
-    //! @param	slot	The uniform buffer slot
-    //! @param	data	The data. It is copied.
-    //! @param	length	The length of the data in bytes
+    //! @param slot The uniform buffer slot
+    //! @param data The data. It is copied.
+    //! @param length The length of the data in bytes
     //! @see SDL_PushGPUFragmentUniformData
-    void pushFragmentUniformData(Uint32 slot, void const *data, Uint32 length)
-    {
+    void pushFragmentUniformData(Uint32 slot, void const *data, Uint32 length) {
         SDL_PushGPUFragmentUniformData(get(), slot, data, length);
     }
 
     //! Sets the data of one of the compute shaders' uniform buffers, for the dispatches that follow in this buffer.
     //!
-    //! @param	slot	The uniform buffer slot
-    //! @param	data	The data. It is copied.
-    //! @param	length	The length of the data in bytes
+    //! @param slot The uniform buffer slot
+    //! @param data The data. It is copied.
+    //! @param length The length of the data in bytes
     //! @see SDL_PushGPUComputeUniformData
-    void pushComputeUniformData(Uint32 slot, void const *data, Uint32 length)
-    {
+    void pushComputeUniformData(Uint32 slot, void const *data, Uint32 length) {
         SDL_PushGPUComputeUniformData(get(), slot, data, length);
     }
 
@@ -222,17 +214,16 @@ class GPUCommandBuffer
     //!
     //! It can't be recorded in a pass, so the open tracked pass is ended first.
     //!
-    //! @param	info	The source and destination regions, and how to filter, flip and load
+    //! @param info The source and destination regions, and how to filter, flip and load
     //! @see SDL_BlitGPUTexture
-    void blit(SDL_GPUBlitInfo const &info)
-    {
+    void blit(SDL_GPUBlitInfo const &info) {
         endPass();
         SDL_BlitGPUTexture(get(), &info);
     }
 
     //! Inserts a label, shown by graphics debuggers.
     //!
-    //! @param	text	The label, in UTF-8
+    //! @param text The label, in UTF-8
     //! @see SDL_InsertGPUDebugLabel
     void insertDebugLabel(char const *text) { SDL_InsertGPUDebugLabel(get(), text); }
 
@@ -240,7 +231,7 @@ class GPUCommandBuffer
     //!
     //! Groups nest; end each with popDebugGroup.
     //!
-    //! @param	name	The name, in UTF-8
+    //! @param name The name, in UTF-8
     //! @see SDL_PushGPUDebugGroup
     void pushDebugGroup(char const *name) { SDL_PushGPUDebugGroup(get(), name); }
 

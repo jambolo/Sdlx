@@ -24,12 +24,10 @@ constexpr int WINDOW_HEIGHT = 480;
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class ColorModsApp : public Sdlx::Application
-{
+class ColorModsApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Color Mods", "1.0", "com.example.renderer-color-mods");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -38,8 +36,8 @@ class ColorModsApp : public Sdlx::Application
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/renderer/color-mods", WINDOW_WIDTH, WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/renderer/color-mods", WINDOW_WIDTH, WINDOW_HEIGHT,
+                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -61,13 +59,13 @@ class ColorModsApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const float w = static_cast<float>(textureWidth_);
         const float h = static_cast<float>(textureHeight_);
         const double now = static_cast<double>(SDL_GetTicks()) / 1000.0; /* convert from milliseconds to seconds. */
 
-        /* choose the modulation values for the center texture. The sine wave trick makes it fade between colors smoothly. */
+        /* choose the modulation values for the center texture. The sine wave trick makes it fade between colors
+         * smoothly. */
         const float red = static_cast<float>(0.5 + 0.5 * std::sin(now));
         const float green = static_cast<float>(0.5 + 0.5 * std::sin(now + SDL_PI_D * 2 / 3));
         const float blue = static_cast<float>(0.5 + 0.5 * std::sin(now + SDL_PI_D * 4 / 3));

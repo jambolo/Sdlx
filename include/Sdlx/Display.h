@@ -9,8 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A display (monitor), held as an SDL_DisplayID by value.
 //!
@@ -19,14 +18,13 @@ namespace Sdlx
 //! quit). The explicit operator bool reports a nonzero ID, not a live display. Most functions need the video subsystem.
 //!
 //! @warning Call these functions only on the main thread.
-class Display
-{
+class Display {
   public:
     //! Creates an empty Display (ID 0).
     constexpr Display() noexcept = default;
 
     //! Creates a Display from a display ID.
-    //! @param	id	The display ID; 0 for none.
+    //! @param id The display ID; 0 for none.
     constexpr explicit Display(SDL_DisplayID id) noexcept : id_(id) {}
 
     //! Returns every connected display.
@@ -38,17 +36,21 @@ class Display
     [[nodiscard]] static Display getPrimary() noexcept { return Display(SDL_GetPrimaryDisplay()); }
 
     //! Returns the display containing a point.
-    //! @param	point	The point.
+    //! @param point The point.
     //! @return The display containing the point, otherwise the closest one; an empty Display on failure.
     //! @see SDL_GetDisplayForPoint
-    [[nodiscard]] static Display forPoint(SDL_Point const &point) noexcept { return Display(SDL_GetDisplayForPoint(&point)); }
+    [[nodiscard]] static Display forPoint(SDL_Point const &point) noexcept {
+        return Display(SDL_GetDisplayForPoint(&point));
+    }
 
     //! Returns the display containing the center of a rectangle.
-    //! @param	rect	The rectangle.
+    //! @param rect The rectangle.
     //! @return The display containing the center of the rectangle, otherwise the closest one; an empty Display on
     //!         failure.
     //! @see SDL_GetDisplayForRect
-    [[nodiscard]] static Display forRect(SDL_Rect const &rect) noexcept { return Display(SDL_GetDisplayForRect(&rect)); }
+    [[nodiscard]] static Display forRect(SDL_Rect const &rect) noexcept {
+        return Display(SDL_GetDisplayForRect(&rect));
+    }
 
     //! Returns the display ID.
     //! @return The display ID; 0 for none.
@@ -60,14 +62,14 @@ class Display
     constexpr explicit operator bool() const noexcept { return id_ != 0; }
 
     //! Returns true if both have the same ID.
-    //! @param	a	The first Display.
-    //! @param	b	The second Display.
+    //! @param a The first Display.
+    //! @param b The second Display.
     //! @return True if both have the same ID.
     friend constexpr bool operator==(Display a, Display b) noexcept { return a.id_ == b.id_; }
 
     //! Returns true if the IDs differ.
-    //! @param	a	The first Display.
-    //! @param	b	The second Display.
+    //! @param a The first Display.
+    //! @param b The second Display.
     //! @return True if the IDs differ.
     friend constexpr bool operator!=(Display a, Display b) noexcept { return a.id_ != b.id_; }
 
@@ -75,13 +77,13 @@ class Display
     std::string getName() const noexcept;
 
     //! Gets the bounds of the display in screen coordinates.
-    //! @param	rect	Receives the bounds; untouched on failure.
+    //! @param rect Receives the bounds; untouched on failure.
     //! @return True on success, false on failure.
     //! @see SDL_GetDisplayBounds
     bool getBounds(SDL_Rect &rect) const noexcept { return SDL_GetDisplayBounds(get(), &rect); }
 
     //! Gets the usable bounds of the display, excluding areas such as menu bars and docks.
-    //! @param	rect	Receives the usable bounds; untouched on failure.
+    //! @param rect Receives the usable bounds; untouched on failure.
     //! @return True on success, false on failure.
     //! @see SDL_GetDisplayUsableBounds
     bool getUsableBounds(SDL_Rect &rect) const noexcept { return SDL_GetDisplayUsableBounds(get(), &rect); }

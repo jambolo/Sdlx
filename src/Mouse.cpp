@@ -8,34 +8,27 @@
 #include <string>
 #include <utility>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace
-{
+namespace {
 
 using TransformRegistration = detail::CallbackRegistration<void(Uint64, SDL_Window *, SDL_MouseID, float *, float *)>;
 
 } // namespace
 
 //! @return The IDs, or an empty list if there are none or on failure.
-std::vector<SDL_MouseID> Mouse::getAll() noexcept
-{
+std::vector<SDL_MouseID> Mouse::getAll() noexcept {
     int count = 0;
     return detail::takeArray(SDL_GetMice(&count), count);
 }
 
-//! @param	id	The mouse ID
+//! @param id The mouse ID
 //! @return The name, or "" if the ID is unknown (SDL_GetError has the reason).
-std::string Mouse::getName(SDL_MouseID id) noexcept
-{
-    try
-    {
+std::string Mouse::getName(SDL_MouseID id) noexcept {
+    try {
         char const *name = SDL_GetMouseNameForID(id);
         return name != nullptr ? std::string(name) : std::string();
-    }
-    catch (std::bad_alloc const &)
-    {
+    } catch (std::bad_alloc const &) {
         SDL_OutOfMemory();
         return std::string();
     }
@@ -43,32 +36,27 @@ std::string Mouse::getName(SDL_MouseID id) noexcept
 
 //! @details An empty function clears the transform.
 //!
-//! @param	transform	The transform, or an empty function to clear it
+//! @param transform The transform, or an empty function to clear it
 //! @return false on failure; call SDL_GetError for the reason.
-//! @note	A transform (and clearing one) is refused while relative mode is active; the refused callable is released
+//! @note A transform (and clearing one) is refused while relative mode is active; the refused callable is released
 //!         and the current one is kept. The transform is forgotten when video initializes or quits, and the callable is
 //!         kept until the next call.
-bool Mouse::setRelativeTransform(TransformFunction transform) noexcept
-{
+bool Mouse::setRelativeTransform(TransformFunction transform) noexcept {
     static std::mutex *s_mutex = new std::mutex;
     static TransformRegistration *s_registration = new TransformRegistration;
     std::lock_guard<std::mutex> lock(*s_mutex);
-    if (!transform)
-    {
-        if (!SDL_SetRelativeMouseTransform(nullptr, nullptr))
-        {
+    if (!transform) {
+        if (!SDL_SetRelativeMouseTransform(nullptr, nullptr)) {
             return false;
         }
         s_registration->unregister();
         return true;
     }
     TransformRegistration registration(std::move(transform));
-    if (!registration)
-    {
+    if (!registration) {
         return false;
     }
-    if (!SDL_SetRelativeMouseTransform(TransformRegistration::trampoline, registration.userdata()))
-    {
+    if (!SDL_SetRelativeMouseTransform(TransformRegistration::trampoline, registration.userdata())) {
         return false;
     }
     *s_registration = std::move(registration);

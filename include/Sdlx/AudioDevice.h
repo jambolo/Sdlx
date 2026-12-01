@@ -12,11 +12,9 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 class SubsystemHold;
 struct SubsystemHoldState;
 } // namespace detail
@@ -35,8 +33,7 @@ struct SubsystemHoldState;
 //! @warning    Destruction that bypasses Sdlx (a raw SDL_CloseAudioDevice, a raw SDL_QuitSubSystem) is not detected.
 //! @warning    An AudioDevice is not thread safe; use one object from one thread at a time.
 //! @see SDL_AudioDeviceID, SDL_OpenAudioDevice
-class AudioDevice
-{
+class AudioDevice {
   public:
     //! The postmix callback type.
     using PostmixCallback = std::function<void(SDL_AudioSpec const &spec, float *buffer, int buflen)>;
@@ -74,18 +71,12 @@ class AudioDevice
     //! Tells whether there is a device, owned or borrowed.
     //!
     //! @return true if there is a device.
-    explicit operator bool() const noexcept
-    {
-        return get() != 0;
-    }
+    explicit operator bool() const noexcept { return get() != 0; }
 
     //! Tells whether this AudioDevice owns its device, and so closes it.
     //!
     //! @return true for an owner.
-    bool owns() const noexcept
-    {
-        return owns_;
-    }
+    bool owns() const noexcept { return owns_; }
 
     //! Gives up the device and returns its ID; the AudioDevice is left empty.
     SDL_AudioDeviceID release() noexcept;
@@ -98,11 +89,8 @@ class AudioDevice
 
     //! Exchanges the devices of two AudioDevices. Found by argument-dependent lookup.
     //!
-    //! @param	a,b		The AudioDevices to exchange
-    friend void swap(AudioDevice &a, AudioDevice &b) noexcept
-    {
-        a.swap(b);
-    }
+    //! @param a,b The AudioDevices to exchange
+    friend void swap(AudioDevice &a, AudioDevice &b) noexcept { a.swap(b); }
 
     //! Pauses audio processing on the device.
     //!

@@ -8,8 +8,7 @@
 
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A fluent builder of graphics pipelines.
 //!
@@ -30,8 +29,7 @@ namespace Sdlx
 //!
 //! @warning    Both shaders must have the same format on Direct3D 12: DXIL and DXBC can't be mixed.
 
-class GPUGraphicsPipelineBuilder
-{
+class GPUGraphicsPipelineBuilder {
   public:
     //! Creates a builder with the default description and no shaders.
     GPUGraphicsPipelineBuilder();

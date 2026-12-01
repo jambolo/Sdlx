@@ -9,8 +9,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 class GPUBuffer;
 class GPUTexture;
@@ -32,8 +31,7 @@ class GPUCommandBuffer;
 //!          uploader can't detect a released destination.
 //! @see SDL_UploadToGPUBuffer, SDL_UploadToGPUTexture
 
-class GPUUploader
-{
+class GPUUploader {
   public:
     //! The default size of a transfer buffer, in bytes.
     static constexpr Uint32 DEFAULT_CHUNK_SIZE = 4u * 1024u * 1024u;
@@ -61,22 +59,22 @@ class GPUUploader
 
     //! Returns true if the uploader has a device.
     //!
-    //! @return	true if the uploader has a device
+    //! @return true if the uploader has a device
     explicit operator bool() const noexcept { return device_.get() != nullptr; }
 
     //! Returns a copy of the GPUDevice, or an empty GPUDevice if the uploader is empty.
     //!
-    //! @return	The device
+    //! @return The device
     GPUDevice getDevice() const noexcept { return device_; }
 
     //! Returns the number of queued uploads.
     //!
-    //! @return	The number of queued uploads
+    //! @return The number of queued uploads
     std::size_t getPendingCount() const noexcept { return uploads_.size(); }
 
     //! Returns the number of transfer buffers held.
     //!
-    //! @return	The number of transfer buffers
+    //! @return The number of transfer buffers
     std::size_t getTransferBufferCount() const noexcept { return transferBuffers_.size(); }
 
     //! Queues an upload of data to a buffer.
@@ -104,8 +102,7 @@ class GPUUploader
 
   private:
     // A queued upload
-    struct Upload
-    {
+    struct Upload {
         bool isTexture;              // true for a texture upload
         std::size_t transferBuffer;  // The index of the transfer buffer
         Uint32 offset;               // The offset of the data in it

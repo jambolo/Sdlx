@@ -5,11 +5,9 @@
 #include <new>
 #include <utility>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace
-{
+namespace {
 
 using Registration = detail::CallbackRegistration<bool(SDL_Event *)>;
 
@@ -17,62 +15,48 @@ using Registration = detail::CallbackRegistration<bool(SDL_Event *)>;
 
 //! @details The result is empty on failure (an empty function, or out of memory); call SDL_GetError for the reason.
 //!
-//! @param	function	The callable, which runs on the thread that adds the event
-EventWatch::EventWatch(Function function) noexcept
-{
-    if (!function)
-    {
+//! @param function The callable, which runs on the thread that adds the event
+EventWatch::EventWatch(Function function) noexcept {
+    if (!function) {
         SDL_InvalidParamError("function");
         return;
     }
 
-    try
-    {
+    try {
         registration_ = Registration([function = std::move(function)](SDL_Event *event) {
             function(Event(*event));
             return true;
         });
-    }
-    catch (std::bad_alloc const &)
-    {
+    } catch (std::bad_alloc const &) {
         SDL_OutOfMemory();
         return;
     }
 
-    if (!registration_)
-    {
+    if (!registration_) {
         return;
     }
 
-    if (!SDL_AddEventWatch(Registration::trampoline, registration_.get()))
-    {
+    if (!SDL_AddEventWatch(Registration::trampoline, registration_.get())) {
         registration_.reset(); // Unregisters the callable
     }
 }
 
-//! @param	other	The EventWatch to move from
+//! @param other The EventWatch to move from
 //! @return *this
-EventWatch &EventWatch::operator=(EventWatch &&other) noexcept
-{
-    if (this != &other)
-    {
+EventWatch &EventWatch::operator=(EventWatch &&other) noexcept {
+    if (this != &other) {
         reset();
         registration_ = std::move(other.registration_);
     }
     return *this;
 }
 
-EventWatch::~EventWatch()
-{
-    reset();
-}
+EventWatch::~EventWatch() { reset(); }
 
 //! @details It never waits, and is safe to call from inside the callable.
 //! @see SDL_RemoveEventWatch
-void EventWatch::reset() noexcept
-{
-    if (registration_)
-    {
+void EventWatch::reset() noexcept {
+    if (registration_) {
         SDL_RemoveEventWatch(Registration::trampoline, registration_.get());
         registration_.reset(); // Unregisters the callable
     }

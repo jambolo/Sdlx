@@ -19,23 +19,21 @@
 #include <string>
 #include <system_error>
 
-using Sdlx::GPUComputePipeline;
-using Sdlx::GPUDevice;
 using GPUTestShaders::FILL_DXIL;
 using GPUTestShaders::FILL_MSL;
 using GPUTestShaders::FILL_THREAD_COUNT;
 using GPUTestShaders::fillBlobs;
+using Sdlx::GPUComputePipeline;
+using Sdlx::GPUDevice;
 
-namespace
-{
+namespace {
 
 constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
                                             SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
 
 // The description of the fill pipeline, without its code
-SDL_GPUComputePipelineCreateInfo makeInfo()
-{
+SDL_GPUComputePipelineCreateInfo makeInfo() {
     SDL_GPUComputePipelineCreateInfo info{};
     info.num_readwrite_storage_buffers = 1;
     info.threadcount_x = FILL_THREAD_COUNT;
@@ -48,8 +46,7 @@ SDL_GPUComputePipelineCreateInfo makeInfo()
 
 // These need no device.
 
-TEST(GPUComputePipelineLoadTest, DiskLoadWithoutADeviceFails)
-{
+TEST(GPUComputePipelineLoadTest, DiskLoadWithoutADeviceFails) {
     GPUDevice none;
     SDL_ClearError();
     GPUComputePipeline p = GPUComputePipeline::load(none, "dir", "fill", makeInfo());
@@ -57,8 +54,7 @@ TEST(GPUComputePipelineLoadTest, DiskLoadWithoutADeviceFails)
     EXPECT_STREQ(SDL_GetError(), "Invalid GPU device");
 }
 
-TEST(GPUComputePipelineLoadTest, MemoryLoadWithoutADeviceFails)
-{
+TEST(GPUComputePipelineLoadTest, MemoryLoadWithoutADeviceFails) {
     GPUDevice none;
     SDL_ClearError();
     GPUComputePipeline p = GPUComputePipeline::load(none, fillBlobs(), makeInfo());
@@ -66,83 +62,65 @@ TEST(GPUComputePipelineLoadTest, MemoryLoadWithoutADeviceFails)
     EXPECT_STREQ(SDL_GetError(), "Invalid GPU device");
 }
 
-namespace
-{
+namespace {
 
 // Creates a device and a directory of shader files for each test
-class GPUComputePipelineLoadWithDeviceTest : public ::testing::Test
-{
+class GPUComputePipelineLoadWithDeviceTest : public ::testing::Test {
   protected:
     // A GPU device needs the video subsystem, even without a window. The dummy driver keeps it headless.
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         videoInitialized_ = true;
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
         formats_ = device_.getShaderFormats();
-        dir_ = std::filesystem::temp_directory_path() /
-               (std::string("Sdlx-GPUComputePipelineLoad-") +
-                ::testing::UnitTest::GetInstance()->current_test_info()->name());
+        dir_ =
+            std::filesystem::temp_directory_path() / (std::string("Sdlx-GPUComputePipelineLoad-") +
+                                                      ::testing::UnitTest::GetInstance()->current_test_info()->name());
         std::error_code ec;
         std::filesystem::create_directories(dir_, ec);
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         device_.reset();
         std::error_code ec;
         std::filesystem::remove_all(dir_, ec);
-        if (videoInitialized_)
-        {
+        if (videoInitialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
 
     // Returns true if no shader file can be written for the device (SPIR-V is not embedded)
-    bool diskUnavailable() const
-    {
+    bool diskUnavailable() const {
         return (formats_ & SDL_GPU_SHADERFORMAT_SPIRV) ||
                !(formats_ & (SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL));
     }
 
     // Returns true if the device accepts none of the in-memory formats
-    bool memoryUnavailable() const
-    {
+    bool memoryUnavailable() const {
         return !(formats_ & (SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_DXBC));
     }
 
     // Writes fill.dxil and fill.msl to the directory
-    void writeFiles() const
-    {
-        EXPECT_TRUE(GPUTestShaders::saveFile(dir_ / "fill.dxil", FILL_DXIL, sizeof(FILL_DXIL)))
-            << SDL_GetError();
-        EXPECT_TRUE(GPUTestShaders::saveFile(dir_ / "fill.msl", FILL_MSL, std::strlen(FILL_MSL)))
-            << SDL_GetError();
+    void writeFiles() const {
+        EXPECT_TRUE(GPUTestShaders::saveFile(dir_ / "fill.dxil", FILL_DXIL, sizeof(FILL_DXIL))) << SDL_GetError();
+        EXPECT_TRUE(GPUTestShaders::saveFile(dir_ / "fill.msl", FILL_MSL, std::strlen(FILL_MSL))) << SDL_GetError();
     }
 
     // The format and code size of the in-memory blob the device chooses
-    void expectedMemory(SDL_GPUShaderFormat &format, std::size_t &size) const
-    {
-        if (formats_ & SDL_GPU_SHADERFORMAT_DXIL)
-        {
+    void expectedMemory(SDL_GPUShaderFormat &format, std::size_t &size) const {
+        if (formats_ & SDL_GPU_SHADERFORMAT_DXIL) {
             format = SDL_GPU_SHADERFORMAT_DXIL;
             size = sizeof(FILL_DXIL);
-        }
-        else if (formats_ & SDL_GPU_SHADERFORMAT_MSL)
-        {
+        } else if (formats_ & SDL_GPU_SHADERFORMAT_MSL) {
             format = SDL_GPU_SHADERFORMAT_MSL;
             size = std::strlen(FILL_MSL);
-        }
-        else
-        {
+        } else {
             format = SDL_GPU_SHADERFORMAT_DXBC;
             size = sizeof(GPUTestShaders::FILL_DXBC);
         }
@@ -158,10 +136,8 @@ class GPUComputePipelineLoadWithDeviceTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUComputePipelineLoadWithDeviceTest, DiskLoadKeepsTheDescription)
-{
-    if (diskUnavailable())
-    {
+TEST_F(GPUComputePipelineLoadWithDeviceTest, DiskLoadKeepsTheDescription) {
+    if (diskUnavailable()) {
         GTEST_SKIP() << "The device (" << device_.getDriver() << ") has no disk-loadable shader format";
     }
     writeFiles();
@@ -179,22 +155,17 @@ TEST_F(GPUComputePipelineLoadWithDeviceTest, DiskLoadKeepsTheDescription)
     EXPECT_EQ(info.threadcount_z, 1u);
     EXPECT_EQ(info.code, nullptr);
     EXPECT_EQ(info.entrypoint, nullptr);
-    if (formats_ & SDL_GPU_SHADERFORMAT_DXIL)
-    {
+    if (formats_ & SDL_GPU_SHADERFORMAT_DXIL) {
         EXPECT_EQ(info.format, SDL_GPU_SHADERFORMAT_DXIL);
         EXPECT_EQ(info.code_size, sizeof(FILL_DXIL));
-    }
-    else
-    {
+    } else {
         EXPECT_EQ(info.format, SDL_GPU_SHADERFORMAT_MSL);
         EXPECT_EQ(info.code_size, std::strlen(FILL_MSL));
     }
 }
 
-TEST_F(GPUComputePipelineLoadWithDeviceTest, DiskLoadedPipelineDispatches)
-{
-    if (diskUnavailable())
-    {
+TEST_F(GPUComputePipelineLoadWithDeviceTest, DiskLoadedPipelineDispatches) {
+    if (diskUnavailable()) {
         GTEST_SKIP() << "The device (" << device_.getDriver() << ") has no disk-loadable shader format";
     }
     writeFiles();
@@ -234,16 +205,13 @@ TEST_F(GPUComputePipelineLoadWithDeviceTest, DiskLoadedPipelineDispatches)
     ASSERT_TRUE(map) << SDL_GetError();
     Uint32 values[FILL_THREAD_COUNT];
     std::memcpy(values, map.data(), byteCount);
-    for (Uint32 i = 0; i < FILL_THREAD_COUNT; ++i)
-    {
+    for (Uint32 i = 0; i < FILL_THREAD_COUNT; ++i) {
         EXPECT_EQ(values[i], i * 3 + 1) << "element " << i;
     }
 }
 
-TEST_F(GPUComputePipelineLoadWithDeviceTest, MemoryLoadChoosesTheFirstAcceptedFormat)
-{
-    if (memoryUnavailable())
-    {
+TEST_F(GPUComputePipelineLoadWithDeviceTest, MemoryLoadChoosesTheFirstAcceptedFormat) {
+    if (memoryUnavailable()) {
         GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shader's formats";
     }
     SDL_GPUShaderFormat format = 0;
@@ -256,10 +224,8 @@ TEST_F(GPUComputePipelineLoadWithDeviceTest, MemoryLoadChoosesTheFirstAcceptedFo
     EXPECT_EQ(p.getInfo().threadcount_x, FILL_THREAD_COUNT);
 }
 
-TEST_F(GPUComputePipelineLoadWithDeviceTest, LoadIgnoresTheCodeFieldsOfTheInfo)
-{
-    if (memoryUnavailable())
-    {
+TEST_F(GPUComputePipelineLoadWithDeviceTest, LoadIgnoresTheCodeFieldsOfTheInfo) {
+    if (memoryUnavailable()) {
         GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shader's formats";
     }
     SDL_GPUShaderFormat format = 0;
@@ -276,10 +242,8 @@ TEST_F(GPUComputePipelineLoadWithDeviceTest, LoadIgnoresTheCodeFieldsOfTheInfo)
     EXPECT_EQ(p.getInfo().code_size, size);
 }
 
-TEST_F(GPUComputePipelineLoadWithDeviceTest, DiskLoadOfAMissingFileFails)
-{
-    if (diskUnavailable())
-    {
+TEST_F(GPUComputePipelineLoadWithDeviceTest, DiskLoadOfAMissingFileFails) {
+    if (diskUnavailable()) {
         GTEST_SKIP() << "The device (" << device_.getDriver() << ") has no disk-loadable shader format";
     }
     SDL_ClearError();

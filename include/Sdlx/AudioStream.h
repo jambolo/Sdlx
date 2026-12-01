@@ -12,11 +12,9 @@
 #include <memory>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 class ObjectState;
 struct SubsystemHoldState;
 } // namespace detail
@@ -31,8 +29,7 @@ struct SubsystemHoldState;
 //! as empty once the stream is destroyed, at audio quit (also in SDL_Quit) or by another owner. An AudioStream created
 //! without audio, or whose stream has SDL_PROP_AUDIOSTREAM_AUTO_CLEANUP_BOOLEAN false, survives SDL_Quit.
 //! @see SDL_AudioStream
-class AudioStream
-{
+class AudioStream {
   private:
     struct LockState;
 
@@ -46,15 +43,14 @@ class AudioStream
     //! @warning End a Lock on the thread that made it, and destroy an owner that has Locks on that thread. Do not call
     //! audio functions that take a device lock while holding a Lock.
     //! @see SDL_LockAudioStream, SDL_UnlockAudioStream
-    class Lock
-    {
+    class Lock {
       public:
         //! Locks the stream.
         explicit Lock(AudioStream const &stream) noexcept;
 
         //! Not allowed: a Lock must not be made from a temporary.
         //!
-        //! @param	stream	The temporary.
+        //! @param stream The temporary.
         Lock(AudioStream &&stream) = delete;
 
         //! Not allowed: a Lock is not copied.
@@ -138,8 +134,8 @@ class AudioStream
 
     //! Exchanges two AudioStreams.
     //!
-    //! @param	a	The first AudioStream.
-    //! @param	b	The second AudioStream.
+    //! @param a The first AudioStream.
+    //! @param b The second AudioStream.
     friend void swap(AudioStream &a, AudioStream &b) noexcept { a.swap(b); }
 
     //! Tells whether there is a stream.
@@ -307,24 +303,23 @@ class AudioStream
 
     //! Gets the name of a format.
     //!
-    //! @param	format	The format.
+    //! @param format The format.
     //! @return A static string, which the caller must not free.
     //! @see SDL_GetAudioFormatName
     static char const *getFormatName(SDL_AudioFormat format) noexcept { return SDL_GetAudioFormatName(format); }
 
     //! Gets the value that is silence in a format.
     //!
-    //! @param	format	The format.
+    //! @param format The format.
     //! @return 0x80 for SDL_AUDIO_U8, otherwise 0.
     //! @see SDL_GetSilenceValueForFormat
     static int getSilenceValue(SDL_AudioFormat format) noexcept { return SDL_GetSilenceValueForFormat(format); }
 
   private:
     // The state shared between an AudioStream and its Locks.
-    struct LockState
-    {
-        SDL_AudioStream *stream = nullptr; // The locked stream; nullptr once the owner ended the locks.
-        int count = 0;                     // Live Locks on the stream made through this handle.
+    struct LockState {
+        SDL_AudioStream *stream = nullptr;          // The locked stream; nullptr once the owner ended the locks.
+        int count = 0;                              // Live Locks on the stream made through this handle.
         std::shared_ptr<detail::ObjectState> state; // Observes the stream; nullptr if audio was not initialized.
     };
 

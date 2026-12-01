@@ -36,21 +36,13 @@
 //! SDLX_APPLICATION_MAIN(MyApp)
 //! @endcode
 //!
-//! @param	T	The application class: derived from Sdlx::Application and default-constructible.
-#define SDLX_APPLICATION_MAIN(T)                                                                                    \
-    SDL_AppResult SDLCALL SDL_AppInit(void **appstate, int argc, char *argv[])                                       \
-    {                                                                                                                \
-        return ::Sdlx::Application::appInit(appstate, argc, argv, &::Sdlx::Application::create<T>);                  \
-    }                                                                                                                \
-    SDL_AppResult SDLCALL SDL_AppIterate(void *appstate)                                                             \
-    {                                                                                                                \
-        return ::Sdlx::Application::appIterate(appstate);                                                            \
-    }                                                                                                                \
-    SDL_AppResult SDLCALL SDL_AppEvent(void *appstate, SDL_Event *event)                                             \
-    {                                                                                                                \
-        return ::Sdlx::Application::appEvent(appstate, event);                                                       \
-    }                                                                                                                \
-    void SDLCALL SDL_AppQuit(void *appstate, SDL_AppResult result)                                                   \
-    {                                                                                                                \
-        ::Sdlx::Application::appQuit(appstate, result);                                                              \
-    }
+//! @param T The application class: derived from Sdlx::Application and default-constructible.
+#define SDLX_APPLICATION_MAIN(T)                                                                                       \
+    SDL_AppResult SDLCALL SDL_AppInit(void **appstate, int argc, char *argv[]) {                                       \
+        return ::Sdlx::Application::appInit(appstate, argc, argv, &::Sdlx::Application::create<T>);                    \
+    }                                                                                                                  \
+    SDL_AppResult SDLCALL SDL_AppIterate(void *appstate) { return ::Sdlx::Application::appIterate(appstate); }         \
+    SDL_AppResult SDLCALL SDL_AppEvent(void *appstate, SDL_Event *event) {                                             \
+        return ::Sdlx::Application::appEvent(appstate, event);                                                         \
+    }                                                                                                                  \
+    void SDLCALL SDL_AppQuit(void *appstate, SDL_AppResult result) { ::Sdlx::Application::appQuit(appstate, result); }

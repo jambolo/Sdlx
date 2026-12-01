@@ -25,15 +25,12 @@ static_assert(std::is_nothrow_move_assignable_v<Sdlx::Camera::Frame>);
 static_assert(!std::is_convertible_v<Sdlx::Camera::Frame, bool>);
 static_assert(std::is_default_constructible_v<Sdlx::Camera::Frame>);
 
-namespace
-{
+namespace {
 
 // Forces the dummy camera driver, initializes the camera subsystem for each test and quits SDL afterwards.
-class CameraFixture : public ::testing::Test
-{
+class CameraFixture : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHintWithPriority(SDL_HINT_CAMERA_DRIVER, "dummy", SDL_HINT_OVERRIDE);
         if (!SDL_InitSubSystem(SDL_INIT_CAMERA))
             GTEST_SKIP() << SDL_GetError();
@@ -41,18 +38,14 @@ class CameraFixture : public ::testing::Test
         if (driver == nullptr || std::string(driver) != "dummy")
             GTEST_SKIP() << "Camera driver is not dummy";
     }
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
     // Returns the first enumerated camera ID, or 0 when there is none.
     static SDL_CameraID firstCamera();
     // Waits up to 5 s for a frame; returns an empty Frame on timeout.
     static Sdlx::Camera::Frame waitForFrame(Sdlx::Camera const &camera);
 };
 
-SDL_CameraID CameraFixture::firstCamera()
-{
+SDL_CameraID CameraFixture::firstCamera() {
     int count = 0;
     SDL_CameraID *ids = SDL_GetCameras(&count);
     SDL_CameraID id = 0;
@@ -62,11 +55,9 @@ SDL_CameraID CameraFixture::firstCamera()
     return id;
 }
 
-Sdlx::Camera::Frame CameraFixture::waitForFrame(Sdlx::Camera const &camera)
-{
+Sdlx::Camera::Frame CameraFixture::waitForFrame(Sdlx::Camera const &camera) {
     Uint64 const start = SDL_GetTicks();
-    while (SDL_GetTicks() - start < 5000)
-    {
+    while (SDL_GetTicks() - start < 5000) {
         SDL_PumpEvents();
         Sdlx::Camera::Frame frame = camera.acquireFrame();
         if (frame)
@@ -76,13 +67,9 @@ Sdlx::Camera::Frame CameraFixture::waitForFrame(Sdlx::Camera const &camera)
     return {};
 }
 
-class CameraTest : public CameraFixture
-{
-};
+class CameraTest : public CameraFixture {};
 
-class CameraFrameTest : public CameraFixture
-{
-};
+class CameraFrameTest : public CameraFixture {};
 
 constexpr char const *invalidCamera = "Parameter 'camera' is invalid";
 constexpr char const *invalidIndex = "Parameter 'index' is invalid";
@@ -92,8 +79,7 @@ constexpr char const *notInitialized = "Camera subsystem is not initialized";
 
 } // namespace
 
-TEST_F(CameraTest, EmptyObject)
-{
+TEST_F(CameraTest, EmptyObject) {
     Sdlx::Camera c;
     EXPECT_FALSE(c);
     EXPECT_EQ(c.get(), nullptr);
@@ -112,8 +98,7 @@ TEST_F(CameraTest, EmptyObject)
     EXPECT_FALSE(copy);
 }
 
-TEST_F(CameraTest, EmptyMembersFail)
-{
+TEST_F(CameraTest, EmptyMembersFail) {
     Sdlx::Camera c;
 
     SDL_ClearError();
@@ -146,13 +131,11 @@ TEST_F(CameraTest, EmptyMembersFail)
     EXPECT_STREQ(SDL_GetError(), invalidCamera);
 }
 
-TEST_F(CameraTest, Drivers)
-{
+TEST_F(CameraTest, Drivers) {
     int const n = Sdlx::Camera::getNumDrivers();
     EXPECT_GE(n, 1);
     bool foundDummy = false;
-    for (int i = 0; i < n; ++i)
-    {
+    for (int i = 0; i < n; ++i) {
         char const *name = Sdlx::Camera::getDriverName(i);
         ASSERT_NE(name, nullptr);
         if (std::string(name) == "dummy")
@@ -173,8 +156,7 @@ TEST_F(CameraTest, Drivers)
     EXPECT_STREQ(SDL_GetError(), invalidIndex);
 }
 
-TEST_F(CameraTest, GetAllMatchesSdl)
-{
+TEST_F(CameraTest, GetAllMatchesSdl) {
     std::vector<SDL_CameraID> const all = Sdlx::Camera::getAll();
 
     int count = 0;
@@ -186,18 +168,15 @@ TEST_F(CameraTest, GetAllMatchesSdl)
     SDL_free(raw);
 }
 
-TEST_F(CameraTest, InvalidID)
-{
+TEST_F(CameraTest, InvalidID) {
     std::vector<SDL_CameraID> const all = Sdlx::Camera::getAll();
     SDL_CameraID unknown = 0x7fffffff;
-    for (SDL_CameraID id : all)
-    {
+    for (SDL_CameraID id : all) {
         if (id >= unknown)
             unknown = id + 1;
     }
 
-    for (SDL_CameraID id : {SDL_CameraID{0}, unknown})
-    {
+    for (SDL_CameraID id : {SDL_CameraID{0}, unknown}) {
         SDL_ClearError();
         Sdlx::Camera c = Sdlx::Camera::open(id);
         EXPECT_FALSE(c);
@@ -217,8 +196,7 @@ TEST_F(CameraTest, InvalidID)
     }
 }
 
-TEST_F(CameraTest, NotInitialized)
-{
+TEST_F(CameraTest, NotInitialized) {
     SDL_Quit();
     EXPECT_TRUE(Sdlx::Camera::getAll().empty());
     EXPECT_EQ(Sdlx::Camera::getCurrentDriver(), nullptr);
@@ -228,8 +206,7 @@ TEST_F(CameraTest, NotInitialized)
     EXPECT_STREQ(SDL_GetError(), notInitialized);
 }
 
-TEST_F(CameraTest, OpenReal)
-{
+TEST_F(CameraTest, OpenReal) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -239,8 +216,7 @@ TEST_F(CameraTest, OpenReal)
     EXPECT_EQ(c.getID(), id);
 }
 
-TEST_F(CameraTest, CopiesShareCamera)
-{
+TEST_F(CameraTest, CopiesShareCamera) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -254,8 +230,7 @@ TEST_F(CameraTest, CopiesShareCamera)
     EXPECT_TRUE(b);
 }
 
-TEST_F(CameraTest, ReleaseReal)
-{
+TEST_F(CameraTest, ReleaseReal) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -270,8 +245,7 @@ TEST_F(CameraTest, ReleaseReal)
     SDL_CloseCamera(raw);
 }
 
-TEST_F(CameraTest, SupportedFormatsReal)
-{
+TEST_F(CameraTest, SupportedFormatsReal) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -283,8 +257,7 @@ TEST_F(CameraTest, SupportedFormatsReal)
     SDL_free(specs);
 }
 
-TEST_F(CameraTest, PermissionReal)
-{
+TEST_F(CameraTest, PermissionReal) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -292,8 +265,7 @@ TEST_F(CameraTest, PermissionReal)
     Sdlx::Camera c = Sdlx::Camera::open(id);
     ASSERT_TRUE(c);
     Uint64 const start = SDL_GetTicks();
-    while (c.getPermissionState() == SDL_CAMERA_PERMISSION_STATE_PENDING && SDL_GetTicks() - start < 5000)
-    {
+    while (c.getPermissionState() == SDL_CAMERA_PERMISSION_STATE_PENDING && SDL_GetTicks() - start < 5000) {
         SDL_PumpEvents();
         SDL_Delay(10);
     }
@@ -301,8 +273,7 @@ TEST_F(CameraTest, PermissionReal)
     EXPECT_TRUE(state == SDL_CAMERA_PERMISSION_STATE_APPROVED || state == SDL_CAMERA_PERMISSION_STATE_DENIED);
 }
 
-TEST_F(CameraTest, SecondOpenFails)
-{
+TEST_F(CameraTest, SecondOpenFails) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -315,8 +286,7 @@ TEST_F(CameraTest, SecondOpenFails)
     EXPECT_STREQ(SDL_GetError(), "Camera already opened");
 }
 
-TEST_F(CameraFrameTest, EmptyFrame)
-{
+TEST_F(CameraFrameTest, EmptyFrame) {
     Sdlx::Camera::Frame f;
     EXPECT_FALSE(f);
     EXPECT_FALSE(f.surface());
@@ -335,8 +305,7 @@ TEST_F(CameraFrameTest, EmptyFrame)
     EXPECT_FALSE(f);
 }
 
-TEST_F(CameraFrameTest, AcquireAndRelease)
-{
+TEST_F(CameraFrameTest, AcquireAndRelease) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -350,8 +319,7 @@ TEST_F(CameraFrameTest, AcquireAndRelease)
     EXPECT_FALSE(frame);
 }
 
-TEST_F(CameraFrameTest, FrameSurfaceEmptiesAtEnd)
-{
+TEST_F(CameraFrameTest, FrameSurfaceEmptiesAtEnd) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -366,8 +334,7 @@ TEST_F(CameraFrameTest, FrameSurfaceEmptiesAtEnd)
     EXPECT_FALSE(s);
 }
 
-TEST_F(CameraFrameTest, CopyOwnsPixels)
-{
+TEST_F(CameraFrameTest, CopyOwnsPixels) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -386,8 +353,7 @@ TEST_F(CameraFrameTest, CopyOwnsPixels)
     EXPECT_EQ(copy.get()->h, h);
 }
 
-TEST_F(CameraFrameTest, NoFrameReadyLeavesNoError)
-{
+TEST_F(CameraFrameTest, NoFrameReadyLeavesNoError) {
     SDL_CameraID const id = firstCamera();
     if (id == 0)
         GTEST_SKIP() << "No camera";
@@ -395,8 +361,7 @@ TEST_F(CameraFrameTest, NoFrameReadyLeavesNoError)
     Sdlx::Camera c = Sdlx::Camera::open(id);
     ASSERT_TRUE(c);
     Sdlx::Camera::Frame frame = c.acquireFrame();
-    if (!frame)
-    {
+    if (!frame) {
         std::string const error = SDL_GetError();
         EXPECT_TRUE(error.empty() || error == "Camera permission has not been granted") << error;
     }

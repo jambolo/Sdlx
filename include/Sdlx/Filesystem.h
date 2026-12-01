@@ -6,8 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! Platform paths: the application's base and preference directories, user folders, and directory globbing.
 //!
@@ -16,8 +15,7 @@ namespace Sdlx
 //! For file operations (create, enumerate, remove, rename, copy, path info, current directory) use std::filesystem.
 //!
 //! @see SDL_filesystem.h
-class Filesystem
-{
+class Filesystem {
   public:
     //! Not constructible: all members are static.
     Filesystem() = delete;

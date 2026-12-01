@@ -19,8 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace Sdlx::detail
-{
+namespace Sdlx::detail {
 
 //! The name of the global property that holds the session marker.
 inline constexpr char SESSION_PROPERTY[] = "Sdlx.lifetime.session";
@@ -45,8 +44,7 @@ void runDeferredReleases() noexcept;
 //!
 //! @warning    "Check alive, then use" is not atomic: the object may be destroyed on another thread between the check
 //!             and the use.
-class ObjectState : public std::enable_shared_from_this<ObjectState>
-{
+class ObjectState : public std::enable_shared_from_this<ObjectState> {
   public:
     //! Not copyable.
     ObjectState(ObjectState const &) = delete;
@@ -86,9 +84,7 @@ class ObjectState : public std::enable_shared_from_this<ObjectState>
 
   private:
     // Creates a block for a session.
-    explicit ObjectState(std::uint64_t session) noexcept : session_(session)
-    {
-    }
+    explicit ObjectState(std::uint64_t session) noexcept : session_(session) {}
 
     // Properties cleanup for the holder installed under STATE_PROPERTY.
     static void SDLCALL releaseHolder(void *userdata, void *value);
@@ -129,8 +125,7 @@ SDL_InitFlags heldFlags(std::shared_ptr<SubsystemHoldState> const &state) noexce
 //! A class stores its hold as the bare std::shared_ptr<SubsystemHoldState>, which its public header can name with a
 //! forward declaration: an rvalue SubsystemHold converts to it, and the explicit constructor turns it back. Its
 //! operator bool tells only whether the pointer is set, so test a stored hold with heldFlags, which sees staleness.
-class SubsystemHold
-{
+class SubsystemHold {
   public:
     //! Makes an empty hold.
     //!
@@ -139,18 +134,13 @@ class SubsystemHold
 
     //! Takes over the shared state of a hold, as a class stores it.
     //!
-    //! @param	state	The shared state, or nullptr for an empty hold.
-    explicit SubsystemHold(std::shared_ptr<SubsystemHoldState> state) noexcept : state_(std::move(state))
-    {
-    }
+    //! @param state The shared state, or nullptr for an empty hold.
+    explicit SubsystemHold(std::shared_ptr<SubsystemHoldState> state) noexcept : state_(std::move(state)) {}
 
     //! Hands the shared state over, for a class to store; the hold is left empty.
     //!
     //! @return The shared state, or nullptr if the hold was empty.
-    operator std::shared_ptr<SubsystemHoldState>() && noexcept
-    {
-        return std::move(state_);
-    }
+    operator std::shared_ptr<SubsystemHoldState>() && noexcept { return std::move(state_); }
 
     //! Takes a share of each subsystem in flags, initializing those not yet initialized.
     //!
@@ -159,23 +149,23 @@ class SubsystemHold
 
     //! Copies a hold; both share the same subsystems.
     //!
-    //! @param	other	The hold to copy.
+    //! @param other The hold to copy.
     SubsystemHold(SubsystemHold const &other) noexcept = default;
 
     //! Moves a hold; the source is left empty.
     //!
-    //! @param	other	The hold to move from.
+    //! @param other The hold to move from.
     SubsystemHold(SubsystemHold &&other) noexcept = default;
 
     //! Copy-assigns a hold.
     //!
-    //! @param	other	The hold to copy.
+    //! @param other The hold to copy.
     //! @return *this.
     SubsystemHold &operator=(SubsystemHold const &other) noexcept = default;
 
     //! Move-assigns a hold; the source is left empty.
     //!
-    //! @param	other	The hold to move from.
+    //! @param other The hold to move from.
     //! @return *this.
     SubsystemHold &operator=(SubsystemHold &&other) noexcept = default;
 
@@ -207,21 +197,18 @@ class SubsystemHold
 //! The last std::shared_ptr to the block destroys the object, unless the object was released or the session changed
 //! (SDL already freed it).
 //!
-//! @tparam	T	The object type.
-template <typename T> struct SharedBlock
-{
+//! @tparam T The object type.
+template <typename T> struct SharedBlock {
     //! The function that destroys an object.
     using Destroy = void(SDLCALL *)(T *);
 
     //! Makes a block for an object.
     //!
-    //! @param	object		The object; not nullptr.
-    //! @param	destroy		The function that destroys the object.
-    //! @param	session		The session the object was adopted in.
+    //! @param object The object; not nullptr.
+    //! @param destroy The function that destroys the object.
+    //! @param session The session the object was adopted in.
     SharedBlock(T *object, Destroy destroy, std::uint64_t session) noexcept
-        : object(object), destroy(destroy), session(session)
-    {
-    }
+        : object(object), destroy(destroy), session(session) {}
 
     //! Not copyable.
     SharedBlock(SharedBlock const &) = delete;
@@ -229,10 +216,8 @@ template <typename T> struct SharedBlock
     SharedBlock &operator=(SharedBlock const &) = delete;
 
     //! Destroys the object unless it was released or the session changed.
-    ~SharedBlock()
-    {
-        if (!released.load(std::memory_order_acquire) && isCurrentSession(session))
-        {
+    ~SharedBlock() {
+        if (!released.load(std::memory_order_acquire) && isCurrentSession(session)) {
             destroy(object);
         }
     }
@@ -245,22 +230,19 @@ template <typename T> struct SharedBlock
 
 //! Returns the object of a share, as a class stores it.
 //!
-//! @param	block	The shared block, or nullptr.
+//! @param block The shared block, or nullptr.
 //! @return The object, or nullptr if block is nullptr or the session changed.
-template <typename T> T *sharedGet(std::shared_ptr<SharedBlock<T>> const &block) noexcept
-{
+template <typename T> T *sharedGet(std::shared_ptr<SharedBlock<T>> const &block) noexcept {
     return block != nullptr && isCurrentSession(block->session) ? block->object : nullptr;
 }
 
 //! Disowns the object of a share for every copy, so that no copy will destroy it; the pointer is reset.
 //!
-//! @param	block	The shared block, or nullptr.
+//! @param block The shared block, or nullptr.
 //! @return The object, or nullptr if block was nullptr or the session changed.
-template <typename T> T *sharedRelease(std::shared_ptr<SharedBlock<T>> &block) noexcept
-{
+template <typename T> T *sharedRelease(std::shared_ptr<SharedBlock<T>> &block) noexcept {
     T *object = nullptr;
-    if (block != nullptr && isCurrentSession(block->session))
-    {
+    if (block != nullptr && isCurrentSession(block->session)) {
         block->released.store(true, std::memory_order_release);
         object = block->object;
     }
@@ -277,9 +259,8 @@ template <typename T> T *sharedRelease(std::shared_ptr<SharedBlock<T>> &block) n
 //! forward declaration: an rvalue Shared converts to it, the explicit constructor turns it back, and sharedGet and
 //! sharedRelease work on it directly.
 //!
-//! @tparam	T	The object type.
-template <typename T> class Shared
-{
+//! @tparam T The object type.
+template <typename T> class Shared {
   public:
     //! The function that destroys an object.
     using Destroy = typename SharedBlock<T>::Destroy;
@@ -292,26 +273,20 @@ template <typename T> class Shared
     //! If object is nullptr the share is empty and destroy is not called. If the session cannot be determined or memory
     //! runs out, destroy is called on the object and the share is empty.
     //!
-    //! @param	object		The object, or nullptr.
-    //! @param	destroy		The function that destroys the object.
-    Shared(T *object, Destroy destroy) noexcept
-    {
-        if (object == nullptr)
-        {
+    //! @param object The object, or nullptr.
+    //! @param destroy The function that destroys the object.
+    Shared(T *object, Destroy destroy) noexcept {
+        if (object == nullptr) {
             return;
         }
         std::uint64_t const session = currentSession();
-        if (session == 0)
-        {
+        if (session == 0) {
             destroy(object);
             return;
         }
-        try
-        {
+        try {
             block_ = std::make_shared<SharedBlock<T>>(object, destroy, session);
-        }
-        catch (std::bad_alloc const &)
-        {
+        } catch (std::bad_alloc const &) {
             SDL_OutOfMemory();
             destroy(object);
         }
@@ -319,64 +294,41 @@ template <typename T> class Shared
 
     //! Takes over the shared block of a share, as a class stores it.
     //!
-    //! @param	block	The shared block, or nullptr for an empty share.
-    explicit Shared(std::shared_ptr<SharedBlock<T>> block) noexcept : block_(std::move(block))
-    {
-    }
+    //! @param block The shared block, or nullptr for an empty share.
+    explicit Shared(std::shared_ptr<SharedBlock<T>> block) noexcept : block_(std::move(block)) {}
 
     //! Hands the shared block over, for a class to store; the share is left empty.
     //!
     //! @return The shared block, or nullptr if the share was empty.
-    operator std::shared_ptr<SharedBlock<T>>() && noexcept
-    {
-        return std::move(block_);
-    }
+    operator std::shared_ptr<SharedBlock<T>>() && noexcept { return std::move(block_); }
 
     //! Returns the object.
     //!
     //! @return The object, or nullptr if the share is empty or the session changed.
-    T *get() const noexcept
-    {
-        return sharedGet(block_);
-    }
+    T *get() const noexcept { return sharedGet(block_); }
 
     //! Tells whether the share holds a live object.
     //!
     //! @return true if get() is not nullptr.
-    explicit operator bool() const noexcept
-    {
-        return get() != nullptr;
-    }
+    explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Disowns the object for every copy, so that no copy will destroy it; this share becomes empty.
     //!
     //! @return The object, or nullptr if the share was empty or the session changed.
-    T *release() noexcept
-    {
-        return sharedRelease(block_);
-    }
+    T *release() noexcept { return sharedRelease(block_); }
 
     //! Lets go of this copy; the share is empty afterwards.
-    void reset() noexcept
-    {
-        block_.reset();
-    }
+    void reset() noexcept { block_.reset(); }
 
     //! Exchanges two shares.
     //!
-    //! @param	other	The share to exchange with.
-    void swap(Shared &other) noexcept
-    {
-        block_.swap(other.block_);
-    }
+    //! @param other The share to exchange with.
+    void swap(Shared &other) noexcept { block_.swap(other.block_); }
 
     //! Returns the number of copies sharing the object.
     //!
     //! @return The count, 0 if empty.
-    long useCount() const noexcept
-    {
-        return block_.use_count();
-    }
+    long useCount() const noexcept { return block_.use_count(); }
 
   private:
     std::shared_ptr<SharedBlock<T>> block_; // The shared block, null if empty.

@@ -39,8 +39,7 @@ constexpr Uint32 IO_PC = 2;
 constexpr Uint32 IO_SCREEN_PAGE = 5;
 constexpr Uint32 IO_AUDIO_BANK = 6;
 
-static const struct
-{
+static const struct {
     const char *key;
     const char *value;
 } extended_metadata[] = {{SDL_PROP_APP_METADATA_URL_STRING, "https://examples.libsdl.org/SDL3/demo/04-bytepusher/"},
@@ -48,8 +47,7 @@ static const struct
                          {SDL_PROP_APP_METADATA_COPYRIGHT_STRING, "Placed in the public domain"},
                          {SDL_PROP_APP_METADATA_TYPE_STRING, "game"}};
 
-static const char *filename(const char *path)
-{
+static const char *filename(const char *path) {
     size_t i = std::strlen(path) + 1;
     while (i > 0) {
         i -= 1;
@@ -79,34 +77,65 @@ static Uint16 keycode_mask(SDL_Keycode key) {
 static Uint16 scancode_mask(SDL_Scancode scancode) {
     int index;
     switch (scancode) {
-        case SDL_SCANCODE_1: index = 0x1; break;
-        case SDL_SCANCODE_2: index = 0x2; break;
-        case SDL_SCANCODE_3: index = 0x3; break;
-        case SDL_SCANCODE_4: index = 0xc; break;
-        case SDL_SCANCODE_Q: index = 0x4; break;
-        case SDL_SCANCODE_W: index = 0x5; break;
-        case SDL_SCANCODE_E: index = 0x6; break;
-        case SDL_SCANCODE_R: index = 0xd; break;
-        case SDL_SCANCODE_A: index = 0x7; break;
-        case SDL_SCANCODE_S: index = 0x8; break;
-        case SDL_SCANCODE_D: index = 0x9; break;
-        case SDL_SCANCODE_F: index = 0xe; break;
-        case SDL_SCANCODE_Z: index = 0xa; break;
-        case SDL_SCANCODE_X: index = 0x0; break;
-        case SDL_SCANCODE_C: index = 0xb; break;
-        case SDL_SCANCODE_V: index = 0xf; break;
-        default: return 0;
+    case SDL_SCANCODE_1:
+        index = 0x1;
+        break;
+    case SDL_SCANCODE_2:
+        index = 0x2;
+        break;
+    case SDL_SCANCODE_3:
+        index = 0x3;
+        break;
+    case SDL_SCANCODE_4:
+        index = 0xc;
+        break;
+    case SDL_SCANCODE_Q:
+        index = 0x4;
+        break;
+    case SDL_SCANCODE_W:
+        index = 0x5;
+        break;
+    case SDL_SCANCODE_E:
+        index = 0x6;
+        break;
+    case SDL_SCANCODE_R:
+        index = 0xd;
+        break;
+    case SDL_SCANCODE_A:
+        index = 0x7;
+        break;
+    case SDL_SCANCODE_S:
+        index = 0x8;
+        break;
+    case SDL_SCANCODE_D:
+        index = 0x9;
+        break;
+    case SDL_SCANCODE_F:
+        index = 0xe;
+        break;
+    case SDL_SCANCODE_Z:
+        index = 0xa;
+        break;
+    case SDL_SCANCODE_X:
+        index = 0x0;
+        break;
+    case SDL_SCANCODE_C:
+        index = 0xb;
+        break;
+    case SDL_SCANCODE_V:
+        index = 0xf;
+        break;
+    default:
+        return 0;
     }
     return static_cast<Uint16>(1 << index);
 }
 
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. */
-class BytePusherApp : public Sdlx::Application
-{
+class BytePusherApp : public Sdlx::Application {
   public:
-    Result init(std::vector<std::string> const &args) override
-    {
+    Result init(std::vector<std::string> const &args) override {
         SDL_Rect usable_bounds;
         SDL_AudioSpec audiospec = {SDL_AUDIO_S8, 1, SAMPLES_PER_FRAME * FRAMES_PER_SECOND};
         int zoom = 2;
@@ -188,8 +217,7 @@ class BytePusherApp : public Sdlx::Application
         return Result::CONTINUE;
     }
 
-    Result iterate() override
-    {
+    Result iterate() override {
         Uint64 tick = SDL_GetTicksNS();
         Uint64 delta = tick - lastTick_;
         bool updated, skip_audio;
@@ -252,8 +280,7 @@ class BytePusherApp : public Sdlx::Application
         return Result::CONTINUE;
     }
 
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         switch (event.type()) {
         case SDL_EVENT_QUIT:
             return Result::SUCCESS;
@@ -299,29 +326,25 @@ class BytePusherApp : public Sdlx::Application
         return Result::CONTINUE;
     }
 
-    void quit(Result result) override
-    {
+    void quit(Result result) override {
         if (result == Result::FAILURE) {
             SDL_Log("Error: %s", SDL_GetError());
         }
     }
 
   private:
-    Uint16 readU16(Uint32 addr) const
-    {
+    Uint16 readU16(Uint32 addr) const {
         const Uint8 *ptr = &ram_[addr];
         return static_cast<Uint16>((ptr[0] << 8) | ptr[1]);
     }
 
-    Uint32 readU24(Uint32 addr) const
-    {
+    Uint32 readU24(Uint32 addr) const {
         const Uint8 *ptr = &ram_[addr];
         return (static_cast<Uint32>(ptr[0]) << 16) | (static_cast<Uint32>(ptr[1]) << 8) | static_cast<Uint32>(ptr[2]);
     }
 
     /* The format attribute leads because GCC rejects one after the declarator of a definition. this is argument 1. */
-    SDL_PRINTF_VARARG_FUNC(2) void setStatus(const char *fmt, ...)
-    {
+    SDL_PRINTF_VARARG_FUNC(2) void setStatus(const char *fmt, ...) {
         va_list args;
         va_start(args, fmt);
         SDL_vsnprintf(status_, sizeof(status_), fmt, args);
@@ -330,8 +353,7 @@ class BytePusherApp : public Sdlx::Application
         statusTicks_ = FRAMES_PER_SECOND * 3;
     }
 
-    bool load(std::istream &stream)
-    {
+    bool load(std::istream &stream) {
         displayHelp_ = true; // will set to false if load succeeds.
 
         std::fill(ram_.begin(), ram_.begin() + RAM_SIZE, 0);
@@ -350,8 +372,7 @@ class BytePusherApp : public Sdlx::Application
         return ok;
     }
 
-    bool loadFile(const char *path)
-    {
+    bool loadFile(const char *path) {
         std::ifstream file(std::filesystem::u8path(path), std::ios::binary);
         if (load(file)) {
             setStatus("loaded %s", filename(path));
@@ -362,8 +383,7 @@ class BytePusherApp : public Sdlx::Application
         }
     }
 
-    void print(int x, int y, const char *str)
-    {
+    void print(int x, int y, const char *str) {
         renderer_.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
         renderer_.drawDebugText(static_cast<float>(x + 1), static_cast<float>(y + 1), str);
         renderer_.setDrawColor(0xff, 0xff, 0xff, SDL_ALPHA_OPAQUE);

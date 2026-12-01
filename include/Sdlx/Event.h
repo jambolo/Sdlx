@@ -6,8 +6,7 @@
 
 #include <string>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! An event.
 //!
@@ -23,8 +22,7 @@ namespace Sdlx
 //!             copy the strings. Copy any string you need to keep before getting the next event.
 //! @see SDL_Event
 
-class Event
-{
+class Event {
   public:
     //! Creates an event with every field 0.
     //!
@@ -33,12 +31,12 @@ class Event
 
     //! Creates an event of a type, with every other field 0.
     //!
-    //! @param	type	The event type: an SDL_EventType, or a type from registerEvents
+    //! @param type The event type: an SDL_EventType, or a type from registerEvents
     explicit Event(Uint32 type) noexcept : event_{} { event_.type = type; }
 
     //! Creates a copy of an SDL_Event.
     //!
-    //! @param	event	The event to copy
+    //! @param event The event to copy
     explicit Event(SDL_Event const &event) noexcept : event_(event) {}
 
     //! Returns the event, to pass to an SDL function.
@@ -135,37 +133,35 @@ class Event
 
     //! Adds events to the queue, or peeks at or takes events of a range of types from it.
     //!
-    //! @param	events		The events to add, or an array to receive events. It may be nullptr to count events
-    //!						when peeking.
-    //! @param	count		The number of events to add, or the size of the array
-    //! @param	action		SDL_ADDEVENT, SDL_PEEKEVENT or SDL_GETEVENT
-    //! @param	minType		The lowest type to peek at or take (ignored for SDL_ADDEVENT)
-    //! @param	maxType		The highest type to peek at or take (ignored for SDL_ADDEVENT)
+    //! @param events The events to add, or an array to receive events. It may be nullptr to count events when peeking.
+    //! @param count The number of events to add, or the size of the array
+    //! @param action SDL_ADDEVENT, SDL_PEEKEVENT or SDL_GETEVENT
+    //! @param minType The lowest type to peek at or take (ignored for SDL_ADDEVENT)
+    //! @param maxType The highest type to peek at or take (ignored for SDL_ADDEVENT)
     //! @return The number of events added, peeked at or taken, or -1 on failure; call SDL_GetError for the reason.
     //! @note   This doesn't pump events. Call pump first to gather new events.
     //! @see SDL_PeepEvents
-    static int peep(SDL_Event *events, int count, SDL_EventAction action, Uint32 minType, Uint32 maxType)
-    {
+    static int peep(SDL_Event *events, int count, SDL_EventAction action, Uint32 minType, Uint32 maxType) {
         return SDL_PeepEvents(events, count, action, minType, maxType);
     }
 
     //! Returns true if the queue holds an event of a type.
     //!
-    //! @param	type	The event type
+    //! @param type The event type
     //! @return Whether the queue holds such an event.
     //! @see SDL_HasEvent
     static bool has(Uint32 type) { return SDL_HasEvent(type); }
 
     //! Returns true if the queue holds an event of a range of types.
     //!
-    //! @param	minType,maxType		The lowest and highest types
+    //! @param minType,maxType The lowest and highest types
     //! @return Whether the queue holds such an event.
     //! @see SDL_HasEvents
     static bool has(Uint32 minType, Uint32 maxType) { return SDL_HasEvents(minType, maxType); }
 
     //! Removes the events of a type from the queue.
     //!
-    //! @param	type	The event type
+    //! @param type The event type
     //! @note   This doesn't pump events, so events that haven't been gathered yet stay. Call pump first to remove
     //!         those too.
     //! @see SDL_FlushEvent
@@ -173,7 +169,7 @@ class Event
 
     //! Removes the events of a range of types from the queue.
     //!
-    //! @param	minType,maxType		The lowest and highest types
+    //! @param minType,maxType The lowest and highest types
     //! @note   This doesn't pump events, so events that haven't been gathered yet stay. Call pump first to remove
     //!         those too.
     //! @see SDL_FlushEvents
@@ -183,22 +179,22 @@ class Event
     //!
     //! Disabling a type removes its events from the queue, and SDL stops generating them.
     //!
-    //! @param	type		The event type
-    //! @param	enabled		true to process events of the type
+    //! @param type The event type
+    //! @param enabled true to process events of the type
     //! @note   A disabled type only stops SDL's own events. Events sent by push or added by peep are still queued.
     //! @see SDL_SetEventEnabled
     static void setEnabled(Uint32 type, bool enabled) { SDL_SetEventEnabled(type, enabled); }
 
     //! Returns true if events of a type are processed.
     //!
-    //! @param	type	The event type
+    //! @param type The event type
     //! @return Whether events of the type are processed.
     //! @see SDL_EventEnabled
     static bool isEnabled(Uint32 type) { return SDL_EventEnabled(type); }
 
     //! Allocates consecutive event types for the application's own events.
     //!
-    //! @param	count	The number of types
+    //! @param count The number of types
     //! @return The first type, or 0 if there aren't enough types left.
     //!
     //! @par Example
@@ -224,8 +220,8 @@ class Event
 
     //! Sets the callback that decides which events are added to the queue, replacing any existing one.
     //!
-    //! @param	filter		The callback, which returns false to drop an event, or nullptr to remove the filter
-    //! @param	userdata	The value passed to the callback
+    //! @param filter The callback, which returns false to drop an event, or nullptr to remove the filter
+    //! @param userdata The value passed to the callback
     //! @note   Events sent by push are filtered, but events added by peep aren't, and disabled events (see
     //!         setEnabled) never reach the filter. The events already in the queue aren't filtered; use filterQueue
     //!         for those.
@@ -234,8 +230,8 @@ class Event
 
     //! Gets the callback set by setFilter.
     //!
-    //! @param	filter		Receives the callback
-    //! @param	userdata	Receives the value passed to the callback
+    //! @param filter Receives the callback
+    //! @param userdata Receives the value passed to the callback
     //! @return false if there is no filter.
     //! @see SDL_GetEventFilter
     static bool getFilter(SDL_EventFilter &filter, void *&userdata) { return SDL_GetEventFilter(&filter, &userdata); }
@@ -244,23 +240,23 @@ class Event
     //!
     //! The callback's return value is ignored.
     //!
-    //! @param	filter		The callback
-    //! @param	userdata	The value passed to the callback
+    //! @param filter The callback
+    //! @param userdata The value passed to the callback
     //! @return false on failure; call SDL_GetError for the reason.
     //! @see SDL_AddEventWatch
     static bool addWatch(SDL_EventFilter filter, void *userdata) { return SDL_AddEventWatch(filter, userdata); }
 
     //! Removes a callback added by addWatch.
     //!
-    //! @param	filter		The callback
-    //! @param	userdata	The value given to addWatch
+    //! @param filter The callback
+    //! @param userdata The value given to addWatch
     //! @see SDL_RemoveEventWatch
     static void removeWatch(SDL_EventFilter filter, void *userdata) { SDL_RemoveEventWatch(filter, userdata); }
 
     //! Calls a callback on each event in the queue, and removes the events for which it returns false.
     //!
-    //! @param	filter		The callback
-    //! @param	userdata	The value passed to the callback
+    //! @param filter The callback
+    //! @param userdata The value passed to the callback
     //! @see SDL_FilterEvents
     static void filterQueue(SDL_EventFilter filter, void *userdata) { SDL_FilterEvents(filter, userdata); }
 

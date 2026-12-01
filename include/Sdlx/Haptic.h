@@ -12,11 +12,9 @@
 #include <utility>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 struct HapticState;
 struct SubsystemHoldState;
 } // namespace detail
@@ -33,8 +31,7 @@ class HapticEffect;
 //!
 //! @warning Not synchronized: a Haptic and its effects are used from one thread at a time.
 //! @see SDL_Haptic
-class Haptic
-{
+class Haptic {
   public:
     //! Makes an empty Haptic.
     Haptic() noexcept = default;
@@ -79,11 +76,10 @@ class Haptic
 
     //! Closes the owned reference and takes the haptic of another Haptic.
     //!
-    //! @param	other	The Haptic to take from; it is left empty.
+    //! @param other The Haptic to take from; it is left empty.
     //! @return This object.
     //! @see SDL_CloseHaptic
-    Haptic &operator=(Haptic &&other) noexcept
-    {
+    Haptic &operator=(Haptic &&other) noexcept {
         Haptic moved(std::move(other));
         swap(moved);
         return *this;
@@ -95,18 +91,12 @@ class Haptic
     //! Tells whether this object owns an open reference.
     //!
     //! @return true for an owner of a live haptic.
-    bool owns() const noexcept
-    {
-        return owns_ && get() != nullptr;
-    }
+    bool owns() const noexcept { return owns_ && get() != nullptr; }
 
     //! Tells whether there is a haptic.
     //!
     //! @return true if get() is not nullptr.
-    explicit operator bool() const noexcept
-    {
-        return get() != nullptr;
-    }
+    explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Gives up the haptic without closing it, and drops the subsystem hold.
     SDL_Haptic *release() noexcept;
@@ -121,12 +111,9 @@ class Haptic
 
     //! Exchanges two Haptics.
     //!
-    //! @param	a	The first Haptic.
-    //! @param	b	The second Haptic.
-    friend void swap(Haptic &a, Haptic &b) noexcept
-    {
-        a.swap(b);
-    }
+    //! @param a The first Haptic.
+    //! @param b The second Haptic.
+    friend void swap(Haptic &a, Haptic &b) noexcept { a.swap(b); }
 
     //! Gets the IDs of the attached haptic devices.
     //!
@@ -257,8 +244,7 @@ class Haptic
 //!
 //! @warning Not synchronized: a Haptic and its effects are used from one thread at a time.
 //! @see SDL_HapticEffectID
-class HapticEffect
-{
+class HapticEffect {
   public:
     //! Makes an empty effect.
     HapticEffect() noexcept = default;
@@ -291,10 +277,7 @@ class HapticEffect
     //! Tells whether there is an effect.
     //!
     //! @return true if get() is not negative.
-    explicit operator bool() const noexcept
-    {
-        return get() >= 0;
-    }
+    explicit operator bool() const noexcept { return get() >= 0; }
 
     //! Gets a borrowed handle to the haptic of this effect.
     Haptic getHaptic() const noexcept;
@@ -312,12 +295,9 @@ class HapticEffect
 
     //! Exchanges two effects.
     //!
-    //! @param	a	The first effect.
-    //! @param	b	The second effect.
-    friend void swap(HapticEffect &a, HapticEffect &b) noexcept
-    {
-        a.swap(b);
-    }
+    //! @param a The first effect.
+    //! @param b The second effect.
+    friend void swap(HapticEffect &a, HapticEffect &b) noexcept { a.swap(b); }
 
     //! Updates the effect.
     //!

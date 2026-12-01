@@ -7,8 +7,7 @@
 #include "GPUDevice.h"
 #include "GPUShader.h"
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A GPU compute pipeline.
 //!
@@ -35,8 +34,7 @@ namespace Sdlx
 //! @warning    A pipeline of a borrowed GPUDevice does not keep the device alive.
 //! @see SDL_GPUComputePipeline, SDL_ReleaseGPUComputePipeline
 
-class GPUComputePipeline
-{
+class GPUComputePipeline {
   public:
     //! Creates a compute pipeline.
     GPUComputePipeline(GPUDevice const &device, SDL_GPUComputePipelineCreateInfo const &info);
@@ -82,7 +80,7 @@ class GPUComputePipeline
     //! Its code, entrypoint and props fields are always nullptr or 0, since what they pointed to may no longer exist;
     //! code_size, the resource counts and the thread counts are kept.
     //!
-    //! @return	The description
+    //! @return The description
     SDL_GPUComputePipelineCreateInfo const &getInfo() const noexcept { return info_; }
 
     //! Releases ownership of the owned pipeline and returns it, or nullptr if there is none.
@@ -102,12 +100,12 @@ class GPUComputePipeline
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPUComputePipelines to exchange
+    //! @param a,b The GPUComputePipelines to exchange
     friend void swap(GPUComputePipeline &a, GPUComputePipeline &b) noexcept { a.swap(b); }
 
     //! Returns true if a pipeline is owned.
     //!
-    //! @return	true if a pipeline is owned
+    //! @return true if a pipeline is owned
     explicit operator bool() const noexcept { return get() != nullptr; }
 
   private:

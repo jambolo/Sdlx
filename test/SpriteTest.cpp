@@ -11,18 +11,15 @@
 #include <limits>
 #include <string>
 
-namespace
-{
+namespace {
 using Sdlx::Sprite;
 using Sdlx::TextureAtlas;
 
 // Atlas texture, 16x8: cell A = (0,0,8,8) with quadrants red (top-left), green (top-right), blue (bottom-left) and
 // white (bottom-right), each 4x4; cell B = (8,0,8,8) solid yellow.
-class SpriteTest : public ::testing::Test
-{
+class SpriteTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         fill(0, 0, 4, 4, 255, 0, 0);
         fill(4, 0, 4, 4, 0, 255, 0);
         fill(0, 4, 4, 4, 0, 0, 255);
@@ -38,20 +35,17 @@ class SpriteTest : public ::testing::Test
         clearTarget(renderer);
     }
 
-    void fill(int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b)
-    {
+    void fill(int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b) {
         SDL_Rect const rect{x, y, w, h};
         pixels.fillRect(&rect, pixels.mapRGBA(r, g, b, 255));
     }
 
-    static void clearTarget(Sdlx::Renderer &r)
-    {
+    static void clearTarget(Sdlx::Renderer &r) {
         r.setDrawColor(0, 0, 0, 255);
         r.clear();
     }
 
-    void expectPixel(Sdlx::Surface const &surface, int x, int y, int r, int g, int b, int tolerance = 0) const
-    {
+    void expectPixel(Sdlx::Surface const &surface, int x, int y, int r, int g, int b, int tolerance = 0) const {
         Uint8 pr = 0;
         Uint8 pg = 0;
         Uint8 pb = 0;
@@ -62,14 +56,12 @@ class SpriteTest : public ::testing::Test
         EXPECT_NEAR(pb, b, tolerance) << "blue at " << x << "," << y;
     }
 
-    void expectPixel(int x, int y, int r, int g, int b, int tolerance = 0) const
-    {
+    void expectPixel(int x, int y, int r, int g, int b, int tolerance = 0) const {
         expectPixel(target, x, y, r, g, b, tolerance);
     }
 
     // Draws, flushes, and returns the draw result.
-    bool drawAndFlush(Sprite const &sprite)
-    {
+    bool drawAndFlush(Sprite const &sprite) {
         bool const result = sprite.draw(renderer);
         EXPECT_TRUE(renderer.flush());
         return result;
@@ -82,8 +74,7 @@ class SpriteTest : public ::testing::Test
     TextureAtlas atlas;
 };
 
-TEST_F(SpriteTest, DrawsRegionAtPositionMinusPivot)
-{
+TEST_F(SpriteTest, DrawsRegionAtPositionMinusPivot) {
     Sprite sprite(atlas, "pivoted");
     sprite.setPosition(10.0f, 10.0f);
     ASSERT_TRUE(drawAndFlush(sprite));
@@ -96,8 +87,7 @@ TEST_F(SpriteTest, DrawsRegionAtPositionMinusPivot)
     expectPixel(15, 15, 0, 0, 0);
 }
 
-TEST_F(SpriteTest, DrawsSecondRegion)
-{
+TEST_F(SpriteTest, DrawsSecondRegion) {
     Sprite sprite(atlas, std::size_t{1});
     sprite.setPosition(10.0f, 10.0f);
     ASSERT_TRUE(drawAndFlush(sprite));
@@ -106,8 +96,7 @@ TEST_F(SpriteTest, DrawsSecondRegion)
     expectPixel(8, 8, 0, 0, 0);
 }
 
-TEST_F(SpriteTest, DrawsWholeTexture)
-{
+TEST_F(SpriteTest, DrawsWholeTexture) {
     Sprite sprite(texture);
     sprite.setPosition(4.0f, 4.0f);
     ASSERT_TRUE(drawAndFlush(sprite));
@@ -119,8 +108,7 @@ TEST_F(SpriteTest, DrawsWholeTexture)
     expectPixel(2, 2, 0, 0, 0);
 }
 
-TEST_F(SpriteTest, SetOriginOverridesRegionOrigin)
-{
+TEST_F(SpriteTest, SetOriginOverridesRegionOrigin) {
     Sprite sprite(atlas, "pivoted");
     EXPECT_EQ(sprite.getOrigin().x, 4.0f);
     EXPECT_EQ(sprite.getOrigin().y, 4.0f);
@@ -131,8 +119,7 @@ TEST_F(SpriteTest, SetOriginOverridesRegionOrigin)
     expectPixel(7, 7, 0, 0, 0);
 }
 
-TEST_F(SpriteTest, Scale)
-{
+TEST_F(SpriteTest, Scale) {
     Sprite sprite(atlas, "a");
     ASSERT_TRUE(sprite.setScale(2.0f, 2.0f));
     sprite.setPosition(2.0f, 2.0f);
@@ -144,8 +131,7 @@ TEST_F(SpriteTest, Scale)
     expectPixel(20, 20, 0, 0, 0);
 }
 
-TEST_F(SpriteTest, ScaleScalesThePivot)
-{
+TEST_F(SpriteTest, ScaleScalesThePivot) {
     Sprite sprite(atlas, "pivoted");
     ASSERT_TRUE(sprite.setScale(2.0f, 2.0f));
     sprite.setPosition(16.0f, 16.0f);
@@ -157,8 +143,7 @@ TEST_F(SpriteTest, ScaleScalesThePivot)
     expectPixel(21, 21, 255, 255, 255);
 }
 
-TEST_F(SpriteTest, Rotation90AboutPivot)
-{
+TEST_F(SpriteTest, Rotation90AboutPivot) {
     Sprite sprite(atlas, "a");
     sprite.setPosition(16.0f, 16.0f);
     sprite.setRotation(90.0);
@@ -170,8 +155,7 @@ TEST_F(SpriteTest, Rotation90AboutPivot)
     expectPixel(10, 21, 255, 255, 255);
 }
 
-TEST_F(SpriteTest, Rotation180AboutPivot)
-{
+TEST_F(SpriteTest, Rotation180AboutPivot) {
     Sprite sprite(atlas, "a");
     sprite.setPosition(16.0f, 16.0f);
     sprite.setRotation(180.0);
@@ -182,8 +166,7 @@ TEST_F(SpriteTest, Rotation180AboutPivot)
     expectPixel(10, 10, 255, 255, 255);
 }
 
-TEST_F(SpriteTest, FlipHorizontal)
-{
+TEST_F(SpriteTest, FlipHorizontal) {
     Sprite sprite(atlas, "a");
     sprite.setPosition(10.0f, 10.0f);
     sprite.setFlip(SDL_FLIP_HORIZONTAL);
@@ -196,8 +179,7 @@ TEST_F(SpriteTest, FlipHorizontal)
     expectPixel(12, 12, 0, 0, 0);
 }
 
-TEST_F(SpriteTest, FlipVertical)
-{
+TEST_F(SpriteTest, FlipVertical) {
     Sprite sprite(atlas, "a");
     sprite.setPosition(10.0f, 10.0f);
     sprite.setFlip(SDL_FLIP_VERTICAL);
@@ -209,8 +191,7 @@ TEST_F(SpriteTest, FlipVertical)
     expectPixel(12, 12, 0, 0, 0);
 }
 
-TEST_F(SpriteTest, FlipBoth)
-{
+TEST_F(SpriteTest, FlipBoth) {
     Sprite sprite(atlas, "a");
     sprite.setPosition(10.0f, 10.0f);
     sprite.setFlip(SDL_FLIP_HORIZONTAL_AND_VERTICAL);
@@ -222,8 +203,7 @@ TEST_F(SpriteTest, FlipBoth)
     expectPixel(12, 12, 0, 0, 0);
 }
 
-TEST_F(SpriteTest, ColorMod)
-{
+TEST_F(SpriteTest, ColorMod) {
     Sprite sprite(atlas, "a");
     sprite.setPosition(10.0f, 10.0f);
     sprite.setColorMod(1.0f, 0.0f, 0.0f);
@@ -233,8 +213,7 @@ TEST_F(SpriteTest, ColorMod)
     expectPixel(16, 16, 255, 0, 0, 2);
 }
 
-TEST_F(SpriteTest, AlphaMod)
-{
+TEST_F(SpriteTest, AlphaMod) {
     Sprite sprite(atlas, "a");
     sprite.setPosition(10.0f, 10.0f);
     sprite.setAlphaMod(0.5f);
@@ -243,8 +222,7 @@ TEST_F(SpriteTest, AlphaMod)
     expectPixel(12, 12, 128, 0, 0, 2);
 }
 
-TEST_F(SpriteTest, TextureModUnchangedAfterDraw)
-{
+TEST_F(SpriteTest, TextureModUnchangedAfterDraw) {
     ASSERT_TRUE(texture.setColorModFloat(0.5f, 0.25f, 1.0f));
     ASSERT_TRUE(texture.setAlphaModFloat(0.75f));
     Sprite sprite(atlas, "a");
@@ -263,24 +241,21 @@ TEST_F(SpriteTest, TextureModUnchangedAfterDraw)
     EXPECT_NEAR(a, 0.75f, 1e-3f);
 }
 
-TEST_F(SpriteTest, InvalidRegionIndexGivesEmptySprite)
-{
+TEST_F(SpriteTest, InvalidRegionIndexGivesEmptySprite) {
     SDL_ClearError();
     Sprite sprite(atlas, std::size_t{99});
     EXPECT_FALSE(sprite.getTexture());
     EXPECT_STREQ(SDL_GetError(), "Invalid atlas region");
 }
 
-TEST_F(SpriteTest, UnknownRegionNameGivesEmptySprite)
-{
+TEST_F(SpriteTest, UnknownRegionNameGivesEmptySprite) {
     SDL_ClearError();
     Sprite sprite(atlas, "nope");
     EXPECT_FALSE(sprite.getTexture());
     EXPECT_STREQ(SDL_GetError(), "Unknown atlas region 'nope'");
 }
 
-TEST_F(SpriteTest, SetRegionFailureLeavesSpriteUnchanged)
-{
+TEST_F(SpriteTest, SetRegionFailureLeavesSpriteUnchanged) {
     Sprite sprite(atlas, "b");
     sprite.setOrigin(3.0f, 2.0f);
     SDL_ClearError();
@@ -296,8 +271,7 @@ TEST_F(SpriteTest, SetRegionFailureLeavesSpriteUnchanged)
     EXPECT_EQ(sprite.getOrigin().y, 2.0f);
 }
 
-TEST_F(SpriteTest, SetScaleRejectsInvalidValues)
-{
+TEST_F(SpriteTest, SetScaleRejectsInvalidValues) {
     Sprite sprite;
     ASSERT_TRUE(sprite.setScale(2.0f, 3.0f));
     float const nan = std::numeric_limits<float>::quiet_NaN();
@@ -314,8 +288,7 @@ TEST_F(SpriteTest, SetScaleRejectsInvalidValues)
     EXPECT_EQ(sprite.getScale().y, 3.0f);
 }
 
-TEST_F(SpriteTest, DrawWithAnotherRendererFails)
-{
+TEST_F(SpriteTest, DrawWithAnotherRendererFails) {
     Sdlx::Surface otherTarget(32, 32, SDL_PIXELFORMAT_RGBA32);
     Sdlx::Renderer other(otherTarget);
     clearTarget(other);
@@ -328,16 +301,14 @@ TEST_F(SpriteTest, DrawWithAnotherRendererFails)
     expectPixel(otherTarget, 12, 12, 0, 0, 0);
 }
 
-TEST_F(SpriteTest, DefaultSpriteDrawFails)
-{
+TEST_F(SpriteTest, DefaultSpriteDrawFails) {
     Sprite sprite;
     SDL_ClearError();
     EXPECT_FALSE(sprite.draw(renderer));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'texture' is invalid");
 }
 
-TEST_F(SpriteTest, EmptyRendererDrawFails)
-{
+TEST_F(SpriteTest, EmptyRendererDrawFails) {
     Sprite sprite(atlas, "a");
     Sdlx::Renderer none;
     SDL_ClearError();
@@ -345,8 +316,7 @@ TEST_F(SpriteTest, EmptyRendererDrawFails)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'renderer' is invalid");
 }
 
-TEST_F(SpriteTest, GettersReturnWhatSettersStored)
-{
+TEST_F(SpriteTest, GettersReturnWhatSettersStored) {
     Sprite sprite;
     sprite.setPosition(1.5f, 2.5f);
     sprite.setOrigin(3.5f, 4.5f);
@@ -370,8 +340,7 @@ TEST_F(SpriteTest, GettersReturnWhatSettersStored)
     EXPECT_EQ(c.a, 0.4f);
 }
 
-TEST_F(SpriteTest, Defaults)
-{
+TEST_F(SpriteTest, Defaults) {
     Sprite sprite;
     EXPECT_FALSE(sprite.getTexture());
     EXPECT_FALSE(sprite.getSourceRect().has_value());
@@ -386,8 +355,7 @@ TEST_F(SpriteTest, Defaults)
     EXPECT_EQ(c.a, 1.0f);
 }
 
-TEST_F(SpriteTest, RegionChangeResetsOrigin)
-{
+TEST_F(SpriteTest, RegionChangeResetsOrigin) {
     Sprite sprite(atlas, "pivoted");
     sprite.setOrigin(1.0f, 1.0f);
     sprite.setPosition(7.0f, 8.0f);
@@ -410,14 +378,12 @@ TEST_F(SpriteTest, RegionChangeResetsOrigin)
     EXPECT_EQ(sprite.getPosition().y, 8.0f);
 }
 
-class SpriteLifetime : public SpriteTest
-{
+class SpriteLifetime : public SpriteTest {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(SpriteLifetime, SpriteKeepsTextureAliveAfterAtlasAndCallerTextureAreGone)
-{
+TEST_F(SpriteLifetime, SpriteKeepsTextureAliveAfterAtlasAndCallerTextureAreGone) {
     Sprite sprite;
     {
         Sdlx::Texture local(renderer, pixels);
@@ -432,8 +398,7 @@ TEST_F(SpriteLifetime, SpriteKeepsTextureAliveAfterAtlasAndCallerTextureAreGone)
     expectPixel(16, 16, 255, 255, 255);
 }
 
-TEST_F(SpriteLifetime, CopiesShareTheTexture)
-{
+TEST_F(SpriteLifetime, CopiesShareTheTexture) {
     int const before = texture->refcount;
     Sprite a(texture);
     EXPECT_EQ(texture->refcount, before + 1);
@@ -447,8 +412,7 @@ TEST_F(SpriteLifetime, CopiesShareTheTexture)
     EXPECT_EQ(texture->refcount, before + 2);
 }
 
-TEST_F(SpriteLifetime, DrawFailsAfterRendererReset)
-{
+TEST_F(SpriteLifetime, DrawFailsAfterRendererReset) {
     {
         Sprite sprite(atlas, "a");
         renderer.reset();
@@ -457,8 +421,7 @@ TEST_F(SpriteLifetime, DrawFailsAfterRendererReset)
     atlas = TextureAtlas();
 }
 
-TEST_F(SpriteLifetime, DrawFailsAfterQuit)
-{
+TEST_F(SpriteLifetime, DrawFailsAfterQuit) {
     Sprite sprite(atlas, "a");
     SDL_Quit();
     EXPECT_FALSE(sprite.draw(renderer));
@@ -466,14 +429,12 @@ TEST_F(SpriteLifetime, DrawFailsAfterQuit)
     atlas = TextureAtlas();
 }
 
-class SpriteLifetimeSdlBehavior : public SpriteTest
-{
+class SpriteLifetimeSdlBehavior : public SpriteTest {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(SpriteLifetimeSdlBehavior, ColorModIsCapturedAtQueueTime)
-{
+TEST_F(SpriteLifetimeSdlBehavior, ColorModIsCapturedAtQueueTime) {
     ASSERT_TRUE(texture.setColorModFloat(1.0f, 1.0f, 1.0f));
     ASSERT_TRUE(texture.setAlphaModFloat(1.0f));
     Sprite sprite(atlas, "a");
@@ -491,8 +452,7 @@ TEST_F(SpriteLifetimeSdlBehavior, ColorModIsCapturedAtQueueTime)
     expectPixel(16, 16, 255, 0, 0, 2);
 }
 
-TEST_F(SpriteLifetimeSdlBehavior, AlphaModIsCapturedAtQueueTime)
-{
+TEST_F(SpriteLifetimeSdlBehavior, AlphaModIsCapturedAtQueueTime) {
     ASSERT_TRUE(texture.setColorModFloat(1.0f, 1.0f, 1.0f));
     ASSERT_TRUE(texture.setAlphaModFloat(1.0f));
     Sprite sprite(atlas, "a");

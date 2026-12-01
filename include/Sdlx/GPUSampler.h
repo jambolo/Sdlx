@@ -4,8 +4,7 @@
 
 #include "GPUDevice.h"
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A GPU sampler.
 //!
@@ -31,8 +30,7 @@ namespace Sdlx
 //! @warning    A sampler of a borrowed GPUDevice does not keep the device alive.
 //! @see SDL_GPUSampler, SDL_ReleaseGPUSampler
 
-class GPUSampler
-{
+class GPUSampler {
   public:
     //! Creates a sampler.
     GPUSampler(GPUDevice const &device, SDL_GPUSamplerCreateInfo const &info);
@@ -68,7 +66,7 @@ class GPUSampler
     //!
     //! Its props field is always 0, since the properties may no longer exist.
     //!
-    //! @return	The description
+    //! @return The description
     SDL_GPUSamplerCreateInfo const &getInfo() const noexcept { return info_; }
 
     //! Releases ownership of the owned sampler and returns it, or nullptr if there is none.
@@ -87,12 +85,12 @@ class GPUSampler
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPUSamplers to exchange
+    //! @param a,b The GPUSamplers to exchange
     friend void swap(GPUSampler &a, GPUSampler &b) noexcept { a.swap(b); }
 
     //! Returns true if a sampler is owned.
     //!
-    //! @return	true if a sampler is owned
+    //! @return true if a sampler is owned
     explicit operator bool() const noexcept { return get() != nullptr; }
 
   private:

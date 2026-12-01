@@ -10,12 +10,10 @@
 #include <cstdint>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 class GPUCommandBuffer;
-namespace detail
-{
+namespace detail {
 struct GPUCommandBufferState;
 } // namespace detail
 
@@ -37,8 +35,7 @@ struct GPUCommandBufferState;
 //! @warning    Use a GPURenderPass only on the thread that acquired the command buffer.
 //! @see SDL_BeginGPURenderPass, SDL_EndGPURenderPass
 
-class GPURenderPass
-{
+class GPURenderPass {
   public:
     //! Begins a render pass on the buffer.
     //!
@@ -48,7 +45,7 @@ class GPURenderPass
 
     //! Takes over a render pass, to end it.
     //!
-    //! @param	renderPass	The render pass to end. It may be nullptr.
+    //! @param renderPass The render pass to end. It may be nullptr.
     //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPURenderPass. The pass isn't tracked by
     //!            its command buffer: end it before another pass begins or the buffer is finished.
     explicit GPURenderPass(SDL_GPURenderPass *renderPass = nullptr) noexcept : renderPass_(renderPass) {}
@@ -90,7 +87,7 @@ class GPURenderPass
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPURenderPasses to exchange
+    //! @param a,b The GPURenderPasses to exchange
     friend void swap(GPURenderPass &a, GPURenderPass &b) noexcept { a.swap(b); }
 
     //! Returns true if a render pass is held (it began and hasn't ended).
@@ -104,16 +101,15 @@ class GPURenderPass
 
     //! Binds a graphics pipeline.
     //!
-    //! @param	pipeline	The pipeline. Its target formats must match the pass's targets.
+    //! @param pipeline The pipeline. Its target formats must match the pass's targets.
     //! @see SDL_BindGPUGraphicsPipeline
-    void bindGraphicsPipeline(GPUGraphicsPipeline const &pipeline)
-    {
+    void bindGraphicsPipeline(GPUGraphicsPipeline const &pipeline) {
         SDL_BindGPUGraphicsPipeline(get(), pipeline.get());
     }
 
     //! Sets the viewport, the area of the targets that the drawing is mapped to.
     //!
-    //! @param	viewport	The viewport
+    //! @param viewport The viewport
     //! @see SDL_SetGPUViewport
     void setViewport(SDL_GPUViewport const &viewport) { SDL_SetGPUViewport(get(), &viewport); }
 
@@ -121,19 +117,19 @@ class GPURenderPass
     //!
     //! Pixels outside it aren't drawn.
     //!
-    //! @param	scissor		The scissor rectangle, in pixels
+    //! @param scissor The scissor rectangle, in pixels
     //! @see SDL_SetGPUScissor
     void setScissor(SDL_Rect const &scissor) { SDL_SetGPUScissor(get(), &scissor); }
 
     //! Sets the constant color used by the SDL_GPU_BLENDFACTOR_CONSTANT_COLOR blend factors.
     //!
-    //! @param	color	The color
+    //! @param color The color
     //! @see SDL_SetGPUBlendConstants
     void setBlendConstants(SDL_FColor color) { SDL_SetGPUBlendConstants(get(), color); }
 
     //! Sets the reference value used by the stencil test.
     //!
-    //! @param	reference	The reference value
+    //! @param reference The reference value
     //! @see SDL_SetGPUStencilReference
     void setStencilReference(Uint8 reference) { SDL_SetGPUStencilReference(get(), reference); }
 
@@ -145,88 +141,80 @@ class GPURenderPass
 
     //! Binds vertex buffers.
     //!
-    //! @param	firstSlot	The first slot to bind
-    //! @param	bindings	The buffers and offsets
-    //! @param	count		The number of bindings
+    //! @param firstSlot The first slot to bind
+    //! @param bindings The buffers and offsets
+    //! @param count The number of bindings
     //! @see SDL_BindGPUVertexBuffers
-    void bindVertexBuffers(Uint32 firstSlot, SDL_GPUBufferBinding const *bindings, Uint32 count)
-    {
+    void bindVertexBuffers(Uint32 firstSlot, SDL_GPUBufferBinding const *bindings, Uint32 count) {
         SDL_BindGPUVertexBuffers(get(), firstSlot, bindings, count);
     }
 
     //! Binds an index buffer.
     //!
-    //! @param	binding		The buffer and offset
-    //! @param	elementSize	The size of each index
+    //! @param binding The buffer and offset
+    //! @param elementSize The size of each index
     //! @see SDL_BindGPUIndexBuffer
-    void bindIndexBuffer(SDL_GPUBufferBinding const &binding, SDL_GPUIndexElementSize elementSize)
-    {
+    void bindIndexBuffer(SDL_GPUBufferBinding const &binding, SDL_GPUIndexElementSize elementSize) {
         SDL_BindGPUIndexBuffer(get(), &binding, elementSize);
     }
 
     //! Binds textures and samplers to the vertex shader.
     //!
-    //! @param	firstSlot	The first slot to bind
-    //! @param	bindings	The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
-    //! @param	count		The number of bindings
+    //! @param firstSlot The first slot to bind
+    //! @param bindings The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
+    //! @param count The number of bindings
     //! @see SDL_BindGPUVertexSamplers
-    void bindVertexSamplers(Uint32 firstSlot, SDL_GPUTextureSamplerBinding const *bindings, Uint32 count)
-    {
+    void bindVertexSamplers(Uint32 firstSlot, SDL_GPUTextureSamplerBinding const *bindings, Uint32 count) {
         SDL_BindGPUVertexSamplers(get(), firstSlot, bindings, count);
     }
 
     //! Binds read-only storage textures to the vertex shader.
     //!
-    //! @param	firstSlot	The first slot to bind
-    //! @param	textures	The textures, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
-    //! @param	count		The number of textures
+    //! @param firstSlot The first slot to bind
+    //! @param textures The textures, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
+    //! @param count The number of textures
     //! @see SDL_BindGPUVertexStorageTextures
-    void bindVertexStorageTextures(Uint32 firstSlot, SDL_GPUTexture *const *textures, Uint32 count)
-    {
+    void bindVertexStorageTextures(Uint32 firstSlot, SDL_GPUTexture *const *textures, Uint32 count) {
         SDL_BindGPUVertexStorageTextures(get(), firstSlot, textures, count);
     }
 
     //! Binds read-only storage buffers to the vertex shader.
     //!
-    //! @param	firstSlot	The first slot to bind
-    //! @param	buffers		The buffers, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
-    //! @param	count		The number of buffers
+    //! @param firstSlot The first slot to bind
+    //! @param buffers The buffers, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
+    //! @param count The number of buffers
     //! @see SDL_BindGPUVertexStorageBuffers
-    void bindVertexStorageBuffers(Uint32 firstSlot, SDL_GPUBuffer *const *buffers, Uint32 count)
-    {
+    void bindVertexStorageBuffers(Uint32 firstSlot, SDL_GPUBuffer *const *buffers, Uint32 count) {
         SDL_BindGPUVertexStorageBuffers(get(), firstSlot, buffers, count);
     }
 
     //! Binds textures and samplers to the fragment shader.
     //!
-    //! @param	firstSlot	The first slot to bind
-    //! @param	bindings	The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
-    //! @param	count		The number of bindings
+    //! @param firstSlot The first slot to bind
+    //! @param bindings The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
+    //! @param count The number of bindings
     //! @see SDL_BindGPUFragmentSamplers
-    void bindFragmentSamplers(Uint32 firstSlot, SDL_GPUTextureSamplerBinding const *bindings, Uint32 count)
-    {
+    void bindFragmentSamplers(Uint32 firstSlot, SDL_GPUTextureSamplerBinding const *bindings, Uint32 count) {
         SDL_BindGPUFragmentSamplers(get(), firstSlot, bindings, count);
     }
 
     //! Binds read-only storage textures to the fragment shader.
     //!
-    //! @param	firstSlot	The first slot to bind
-    //! @param	textures	The textures, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
-    //! @param	count		The number of textures
+    //! @param firstSlot The first slot to bind
+    //! @param textures The textures, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
+    //! @param count The number of textures
     //! @see SDL_BindGPUFragmentStorageTextures
-    void bindFragmentStorageTextures(Uint32 firstSlot, SDL_GPUTexture *const *textures, Uint32 count)
-    {
+    void bindFragmentStorageTextures(Uint32 firstSlot, SDL_GPUTexture *const *textures, Uint32 count) {
         SDL_BindGPUFragmentStorageTextures(get(), firstSlot, textures, count);
     }
 
     //! Binds read-only storage buffers to the fragment shader.
     //!
-    //! @param	firstSlot	The first slot to bind
-    //! @param	buffers		The buffers, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
-    //! @param	count		The number of buffers
+    //! @param firstSlot The first slot to bind
+    //! @param buffers The buffers, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
+    //! @param count The number of buffers
     //! @see SDL_BindGPUFragmentStorageBuffers
-    void bindFragmentStorageBuffers(Uint32 firstSlot, SDL_GPUBuffer *const *buffers, Uint32 count)
-    {
+    void bindFragmentStorageBuffers(Uint32 firstSlot, SDL_GPUBuffer *const *buffers, Uint32 count) {
         SDL_BindGPUFragmentStorageBuffers(get(), firstSlot, buffers, count);
     }
 
@@ -278,50 +266,47 @@ class GPURenderPass
 
     //! Draws primitives from the bound vertex buffers.
     //!
-    //! @param	vertexCount		The number of vertices
-    //! @param	instanceCount	The number of instances
-    //! @param	firstVertex		The index of the first vertex
-    //! @param	firstInstance	The index of the first instance
+    //! @param vertexCount The number of vertices
+    //! @param instanceCount The number of instances
+    //! @param firstVertex The index of the first vertex
+    //! @param firstInstance The index of the first instance
     //! @see SDL_DrawGPUPrimitives
-    void drawPrimitives(Uint32 vertexCount, Uint32 instanceCount = 1, Uint32 firstVertex = 0, Uint32 firstInstance = 0)
-    {
+    void drawPrimitives(Uint32 vertexCount, Uint32 instanceCount = 1, Uint32 firstVertex = 0,
+                        Uint32 firstInstance = 0) {
         SDL_DrawGPUPrimitives(get(), vertexCount, instanceCount, firstVertex, firstInstance);
     }
 
     //! Draws primitives with the bound index buffer.
     //!
-    //! @param	indexCount		The number of indices
-    //! @param	instanceCount	The number of instances
-    //! @param	firstIndex		The position of the first index in the index buffer
-    //! @param	vertexOffset	The value added to each index
-    //! @param	firstInstance	The index of the first instance
+    //! @param indexCount The number of indices
+    //! @param instanceCount The number of instances
+    //! @param firstIndex The position of the first index in the index buffer
+    //! @param vertexOffset The value added to each index
+    //! @param firstInstance The index of the first instance
     //! @see SDL_DrawGPUIndexedPrimitives
     void drawIndexedPrimitives(Uint32 indexCount, Uint32 instanceCount = 1, Uint32 firstIndex = 0,
-                               Sint32 vertexOffset = 0, Uint32 firstInstance = 0)
-    {
+                               Sint32 vertexOffset = 0, Uint32 firstInstance = 0) {
         SDL_DrawGPUIndexedPrimitives(get(), indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
     }
 
     //! Draws primitives with parameters read from a buffer, an array of SDL_GPUIndirectDrawCommand.
     //!
-    //! @param	buffer		The buffer, created with SDL_GPU_BUFFERUSAGE_INDIRECT
-    //! @param	offset		The offset of the first command in the buffer, in bytes
-    //! @param	drawCount	The number of commands
+    //! @param buffer The buffer, created with SDL_GPU_BUFFERUSAGE_INDIRECT
+    //! @param offset The offset of the first command in the buffer, in bytes
+    //! @param drawCount The number of commands
     //! @see SDL_DrawGPUPrimitivesIndirect
-    void drawPrimitivesIndirect(GPUBuffer const &buffer, Uint32 offset, Uint32 drawCount)
-    {
+    void drawPrimitivesIndirect(GPUBuffer const &buffer, Uint32 offset, Uint32 drawCount) {
         SDL_DrawGPUPrimitivesIndirect(get(), buffer.get(), offset, drawCount);
     }
 
     //! Draws primitives with the bound index buffer and parameters read from a buffer, an array of
     //! SDL_GPUIndexedIndirectDrawCommand.
     //!
-    //! @param	buffer		The buffer, created with SDL_GPU_BUFFERUSAGE_INDIRECT
-    //! @param	offset		The offset of the first command in the buffer, in bytes
-    //! @param	drawCount	The number of commands
+    //! @param buffer The buffer, created with SDL_GPU_BUFFERUSAGE_INDIRECT
+    //! @param offset The offset of the first command in the buffer, in bytes
+    //! @param drawCount The number of commands
     //! @see SDL_DrawGPUIndexedPrimitivesIndirect
-    void drawIndexedPrimitivesIndirect(GPUBuffer const &buffer, Uint32 offset, Uint32 drawCount)
-    {
+    void drawIndexedPrimitivesIndirect(GPUBuffer const &buffer, Uint32 offset, Uint32 drawCount) {
         SDL_DrawGPUIndexedPrimitivesIndirect(get(), buffer.get(), offset, drawCount);
     }
 

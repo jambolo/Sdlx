@@ -15,8 +15,7 @@ static_assert(std::is_nothrow_move_constructible_v<ErrorSaver>, "ErrorSaver must
 static_assert(std::is_nothrow_default_constructible_v<ErrorSaver>, "ErrorSaver must be nothrow constructible");
 static_assert(!std::is_convertible_v<ErrorSaver, bool>, "ErrorSaver must convert to bool only explicitly");
 
-TEST(ErrorSaverTest, RestoresAfterScope)
-{
+TEST(ErrorSaverTest, RestoresAfterScope) {
     SDL_SetError("saved");
     {
         ErrorSaver saver;
@@ -26,8 +25,7 @@ TEST(ErrorSaverTest, RestoresAfterScope)
     EXPECT_STREQ(SDL_GetError(), "saved");
 }
 
-TEST(ErrorSaverTest, SavedReturnsCopy)
-{
+TEST(ErrorSaverTest, SavedReturnsCopy) {
     SDL_SetError("saved");
     ErrorSaver saver;
     SDL_SetError("other");
@@ -35,8 +33,7 @@ TEST(ErrorSaverTest, SavedReturnsCopy)
     EXPECT_EQ(saver.saved(), "saved");
 }
 
-TEST(ErrorSaverTest, ResetIsIdempotent)
-{
+TEST(ErrorSaverTest, ResetIsIdempotent) {
     SDL_SetError("saved");
     ErrorSaver saver;
     SDL_SetError("other");
@@ -48,8 +45,7 @@ TEST(ErrorSaverTest, ResetIsIdempotent)
     EXPECT_STREQ(SDL_GetError(), "later");
 }
 
-TEST(ErrorSaverTest, ReleaseDoesNotRestore)
-{
+TEST(ErrorSaverTest, ReleaseDoesNotRestore) {
     SDL_SetError("saved");
     {
         ErrorSaver saver;
@@ -60,8 +56,7 @@ TEST(ErrorSaverTest, ReleaseDoesNotRestore)
     EXPECT_STREQ(SDL_GetError(), "other");
 }
 
-TEST(ErrorSaverTest, RestoresEmptyError)
-{
+TEST(ErrorSaverTest, RestoresEmptyError) {
     SDL_ClearError();
     {
         ErrorSaver saver;
@@ -70,8 +65,7 @@ TEST(ErrorSaverTest, RestoresEmptyError)
     EXPECT_STREQ(SDL_GetError(), "");
 }
 
-TEST(ErrorSaverTest, MoveConstructorTransfers)
-{
+TEST(ErrorSaverTest, MoveConstructorTransfers) {
     SDL_SetError("saved");
     {
         ErrorSaver first;
@@ -88,8 +82,7 @@ TEST(ErrorSaverTest, MoveConstructorTransfers)
     EXPECT_STREQ(SDL_GetError(), "after");
 }
 
-TEST(ErrorSaverTest, MoveAssignmentRestoresTargetFirst)
-{
+TEST(ErrorSaverTest, MoveAssignmentRestoresTargetFirst) {
     SDL_SetError("first");
     ErrorSaver target;
     SDL_SetError("second");
@@ -105,8 +98,7 @@ TEST(ErrorSaverTest, MoveAssignmentRestoresTargetFirst)
     EXPECT_STREQ(SDL_GetError(), "second");
 }
 
-TEST(ErrorSaverLifetime, RestoresAfterQuit)
-{
+TEST(ErrorSaverLifetime, RestoresAfterQuit) {
     SDL_SetError("saved");
     {
         ErrorSaver saver;

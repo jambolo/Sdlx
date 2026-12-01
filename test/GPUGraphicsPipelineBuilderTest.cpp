@@ -28,8 +28,7 @@ using Sdlx::GPUTransferBuffer;
 static_assert(!std::is_copy_constructible_v<GPUGraphicsPipelineBuilder>, "The builder must not be copyable");
 static_assert(std::is_nothrow_move_constructible_v<GPUGraphicsPipelineBuilder>, "The builder must be nothrow movable");
 
-namespace
-{
+namespace {
 
 constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
@@ -42,8 +41,7 @@ constexpr Uint32 SIZE = 8;
 
 // These need no device.
 
-TEST(GPUGraphicsPipelineBuilderTest, DefaultDescription)
-{
+TEST(GPUGraphicsPipelineBuilderTest, DefaultDescription) {
     GPUGraphicsPipelineBuilder b;
     SDL_GPUGraphicsPipelineCreateInfo const info = b.getInfo();
     EXPECT_EQ(info.primitive_type, SDL_GPU_PRIMITIVETYPE_TRIANGLELIST);
@@ -62,8 +60,7 @@ TEST(GPUGraphicsPipelineBuilderTest, DefaultDescription)
     EXPECT_FALSE(b.getFragmentShader());
 }
 
-TEST(GPUGraphicsPipelineBuilderTest, SettersAppearInTheDescription)
-{
+TEST(GPUGraphicsPipelineBuilderTest, SettersAppearInTheDescription) {
     SDL_GPURasterizerState rasterizer{};
     rasterizer.cull_mode = SDL_GPU_CULLMODE_BACK;
     rasterizer.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
@@ -135,8 +132,7 @@ TEST(GPUGraphicsPipelineBuilderTest, SettersAppearInTheDescription)
     EXPECT_TRUE(info.target_info.has_depth_stencil_target);
 }
 
-TEST(GPUGraphicsPipelineBuilderTest, OwnsItsArrays)
-{
+TEST(GPUGraphicsPipelineBuilderTest, OwnsItsArrays) {
     GPUGraphicsPipelineBuilder b;
     {
         SDL_GPUVertexBufferDescription description{};
@@ -161,8 +157,7 @@ TEST(GPUGraphicsPipelineBuilderTest, OwnsItsArrays)
     EXPECT_TRUE(info.target_info.color_target_descriptions[0].blend_state.enable_blend);
 }
 
-TEST(GPUGraphicsPipelineBuilderTest, MovingKeepsTheArrays)
-{
+TEST(GPUGraphicsPipelineBuilderTest, MovingKeepsTheArrays) {
     GPUGraphicsPipelineBuilder a;
     a.vertexBuffer(4, 20).vertexAttribute(1, 4, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0).colorTarget(TARGET_FORMAT);
 
@@ -187,8 +182,7 @@ TEST(GPUGraphicsPipelineBuilderTest, MovingKeepsTheArrays)
     EXPECT_EQ(info.target_info.color_target_descriptions[0].format, TARGET_FORMAT);
 }
 
-TEST(GPUGraphicsPipelineBuilderTest, BuildingWithoutADeviceFails)
-{
+TEST(GPUGraphicsPipelineBuilderTest, BuildingWithoutADeviceFails) {
     GPUDevice none;
     GPUGraphicsPipelineBuilder b;
     SDL_ClearError();
@@ -197,60 +191,49 @@ TEST(GPUGraphicsPipelineBuilderTest, BuildingWithoutADeviceFails)
     EXPECT_STREQ(SDL_GetError(), "Invalid GPU device");
 }
 
-namespace
-{
+namespace {
 
 // Creates a device for each test, or skips the test if no driver works on this machine or the device accepts none of
 // the test shaders' formats
-class GPUGraphicsPipelineBuilderWithDeviceTest : public ::testing::Test
-{
+class GPUGraphicsPipelineBuilderWithDeviceTest : public ::testing::Test {
   protected:
     // A GPU device needs the video subsystem, even without a window. The dummy driver keeps it headless.
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         videoInitialized_ = true;
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
         SDL_GPUShaderFormat const accepted =
             SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_DXBC;
-        if ((device_.getShaderFormats() & accepted) == 0)
-        {
+        if ((device_.getShaderFormats() & accepted) == 0) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shaders' formats";
         }
     }
 
     // Everything the device created is released before it, and the device before the video subsystem quits
-    void TearDown() override
-    {
+    void TearDown() override {
         builder_ = GPUGraphicsPipelineBuilder();
         device_.reset();
-        if (videoInitialized_)
-        {
+        if (videoInitialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
 
-    GPUShader vertexShader(GPUDevice const &device) const
-    {
+    GPUShader vertexShader(GPUDevice const &device) const {
         return GPUShader::load(device, GPUTestShaders::fullscreenBlobs(), SDL_GPU_SHADERSTAGE_VERTEX);
     }
 
-    GPUShader fragmentShader(GPUDevice const &device) const
-    {
+    GPUShader fragmentShader(GPUDevice const &device) const {
         return GPUShader::load(device, GPUTestShaders::redBlobs(), SDL_GPU_SHADERSTAGE_FRAGMENT);
     }
 
     // Gives the builder both shaders of the device and one color target
-    void prepare()
-    {
+    void prepare() {
         builder_.vertexShader(vertexShader(device_)).fragmentShader(fragmentShader(device_)).colorTarget(TARGET_FORMAT);
         ASSERT_TRUE(builder_.getVertexShader()) << SDL_GetError();
         ASSERT_TRUE(builder_.getFragmentShader()) << SDL_GetError();
@@ -265,8 +248,7 @@ class GPUGraphicsPipelineBuilderWithDeviceTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildWithoutShadersFails)
-{
+TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildWithoutShadersFails) {
     SDL_ClearError();
     GPUGraphicsPipeline p = builder_.build(device_);
     EXPECT_FALSE(p);
@@ -280,8 +262,7 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildWithoutShadersFails)
     EXPECT_STREQ(SDL_GetError(), "The pipeline has no fragment shader");
 }
 
-TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildsAPipeline)
-{
+TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildsAPipeline) {
     prepare();
     builder_.vertexBuffer(0, 16).vertexAttribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0);
     GPUGraphicsPipeline p = builder_.build(device_);
@@ -294,8 +275,7 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildsAPipeline)
               builder_.getInfo().vertex_input_state.num_vertex_attributes);
 }
 
-TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuiltPipelineDraws)
-{
+TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuiltPipelineDraws) {
     prepare();
     GPUGraphicsPipeline pipeline = builder_.build(device_);
     ASSERT_TRUE(pipeline) << SDL_GetError();
@@ -309,9 +289,8 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuiltPipelineDraws)
     targetInfo.layer_count_or_depth = 1;
     targetInfo.num_levels = 1;
     GPUTexture target = device_.createTexture(targetInfo);
-    GPUTransferBuffer download =
-        device_.createTransferBuffer(SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD,
-                                                                     SIZE * SIZE * 4, 0});
+    GPUTransferBuffer download = device_.createTransferBuffer(
+        SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, SIZE * SIZE * 4, 0});
     ASSERT_TRUE(target) << SDL_GetError();
     ASSERT_TRUE(download) << SDL_GetError();
 
@@ -347,8 +326,7 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuiltPipelineDraws)
     auto map = download.map(false);
     ASSERT_TRUE(map) << SDL_GetError();
     Uint8 const *pixels = static_cast<Uint8 const *>(map.data());
-    for (Uint32 i = 0; i < SIZE * SIZE; ++i)
-    {
+    for (Uint32 i = 0; i < SIZE * SIZE; ++i) {
         EXPECT_EQ(pixels[i * 4 + 0], 255) << "pixel " << i;
         EXPECT_EQ(pixels[i * 4 + 1], 0) << "pixel " << i;
         EXPECT_EQ(pixels[i * 4 + 2], 0) << "pixel " << i;
@@ -356,11 +334,9 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuiltPipelineDraws)
     }
 }
 
-TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, ShaderOfAnotherDeviceFails)
-{
+TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, ShaderOfAnotherDeviceFails) {
     GPUDevice other(ALL_FORMATS, false);
-    if (!other)
-    {
+    if (!other) {
         GTEST_SKIP() << "A second GPU device could not be created: " << SDL_GetError();
     }
     GPUGraphicsPipelineBuilder foreignVertex;
@@ -389,8 +365,7 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, ShaderOfAnotherDeviceFails)
     other.reset();
 }
 
-TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildingTwiceMakesTwoPipelines)
-{
+TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildingTwiceMakesTwoPipelines) {
     prepare();
     GPUGraphicsPipeline a = builder_.build(device_);
     GPUGraphicsPipeline b = builder_.build(device_);
@@ -401,8 +376,7 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildingTwiceMakesTwoPipelines)
     EXPECT_TRUE(builder_.getFragmentShader());
 }
 
-TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, MovingKeepsTheShaders)
-{
+TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, MovingKeepsTheShaders) {
     prepare();
     SDL_GPUShader *const vertex = builder_.getVertexShader().get();
     SDL_GPUShader *const fragment = builder_.getFragmentShader().get();

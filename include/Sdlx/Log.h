@@ -7,8 +7,7 @@
 #include <memory>
 #include <string>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! Logging: message functions, priorities and prefixes, and the default output.
 //!
@@ -17,8 +16,7 @@ namespace Sdlx
 //! below the priority of its category is dropped.
 //!
 //! @see SDL_log.h
-class Log
-{
+class Log {
   public:
     //! Not constructible: all members are static.
     Log() = delete;
@@ -114,8 +112,7 @@ class Log
 //! @warning    Create and end LogOutputs on one thread: reading and replacing the current function is not atomic
 //!             against other threads.
 //! @see SDL_SetLogOutputFunction, SDL_LogOutputFunction
-class LogOutput
-{
+class LogOutput {
   public:
     //! The type of the callable.
     //!
@@ -148,10 +145,7 @@ class LogOutput
     //! Returns true if there is an output function.
     //!
     //! @return Whether this LogOutput holds an output function.
-    explicit operator bool() const noexcept
-    {
-        return static_cast<bool>(registration_);
-    }
+    explicit operator bool() const noexcept { return static_cast<bool>(registration_); }
 
     //! Ends the output function, if any, restoring the one it replaced if it is still the current one.
     void reset() noexcept;

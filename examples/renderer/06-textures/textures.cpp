@@ -22,12 +22,10 @@ constexpr int WINDOW_HEIGHT = 480;
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class TexturesApp : public Sdlx::Application
-{
+class TexturesApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Textures", "1.0", "com.example.renderer-textures");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -43,8 +41,8 @@ class TexturesApp : public Sdlx::Application
         }
         renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
-        /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D engines refer to these
-           as "sprites." We'll do a static texture (upload once, draw many times) with data from a png file. */
+        /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D engines refer to
+           these as "sprites." We'll do a static texture (upload once, draw many times) with data from a png file. */
         std::string const pngPath = Sdlx::Filesystem::getBasePath() + "sample.png";
         texture_ = Sdlx::loadTexture(renderer_, pngPath.c_str());
         if (!texture_) {
@@ -58,8 +56,7 @@ class TexturesApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const float w = static_cast<float>(textureWidth_);
         const float h = static_cast<float>(textureHeight_);
         const Uint64 now = SDL_GetTicks();

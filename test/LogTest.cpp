@@ -18,13 +18,11 @@ static_assert(std::is_nothrow_move_constructible_v<LogOutput>, "LogOutput must m
 static_assert(std::is_nothrow_default_constructible_v<LogOutput>, "LogOutput must be nothrow constructible");
 static_assert(!std::is_convertible_v<LogOutput, bool>, "LogOutput must convert to bool only explicitly");
 
-namespace
-{
+namespace {
 
 constexpr int TEST_CATEGORY = SDL_LOG_CATEGORY_CUSTOM + 42;
 
-struct Record
-{
+struct Record {
     int category;
     SDL_LogPriority priority;
     std::string text;
@@ -32,23 +30,19 @@ struct Record
 };
 
 // Collects the messages of TEST_CATEGORY (SDL's own messages are ignored)
-struct Recorder
-{
+struct Recorder {
     std::vector<Record> records;
 
-    LogOutput::Function function()
-    {
+    LogOutput::Function function() {
         return [this](int category, SDL_LogPriority priority, char const *message) {
-            if (category == TEST_CATEGORY)
-            {
+            if (category == TEST_CATEGORY) {
                 records.push_back({category, priority, message, std::this_thread::get_id()});
             }
         };
     }
 };
 
-bool isDefaultPair()
-{
+bool isDefaultPair() {
     SDL_LogOutputFunction function = nullptr;
     void *userdata = &function;
     SDL_GetLogOutputFunction(&function, &userdata);
@@ -56,25 +50,19 @@ bool isDefaultPair()
 }
 
 // Lets every priority through for TEST_CATEGORY, and restores the defaults afterwards
-class LogOutputTest : public ::testing::Test
-{
+class LogOutputTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         Log::resetPriorities();
         Log::setPriority(TEST_CATEGORY, SDL_LOG_PRIORITY_TRACE);
     }
 
-    void TearDown() override
-    {
-        Log::resetPriorities();
-    }
+    void TearDown() override { Log::resetPriorities(); }
 };
 
 } // namespace
 
-TEST(LogTest, PriorityRoundTrip)
-{
+TEST(LogTest, PriorityRoundTrip) {
     Log::resetPriorities();
     Log::setPriority(TEST_CATEGORY, SDL_LOG_PRIORITY_DEBUG);
     EXPECT_EQ(Log::getPriority(TEST_CATEGORY), SDL_LOG_PRIORITY_DEBUG);
@@ -83,8 +71,7 @@ TEST(LogTest, PriorityRoundTrip)
     Log::resetPriorities();
 }
 
-TEST(LogTest, SetPrioritiesSetsEveryCategory)
-{
+TEST(LogTest, SetPrioritiesSetsEveryCategory) {
     Log::resetPriorities();
     Log::setPriorities(SDL_LOG_PRIORITY_WARN);
     EXPECT_EQ(Log::getPriority(TEST_CATEGORY), SDL_LOG_PRIORITY_WARN);
@@ -92,8 +79,7 @@ TEST(LogTest, SetPrioritiesSetsEveryCategory)
     Log::resetPriorities();
 }
 
-TEST(LogTest, ResetPrioritiesReturnsToTheBaseline)
-{
+TEST(LogTest, ResetPrioritiesReturnsToTheBaseline) {
     Log::resetPriorities();
     SDL_LogPriority baseline = Log::getPriority(TEST_CATEGORY);
     Log::setPriorities(baseline == SDL_LOG_PRIORITY_TRACE ? SDL_LOG_PRIORITY_WARN : SDL_LOG_PRIORITY_TRACE);
@@ -102,8 +88,7 @@ TEST(LogTest, ResetPrioritiesReturnsToTheBaseline)
     EXPECT_EQ(Log::getPriority(TEST_CATEGORY), baseline);
 }
 
-TEST(LogTest, PriorityPrefixRefusesInvalidPriorities)
-{
+TEST(LogTest, PriorityPrefixRefusesInvalidPriorities) {
     EXPECT_FALSE(Log::setPriorityPrefix(SDL_LOG_PRIORITY_INVALID, "x"));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'priority' is invalid");
     SDL_ClearError();
@@ -111,15 +96,13 @@ TEST(LogTest, PriorityPrefixRefusesInvalidPriorities)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'priority' is invalid");
 }
 
-TEST(LogTest, PriorityPrefixAcceptsAValidPriority)
-{
+TEST(LogTest, PriorityPrefixAcceptsAValidPriority) {
     EXPECT_TRUE(Log::setPriorityPrefix(SDL_LOG_PRIORITY_WARN, "warning: ")) << SDL_GetError();
     EXPECT_TRUE(Log::setPriorityPrefix(SDL_LOG_PRIORITY_WARN, ""));
     SDL_Quit();
 }
 
-TEST_F(LogOutputTest, DefaultIsEmpty)
-{
+TEST_F(LogOutputTest, DefaultIsEmpty) {
     LogOutput o;
     EXPECT_FALSE(o);
     SDL_SetError("unchanged");
@@ -127,15 +110,13 @@ TEST_F(LogOutputTest, DefaultIsEmpty)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(LogOutputTest, RefusesAnEmptyFunction)
-{
+TEST_F(LogOutputTest, RefusesAnEmptyFunction) {
     LogOutput o{LogOutput::Function()};
     EXPECT_FALSE(o);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'function' is invalid");
 }
 
-TEST_F(LogOutputTest, ReceivesMessages)
-{
+TEST_F(LogOutputTest, ReceivesMessages) {
     Recorder r;
     LogOutput o(r.function());
     EXPECT_TRUE(o);
@@ -146,8 +127,7 @@ TEST_F(LogOutputTest, ReceivesMessages)
     EXPECT_EQ(r.records[0].text, "hello");
 }
 
-TEST_F(LogOutputTest, NamedFunctionsUseTheirPriorities)
-{
+TEST_F(LogOutputTest, NamedFunctionsUseTheirPriorities) {
     Recorder r;
     LogOutput o(r.function());
     Log::trace(TEST_CATEGORY, "a");
@@ -162,16 +142,14 @@ TEST_F(LogOutputTest, NamedFunctionsUseTheirPriorities)
                                         SDL_LOG_PRIORITY_INFO,    SDL_LOG_PRIORITY_WARN,    SDL_LOG_PRIORITY_ERROR,
                                         SDL_LOG_PRIORITY_CRITICAL};
     char const *const texts[] = {"a", "b", "c", "d", "e", "f", "g"};
-    for (size_t i = 0; i < 7; ++i)
-    {
+    for (size_t i = 0; i < 7; ++i) {
         EXPECT_EQ(r.records[i].priority, expected[i]) << i;
         EXPECT_EQ(r.records[i].text, texts[i]) << i;
         EXPECT_EQ(r.records[i].category, TEST_CATEGORY) << i;
     }
 }
 
-TEST_F(LogOutputTest, DropsOneTrailingNewline)
-{
+TEST_F(LogOutputTest, DropsOneTrailingNewline) {
     Recorder r;
     LogOutput o(r.function());
     Log::info(TEST_CATEGORY, "line\n");
@@ -179,8 +157,7 @@ TEST_F(LogOutputTest, DropsOneTrailingNewline)
     EXPECT_EQ(r.records[0].text, "line");
 }
 
-TEST_F(LogOutputTest, DoesNotFormat)
-{
+TEST_F(LogOutputTest, DoesNotFormat) {
     Recorder r;
     LogOutput o(r.function());
     Log::info(TEST_CATEGORY, "100%s %d");
@@ -188,8 +165,7 @@ TEST_F(LogOutputTest, DoesNotFormat)
     EXPECT_EQ(r.records[0].text, "100%s %d");
 }
 
-TEST_F(LogOutputTest, FiltersByPriority)
-{
+TEST_F(LogOutputTest, FiltersByPriority) {
     Recorder r;
     LogOutput o(r.function());
     Log::setPriority(TEST_CATEGORY, SDL_LOG_PRIORITY_WARN);
@@ -199,8 +175,7 @@ TEST_F(LogOutputTest, FiltersByPriority)
     EXPECT_EQ(r.records[0].text, "kept");
 }
 
-TEST_F(LogOutputTest, EndingRestoresTheInitialPair)
-{
+TEST_F(LogOutputTest, EndingRestoresTheInitialPair) {
     {
         Recorder r;
         LogOutput o(r.function());
@@ -209,8 +184,7 @@ TEST_F(LogOutputTest, EndingRestoresTheInitialPair)
     EXPECT_TRUE(isDefaultPair());
 }
 
-TEST_F(LogOutputTest, NestedEndingRestoresTheOuter)
-{
+TEST_F(LogOutputTest, NestedEndingRestoresTheOuter) {
     Recorder a;
     Recorder b;
     LogOutput outer(a.function());
@@ -225,8 +199,7 @@ TEST_F(LogOutputTest, NestedEndingRestoresTheOuter)
     EXPECT_EQ(b.records.size(), 1u);
 }
 
-TEST_F(LogOutputTest, EndingTheOuterFirstRestoresTheDefault)
-{
+TEST_F(LogOutputTest, EndingTheOuterFirstRestoresTheDefault) {
     Recorder a;
     Recorder b;
     LogOutput outer(a.function());
@@ -236,8 +209,7 @@ TEST_F(LogOutputTest, EndingTheOuterFirstRestoresTheDefault)
     EXPECT_TRUE(isDefaultPair());
 }
 
-TEST_F(LogOutputTest, Moves)
-{
+TEST_F(LogOutputTest, Moves) {
     Recorder r;
     LogOutput a(r.function());
     LogOutput b(std::move(a));
@@ -255,8 +227,7 @@ TEST_F(LogOutputTest, Moves)
     EXPECT_EQ(r.records.size(), 2u);
 }
 
-TEST_F(LogOutputTest, MoveAssignmentEndsTheTargetFirst)
-{
+TEST_F(LogOutputTest, MoveAssignmentEndsTheTargetFirst) {
     Recorder ra;
     Recorder rb;
     LogOutput a(ra.function());
@@ -270,8 +241,7 @@ TEST_F(LogOutputTest, MoveAssignmentEndsTheTargetFirst)
     EXPECT_EQ(rb.records.size(), 0u);
 }
 
-TEST_F(LogOutputTest, ResetIsIdempotent)
-{
+TEST_F(LogOutputTest, ResetIsIdempotent) {
     Recorder r;
     LogOutput o(r.function());
     o.reset();
@@ -281,8 +251,7 @@ TEST_F(LogOutputTest, ResetIsIdempotent)
     EXPECT_TRUE(isDefaultPair());
 }
 
-TEST_F(LogOutputTest, RunsOnTheLoggingThread)
-{
+TEST_F(LogOutputTest, RunsOnTheLoggingThread) {
     Recorder r;
     LogOutput o(r.function());
     std::thread::id id;
@@ -296,8 +265,7 @@ TEST_F(LogOutputTest, RunsOnTheLoggingThread)
     EXPECT_NE(r.records[0].thread, std::this_thread::get_id());
 }
 
-TEST(LogLifetime, QuitResetsPriorities)
-{
+TEST(LogLifetime, QuitResetsPriorities) {
     Log::resetPriorities();
     SDL_LogPriority baseline = Log::getPriority(TEST_CATEGORY);
     Log::setPriority(TEST_CATEGORY,
@@ -306,8 +274,7 @@ TEST(LogLifetime, QuitResetsPriorities)
     EXPECT_EQ(Log::getPriority(TEST_CATEGORY), baseline);
 }
 
-TEST(LogOutputLifetime, SurvivesQuit)
-{
+TEST(LogOutputLifetime, SurvivesQuit) {
     Log::resetPriorities();
     Recorder r;
     LogOutput o(r.function());

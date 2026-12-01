@@ -20,15 +20,13 @@
 #include <vector>
 
 /* things that are playing sound (the audiostream itself, plus the original data, so we can refill to loop. */
-struct Sound
-{
+struct Sound {
     Sdlx::SdlPtr<Uint8[]> wavData;
     Uint32 wavDataLen = 0;
     Sdlx::AudioStream stream;
 };
 
-static bool initSound(Sdlx::AudioDevice &audioDevice, char const *fname, Sound &sound)
-{
+static bool initSound(Sdlx::AudioDevice &audioDevice, char const *fname, Sound &sound) {
     SDL_AudioSpec spec;
 
     /* Load the .wav files from wherever the app is being run from. */
@@ -57,12 +55,10 @@ static bool initSound(Sdlx::AudioDevice &audioDevice, char const *fname, Sound &
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class MultipleStreamsApp : public Sdlx::Application
-{
+class MultipleStreamsApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Audio Multiple Streams", "1.0", "com.example.audio-multiple-streams");
 
         subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
@@ -95,8 +91,7 @@ class MultipleStreamsApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         for (Sound &sound : sounds_) {
             /* If less than a full copy of the audio is queued for playback, put another copy in there.
                This is overkill, but easy when lots of RAM is cheap. One could be more careful and

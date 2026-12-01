@@ -19,48 +19,46 @@
 constexpr SDL_Scancode MIN_MONKEY_SCANCODE = SDL_SCANCODE_A;
 constexpr SDL_Scancode MAX_MONKEY_SCANCODE = SDL_SCANCODE_SLASH;
 
-static char const *const DEFAULT_TEXT =
-"Jabberwocky, by Lewis Carroll\n"
-"\n"
-"'Twas brillig, and the slithy toves\n"
-"      Did gyre and gimble in the wabe:\n"
-"All mimsy were the borogoves,\n"
-"      And the mome raths outgrabe.\n"
-"\n"
-"\"Beware the Jabberwock, my son!\n"
-"      The jaws that bite, the claws that catch!\n"
-"Beware the Jubjub bird, and shun\n"
-"      The frumious Bandersnatch!\"\n"
-"\n"
-"He took his vorpal sword in hand;\n"
-"      Long time the manxome foe he sought-\n"
-"So rested he by the Tumtum tree\n"
-"      And stood awhile in thought.\n"
-"\n"
-"And, as in uffish thought he stood,\n"
-"      The Jabberwock, with eyes of flame,\n"
-"Came whiffling through the tulgey wood,\n"
-"      And burbled as it came!\n"
-"\n"
-"One, two! One, two! And through and through\n"
-"      The vorpal blade went snicker-snack!\n"
-"He left it dead, and with its head\n"
-"      He went galumphing back.\n"
-"\n"
-"\"And hast thou slain the Jabberwock?\n"
-"      Come to my arms, my beamish boy!\n"
-"O frabjous day! Callooh! Callay!\"\n"
-"      He chortled in his joy.\n"
-"\n"
-"'Twas brillig, and the slithy toves\n"
-"      Did gyre and gimble in the wabe:\n"
-"All mimsy were the borogoves,\n"
-"      And the mome raths outgrabe.\n";
+static char const *const DEFAULT_TEXT = "Jabberwocky, by Lewis Carroll\n"
+                                        "\n"
+                                        "'Twas brillig, and the slithy toves\n"
+                                        "      Did gyre and gimble in the wabe:\n"
+                                        "All mimsy were the borogoves,\n"
+                                        "      And the mome raths outgrabe.\n"
+                                        "\n"
+                                        "\"Beware the Jabberwock, my son!\n"
+                                        "      The jaws that bite, the claws that catch!\n"
+                                        "Beware the Jubjub bird, and shun\n"
+                                        "      The frumious Bandersnatch!\"\n"
+                                        "\n"
+                                        "He took his vorpal sword in hand;\n"
+                                        "      Long time the manxome foe he sought-\n"
+                                        "So rested he by the Tumtum tree\n"
+                                        "      And stood awhile in thought.\n"
+                                        "\n"
+                                        "And, as in uffish thought he stood,\n"
+                                        "      The Jabberwock, with eyes of flame,\n"
+                                        "Came whiffling through the tulgey wood,\n"
+                                        "      And burbled as it came!\n"
+                                        "\n"
+                                        "One, two! One, two! And through and through\n"
+                                        "      The vorpal blade went snicker-snack!\n"
+                                        "He left it dead, and with its head\n"
+                                        "      He went galumphing back.\n"
+                                        "\n"
+                                        "\"And hast thou slain the Jabberwock?\n"
+                                        "      Come to my arms, my beamish boy!\n"
+                                        "O frabjous day! Callooh! Callay!\"\n"
+                                        "      He chortled in his joy.\n"
+                                        "\n"
+                                        "'Twas brillig, and the slithy toves\n"
+                                        "      Did gyre and gimble in the wabe:\n"
+                                        "All mimsy were the borogoves,\n"
+                                        "      And the mome raths outgrabe.\n";
 
 using Line = std::vector<Uint32>; /* the characters of one line; its size is the length */
 
-static void DisplayLine(Sdlx::Renderer &renderer, float x, float y, Line const &line)
-{
+static void DisplayLine(Sdlx::Renderer &renderer, float x, float y, Line const &line) {
     /* Allocate maximum space potentially needed for this line */
     std::string utf8(line.size() * 4 + 1, '\0');
     char *spot = utf8.data();
@@ -73,8 +71,7 @@ static void DisplayLine(Sdlx::Renderer &renderer, float x, float y, Line const &
     renderer.drawDebugText(x, y, utf8.c_str());
 }
 
-static bool CanMonkeyType(Uint32 ch)
-{
+static bool CanMonkeyType(Uint32 ch) {
     SDL_Keymod modstate;
     SDL_Scancode scancode = Sdlx::Keyboard::getScancodeFromKey(ch, modstate);
     if (scancode < MIN_MONKEY_SCANCODE || scancode > MAX_MONKEY_SCANCODE) {
@@ -87,8 +84,7 @@ static bool CanMonkeyType(Uint32 ch)
     return true;
 }
 
-static Uint32 MonkeyPlay()
-{
+static Uint32 MonkeyPlay() {
     int count = (MAX_MONKEY_SCANCODE - MIN_MONKEY_SCANCODE + 1);
     SDL_Scancode scancode = static_cast<SDL_Scancode>(MIN_MONKEY_SCANCODE + SDL_rand(count));
     SDL_Keymod modstate = (SDL_rand(2) ? SDL_KMOD_SHIFT : 0);
@@ -98,12 +94,10 @@ static Uint32 MonkeyPlay()
 
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. */
-class InfiniteMonkeysApp : public Sdlx::Application
-{
+class InfiniteMonkeysApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &args) override
-    {
+    Result init(std::vector<std::string> const &args) override {
         size_t arg = 1;
 
         Sdlx::Session::setAppMetadata("Infinite Monkeys", "1.0", "com.example.infinite-monkeys");
@@ -153,8 +147,7 @@ class InfiniteMonkeysApp : public Sdlx::Application
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         switch (event.type()) {
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
             onWindowSizeChanged();
@@ -168,8 +161,7 @@ class InfiniteMonkeysApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         Sdlx::Renderer &renderer = renderer_;
         Uint32 next_char = 0, ch;
         float x, y;
@@ -251,8 +243,7 @@ class InfiniteMonkeysApp : public Sdlx::Application
     }
 
   private:
-    void onWindowSizeChanged()
-    {
+    void onWindowSizeChanged() {
         int w, h;
 
         if (!renderer_.getCurrentOutputSize(w, h)) {
@@ -274,14 +265,12 @@ class InfiniteMonkeysApp : public Sdlx::Application
         }
     }
 
-    void advanceRow()
-    {
+    void advanceRow() {
         ++row_;
         lines_[static_cast<size_t>(row_ % rows_)].clear();
     }
 
-    void addMonkeyChar(int monkey, Uint32 ch)
-    {
+    void addMonkeyChar(int monkey, Uint32 ch) {
         if (monkey >= 0 && !monkeyChars_.empty()) {
             monkeyChars_[static_cast<size_t>(monkey % cols_)] = ch;
         }
@@ -301,8 +290,7 @@ class InfiniteMonkeysApp : public Sdlx::Application
         SDL_StepUTF8(&progress_, nullptr);
     }
 
-    Uint32 getNextChar()
-    {
+    Uint32 getNextChar() {
         Uint32 ch = 0;
         while (progress_ < end_) {
             const char *spot = progress_;

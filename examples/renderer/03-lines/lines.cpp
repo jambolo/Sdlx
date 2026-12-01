@@ -18,12 +18,10 @@
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class LinesApp : public Sdlx::Application
-{
+class LinesApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Lines", "1.0", "com.example.renderer-lines");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -43,8 +41,7 @@ class LinesApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
 
         /* Lines (line segments, really) are drawn in terms of points: a set of
            X and Y coordinates, one set for each end of the line.
@@ -84,7 +81,7 @@ class LinesApp : public Sdlx::Application
             const float y = 95.0f - (size / 2.0f);
             const float r = static_cast<float>(i) * (SDL_PI_F / 180.0f);
             renderer_.setDrawColor(static_cast<Uint8>(SDL_rand(256)), static_cast<Uint8>(SDL_rand(256)),
-                                  static_cast<Uint8>(SDL_rand(256)), SDL_ALPHA_OPAQUE);
+                                   static_cast<Uint8>(SDL_rand(256)), SDL_ALPHA_OPAQUE);
             renderer_.drawLine(x, y, x + std::cos(r) * size, y + std::sin(r) * size);
         }
 

@@ -18,12 +18,10 @@
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class PowerApp : public Sdlx::Application
-{
+class PowerApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Misc Power", "1.0", "com.example.misc-power");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -43,8 +41,7 @@ class PowerApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         constexpr float CHAR_SIZE = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
         const SDL_FRect frame = {100, 200, 440, 80}; /* the percentage bar dimensions. */
 
@@ -53,45 +50,45 @@ class PowerApp : public Sdlx::Application
         const SDL_PowerState powerState = SDL_GetPowerInfo(&seconds, &percent);
 
         /* We set up different drawing details for each power state, then run it all through the same drawing code. */
-        Uint8 clearr = 0, clearg = 0, clearb = 0;    /* clear window to this color. */
-        Uint8 textr = 255, textg = 255, textb = 255; /* draw messages in this color. */
+        Uint8 clearr = 0, clearg = 0, clearb = 0;       /* clear window to this color. */
+        Uint8 textr = 255, textg = 255, textb = 255;    /* draw messages in this color. */
         Uint8 framer = 255, frameg = 255, frameb = 255; /* draw a percentage bar frame in this color. */
-        Uint8 barr = 0, barg = 0, barb = 0;          /* draw a percentage bar in this color. */
+        Uint8 barr = 0, barg = 0, barb = 0;             /* draw a percentage bar in this color. */
         char const *msg = nullptr;
         char const *msg2 = nullptr;
 
         switch (powerState) {
-            case SDL_POWERSTATE_ERROR:
-                msg2 = "ERROR GETTING POWER STATE";
-                msg = SDL_GetError();
-                clearr = 255; /* red background */
-                break;
+        case SDL_POWERSTATE_ERROR:
+            msg2 = "ERROR GETTING POWER STATE";
+            msg = SDL_GetError();
+            clearr = 255; /* red background */
+            break;
 
-            default: /* in case this does something unexpected later, treat it as unknown. */
-            case SDL_POWERSTATE_UNKNOWN:
-                msg = "Power state is unknown.";
-                clearr = clearb = clearg = 50; /* grey background */
-                break;
+        default: /* in case this does something unexpected later, treat it as unknown. */
+        case SDL_POWERSTATE_UNKNOWN:
+            msg = "Power state is unknown.";
+            clearr = clearb = clearg = 50; /* grey background */
+            break;
 
-            case SDL_POWERSTATE_ON_BATTERY:
-                msg = "Running on battery.";
-                barr = 255; /* draw in red */
-                break;
+        case SDL_POWERSTATE_ON_BATTERY:
+            msg = "Running on battery.";
+            barr = 255; /* draw in red */
+            break;
 
-            case SDL_POWERSTATE_NO_BATTERY:
-                msg = "Plugged in, no battery available.";
-                clearg = 50; /* green background */
-                break;
+        case SDL_POWERSTATE_NO_BATTERY:
+            msg = "Plugged in, no battery available.";
+            clearg = 50; /* green background */
+            break;
 
-            case SDL_POWERSTATE_CHARGING:
-                msg = "Charging.";
-                barb = barg = 255; /* draw in cyan */
-                break;
+        case SDL_POWERSTATE_CHARGING:
+            msg = "Charging.";
+            barb = barg = 255; /* draw in cyan */
+            break;
 
-            case SDL_POWERSTATE_CHARGED:
-                msg = "Charged.";
-                barg = 255; /* draw in green */
-                break;
+        case SDL_POWERSTATE_CHARGED:
+            msg = "Charged.";
+            barg = 255; /* draw in green */
+            break;
         }
 
         renderer_.setDrawColor(clearr, clearg, clearb, 255);

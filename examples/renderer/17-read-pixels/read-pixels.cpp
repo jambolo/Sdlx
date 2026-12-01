@@ -27,12 +27,10 @@ constexpr int WINDOW_HEIGHT = 480;
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class ReadPixelsApp : public Sdlx::Application
-{
+class ReadPixelsApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Read Pixels", "1.0", "com.example.renderer-read-pixels");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -63,8 +61,7 @@ class ReadPixelsApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const Uint64 now = SDL_GetTicks();
 
         /* we'll have a texture rotate around over 2 seconds (2000 milliseconds). 360 degrees in a circle! */
@@ -89,8 +86,7 @@ class ReadPixelsApp : public Sdlx::Application
         Sdlx::Surface surface = renderer_.readPixels();
 
         /* This is also expensive, but easier: convert the pixels to a format we want. */
-        if (surface && (surface->format != SDL_PIXELFORMAT_RGBA8888) &&
-            (surface->format != SDL_PIXELFORMAT_BGRA8888)) {
+        if (surface && (surface->format != SDL_PIXELFORMAT_RGBA8888) && (surface->format != SDL_PIXELFORMAT_BGRA8888)) {
             surface = surface.converted(SDL_PIXELFORMAT_RGBA8888);
         }
 
@@ -120,7 +116,8 @@ class ReadPixelsApp : public Sdlx::Application
                         p[0] = p[3] = 0xFF; /* make pure black pixels red. */
                         p[1] = p[2] = 0;
                     } else {
-                        p[1] = p[2] = p[3] = (average > 50) ? 0xFF : 0x00; /* make everything else either black or white. */
+                        p[1] = p[2] = p[3] =
+                            (average > 50) ? 0xFF : 0x00; /* make everything else either black or white. */
                     }
                 }
             }

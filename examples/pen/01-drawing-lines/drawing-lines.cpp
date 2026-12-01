@@ -19,12 +19,10 @@
 
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. */
-class DrawingLinesApp : public Sdlx::Application
-{
+class DrawingLinesApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Pen Drawing Lines", "1.0", "com.example.pen-drawing-lines");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -62,8 +60,7 @@ class DrawingLinesApp : public Sdlx::Application
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         if (event.type() == SDL_EVENT_QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
         }
@@ -99,8 +96,7 @@ class DrawingLinesApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         char debugText[1024];
 
         /* the TargetGuards put the window back as the target, so this draws to the window. */

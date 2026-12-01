@@ -11,11 +11,9 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 class ObjectState;
 class SubsystemHold;
 struct SubsystemHoldState;
@@ -32,8 +30,7 @@ struct SubsystemHoldState;
 //!
 //! @warning Real sensors exist only on some hosts (the Windows sensor driver); the Linux dummy driver has none.
 //! @see SDL_Sensor
-class Sensor
-{
+class Sensor {
   public:
     //! Makes an empty Sensor.
     Sensor() noexcept = default;
@@ -77,10 +74,7 @@ class Sensor
     //! Tells whether this object owns an open reference.
     //!
     //! @return true for an owner of a live sensor.
-    bool owns() const noexcept
-    {
-        return owns_ && get() != nullptr;
-    }
+    bool owns() const noexcept { return owns_ && get() != nullptr; }
 
     //! Gives up the sensor without closing it, and drops the observation and the subsystem hold.
     SDL_Sensor *release() noexcept;
@@ -95,20 +89,14 @@ class Sensor
 
     //! Exchanges two Sensors.
     //!
-    //! @param	a	The first Sensor.
-    //! @param	b	The second Sensor.
-    friend void swap(Sensor &a, Sensor &b) noexcept
-    {
-        a.swap(b);
-    }
+    //! @param a The first Sensor.
+    //! @param b The second Sensor.
+    friend void swap(Sensor &a, Sensor &b) noexcept { a.swap(b); }
 
     //! Tells whether there is a sensor.
     //!
     //! @return true if get() is not nullptr.
-    explicit operator bool() const noexcept
-    {
-        return get() != nullptr;
-    }
+    explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Gets the IDs of the attached sensors.
     //!

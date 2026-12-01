@@ -16,12 +16,10 @@
 #include <utility>
 #include <vector>
 
-namespace
-{
+namespace {
 
 // Attaches a virtual gamepad with six axes and four buttons.
-SDL_JoystickID attachVirtualGamepad()
-{
+SDL_JoystickID attachVirtualGamepad() {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -32,8 +30,7 @@ SDL_JoystickID attachVirtualGamepad()
 }
 
 // Attaches a virtual joystick that is not a gamepad: two axes, two buttons.
-SDL_JoystickID attachVirtualJoystick()
-{
+SDL_JoystickID attachVirtualJoystick() {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_UNKNOWN;
@@ -44,8 +41,7 @@ SDL_JoystickID attachVirtualJoystick()
 }
 
 // Describes a virtual gamepad like attachVirtualGamepad, for the Sdlx::VirtualJoystick constructor.
-SDL_VirtualJoystickDesc gamepadDesc()
-{
+SDL_VirtualJoystickDesc gamepadDesc() {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -56,8 +52,7 @@ SDL_VirtualJoystickDesc gamepadDesc()
 }
 
 // Counts the output calls a virtual gamepad receives.
-struct GamepadCalls
-{
+struct GamepadCalls {
     int rumble = 0;
     int triggers = 0;
     int led = 0;
@@ -70,8 +65,7 @@ struct GamepadCalls
     int lastEffectSize = 0;
 };
 
-Sdlx::VirtualJoystick::Callbacks gamepadCallbacks(GamepadCalls *calls)
-{
+Sdlx::VirtualJoystick::Callbacks gamepadCallbacks(GamepadCalls *calls) {
     Sdlx::VirtualJoystick::Callbacks callbacks;
     callbacks.rumble = [calls](Uint16 low, Uint16 high) {
         ++calls->rumble;
@@ -98,10 +92,7 @@ Sdlx::VirtualJoystick::Callbacks gamepadCallbacks(GamepadCalls *calls)
     return callbacks;
 }
 
-bool contains(std::string const &text, char const *part)
-{
-    return text.find(part) != std::string::npos;
-}
+bool contains(std::string const &text, char const *part) { return text.find(part) != std::string::npos; }
 
 } // namespace
 
@@ -111,26 +102,19 @@ static_assert(std::is_nothrow_move_constructible_v<Sdlx::Gamepad>);
 static_assert(std::is_nothrow_move_assignable_v<Sdlx::Gamepad>);
 static_assert(!std::is_convertible_v<Sdlx::Gamepad, bool>);
 
-class GamepadLifetimeSdlBehavior : public ::testing::Test
-{
+class GamepadLifetimeSdlBehavior : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
-        if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
-        {
+    void SetUp() override {
+        if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 };
 
 // Reopening returns the same open gamepad, even after the device is detached.
-TEST_F(GamepadLifetimeSdlBehavior, SameOpenGamepadReturnedOnReopenEvenAfterDetach)
-{
+TEST_F(GamepadLifetimeSdlBehavior, SameOpenGamepadReturnedOnReopenEvenAfterDetach) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     SDL_Gamepad *g = SDL_OpenGamepad(id);
@@ -147,8 +131,7 @@ TEST_F(GamepadLifetimeSdlBehavior, SameOpenGamepadReturnedOnReopenEvenAfterDetac
 }
 
 // Each open adds a reference; only the last close frees the gamepad.
-TEST_F(GamepadLifetimeSdlBehavior, CloseDecrementsAndLastCloseFrees)
-{
+TEST_F(GamepadLifetimeSdlBehavior, CloseDecrementsAndLastCloseFrees) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     SDL_Gamepad *g = SDL_OpenGamepad(id);
@@ -163,8 +146,7 @@ TEST_F(GamepadLifetimeSdlBehavior, CloseDecrementsAndLastCloseFrees)
 }
 
 // Quitting the gamepad subsystem force-closes open gamepads while the joystick subsystem stays up.
-TEST_F(GamepadLifetimeSdlBehavior, GamepadQuitForceClosesWhileJoystickStaysUp)
-{
+TEST_F(GamepadLifetimeSdlBehavior, GamepadQuitForceClosesWhileJoystickStaysUp) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_JOYSTICK)) << SDL_GetError();
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
@@ -178,8 +160,7 @@ TEST_F(GamepadLifetimeSdlBehavior, GamepadQuitForceClosesWhileJoystickStaysUp)
 }
 
 // A gamepad's properties are those of its underlying joystick.
-TEST_F(GamepadLifetimeSdlBehavior, GamepadPropertiesAreItsJoysticks)
-{
+TEST_F(GamepadLifetimeSdlBehavior, GamepadPropertiesAreItsJoysticks) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     SDL_Gamepad *g = SDL_OpenGamepad(id);
@@ -192,8 +173,7 @@ TEST_F(GamepadLifetimeSdlBehavior, GamepadPropertiesAreItsJoysticks)
 }
 
 // The gamepad's joystick is shared with SDL_OpenJoystick and survives the gamepad when separately opened.
-TEST_F(GamepadLifetimeSdlBehavior, GamepadJoystickIsSharedAndOutlivesGamepadWithOwnReference)
-{
+TEST_F(GamepadLifetimeSdlBehavior, GamepadJoystickIsSharedAndOutlivesGamepadWithOwnReference) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     SDL_Gamepad *g = SDL_OpenGamepad(id);
@@ -211,8 +191,7 @@ TEST_F(GamepadLifetimeSdlBehavior, GamepadJoystickIsSharedAndOutlivesGamepadWith
 }
 
 // An added mapping does not survive SDL_Quit.
-TEST_F(GamepadLifetimeSdlBehavior, AddedMappingIsGoneAfterQuit)
-{
+TEST_F(GamepadLifetimeSdlBehavior, AddedMappingIsGoneAfterQuit) {
     char const *mapping = "03000000efbe0000adde000000000000,Sdlx test mapping,a:b0,b:b1,x:b2,y:b3,";
     ASSERT_EQ(SDL_AddGamepadMapping(mapping), 1) << SDL_GetError();
     char *text = SDL_GetGamepadMappingForGUID(SDL_StringToGUID("03000000efbe0000adde000000000000"));
@@ -227,8 +206,7 @@ TEST_F(GamepadLifetimeSdlBehavior, AddedMappingIsGoneAfterQuit)
 }
 
 // A virtual joystick of gamepad type has a mapping and opens as a gamepad.
-TEST_F(GamepadLifetimeSdlBehavior, VirtualGamepadTypeHasMapping)
-{
+TEST_F(GamepadLifetimeSdlBehavior, VirtualGamepadTypeHasMapping) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     EXPECT_TRUE(SDL_IsGamepad(id));
@@ -238,13 +216,10 @@ TEST_F(GamepadLifetimeSdlBehavior, VirtualGamepadTypeHasMapping)
     SDL_DetachVirtualJoystick(id);
 }
 
-class GamepadTest : public ::testing::Test
-{
+class GamepadTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
-        if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
-        {
+    void SetUp() override {
+        if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
@@ -252,13 +227,10 @@ class GamepadTest : public ::testing::Test
     void TearDown() override { SDL_Quit(); }
 };
 
-class GamepadLifetime : public ::testing::Test
-{
+class GamepadLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
-        if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
-        {
+    void SetUp() override {
+        if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
@@ -266,8 +238,7 @@ class GamepadLifetime : public ::testing::Test
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(GamepadTest, OpenCreatesOwner)
-{
+TEST_F(GamepadTest, OpenCreatesOwner) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     {
@@ -280,8 +251,7 @@ TEST_F(GamepadTest, OpenCreatesOwner)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, OpenFailsForUnknownId)
-{
+TEST_F(GamepadTest, OpenFailsForUnknownId) {
     SDL_ClearError();
     Sdlx::Gamepad g = Sdlx::Gamepad::open(0x7fffffff);
     EXPECT_FALSE(g);
@@ -289,8 +259,7 @@ TEST_F(GamepadTest, OpenFailsForUnknownId)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST_F(GamepadTest, OpenFailsForNonGamepadJoystick)
-{
+TEST_F(GamepadTest, OpenFailsForNonGamepadJoystick) {
     SDL_JoystickID id = attachVirtualJoystick();
     ASSERT_NE(id, 0u) << SDL_GetError();
     SDL_ClearError();
@@ -300,8 +269,7 @@ TEST_F(GamepadTest, OpenFailsForNonGamepadJoystick)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, EmptyObject)
-{
+TEST_F(GamepadTest, EmptyObject) {
     Sdlx::Gamepad g;
     EXPECT_FALSE(g);
     EXPECT_FALSE(g.owns());
@@ -397,8 +365,7 @@ TEST_F(GamepadTest, EmptyObject)
     expectMessage();
 }
 
-TEST_F(GamepadTest, CopyConstructionAndAssignment)
-{
+TEST_F(GamepadTest, CopyConstructionAndAssignment) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad a = Sdlx::Gamepad::open(id);
@@ -435,8 +402,7 @@ TEST_F(GamepadTest, CopyConstructionAndAssignment)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, MoveConstructionAndAssignment)
-{
+TEST_F(GamepadTest, MoveConstructionAndAssignment) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad a = Sdlx::Gamepad::open(id);
@@ -463,8 +429,7 @@ TEST_F(GamepadTest, MoveConstructionAndAssignment)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, Swap)
-{
+TEST_F(GamepadTest, Swap) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad a = Sdlx::Gamepad::open(id);
@@ -485,8 +450,7 @@ TEST_F(GamepadTest, Swap)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, Borrow)
-{
+TEST_F(GamepadTest, Borrow) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad owner = Sdlx::Gamepad::open(id);
@@ -502,16 +466,14 @@ TEST_F(GamepadTest, Borrow)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, BorrowNullIsEmpty)
-{
+TEST_F(GamepadTest, BorrowNullIsEmpty) {
     Sdlx::Gamepad g = Sdlx::Gamepad::borrow(nullptr);
     EXPECT_FALSE(g);
     EXPECT_FALSE(g.owns());
     EXPECT_EQ(g.get(), nullptr);
 }
 
-TEST_F(GamepadTest, Share)
-{
+TEST_F(GamepadTest, Share) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad opened = Sdlx::Gamepad::open(id);
@@ -532,8 +494,7 @@ TEST_F(GamepadTest, Share)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, FromIDAndFromPlayerIndex)
-{
+TEST_F(GamepadTest, FromIDAndFromPlayerIndex) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     EXPECT_FALSE(Sdlx::Gamepad::fromID(id));
@@ -556,8 +517,7 @@ TEST_F(GamepadTest, FromIDAndFromPlayerIndex)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, ReleaseAndReset)
-{
+TEST_F(GamepadTest, ReleaseAndReset) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad g = Sdlx::Gamepad::open(id);
@@ -582,8 +542,7 @@ TEST_F(GamepadTest, ReleaseAndReset)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, ResetToOwnGamepadKeepsIt)
-{
+TEST_F(GamepadTest, ResetToOwnGamepadKeepsIt) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad g = Sdlx::Gamepad::open(id);
@@ -602,8 +561,7 @@ TEST_F(GamepadTest, ResetToOwnGamepadKeepsIt)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadLifetime, CopiesShareOnePointerAndEachHoldsAReference)
-{
+TEST_F(GamepadLifetime, CopiesShareOnePointerAndEachHoldsAReference) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad copy;
@@ -620,8 +578,7 @@ TEST_F(GamepadLifetime, CopiesShareOnePointerAndEachHoldsAReference)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadLifetime, CopyAfterDetachSucceeds)
-{
+TEST_F(GamepadLifetime, CopyAfterDetachSucceeds) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad owner = Sdlx::Gamepad::open(id);
@@ -635,8 +592,7 @@ TEST_F(GamepadLifetime, CopyAfterDetachSucceeds)
     EXPECT_FALSE(copy.isConnected());
 }
 
-TEST_F(GamepadLifetime, QuitMakesOwnerCopyAndBorrowEmpty)
-{
+TEST_F(GamepadLifetime, QuitMakesOwnerCopyAndBorrowEmpty) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad owner = Sdlx::Gamepad::open(id);
@@ -660,8 +616,7 @@ TEST_F(GamepadLifetime, QuitMakesOwnerCopyAndBorrowEmpty)
     borrowed = Sdlx::Gamepad();
 }
 
-TEST_F(GamepadLifetime, GetJoystickIsBorrowed)
-{
+TEST_F(GamepadLifetime, GetJoystickIsBorrowed) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick joystick;
@@ -678,8 +633,7 @@ TEST_F(GamepadLifetime, GetJoystickIsBorrowed)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadLifetime, GetJoystickStaysValidWithJoystickOwner)
-{
+TEST_F(GamepadLifetime, GetJoystickStaysValidWithJoystickOwner) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick owner = Sdlx::Joystick::open(id);
@@ -698,8 +652,7 @@ TEST_F(GamepadLifetime, GetJoystickStaysValidWithJoystickOwner)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadLifetime, OwnerHoldsSubsystem)
-{
+TEST_F(GamepadLifetime, OwnerHoldsSubsystem) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad owner = Sdlx::Gamepad::open(id);
@@ -715,8 +668,7 @@ TEST_F(GamepadLifetime, OwnerHoldsSubsystem)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_GAMEPAD) & SDL_INIT_GAMEPAD, 0u);
 }
 
-TEST_F(GamepadLifetime, DestroyingBorrowedDoesNotClose)
-{
+TEST_F(GamepadLifetime, DestroyingBorrowedDoesNotClose) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad owner = Sdlx::Gamepad::open(id);
@@ -733,8 +685,7 @@ TEST_F(GamepadLifetime, DestroyingBorrowedDoesNotClose)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, StaticsByIDMatchMembersAndSdl)
-{
+TEST_F(GamepadTest, StaticsByIDMatchMembersAndSdl) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad owner = Sdlx::Gamepad::open(id);
@@ -766,14 +717,12 @@ TEST_F(GamepadTest, StaticsByIDMatchMembersAndSdl)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, StaticsFailForUnknownID)
-{
+TEST_F(GamepadTest, StaticsFailForUnknownID) {
     EXPECT_EQ(Sdlx::Gamepad::getNameForID(0x7fffffff), "");
     EXPECT_FALSE(Sdlx::Gamepad::isGamepad(0x7fffffff));
 }
 
-TEST_F(GamepadTest, MembersReportDeviceValues)
-{
+TEST_F(GamepadTest, MembersReportDeviceValues) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad g = Sdlx::Gamepad::open(id);
@@ -797,16 +746,14 @@ TEST_F(GamepadTest, MembersReportDeviceValues)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, EventsEnabledRoundTrip)
-{
+TEST_F(GamepadTest, EventsEnabledRoundTrip) {
     Sdlx::Gamepad::setEventsEnabled(false);
     EXPECT_FALSE(Sdlx::Gamepad::eventsEnabled());
     Sdlx::Gamepad::setEventsEnabled(true);
     EXPECT_TRUE(Sdlx::Gamepad::eventsEnabled());
 }
 
-TEST_F(GamepadTest, AxesAndButtonsAfterUpdate)
-{
+TEST_F(GamepadTest, AxesAndButtonsAfterUpdate) {
     Sdlx::VirtualJoystick virtualJoystick(gamepadDesc());
     ASSERT_TRUE(virtualJoystick) << SDL_GetError();
     Sdlx::Gamepad g = Sdlx::Gamepad::open(virtualJoystick.getID());
@@ -826,8 +773,7 @@ TEST_F(GamepadTest, AxesAndButtonsAfterUpdate)
               Sdlx::Gamepad::getButtonLabelForType(g.getType(), SDL_GAMEPAD_BUTTON_SOUTH));
 }
 
-TEST_F(GamepadTest, Touchpads)
-{
+TEST_F(GamepadTest, Touchpads) {
     SDL_VirtualJoystickDesc desc = gamepadDesc();
     SDL_VirtualJoystickTouchpadDesc touchpad{};
     touchpad.nfingers = 2;
@@ -863,8 +809,7 @@ TEST_F(GamepadTest, Touchpads)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'finger' is invalid");
 }
 
-TEST_F(GamepadTest, Sensors)
-{
+TEST_F(GamepadTest, Sensors) {
     SDL_VirtualJoystickDesc desc = gamepadDesc();
     SDL_VirtualJoystickSensorDesc sensor{};
     sensor.type = SDL_SENSOR_ACCEL;
@@ -896,8 +841,7 @@ TEST_F(GamepadTest, Sensors)
     EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
 }
 
-TEST_F(GamepadTest, OutputsSucceedWithCallbacks)
-{
+TEST_F(GamepadTest, OutputsSucceedWithCallbacks) {
     GamepadCalls calls;
     Sdlx::VirtualJoystick virtualJoystick(gamepadDesc(), gamepadCallbacks(&calls));
     ASSERT_TRUE(virtualJoystick) << SDL_GetError();
@@ -921,8 +865,7 @@ TEST_F(GamepadTest, OutputsSucceedWithCallbacks)
     EXPECT_EQ(calls.lastEffectSize, 4);
 }
 
-TEST_F(GamepadTest, OutputsFailWithoutCallbacks)
-{
+TEST_F(GamepadTest, OutputsFailWithoutCallbacks) {
     Sdlx::VirtualJoystick virtualJoystick(gamepadDesc());
     ASSERT_TRUE(virtualJoystick) << SDL_GetError();
     Sdlx::Gamepad g = Sdlx::Gamepad::open(virtualJoystick.getID());
@@ -942,8 +885,7 @@ TEST_F(GamepadTest, OutputsFailWithoutCallbacks)
     EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
 }
 
-TEST_F(GamepadTest, ArgumentMessages)
-{
+TEST_F(GamepadTest, ArgumentMessages) {
     GamepadCalls calls;
     Sdlx::VirtualJoystick virtualJoystick(gamepadDesc(), gamepadCallbacks(&calls));
     ASSERT_TRUE(virtualJoystick) << SDL_GetError();
@@ -966,8 +908,7 @@ TEST_F(GamepadTest, ArgumentMessages)
     EXPECT_EQ(calls.effect, 0);
 }
 
-TEST_F(GamepadTest, StringAndLabelStatics)
-{
+TEST_F(GamepadTest, StringAndLabelStatics) {
     EXPECT_EQ(Sdlx::Gamepad::getStringForAxis(SDL_GAMEPAD_AXIS_LEFTX), "leftx");
     EXPECT_EQ(Sdlx::Gamepad::getAxisFromString("leftx"), SDL_GAMEPAD_AXIS_LEFTX);
     EXPECT_EQ(Sdlx::Gamepad::getStringForButton(SDL_GAMEPAD_BUTTON_SOUTH), "a");
@@ -995,8 +936,7 @@ TEST_F(GamepadTest, StringAndLabelStatics)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(GamepadTest, Mappings)
-{
+TEST_F(GamepadTest, Mappings) {
     char const *guidA = "03000000efbe0000adde000000000000";
     char const *guidB = "03000000efbe0000adde000001000000";
     char const *guidC = "03000000efbe0000adde000002000000";
@@ -1039,8 +979,7 @@ TEST_F(GamepadTest, Mappings)
     EXPECT_TRUE(Sdlx::Gamepad::reloadMappings()) << SDL_GetError();
 }
 
-TEST_F(GamepadTest, SetMappingChangesMappingAndRefusesUnknownID)
-{
+TEST_F(GamepadTest, SetMappingChangesMappingAndRefusesUnknownID) {
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad g = Sdlx::Gamepad::open(id);

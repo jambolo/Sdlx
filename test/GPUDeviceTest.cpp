@@ -30,8 +30,7 @@ static_assert(!std::is_constructible_v<GPUDevice, SDL_PropertiesID>, "Raw proper
 static_assert(!std::is_convertible_v<Sdlx::Properties const &, GPUDevice>, "Creating a device must be explicit");
 static_assert(!std::is_convertible_v<GPUDevice, bool>, "operator bool must be explicit");
 
-namespace
-{
+namespace {
 
 // Every shader format, so that any available driver is acceptable
 constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
@@ -42,16 +41,14 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
 
 // These need no device.
 
-TEST(GPUDeviceTest, DefaultOwnsNothing)
-{
+TEST(GPUDeviceTest, DefaultOwnsNothing) {
     GPUDevice d;
     EXPECT_EQ(d.get(), nullptr);
     EXPECT_FALSE(d);
     EXPECT_EQ(d.release(), nullptr);
 }
 
-TEST(GPUDeviceTest, AccessorsFailWithoutADevice)
-{
+TEST(GPUDeviceTest, AccessorsFailWithoutADevice) {
     GPUDevice d;
     EXPECT_EQ(d.getDriver(), nullptr);
     EXPECT_EQ(d.getShaderFormats(), SDL_GPU_SHADERFORMAT_INVALID);
@@ -65,8 +62,7 @@ TEST(GPUDeviceTest, AccessorsFailWithoutADevice)
     EXPECT_EQ(d.getSwapchainTextureFormat(Window()), SDL_GPU_TEXTUREFORMAT_INVALID);
 }
 
-TEST(GPUDeviceTest, DestroyingNothingKeepsTheError)
-{
+TEST(GPUDeviceTest, DestroyingNothingKeepsTheError) {
     SDL_SetError("unchanged");
     {
         GPUDevice d;
@@ -75,26 +71,22 @@ TEST(GPUDeviceTest, DestroyingNothingKeepsTheError)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST(GPUDeviceTest, Drivers)
-{
+TEST(GPUDeviceTest, Drivers) {
     int const count = GPUDevice::getNumDrivers();
     EXPECT_GE(count, 0);
-    for (int i = 0; i < count; ++i)
-    {
+    for (int i = 0; i < count; ++i) {
         EXPECT_NE(GPUDevice::getDriverName(i), nullptr);
     }
     EXPECT_EQ(GPUDevice::getDriverName(count), nullptr);
 }
 
-TEST(GPUDeviceTest, CreatingInitializesVideo)
-{
+TEST(GPUDeviceTest, CreatingInitializesVideo) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     EXPECT_FALSE(GPUDevice::supportsShaderFormats(ALL_FORMATS));
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     {
         GPUDevice d(ALL_FORMATS, false);
-        if (d)
-        {
+        if (d) {
             EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
         }
     }
@@ -102,39 +94,31 @@ TEST(GPUDeviceTest, CreatingInitializesVideo)
     SDL_Quit();
 }
 
-namespace
-{
+namespace {
 
 // Creates a device for each test, or skips the test if no driver works on this machine
-class GPUDeviceWithDeviceTest : public ::testing::Test
-{
+class GPUDeviceWithDeviceTest : public ::testing::Test {
   protected:
     // A GPU device needs the video subsystem, even without a window. The dummy driver keeps it headless.
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         videoInitialized_ = true;
-        if (!GPUDevice::supportsShaderFormats(ALL_FORMATS))
-        {
+        if (!GPUDevice::supportsShaderFormats(ALL_FORMATS)) {
             GTEST_SKIP() << "No GPU driver is available: " << SDL_GetError();
         }
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
     }
 
     // The device is destroyed before the video subsystem quits
-    void TearDown() override
-    {
+    void TearDown() override {
         device_.reset();
-        if (videoInitialized_)
-        {
+        if (videoInitialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -147,13 +131,11 @@ class GPUDeviceWithDeviceTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUDeviceWithDeviceTest, DescribesTheDevice)
-{
+TEST_F(GPUDeviceWithDeviceTest, DescribesTheDevice) {
     char const *driver = device_.getDriver();
     ASSERT_NE(driver, nullptr);
     bool known = false;
-    for (int i = 0; i < GPUDevice::getNumDrivers(); ++i)
-    {
+    for (int i = 0; i < GPUDevice::getNumDrivers(); ++i) {
         known = known || std::strcmp(driver, GPUDevice::getDriverName(i)) == 0;
     }
     EXPECT_TRUE(known) << driver;
@@ -164,8 +146,7 @@ TEST_F(GPUDeviceWithDeviceTest, DescribesTheDevice)
     EXPECT_EQ(device_.getProperties().get(), SDL_GetGPUDeviceProperties(device_.get()));
 }
 
-TEST_F(GPUDeviceWithDeviceTest, PropertiesOutliveABorrowedHandle)
-{
+TEST_F(GPUDeviceWithDeviceTest, PropertiesOutliveABorrowedHandle) {
     {
         Sdlx::Properties a = device_.getProperties();
         EXPECT_TRUE(a.setNumber("sdlx.test", 42));
@@ -175,8 +156,7 @@ TEST_F(GPUDeviceWithDeviceTest, PropertiesOutliveABorrowedHandle)
     EXPECT_FALSE(b.owns());
 }
 
-TEST_F(GPUDeviceWithDeviceTest, CreatesADeviceWithProperties)
-{
+TEST_F(GPUDeviceWithDeviceTest, CreatesADeviceWithProperties) {
     Sdlx::Properties props = Sdlx::Properties::create();
     ASSERT_TRUE(props);
     props.setBoolean(SDL_PROP_GPU_DEVICE_CREATE_SHADERS_PRIVATE_BOOLEAN, true);
@@ -192,23 +172,20 @@ TEST_F(GPUDeviceWithDeviceTest, CreatesADeviceWithProperties)
     EXPECT_TRUE(fromProps);
 }
 
-TEST_F(GPUDeviceWithDeviceTest, TextureSupport)
-{
+TEST_F(GPUDeviceWithDeviceTest, TextureSupport) {
     EXPECT_TRUE(device_.textureSupportsFormat(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTURETYPE_2D,
                                               SDL_GPU_TEXTUREUSAGE_SAMPLER));
     EXPECT_TRUE(device_.textureSupportsSampleCount(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_SAMPLECOUNT_1));
 }
 
-TEST_F(GPUDeviceWithDeviceTest, AllowedFramesInFlight)
-{
+TEST_F(GPUDeviceWithDeviceTest, AllowedFramesInFlight) {
     EXPECT_TRUE(device_.setAllowedFramesInFlight(1));
     EXPECT_TRUE(device_.setAllowedFramesInFlight(3));
     // Outside a debug-mode device, SDL clamps a value outside 1 to 3
     EXPECT_TRUE(device_.setAllowedFramesInFlight(4));
 }
 
-TEST_F(GPUDeviceWithDeviceTest, CommandBufferAndFence)
-{
+TEST_F(GPUDeviceWithDeviceTest, CommandBufferAndFence) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     // The device's fence functions take the GPUFence the command buffer returns
@@ -221,20 +198,15 @@ TEST_F(GPUDeviceWithDeviceTest, CommandBufferAndFence)
     EXPECT_TRUE(device_.waitForIdle());
 }
 
-TEST_F(GPUDeviceWithDeviceTest, CancelledCommandBuffer)
-{
+TEST_F(GPUDeviceWithDeviceTest, CancelledCommandBuffer) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     EXPECT_TRUE(commands.cancel());
 }
 
-TEST_F(GPUDeviceWithDeviceTest, ClaimingNoWindowFails)
-{
-    EXPECT_FALSE(device_.claimWindow(Window()));
-}
+TEST_F(GPUDeviceWithDeviceTest, ClaimingNoWindowFails) { EXPECT_FALSE(device_.claimWindow(Window())); }
 
-TEST_F(GPUDeviceWithDeviceTest, MoveConstructionTransfersOwnership)
-{
+TEST_F(GPUDeviceWithDeviceTest, MoveConstructionTransfersOwnership) {
     SDL_GPUDevice *raw = device_.get();
     GPUDevice moved(std::move(device_));
     EXPECT_EQ(device_.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
@@ -242,8 +214,7 @@ TEST_F(GPUDeviceWithDeviceTest, MoveConstructionTransfersOwnership)
     EXPECT_NE(moved.getDriver(), nullptr);
 }
 
-TEST_F(GPUDeviceWithDeviceTest, MoveAssignmentTransfersOwnership)
-{
+TEST_F(GPUDeviceWithDeviceTest, MoveAssignmentTransfersOwnership) {
     SDL_GPUDevice *raw = device_.get();
     GPUDevice other;
     other = std::move(device_);
@@ -251,8 +222,7 @@ TEST_F(GPUDeviceWithDeviceTest, MoveAssignmentTransfersOwnership)
     EXPECT_EQ(other.get(), raw);
 }
 
-TEST_F(GPUDeviceWithDeviceTest, SelfMoveAssignmentKeepsTheDevice)
-{
+TEST_F(GPUDeviceWithDeviceTest, SelfMoveAssignmentKeepsTheDevice) {
     SDL_GPUDevice *raw = device_.get();
     GPUDevice &alias = device_;
     device_ = std::move(alias);
@@ -260,8 +230,7 @@ TEST_F(GPUDeviceWithDeviceTest, SelfMoveAssignmentKeepsTheDevice)
     EXPECT_NE(device_.getDriver(), nullptr);
 }
 
-TEST_F(GPUDeviceWithDeviceTest, ReleaseGivesUpOwnership)
-{
+TEST_F(GPUDeviceWithDeviceTest, ReleaseGivesUpOwnership) {
     SDL_GPUDevice *raw = device_.release();
     ASSERT_NE(raw, nullptr);
     EXPECT_FALSE(device_);
@@ -269,16 +238,14 @@ TEST_F(GPUDeviceWithDeviceTest, ReleaseGivesUpOwnership)
     SDL_DestroyGPUDevice(raw);
 }
 
-TEST_F(GPUDeviceWithDeviceTest, ResetToTheSameDeviceKeepsIt)
-{
+TEST_F(GPUDeviceWithDeviceTest, ResetToTheSameDeviceKeepsIt) {
     SDL_GPUDevice *raw = device_.get();
     device_.reset(raw);
     EXPECT_EQ(device_.get(), raw);
     EXPECT_NE(device_.getDriver(), nullptr);
 }
 
-TEST_F(GPUDeviceWithDeviceTest, SwapExchangesDevices)
-{
+TEST_F(GPUDeviceWithDeviceTest, SwapExchangesDevices) {
     SDL_GPUDevice *raw = device_.get();
     GPUDevice other;
     device_.swap(other);
@@ -290,36 +257,29 @@ TEST_F(GPUDeviceWithDeviceTest, SwapExchangesDevices)
     EXPECT_EQ(other.get(), nullptr);
 }
 
-namespace
-{
+namespace {
 // Each test ends with SDL fully quit (TearDown calls SDL_Quit).
-class GPUDeviceLifetime : public ::testing::Test
-{
+class GPUDeviceLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         window_.reset();
         device_.reset();
         SDL_Quit();
     }
 
     // The dummy video driver can't give a GPU device a swapchain, so claiming a window fails there and the test skips.
-    void claimWindowOrSkip()
-    {
+    void claimWindowOrSkip() {
         window_ = Window("test", 8, 8, SDL_WINDOW_HIDDEN);
         ASSERT_TRUE(window_) << SDL_GetError();
-        if (!device_.claimWindow(window_))
-        {
+        if (!device_.claimWindow(window_)) {
             GTEST_SKIP() << "The video driver can't give a GPU device a swapchain: " << SDL_GetError();
         }
     }
@@ -329,8 +289,7 @@ class GPUDeviceLifetime : public ::testing::Test
 };
 } // namespace
 
-TEST_F(GPUDeviceLifetime, CopiesShareTheDevice)
-{
+TEST_F(GPUDeviceLifetime, CopiesShareTheDevice) {
     GPUDevice c = device_;
     EXPECT_EQ(c.get(), device_.get());
     EXPECT_TRUE(c.owns());
@@ -343,8 +302,7 @@ TEST_F(GPUDeviceLifetime, CopiesShareTheDevice)
     EXPECT_FALSE(observer);
 }
 
-TEST_F(GPUDeviceLifetime, HoldsVideo)
-{
+TEST_F(GPUDeviceLifetime, HoldsVideo) {
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     GPUDevice copy = device_;
     device_.reset();
@@ -353,8 +311,7 @@ TEST_F(GPUDeviceLifetime, HoldsVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(GPUDeviceLifetime, IsEmptyAfterQuit)
-{
+TEST_F(GPUDeviceLifetime, IsEmptyAfterQuit) {
     GPUDevice c = device_;
     SDL_Quit();
     EXPECT_FALSE(device_);
@@ -369,8 +326,7 @@ TEST_F(GPUDeviceLifetime, IsEmptyAfterQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GPUDeviceLifetime, BorrowObservesTheDevice)
-{
+TEST_F(GPUDeviceLifetime, BorrowObservesTheDevice) {
     GPUDevice b = GPUDevice::borrow(device_.get());
     EXPECT_EQ(b.get(), device_.get());
     EXPECT_FALSE(b.owns());
@@ -381,8 +337,7 @@ TEST_F(GPUDeviceLifetime, BorrowObservesTheDevice)
     EXPECT_EQ(b.get(), nullptr);
 }
 
-TEST_F(GPUDeviceLifetime, BorrowOfNothingIsEmpty)
-{
+TEST_F(GPUDeviceLifetime, BorrowOfNothingIsEmpty) {
     SDL_SetError("unchanged");
     GPUDevice b = GPUDevice::borrow(nullptr);
     EXPECT_FALSE(b);
@@ -390,20 +345,16 @@ TEST_F(GPUDeviceLifetime, BorrowOfNothingIsEmpty)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GPUDeviceLifetime, BorrowedHandlesNeverDestroy)
-{
+TEST_F(GPUDeviceLifetime, BorrowedHandlesNeverDestroy) {
     GPUDevice b = GPUDevice::borrow(device_.get());
-    {
-        GPUDevice c = b;
-    }
+    { GPUDevice c = b; }
     b.reset();
     EXPECT_NE(device_.getDriver(), nullptr);
     GPUDevice again = GPUDevice::borrow(device_.get());
     EXPECT_TRUE(again);
 }
 
-TEST_F(GPUDeviceLifetime, ReleaseDisownsEveryCopy)
-{
+TEST_F(GPUDeviceLifetime, ReleaseDisownsEveryCopy) {
     Sdlx::detail::SubsystemHold keep(SDL_INIT_VIDEO);
     GPUDevice c = device_;
     GPUDevice observer = GPUDevice::borrow(device_.get());
@@ -418,8 +369,7 @@ TEST_F(GPUDeviceLifetime, ReleaseDisownsEveryCopy)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GPUDeviceLifetime, ARefusedClaimKeepsNoShare)
-{
+TEST_F(GPUDeviceLifetime, ARefusedClaimKeepsNoShare) {
     Window w("test", 8, 8, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w) << SDL_GetError();
     Window dead = Window::borrow(w.get());
@@ -432,8 +382,7 @@ TEST_F(GPUDeviceLifetime, ARefusedClaimKeepsNoShare)
     EXPECT_FALSE(observer);
 }
 
-TEST_F(GPUDeviceLifetime, FenceFunctionsTakeWrappers)
-{
+TEST_F(GPUDeviceLifetime, FenceFunctionsTakeWrappers) {
     Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     Sdlx::GPUFence fence = commands.submitAndAcquireFence();
@@ -449,11 +398,9 @@ TEST_F(GPUDeviceLifetime, FenceFunctionsTakeWrappers)
     EXPECT_FALSE(fence);
 }
 
-TEST_F(GPUDeviceLifetime, ClaimKeepsTheDeviceUntilTheWindowIsDestroyed)
-{
+TEST_F(GPUDeviceLifetime, ClaimKeepsTheDeviceUntilTheWindowIsDestroyed) {
     claimWindowOrSkip();
-    if (IsSkipped() || HasFatalFailure())
-    {
+    if (IsSkipped() || HasFatalFailure()) {
         return;
     }
     GPUDevice observer = GPUDevice::borrow(device_.get());
@@ -463,11 +410,9 @@ TEST_F(GPUDeviceLifetime, ClaimKeepsTheDeviceUntilTheWindowIsDestroyed)
     EXPECT_FALSE(observer);
 }
 
-TEST_F(GPUDeviceLifetime, ReleaseWindowDropsTheShare)
-{
+TEST_F(GPUDeviceLifetime, ReleaseWindowDropsTheShare) {
     claimWindowOrSkip();
-    if (IsSkipped() || HasFatalFailure())
-    {
+    if (IsSkipped() || HasFatalFailure()) {
         return;
     }
     device_.releaseWindow(window_);
@@ -476,11 +421,9 @@ TEST_F(GPUDeviceLifetime, ReleaseWindowDropsTheShare)
     EXPECT_FALSE(observer);
 }
 
-TEST_F(GPUDeviceLifetime, ThePreDestroyStepReleasesTheClaim)
-{
+TEST_F(GPUDeviceLifetime, ThePreDestroyStepReleasesTheClaim) {
     claimWindowOrSkip();
-    if (IsSkipped() || HasFatalFailure())
-    {
+    if (IsSkipped() || HasFatalFailure()) {
         return;
     }
     GPUDevice other(ALL_FORMATS, false);
@@ -492,11 +435,9 @@ TEST_F(GPUDeviceLifetime, ThePreDestroyStepReleasesTheClaim)
     EXPECT_TRUE(other.claimWindow(window_));
 }
 
-TEST_F(GPUDeviceLifetime, EachClaimNeedsItsOwnRelease)
-{
+TEST_F(GPUDeviceLifetime, EachClaimNeedsItsOwnRelease) {
     claimWindowOrSkip();
-    if (IsSkipped() || HasFatalFailure())
-    {
+    if (IsSkipped() || HasFatalFailure()) {
         return;
     }
     EXPECT_TRUE(device_.claimWindow(window_));
@@ -508,11 +449,9 @@ TEST_F(GPUDeviceLifetime, EachClaimNeedsItsOwnRelease)
     EXPECT_FALSE(observer);
 }
 
-TEST_F(GPUDeviceLifetime, DestroyingAClaimedWindowReleasesItFirst)
-{
+TEST_F(GPUDeviceLifetime, DestroyingAClaimedWindowReleasesItFirst) {
     claimWindowOrSkip();
-    if (IsSkipped() || HasFatalFailure())
-    {
+    if (IsSkipped() || HasFatalFailure()) {
         return;
     }
     // An extra video hold, so that resetting the device is not the last hold: quitting video can set an SDL error.
@@ -523,8 +462,7 @@ TEST_F(GPUDeviceLifetime, DestroyingAClaimedWindowReleasesItFirst)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GPUDeviceLifetime, GPURendererKeepsItsDeviceAlive)
-{
+TEST_F(GPUDeviceLifetime, GPURendererKeepsItsDeviceAlive) {
     Renderer r(device_, Window());
     ASSERT_TRUE(r) << SDL_GetError();
     GPUDevice observer = GPUDevice::borrow(device_.get());
@@ -538,8 +476,7 @@ TEST_F(GPUDeviceLifetime, GPURendererKeepsItsDeviceAlive)
     EXPECT_FALSE(observer);
 }
 
-TEST_F(GPUDeviceLifetime, GPURendererReturnsItsShare)
-{
+TEST_F(GPUDeviceLifetime, GPURendererReturnsItsShare) {
     Renderer r(device_, Window());
     ASSERT_TRUE(r) << SDL_GetError();
     GPUDevice d = r.getGPUDevice();
@@ -547,8 +484,7 @@ TEST_F(GPUDeviceLifetime, GPURendererReturnsItsShare)
     EXPECT_TRUE(d.owns());
 }
 
-TEST_F(GPUDeviceLifetime, GPURendererOwnDeviceIsBorrowed)
-{
+TEST_F(GPUDeviceLifetime, GPURendererOwnDeviceIsBorrowed) {
     GPUDevice none;
     Renderer r(none, Window());
     ASSERT_TRUE(r) << SDL_GetError();

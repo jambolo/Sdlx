@@ -21,23 +21,20 @@
 #include "math.h"
 #include "shaders.h"
 
-struct Asteroid
-{
+struct Asteroid {
     Vector3 pos;
     float padding1;
     Vector3 vel;
     float padding2;
 };
 
-struct UniformDataCompute
-{
+struct UniformDataCompute {
     float timescale;
     float numAsteroids;
     float deltaTime;
 };
 
-struct Vertex
-{
+struct Vertex {
     float x, y, z;
 };
 
@@ -61,8 +58,7 @@ constexpr float TIMESCALES[6] = {1.0f, 10.0f, 100.0f, 1000.0f, 2500.0f, 5000.0f}
 // Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. Members
 // are destroyed in reverse order, so the GPU objects go first, then the device, then the window and the video
 // subsystem.
-class OrbitApp : public Sdlx::Application
-{
+class OrbitApp : public Sdlx::Application {
   public:
     Result init(std::vector<std::string> const &) override;
     Result iterate() override;
@@ -100,8 +96,7 @@ class OrbitApp : public Sdlx::Application
     Sdlx::GPUBuffer asteroidBuf_;
 };
 
-bool OrbitApp::initPipelines()
-{
+bool OrbitApp::initPipelines() {
     // The shaders are WGSL. GPUShader::load picks SPIR-V, DXIL or MSL from files or blobs, so these are made from
     // create infos instead.
     SDL_GPUShaderCreateInfo vsInfo{};
@@ -132,14 +127,14 @@ bool OrbitApp::initPipelines()
     // The builder keeps the shaders and the description arrays, and fills in the create info's pointers to them.
     // Note: I couldn't be bothered to do depth testing. Sorry!
     graphicsPipeline_ = Sdlx::GPUGraphicsPipelineBuilder()
-                           .vertexShader(std::move(vs))
-                           .fragmentShader(std::move(fs))
-                           .primitiveType(SDL_GPU_PRIMITIVETYPE_TRIANGLELIST)
-                           .vertexBuffer(0, sizeof(Vertex))
-                           .vertexAttribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0)
-                           .rasterizer(rasterizer)
-                           .colorTarget(device_.getSwapchainTextureFormat(window_))
-                           .build(device_);
+                            .vertexShader(std::move(vs))
+                            .fragmentShader(std::move(fs))
+                            .primitiveType(SDL_GPU_PRIMITIVETYPE_TRIANGLELIST)
+                            .vertexBuffer(0, sizeof(Vertex))
+                            .vertexAttribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0)
+                            .rasterizer(rasterizer)
+                            .colorTarget(device_.getSwapchainTextureFormat(window_))
+                            .build(device_);
 
     SDL_GPUComputePipelineCreateInfo computeInfo{};
     computeInfo.code = reinterpret_cast<Uint8 const *>(cmpShader);
@@ -156,8 +151,7 @@ bool OrbitApp::initPipelines()
     return graphicsPipeline_ && computePipeline_;
 }
 
-bool OrbitApp::createAsteroids(Sdlx::GPUUploader &uploader)
-{
+bool OrbitApp::createAsteroids(Sdlx::GPUUploader &uploader) {
     // We'll create a storage buffer which'll store each asteroid's position and velocity.
     // This will be written to in the compute shader, and then read from in the vertex shader.
     // If we're recreating the asteroids, assigning the new buffer releases the previous asteroid buffer,
@@ -193,18 +187,16 @@ bool OrbitApp::createAsteroids(Sdlx::GPUUploader &uploader)
     return uploader.queueBuffer(asteroidBuf_, 0, asteroids.data(), sizeof(Asteroid) * numAsteroids_);
 }
 
-bool OrbitApp::initBuffers()
-{
+bool OrbitApp::initBuffers() {
     // We'll create our vertex & index buffers here.
     // Since we're using instancing, we only need one cube mesh for all asteroids.
 
     // This is just a cube's raw data.
     const float a = ASTEROID_SIZE;
     const Vertex vertices[24] = {
-        {-a, -a, -a}, {a, -a, -a}, {a, a, -a}, {-a, a, -a}, {-a, -a, a}, {a, -a, a},
-        {a, a, a},    {-a, a, a},  {-a, -a, -a}, {-a, a, -a}, {-a, a, a},  {-a, -a, a},
-        {a, -a, -a},  {a, a, -a},  {a, a, a},   {a, -a, a},  {-a, -a, -a}, {-a, -a, a},
-        {a, -a, a},   {a, -a, -a}, {-a, a, -a}, {-a, a, a},  {a, a, a},    {a, a, -a},
+        {-a, -a, -a}, {a, -a, -a}, {a, a, -a}, {-a, a, -a}, {-a, -a, a}, {a, -a, a}, {a, a, a}, {-a, a, a},
+        {-a, -a, -a}, {-a, a, -a}, {-a, a, a}, {-a, -a, a}, {a, -a, -a}, {a, a, -a}, {a, a, a}, {a, -a, a},
+        {-a, -a, -a}, {-a, -a, a}, {a, -a, a}, {a, -a, -a}, {-a, a, -a}, {-a, a, a}, {a, a, a}, {a, a, -a},
     };
     const Uint16 indices[] = {0,  1,  2,  0,  2,  3,  6,  5,  4,  7,  6,  4,  8,  9,  10, 8,  10, 11,
                               14, 13, 12, 15, 14, 12, 16, 17, 18, 16, 18, 19, 22, 21, 20, 23, 22, 20};
@@ -226,8 +218,7 @@ bool OrbitApp::initBuffers()
 // The program is an Application, which also runs under Emscripten.
 // You can also run a traditional main loop if you want to, but you'll have to do a bit of screwing around to get it
 // working with Emscripten.
-OrbitApp::Result OrbitApp::init(std::vector<std::string> const &)
-{
+OrbitApp::Result OrbitApp::init(std::vector<std::string> const &) {
     video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
     if (!video_) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_Init failed (%s)", SDL_GetError());
@@ -287,8 +278,7 @@ OrbitApp::Result OrbitApp::init(std::vector<std::string> const &)
 }
 
 // This function runs once per frame, and therefore we'll put our GPU rendering code here.
-OrbitApp::Result OrbitApp::iterate()
-{
+OrbitApp::Result OrbitApp::iterate() {
     Uint64 timeLastIter = timeLastIter_;
 
     timeLastIter_ = SDL_GetTicksNS();
@@ -368,7 +358,8 @@ OrbitApp::Result OrbitApp::iterate()
     // destroy any currently acquired swapchain textures.
     // So, the swapchain acquisition is done as late as possible here, to prevent shenanigans.
     Sdlx::GPUTexture swapchainTexture;
-    cmdBuf.waitAndAcquireSwapchainTexture(window_, swapchainTexture); // We don't care about the texture's size since we already know it
+    cmdBuf.waitAndAcquireSwapchainTexture(
+        window_, swapchainTexture); // We don't care about the texture's size since we already know it
 
     // If the swapchain texture's empty, we won't bother doing anything.
     // An empty swapchain texture means that we can't render to the swapchain right now, for some reason.
@@ -379,9 +370,9 @@ OrbitApp::Result OrbitApp::iterate()
         Matrix4x4 proj = Matrix4x4_CreatePerspectiveFieldOfView(75.0f * SDL_PI_F / 180.0f, RESOLUTION_X / RESOLUTION_Y,
                                                                 0.001f, 200.0f);
         const float dist = static_cast<float>(cameraDistance_) * 1000;
-        Matrix4x4 view = Matrix4x4_CreateLookAt(
-            Vector3{dist * std::sin(cameraRotation_), dist, dist * std::cos(cameraRotation_)},
-            Vector3{0, 0, 0}, Vector3{0, 1, 0});
+        Matrix4x4 view =
+            Matrix4x4_CreateLookAt(Vector3{dist * std::sin(cameraRotation_), dist, dist * std::cos(cameraRotation_)},
+                                   Vector3{0, 0, 0}, Vector3{0, 1, 0});
         Matrix4x4 viewproj = Matrix4x4_Multiply(proj, view);
 
         // In order to start a render pass you have to provide your color targets.
@@ -389,8 +380,10 @@ OrbitApp::Result OrbitApp::iterate()
         SDL_GPUColorTargetInfo colorTargetInfo{};
         colorTargetInfo.texture = swapchainTexture.get();
         colorTargetInfo.clear_color = SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f};
-        colorTargetInfo.load_op = SDL_GPU_LOADOP_CLEAR;   // We'll tell the GPU to clear the color target to pure black here.
-        colorTargetInfo.store_op = SDL_GPU_STOREOP_STORE; // We'll want to keep the finished image so that we can display it to the user.
+        colorTargetInfo.load_op =
+            SDL_GPU_LOADOP_CLEAR; // We'll tell the GPU to clear the color target to pure black here.
+        colorTargetInfo.store_op =
+            SDL_GPU_STOREOP_STORE; // We'll want to keep the finished image so that we can display it to the user.
 
         // Finally, we'll begin our render pass.
         Sdlx::GPURenderPass renderPass = cmdBuf.beginRenderPass(&colorTargetInfo, 1, nullptr);
@@ -427,8 +420,7 @@ OrbitApp::Result OrbitApp::iterate()
 }
 
 // This function gets run whenever an event occurs (e.g keyboard input)
-OrbitApp::Result OrbitApp::event(Sdlx::Event const &event)
-{
+OrbitApp::Result OrbitApp::event(Sdlx::Event const &event) {
     if (event.type() == SDL_EVENT_QUIT) {
         // If the "quit" event's happened we'll return Result::SUCCESS, which says that we're done with our app.
         return Result::SUCCESS;

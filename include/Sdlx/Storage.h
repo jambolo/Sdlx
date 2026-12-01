@@ -13,8 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! The operations of a custom storage. Subclass it, override what the storage supports, and open it with
 //! Storage::open.
@@ -25,8 +24,7 @@ namespace Sdlx
 //!
 //! @warning    A function that throws terminates the program. Catch inside it.
 //! @see SDL_StorageInterface, SDL_OpenStorage
-class StorageInterface
-{
+class StorageInterface {
   public:
     //! Creates the interface.
     StorageInterface() = default;
@@ -92,8 +90,7 @@ class StorageInterface
 //!
 //! @warning    Use a storage from one thread at a time.
 //! @see SDL_Storage, SDL_CloseStorage
-class Storage
-{
+class Storage {
   public:
     //! Adopts a storage.
     explicit Storage(SDL_Storage *storage = nullptr) noexcept;
@@ -174,7 +171,7 @@ class Storage
     //! Exchanges the storages of two Storages. Found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The Storages to exchange
+    //! @param a,b The Storages to exchange
     friend void swap(Storage &a, Storage &b) noexcept { a.swap(b); }
 
     //! Returns true if the Storage refers to a storage.

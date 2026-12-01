@@ -17,20 +17,14 @@
 #include <type_traits>
 #include <vector>
 
-namespace
-{
+namespace {
 
-struct Pixel
-{
+struct Pixel {
     Uint8 r, g, b;
-    bool operator==(Pixel const &o) const
-    {
-        return r == o.r && g == o.g && b == o.b;
-    }
+    bool operator==(Pixel const &o) const { return r == o.r && g == o.g && b == o.b; }
 };
 
-std::ostream &operator<<(std::ostream &os, Pixel const &p)
-{
+std::ostream &operator<<(std::ostream &os, Pixel const &p) {
     return os << "(" << int(p.r) << "," << int(p.g) << "," << int(p.b) << ")";
 }
 
@@ -40,23 +34,19 @@ constexpr Pixel GREEN = {0, 255, 0};
 constexpr Pixel BLUE = {0, 0, 255};
 constexpr Pixel MAGENTA = {255, 0, 255};
 
-SDL_Surface *newSurface(int w, int h, Pixel fill)
-{
+SDL_Surface *newSurface(int w, int h, Pixel fill) {
     SDL_Surface *s = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32);
-    if (s != nullptr)
-    {
+    if (s != nullptr) {
         SDL_FillSurfaceRect(s, nullptr, SDL_MapSurfaceRGB(s, fill.r, fill.g, fill.b));
     }
     return s;
 }
 
-void fill(SDL_Surface *s, SDL_Rect rect, Pixel p)
-{
+void fill(SDL_Surface *s, SDL_Rect rect, Pixel p) {
     SDL_FillSurfaceRect(s, &rect, SDL_MapSurfaceRGB(s, p.r, p.g, p.b));
 }
 
-Pixel at(SDL_Surface *s, int x, int y)
-{
+Pixel at(SDL_Surface *s, int x, int y) {
     Pixel p = {0, 0, 0};
     Uint8 a;
     EXPECT_TRUE(SDL_ReadSurfacePixel(s, x, y, &p.r, &p.g, &p.b, &a)) << SDL_GetError();
@@ -64,34 +54,19 @@ Pixel at(SDL_Surface *s, int x, int y)
 }
 
 // Owns a surface for the duration of a test
-struct SurfacePtr
-{
-    explicit SurfacePtr(SDL_Surface *s = nullptr) : surface(s)
-    {
-    }
-    ~SurfacePtr()
-    {
-        SDL_DestroySurface(surface);
-    }
+struct SurfacePtr {
+    explicit SurfacePtr(SDL_Surface *s = nullptr) : surface(s) {}
+    ~SurfacePtr() { SDL_DestroySurface(surface); }
     SurfacePtr(SurfacePtr const &) = delete;
     SurfacePtr &operator=(SurfacePtr const &) = delete;
-    SDL_Surface *get() const
-    {
-        return surface;
-    }
+    SDL_Surface *get() const { return surface; }
     SDL_Surface *surface;
 };
 
 // A temporary file path that is removed when the object goes out of scope
-struct TempFile
-{
-    explicit TempFile(std::string const &name) : path((std::filesystem::temp_directory_path() / name).string())
-    {
-    }
-    ~TempFile()
-    {
-        std::remove(path.c_str());
-    }
+struct TempFile {
+    explicit TempFile(std::string const &name) : path((std::filesystem::temp_directory_path() / name).string()) {}
+    ~TempFile() { std::remove(path.c_str()); }
     std::string path;
 };
 
@@ -104,8 +79,7 @@ unsigned char const BLUE_3X3_PNG[] = {
     0x08, 0xf8, 0xa6, 0x20, 0x7f, 0x64, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
 };
 
-bool writeFile(std::string const &path, unsigned char const *data, size_t size)
-{
+bool writeFile(std::string const &path, unsigned char const *data, size_t size) {
     std::ofstream file(path, std::ios::binary);
     file.write(reinterpret_cast<char const *>(data), std::streamsize(size));
     return file.good();
@@ -113,23 +87,19 @@ bool writeFile(std::string const &path, unsigned char const *data, size_t size)
 
 // Saves an 8-bit paletted BMP that is one pixel high and has one pixel for each
 // palette entry: pixel i has the color palette[i].
-bool savePalettedBmp(std::string const &path, std::vector<SDL_Color> const &palette)
-{
+bool savePalettedBmp(std::string const &path, std::vector<SDL_Color> const &palette) {
     SurfacePtr surface(SDL_CreateSurface(int(palette.size()), 1, SDL_PIXELFORMAT_INDEX8));
-    if (surface.get() == nullptr)
-    {
+    if (surface.get() == nullptr) {
         return false;
     }
 
     SDL_Palette *p = SDL_CreateSurfacePalette(surface.get());
-    if (p == nullptr || !SDL_SetPaletteColors(p, palette.data(), 0, int(palette.size())))
-    {
+    if (p == nullptr || !SDL_SetPaletteColors(p, palette.data(), 0, int(palette.size()))) {
         return false;
     }
 
     Uint8 *pixels = static_cast<Uint8 *>(surface.get()->pixels);
-    for (size_t i = 0; i < palette.size(); ++i)
-    {
+    for (size_t i = 0; i < palette.size(); ++i) {
         pixels[i] = Uint8(i);
     }
 
@@ -145,8 +115,7 @@ static_assert(std::is_same_v<decltype(Sdlx::loadColorKeyedSurface("", SDL_Color{
 /* Image loading */
 /********************************************************************************************************************/
 
-TEST(LoadSurfaceTest, LoadsBmp)
-{
+TEST(LoadSurfaceTest, LoadsBmp) {
     SurfacePtr source(newSurface(4, 2, RED));
     fill(source.get(), SDL_Rect{2, 0, 2, 2}, GREEN);
     TempFile file("sdlx_test_load.bmp");
@@ -161,8 +130,7 @@ TEST(LoadSurfaceTest, LoadsBmp)
     EXPECT_EQ(at(image.get(), 3, 1), GREEN);
 }
 
-TEST(LoadSurfaceTest, LoadsPng)
-{
+TEST(LoadSurfaceTest, LoadsPng) {
     TempFile file("sdlx_test_load.png");
     ASSERT_TRUE(writeFile(file.path, BLUE_3X3_PNG, sizeof(BLUE_3X3_PNG)));
 
@@ -174,8 +142,7 @@ TEST(LoadSurfaceTest, LoadsPng)
     EXPECT_EQ(at(image.get(), 1, 1), BLUE);
 }
 
-TEST(LoadSurfaceTest, MissingFileReturnsNull)
-{
+TEST(LoadSurfaceTest, MissingFileReturnsNull) {
     SDL_ClearError();
     Sdlx::Surface image = Sdlx::loadSurface("this/file/does/not/exist.png");
 
@@ -184,8 +151,7 @@ TEST(LoadSurfaceTest, MissingFileReturnsNull)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST(LoadSurfaceTest, ReturnsAnOwner)
-{
+TEST(LoadSurfaceTest, ReturnsAnOwner) {
     SurfacePtr source(newSurface(2, 1, RED));
     TempFile file("sdlx_test_load_owner.bmp");
     ASSERT_TRUE(SDL_SaveBMP(source.get(), file.path.c_str())) << SDL_GetError();
@@ -197,8 +163,7 @@ TEST(LoadSurfaceTest, ReturnsAnOwner)
     EXPECT_EQ(image->refcount, 1);
 }
 
-TEST(LoadColorKeyedSurfaceTest, SetsColorKey)
-{
+TEST(LoadColorKeyedSurfaceTest, SetsColorKey) {
     SurfacePtr source(newSurface(2, 1, MAGENTA));
     TempFile file("sdlx_test_key.bmp");
     ASSERT_TRUE(SDL_SaveBMP(source.get(), file.path.c_str())) << SDL_GetError();
@@ -213,8 +178,7 @@ TEST(LoadColorKeyedSurfaceTest, SetsColorKey)
     EXPECT_EQ(key, SDL_MapSurfaceRGB(image.get(), 255, 0, 255));
 }
 
-TEST(LoadColorKeyedSurfaceTest, KeyedPixelsAreNotBlitted)
-{
+TEST(LoadColorKeyedSurfaceTest, KeyedPixelsAreNotBlitted) {
     SurfacePtr source(newSurface(2, 1, MAGENTA));
     fill(source.get(), SDL_Rect{1, 0, 1, 1}, RED);
     TempFile file("sdlx_test_keyblit.bmp");
@@ -230,8 +194,7 @@ TEST(LoadColorKeyedSurfaceTest, KeyedPixelsAreNotBlitted)
     EXPECT_EQ(at(dst.get(), 1, 0), RED);
 }
 
-TEST(LoadColorKeyedSurfaceTest, PalettedImageIsConvertedToTrueColor)
-{
+TEST(LoadColorKeyedSurfaceTest, PalettedImageIsConvertedToTrueColor) {
     TempFile file("sdlx_test_palette.bmp");
     ASSERT_TRUE(savePalettedBmp(file.path, {SDL_Color{255, 0, 255, 255}, SDL_Color{255, 0, 0, 255}})) << SDL_GetError();
 
@@ -250,8 +213,7 @@ TEST(LoadColorKeyedSurfaceTest, PalettedImageIsConvertedToTrueColor)
     EXPECT_EQ(image.get()->h, 1);
 }
 
-TEST(LoadColorKeyedSurfaceTest, PalettedImageWithoutTheKeyColorHasNoTransparentPixels)
-{
+TEST(LoadColorKeyedSurfaceTest, PalettedImageWithoutTheKeyColorHasNoTransparentPixels) {
     // Pink is the palette entry nearest to the magenta key, but it is not the key
     constexpr Pixel PINK = {255, 0, 200};
     TempFile file("sdlx_test_palette_nokey.bmp");
@@ -267,8 +229,7 @@ TEST(LoadColorKeyedSurfaceTest, PalettedImageWithoutTheKeyColorHasNoTransparentP
     EXPECT_EQ(at(dst.get(), 1, 0), RED);
 }
 
-TEST(LoadColorKeyedSurfaceTest, EveryPaletteEntryOfTheKeyColorIsTransparent)
-{
+TEST(LoadColorKeyedSurfaceTest, EveryPaletteEntryOfTheKeyColorIsTransparent) {
     TempFile file("sdlx_test_palette_twice.bmp");
     ASSERT_TRUE(savePalettedBmp(file.path,
                                 {SDL_Color{255, 0, 255, 255}, SDL_Color{255, 0, 0, 255}, SDL_Color{255, 0, 255, 255}}))
@@ -285,8 +246,7 @@ TEST(LoadColorKeyedSurfaceTest, EveryPaletteEntryOfTheKeyColorIsTransparent)
     EXPECT_EQ(at(dst.get(), 2, 0), BLUE);
 }
 
-TEST(LoadColorKeyedSurfaceTest, MissingFileReturnsNull)
-{
+TEST(LoadColorKeyedSurfaceTest, MissingFileReturnsNull) {
     SDL_ClearError();
     Sdlx::Surface image = Sdlx::loadColorKeyedSurface("this/file/does/not/exist.png", SDL_Color{0, 0, 0, 255});
 
@@ -295,8 +255,7 @@ TEST(LoadColorKeyedSurfaceTest, MissingFileReturnsNull)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST(LoadColorKeyedSurfaceTest, ReturnsAnOwner)
-{
+TEST(LoadColorKeyedSurfaceTest, ReturnsAnOwner) {
     SurfacePtr source(newSurface(2, 1, MAGENTA));
     TempFile trueColorFile("sdlx_test_key_owner.bmp");
     ASSERT_TRUE(SDL_SaveBMP(source.get(), trueColorFile.path.c_str())) << SDL_GetError();
@@ -322,12 +281,10 @@ TEST(LoadColorKeyedSurfaceTest, ReturnsAnOwner)
 /* Texture loading */
 /********************************************************************************************************************/
 
-namespace
-{
+namespace {
 
 // Clears the target to opaque black, draws the whole texture at (0, 0) as 4x2 pixels, and flushes
-void drawOnBlack(Sdlx::Renderer &renderer, Sdlx::Texture const &texture)
-{
+void drawOnBlack(Sdlx::Renderer &renderer, Sdlx::Texture const &texture) {
     ASSERT_TRUE(renderer.setDrawColor(BLACK.r, BLACK.g, BLACK.b, 255)) << SDL_GetError();
     ASSERT_TRUE(renderer.clear()) << SDL_GetError();
     SDL_FRect dst = {0.0f, 0.0f, 4.0f, 2.0f};
@@ -337,8 +294,7 @@ void drawOnBlack(Sdlx::Renderer &renderer, Sdlx::Texture const &texture)
 
 } // anonymous namespace
 
-TEST(LoadTextureTest, LoadsBmp)
-{
+TEST(LoadTextureTest, LoadsBmp) {
     SurfacePtr source(newSurface(4, 2, RED));
     fill(source.get(), SDL_Rect{2, 0, 2, 2}, GREEN);
     TempFile file("sdlx_test_load_texture.bmp");
@@ -359,8 +315,7 @@ TEST(LoadTextureTest, LoadsBmp)
     EXPECT_EQ(at(target.get(), 5, 5), BLACK);
 }
 
-TEST(LoadTextureTest, MissingFileReturnsEmptyTexture)
-{
+TEST(LoadTextureTest, MissingFileReturnsEmptyTexture) {
     Sdlx::Surface target(8, 8, SDL_PIXELFORMAT_RGBA32);
     Sdlx::Renderer renderer(target);
     ASSERT_NE(renderer.get(), nullptr) << SDL_GetError();
@@ -372,8 +327,7 @@ TEST(LoadTextureTest, MissingFileReturnsEmptyTexture)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST(LoadTextureTest, EmptyRendererReturnsEmptyTexture)
-{
+TEST(LoadTextureTest, EmptyRendererReturnsEmptyTexture) {
     SurfacePtr source(newSurface(2, 1, RED));
     TempFile file("sdlx_test_load_texture_norenderer.bmp");
     ASSERT_TRUE(SDL_SaveBMP(source.get(), file.path.c_str())) << SDL_GetError();
@@ -386,8 +340,7 @@ TEST(LoadTextureTest, EmptyRendererReturnsEmptyTexture)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'renderer' is invalid");
 }
 
-TEST(LoadTextureTest, TextureBelongsToTheRenderer)
-{
+TEST(LoadTextureTest, TextureBelongsToTheRenderer) {
     SurfacePtr source(newSurface(2, 1, RED));
     TempFile file("sdlx_test_load_texture_owner.bmp");
     ASSERT_TRUE(SDL_SaveBMP(source.get(), file.path.c_str())) << SDL_GetError();
@@ -403,8 +356,7 @@ TEST(LoadTextureTest, TextureBelongsToTheRenderer)
     EXPECT_EQ(texture.get()->refcount, 1);
 }
 
-TEST(LoadTextureColorKeyedTest, KeyedPixelsAreTransparent)
-{
+TEST(LoadTextureColorKeyedTest, KeyedPixelsAreTransparent) {
     SurfacePtr source(newSurface(4, 2, MAGENTA));
     fill(source.get(), SDL_Rect{2, 0, 2, 2}, RED);
     TempFile file("sdlx_test_load_texture_key.bmp");
@@ -429,8 +381,7 @@ TEST(LoadTextureColorKeyedTest, KeyedPixelsAreTransparent)
     EXPECT_EQ(at(target.get(), 3, 1), RED);
 }
 
-TEST(LoadTextureColorKeyedTest, MissingFileReturnsEmptyTexture)
-{
+TEST(LoadTextureColorKeyedTest, MissingFileReturnsEmptyTexture) {
     Sdlx::Surface target(8, 8, SDL_PIXELFORMAT_RGBA32);
     Sdlx::Renderer renderer(target);
     ASSERT_NE(renderer.get(), nullptr) << SDL_GetError();
@@ -443,8 +394,7 @@ TEST(LoadTextureColorKeyedTest, MissingFileReturnsEmptyTexture)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST(LoadTextureColorKeyedTest, EmptyRendererReturnsEmptyTexture)
-{
+TEST(LoadTextureColorKeyedTest, EmptyRendererReturnsEmptyTexture) {
     SurfacePtr source(newSurface(2, 1, MAGENTA));
     TempFile file("sdlx_test_load_texture_key_norenderer.bmp");
     ASSERT_TRUE(SDL_SaveBMP(source.get(), file.path.c_str())) << SDL_GetError();
@@ -461,37 +411,31 @@ TEST(LoadTextureColorKeyedTest, EmptyRendererReturnsEmptyTexture)
 /* eventLoop */
 /********************************************************************************************************************/
 
-namespace
-{
+namespace {
 
 int g_events;
 int g_idleCalls;
 int g_stopAfter; // handler returns false after this many events (0 = until
                  // quit)
 
-void pushEvent(Uint32 type)
-{
+void pushEvent(Uint32 type) {
     SDL_Event e;
     SDL_zero(e);
     e.type = type;
     ASSERT_TRUE(SDL_PushEvent(&e)) << SDL_GetError();
 }
 
-bool countingHandler(Sdlx::Event const &event)
-{
+bool countingHandler(Sdlx::Event const &event) {
     ++g_events;
-    if (g_stopAfter > 0 && g_events >= g_stopAfter)
-    {
+    if (g_stopAfter > 0 && g_events >= g_stopAfter) {
         return false;
     }
     return event.type() != SDL_EVENT_QUIT;
 }
 
-bool idleThenQuit()
-{
+bool idleThenQuit() {
     ++g_idleCalls;
-    if (g_idleCalls == 3)
-    {
+    if (g_idleCalls == 3) {
         pushEvent(SDL_EVENT_QUIT);
     }
     return true;
@@ -502,11 +446,9 @@ std::thread g_pusher; // pushes an event from another thread, after a delay
 // Always asks not to be called again until after the next event. The first call
 // arranges for an event to arrive later, and the first call after that event
 // has been handled ends the loop.
-bool idleUntilAnEventIsHandled()
-{
+bool idleUntilAnEventIsHandled() {
     ++g_idleCalls;
-    if (g_idleCalls == 1)
-    {
+    if (g_idleCalls == 1) {
         g_pusher = std::thread([] {
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
             SDL_Event e;
@@ -515,27 +457,18 @@ bool idleUntilAnEventIsHandled()
             SDL_PushEvent(&e);
         });
     }
-    if (g_events > 0)
-    {
+    if (g_events > 0) {
         pushEvent(SDL_EVENT_QUIT);
     }
     return false;
 }
 
-class EventLoopTest : public ::testing::Test
-{
+class EventLoopTest : public ::testing::Test {
   protected:
-    static void SetUpTestSuite()
-    {
-        ASSERT_TRUE(SDL_Init(SDL_INIT_EVENTS)) << SDL_GetError();
-    }
-    static void TearDownTestSuite()
-    {
-        SDL_Quit();
-    }
+    static void SetUpTestSuite() { ASSERT_TRUE(SDL_Init(SDL_INIT_EVENTS)) << SDL_GetError(); }
+    static void TearDownTestSuite() { SDL_Quit(); }
 
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
         g_events = 0;
         g_idleCalls = 0;
@@ -545,8 +478,7 @@ class EventLoopTest : public ::testing::Test
 
 } // anonymous namespace
 
-TEST_F(EventLoopTest, DefaultHandlerReturnsOnQuit)
-{
+TEST_F(EventLoopTest, DefaultHandlerReturnsOnQuit) {
     pushEvent(SDL_EVENT_QUIT);
 
     // This would hang if the quit event were not recognized
@@ -554,8 +486,7 @@ TEST_F(EventLoopTest, DefaultHandlerReturnsOnQuit)
 }
 
 // This test is not in the EventLoopTest suite, because it needs the events subsystem to be shut down.
-TEST(EventLoopWithoutEventsTest, ReturnsFalseWhenWaitingFails)
-{
+TEST(EventLoopWithoutEventsTest, ReturnsFalseWhenWaitingFails) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 
     // Waiting for an event fails when the events subsystem is not initialized.
@@ -563,8 +494,7 @@ TEST(EventLoopWithoutEventsTest, ReturnsFalseWhenWaitingFails)
     EXPECT_FALSE(Sdlx::eventLoop());
 }
 
-TEST(EventLoopWithoutEventsTest, ReturnsFalseWithAnIdleCallbackThatAlwaysWantsToBeCalled)
-{
+TEST(EventLoopWithoutEventsTest, ReturnsFalseWithAnIdleCallbackThatAlwaysWantsToBeCalled) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 
     // With an idle callback, the loop polls instead of waiting. No event can
@@ -577,8 +507,7 @@ TEST(EventLoopWithoutEventsTest, ReturnsFalseWithAnIdleCallbackThatAlwaysWantsTo
     EXPECT_EQ(g_idleCalls, 0);
 }
 
-TEST_F(EventLoopTest, HandlerSeesEveryEventUntilQuit)
-{
+TEST_F(EventLoopTest, HandlerSeesEveryEventUntilQuit) {
     pushEvent(SDL_EVENT_USER);
     pushEvent(SDL_EVENT_USER);
     pushEvent(SDL_EVENT_USER);
@@ -589,8 +518,7 @@ TEST_F(EventLoopTest, HandlerSeesEveryEventUntilQuit)
     EXPECT_EQ(g_events, 4);
 }
 
-TEST_F(EventLoopTest, HandlerReturningFalseStopsTheLoop)
-{
+TEST_F(EventLoopTest, HandlerReturningFalseStopsTheLoop) {
     g_stopAfter = 2;
     pushEvent(SDL_EVENT_USER);
     pushEvent(SDL_EVENT_USER);
@@ -601,15 +529,13 @@ TEST_F(EventLoopTest, HandlerReturningFalseStopsTheLoop)
     EXPECT_EQ(g_events, 2);
 }
 
-TEST_F(EventLoopTest, IdleCallbackRunsWhenThereAreNoEvents)
-{
+TEST_F(EventLoopTest, IdleCallbackRunsWhenThereAreNoEvents) {
     Sdlx::eventLoop(nullptr, idleThenQuit);
 
     EXPECT_EQ(g_idleCalls, 3);
 }
 
-TEST_F(EventLoopTest, IdleCallbackReturningFalseIsNotCalledAgainUntilNextEvent)
-{
+TEST_F(EventLoopTest, IdleCallbackReturningFalseIsNotCalledAgainUntilNextEvent) {
     // After the first idle call returns false, the loop must block until the
     // event from the other thread arrives. If it kept calling the idle callback
     // instead, the callback would be called many times during the delay.
@@ -623,8 +549,7 @@ TEST_F(EventLoopTest, IdleCallbackReturningFalseIsNotCalledAgainUntilNextEvent)
 static_assert(std::is_same_v<Sdlx::EventLoopEventHandler, std::function<bool(Sdlx::Event const &)>>);
 static_assert(std::is_same_v<Sdlx::EventLoopIdleCallback, std::function<bool()>>);
 
-TEST_F(EventLoopTest, HandlerCanBeACapturingLambda)
-{
+TEST_F(EventLoopTest, HandlerCanBeACapturingLambda) {
     int handled = 0;
     pushEvent(SDL_EVENT_USER);
     pushEvent(SDL_EVENT_USER);
@@ -638,13 +563,11 @@ TEST_F(EventLoopTest, HandlerCanBeACapturingLambda)
     EXPECT_EQ(handled, 3);
 }
 
-TEST_F(EventLoopTest, IdleCallbackCanBeACapturingLambda)
-{
+TEST_F(EventLoopTest, IdleCallbackCanBeACapturingLambda) {
     int idleCalls = 0;
 
     EXPECT_TRUE(Sdlx::eventLoop({}, [&idleCalls] {
-        if (++idleCalls == 2)
-        {
+        if (++idleCalls == 2) {
             pushEvent(SDL_EVENT_QUIT);
         }
         return true;
@@ -653,8 +576,7 @@ TEST_F(EventLoopTest, IdleCallbackCanBeACapturingLambda)
     EXPECT_EQ(idleCalls, 2);
 }
 
-TEST_F(EventLoopTest, EmptyFunctionsUseTheDefaults)
-{
+TEST_F(EventLoopTest, EmptyFunctionsUseTheDefaults) {
     Sdlx::EventLoopEventHandler handler;
     Sdlx::EventLoopIdleCallback idle;
     pushEvent(SDL_EVENT_QUIT);
@@ -662,18 +584,19 @@ TEST_F(EventLoopTest, EmptyFunctionsUseTheDefaults)
     EXPECT_TRUE(Sdlx::eventLoop(handler, idle));
 }
 
-TEST(EventLoopWithoutEventsTest, ReturnsFalseWithCapturingCallbacks)
-{
+TEST(EventLoopWithoutEventsTest, ReturnsFalseWithCapturingCallbacks) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);
     int calls = 0;
 
-    EXPECT_FALSE(Sdlx::eventLoop([&calls](Sdlx::Event const &) {
-        ++calls;
-        return true;
-    }, [&calls] {
-        ++calls;
-        return true;
-    }));
+    EXPECT_FALSE(Sdlx::eventLoop(
+        [&calls](Sdlx::Event const &) {
+            ++calls;
+            return true;
+        },
+        [&calls] {
+            ++calls;
+            return true;
+        }));
 
     EXPECT_EQ(calls, 0);
 }

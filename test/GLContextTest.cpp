@@ -30,8 +30,7 @@ static_assert(std::is_same_v<decltype(GLContext::getCurrentWindow()), Window>);
 
 // These need no context.
 
-TEST(GLContextTest, DefaultOwnsNothing)
-{
+TEST(GLContextTest, DefaultOwnsNothing) {
     GLContext c;
     EXPECT_EQ(c.get(), nullptr);
     EXPECT_FALSE(c);
@@ -40,8 +39,7 @@ TEST(GLContextTest, DefaultOwnsNothing)
     EXPECT_FALSE(c.makeCurrent(Window()));
 }
 
-TEST(GLContextTest, DestroyingNothingKeepsTheError)
-{
+TEST(GLContextTest, DestroyingNothingKeepsTheError) {
     SDL_SetError("unchanged");
     {
         GLContext c;
@@ -50,39 +48,32 @@ TEST(GLContextTest, DestroyingNothingKeepsTheError)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST(GLContextTest, NothingIsCurrentWithoutVideo)
-{
+TEST(GLContextTest, NothingIsCurrentWithoutVideo) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     EXPECT_FALSE(GLContext::getCurrent());
     EXPECT_FALSE(GLContext::getCurrentWindow());
     EXPECT_FALSE(GLContext::clearCurrent());
 }
 
-namespace
-{
+namespace {
 
 // Initializes the video subsystem with a headless driver for each test, or skips the test if the driver isn't
 // available
-class GLContextWithVideoTest : public ::testing::Test
-{
+class GLContextWithVideoTest : public ::testing::Test {
   protected:
-    void initialize(char const *driver)
-    {
+    void initialize(char const *driver) {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, driver);
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The " << driver << " video driver is not available: " << SDL_GetError();
         }
         videoInitialized_ = true;
     }
 
     // The window and context are destroyed before the video subsystem quits
-    void TearDown() override
-    {
+    void TearDown() override {
         context_.reset();
         window_.reset();
-        if (videoInitialized_)
-        {
+        if (videoInitialized_) {
             GLContext::resetAttributes();
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
@@ -96,24 +87,19 @@ class GLContextWithVideoTest : public ::testing::Test
 };
 
 // Also creates an OpenGL window and a context with the offscreen driver, or skips the test if it can't
-class GLContextWithContextTest : public GLContextWithVideoTest
-{
+class GLContextWithContextTest : public GLContextWithVideoTest {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         initialize("offscreen");
-        if (IsSkipped())
-        {
+        if (IsSkipped()) {
             return;
         }
         window_ = Window("test", 8, 8, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
-        if (!window_)
-        {
+        if (!window_) {
             GTEST_SKIP() << "The offscreen driver can't create an OpenGL window: " << SDL_GetError();
         }
         context_ = GLContext(window_);
-        if (!context_)
-        {
+        if (!context_) {
             GTEST_SKIP() << "The offscreen driver can't create an OpenGL context: " << SDL_GetError();
         }
     }
@@ -121,11 +107,9 @@ class GLContextWithContextTest : public GLContextWithVideoTest
 
 } // namespace
 
-TEST_F(GLContextWithVideoTest, ContextNeedsAnOpenGLWindow)
-{
+TEST_F(GLContextWithVideoTest, ContextNeedsAnOpenGLWindow) {
     initialize("dummy");
-    if (IsSkipped())
-    {
+    if (IsSkipped()) {
         return;
     }
     window_ = Window("test", 8, 8, SDL_WINDOW_HIDDEN);
@@ -134,26 +118,22 @@ TEST_F(GLContextWithVideoTest, ContextNeedsAnOpenGLWindow)
     EXPECT_FALSE(c);
 }
 
-TEST_F(GLContextWithVideoTest, Attributes)
-{
+TEST_F(GLContextWithVideoTest, Attributes) {
     initialize("dummy");
-    if (IsSkipped())
-    {
+    if (IsSkipped()) {
         return;
     }
     EXPECT_TRUE(GLContext::setAttribute(SDL_GL_DOUBLEBUFFER, 1));
     GLContext::resetAttributes();
 }
 
-TEST_F(GLContextWithContextTest, CreatesACurrentContext)
-{
+TEST_F(GLContextWithContextTest, CreatesACurrentContext) {
     EXPECT_TRUE(context_.isCurrent());
     EXPECT_EQ(GLContext::getCurrent().get(), context_.get());
     EXPECT_EQ(GLContext::getCurrentWindow().get(), window_.get());
 }
 
-TEST_F(GLContextWithContextTest, MakeCurrentAndClearCurrent)
-{
+TEST_F(GLContextWithContextTest, MakeCurrentAndClearCurrent) {
     EXPECT_TRUE(GLContext::clearCurrent());
     EXPECT_FALSE(context_.isCurrent());
     EXPECT_FALSE(GLContext::getCurrent());
@@ -161,15 +141,13 @@ TEST_F(GLContextWithContextTest, MakeCurrentAndClearCurrent)
     EXPECT_TRUE(context_.isCurrent());
 }
 
-TEST_F(GLContextWithContextTest, DestroyingTheCurrentContextClearsIt)
-{
+TEST_F(GLContextWithContextTest, DestroyingTheCurrentContextClearsIt) {
     ASSERT_TRUE(context_.isCurrent());
     context_.reset();
     EXPECT_FALSE(GLContext::getCurrent());
 }
 
-TEST_F(GLContextWithContextTest, Draws)
-{
+TEST_F(GLContextWithContextTest, Draws) {
     using ClearColor = void(APIENTRY *)(GLfloat, GLfloat, GLfloat, GLfloat);
     using Clear = void(APIENTRY *)(GLbitfield);
     using ReadPixels = void(APIENTRY *)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *);
@@ -190,21 +168,18 @@ TEST_F(GLContextWithContextTest, Draws)
     EXPECT_TRUE(GLContext::swapWindow(window_)) << SDL_GetError();
 }
 
-TEST_F(GLContextWithContextTest, CurrentContextAttributes)
-{
+TEST_F(GLContextWithContextTest, CurrentContextAttributes) {
     int doubleBuffer = -1;
     EXPECT_TRUE(GLContext::getAttribute(SDL_GL_DOUBLEBUFFER, doubleBuffer)) << SDL_GetError();
     EXPECT_GE(doubleBuffer, 0);
     int interval = -2;
-    if (GLContext::getSwapInterval(interval))
-    {
+    if (GLContext::getSwapInterval(interval)) {
         EXPECT_GE(interval, -1);
     }
     EXPECT_FALSE(GLContext::extensionSupported("GL_SDLX_not_an_extension"));
 }
 
-TEST_F(GLContextWithContextTest, MoveConstructionTransfersOwnership)
-{
+TEST_F(GLContextWithContextTest, MoveConstructionTransfersOwnership) {
     SDL_GLContext raw = context_.get();
     GLContext moved(std::move(context_));
     EXPECT_EQ(context_.get(), nullptr); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
@@ -212,8 +187,7 @@ TEST_F(GLContextWithContextTest, MoveConstructionTransfersOwnership)
     EXPECT_TRUE(moved.isCurrent());
 }
 
-TEST_F(GLContextWithContextTest, MoveAssignmentDestroysTheOldContext)
-{
+TEST_F(GLContextWithContextTest, MoveAssignmentDestroysTheOldContext) {
     GLContext other(window_);
     ASSERT_TRUE(other) << SDL_GetError(); // now current
     SDL_GLContext raw = other.get();
@@ -223,16 +197,14 @@ TEST_F(GLContextWithContextTest, MoveAssignmentDestroysTheOldContext)
     EXPECT_TRUE(context_.isCurrent());
 }
 
-TEST_F(GLContextWithContextTest, SelfMoveAssignmentKeepsTheContext)
-{
+TEST_F(GLContextWithContextTest, SelfMoveAssignmentKeepsTheContext) {
     SDL_GLContext raw = context_.get();
     GLContext &alias = context_;
     context_ = std::move(alias);
     EXPECT_EQ(context_.get(), raw);
 }
 
-TEST_F(GLContextWithContextTest, ReleaseGivesUpOwnership)
-{
+TEST_F(GLContextWithContextTest, ReleaseGivesUpOwnership) {
     SDL_GLContext raw = context_.release();
     ASSERT_NE(raw, nullptr);
     EXPECT_FALSE(context_);
@@ -240,16 +212,14 @@ TEST_F(GLContextWithContextTest, ReleaseGivesUpOwnership)
     EXPECT_TRUE(SDL_GL_DestroyContext(raw));
 }
 
-TEST_F(GLContextWithContextTest, ResetToTheSameContextKeepsIt)
-{
+TEST_F(GLContextWithContextTest, ResetToTheSameContextKeepsIt) {
     SDL_GLContext raw = context_.get();
     context_.reset(raw);
     EXPECT_EQ(context_.get(), raw);
     EXPECT_TRUE(context_.isCurrent());
 }
 
-TEST_F(GLContextWithContextTest, SwapExchangesContexts)
-{
+TEST_F(GLContextWithContextTest, SwapExchangesContexts) {
     SDL_GLContext raw = context_.get();
     GLContext other;
     context_.swap(other);
@@ -261,15 +231,12 @@ TEST_F(GLContextWithContextTest, SwapExchangesContexts)
     EXPECT_EQ(other.get(), nullptr);
 }
 
-namespace
-{
+namespace {
 
 // Uses the dummy video driver, and leaves SDL fully quit
-class GLContextLifetimeHold : public ::testing::Test
-{
+class GLContextLifetimeHold : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     }
@@ -279,19 +246,16 @@ class GLContextLifetimeHold : public ::testing::Test
 
 } // namespace
 
-TEST_F(GLContextLifetimeHold, EmptyWindowTakesNoHold)
-{
+TEST_F(GLContextLifetimeHold, EmptyWindowTakesNoHold) {
     GLContext c{Window()};
     EXPECT_FALSE(c);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'window' is invalid");
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(GLContextLifetimeHold, FailedContextLetsGoOfTheHold)
-{
+TEST_F(GLContextLifetimeHold, FailedContextLetsGoOfTheHold) {
     Window w("w", 8, 8, SDL_WINDOW_HIDDEN);
-    if (!w)
-    {
+    if (!w) {
         GTEST_SKIP() << SDL_GetError();
     }
     GLContext c(w);
@@ -301,8 +265,7 @@ TEST_F(GLContextLifetimeHold, FailedContextLetsGoOfTheHold)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(GLContextLifetimeHold, NothingIsCurrentWithoutVideo)
-{
+TEST_F(GLContextLifetimeHold, NothingIsCurrentWithoutVideo) {
     GLContext cur = GLContext::getCurrent();
     EXPECT_FALSE(cur);
     EXPECT_FALSE(cur.owns());
@@ -311,8 +274,7 @@ TEST_F(GLContextLifetimeHold, NothingIsCurrentWithoutVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(GLContextLifetimeHold, NullHandlesMakeNoSdlCall)
-{
+TEST_F(GLContextLifetimeHold, NullHandlesMakeNoSdlCall) {
     SDL_SetError("unchanged");
     GLContext b = GLContext::borrow(nullptr);
     GLContext n(nullptr);
@@ -324,34 +286,27 @@ TEST_F(GLContextLifetimeHold, NullHandlesMakeNoSdlCall)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-namespace
-{
+namespace {
 
-class GLContextLifetime : public ::testing::Test
-{
+class GLContextLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
-        if (!video_)
-        {
+        if (!video_) {
             GTEST_SKIP() << SDL_GetError();
         }
         window_ = Window("test", 8, 8, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
-        if (!window_)
-        {
+        if (!window_) {
             GTEST_SKIP() << SDL_GetError();
         }
         context_ = GLContext(window_);
-        if (!context_)
-        {
+        if (!context_) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         context_.reset();
         window_.reset();
         video_.reset();
@@ -365,8 +320,7 @@ class GLContextLifetime : public ::testing::Test
 
 } // namespace
 
-TEST_F(GLContextLifetime, EmptyAfterQuit)
-{
+TEST_F(GLContextLifetime, EmptyAfterQuit) {
     SDL_Quit();
     EXPECT_FALSE(context_);
     EXPECT_EQ(context_.get(), nullptr);
@@ -378,24 +332,20 @@ TEST_F(GLContextLifetime, EmptyAfterQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GLContextLifetime, OldSessionLeavesTheNewSessionAlone)
-{
+TEST_F(GLContextLifetime, OldSessionLeavesTheNewSessionAlone) {
     GLContext old = std::move(context_);
     SDL_Quit();
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
     Sdlx::Subsystem video(SDL_INIT_VIDEO);
-    if (!video)
-    {
+    if (!video) {
         GTEST_SKIP() << SDL_GetError();
     }
     Window w("test", 8, 8, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
-    if (!w)
-    {
+    if (!w) {
         GTEST_SKIP() << SDL_GetError();
     }
     GLContext fresh(w);
-    if (!fresh)
-    {
+    if (!fresh) {
         GTEST_SKIP() << SDL_GetError();
     }
     SDL_SetError("unchanged");
@@ -407,8 +357,7 @@ TEST_F(GLContextLifetime, OldSessionLeavesTheNewSessionAlone)
     video.reset();
 }
 
-TEST_F(GLContextLifetime, ContextHoldsVideo)
-{
+TEST_F(GLContextLifetime, ContextHoldsVideo) {
     video_.reset();
     window_.reset();
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -417,8 +366,7 @@ TEST_F(GLContextLifetime, ContextHoldsVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(GLContextLifetime, WindowDestroyedFirst)
-{
+TEST_F(GLContextLifetime, WindowDestroyedFirst) {
     window_.reset();
     GLContext cur = GLContext::getCurrent();
     EXPECT_FALSE(cur);
@@ -429,8 +377,7 @@ TEST_F(GLContextLifetime, WindowDestroyedFirst)
     EXPECT_FALSE(context_);
 }
 
-TEST_F(GLContextLifetime, BorrowDoesNotOwn)
-{
+TEST_F(GLContextLifetime, BorrowDoesNotOwn) {
     SDL_GLContext raw = context_.get();
     {
         GLContext b = GLContext::borrow(raw);
@@ -459,8 +406,7 @@ TEST_F(GLContextLifetime, BorrowDoesNotOwn)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GLContextLifetime, BorrowedHandleEmptiesAfterQuit)
-{
+TEST_F(GLContextLifetime, BorrowedHandleEmptiesAfterQuit) {
     GLContext b = GLContext::borrow(context_.get());
     SDL_Quit();
     EXPECT_FALSE(b);
@@ -470,8 +416,7 @@ TEST_F(GLContextLifetime, BorrowedHandleEmptiesAfterQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GLContextLifetime, GetCurrentIsBorrowed)
-{
+TEST_F(GLContextLifetime, GetCurrentIsBorrowed) {
     GLContext cur = GLContext::getCurrent();
     EXPECT_EQ(cur.get(), context_.get());
     EXPECT_FALSE(cur.owns());
@@ -483,8 +428,7 @@ TEST_F(GLContextLifetime, GetCurrentIsBorrowed)
     EXPECT_FALSE(none);
 }
 
-TEST_F(GLContextLifetime, GetCurrentWindowIsBorrowed)
-{
+TEST_F(GLContextLifetime, GetCurrentWindowIsBorrowed) {
     Window w = GLContext::getCurrentWindow();
     EXPECT_EQ(w.get(), window_.get());
     EXPECT_FALSE(w.owns());
@@ -492,12 +436,10 @@ TEST_F(GLContextLifetime, GetCurrentWindowIsBorrowed)
     EXPECT_FALSE(w);
 }
 
-TEST_F(GLContextLifetime, StaleHoldQuitsNothing)
-{
+TEST_F(GLContextLifetime, StaleHoldQuitsNothing) {
     SDL_Quit();
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
-    if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-    {
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         GTEST_SKIP() << SDL_GetError();
     }
     SDL_SetError("unchanged");

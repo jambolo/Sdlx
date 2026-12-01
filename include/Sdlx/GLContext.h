@@ -7,11 +7,9 @@
 #include <cstdint>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 class SubsystemHold;
 struct SubsystemHoldState;
 } // namespace detail
@@ -43,8 +41,7 @@ struct SubsystemHoldState;
 //! @warning    Use a GLContext only on the thread that created its window.
 //! @see SDL_GLContext, SDL_GL_DestroyContext
 
-class GLContext
-{
+class GLContext {
   public:
     //! Creates an OpenGL context for a window and makes it current on this thread.
     //!
@@ -93,12 +90,12 @@ class GLContext
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GLContexts to exchange
+    //! @param a,b The GLContexts to exchange
     friend void swap(GLContext &a, GLContext &b) noexcept { a.swap(b); }
 
     //! Returns true if there is a context, owned or borrowed.
     //!
-    //! @return	true if there is a context
+    //! @return true if there is a context
     explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Makes this the current context on this thread, drawing to a window.
@@ -141,22 +138,22 @@ class GLContext
 
     //! Sets the swap interval of the current context: how many vertical refreshes swapWindow waits for.
     //!
-    //! @param	interval	0 for immediate updates, 1 to sync with every refresh, or -1 for adaptive sync (sync
-    //!						unless the frame is late)
+    //! @param interval 0 for immediate updates, 1 to sync with every refresh, or -1 for adaptive sync (sync unless the
+    //! frame is late)
     //! @return false on failure (for example, when adaptive sync isn't supported); call SDL_GetError for the reason.
     //! @see SDL_GL_SetSwapInterval
     static bool setSwapInterval(int interval) { return SDL_GL_SetSwapInterval(interval); }
 
     //! Gets the swap interval of the current context.
     //!
-    //! @param	interval	Receives the swap interval (see setSwapInterval)
+    //! @param interval Receives the swap interval (see setSwapInterval)
     //! @return false on failure; call SDL_GetError for the reason.
     //! @see SDL_GL_GetSwapInterval
     static bool getSwapInterval(int &interval) { return SDL_GL_GetSwapInterval(&interval); }
 
     //! Shows what was drawn to a window with the current context, by swapping its buffers.
     //!
-    //! @param	window	The window, which the current context draws to
+    //! @param window The window, which the current context draws to
     //! @return false on failure; call SDL_GetError for the reason.
     //!
     //! @par Example
@@ -185,8 +182,8 @@ class GLContext
 
     //! Sets an attribute.
     //!
-    //! @param	attribute	The attribute, such as SDL_GL_CONTEXT_MAJOR_VERSION
-    //! @param	value		Its value
+    //! @param attribute The attribute, such as SDL_GL_CONTEXT_MAJOR_VERSION
+    //! @param value Its value
     //! @return false on failure; call SDL_GetError for the reason.
     //!
     //! @par Example
@@ -217,8 +214,8 @@ class GLContext
 
     //! Gets the value of an attribute for the current context.
     //!
-    //! @param	attribute	The attribute
-    //! @param	value		Receives its value
+    //! @param attribute The attribute
+    //! @param value Receives its value
     //! @return false on failure (for example, when there is no current context); call SDL_GetError for the reason.
     //! @see SDL_GL_GetAttribute
     static bool getAttribute(SDL_GLAttr attribute, int &value) { return SDL_GL_GetAttribute(attribute, &value); }
@@ -236,7 +233,7 @@ class GLContext
 
     //! Loads an OpenGL library, before any OpenGL window is created.
     //!
-    //! @param	path	The path of the library, or nullptr for the default
+    //! @param path The path of the library, or nullptr for the default
     //! @return false on failure; call SDL_GetError for the reason.
     //! @see SDL_GL_LoadLibrary
     static bool loadLibrary(char const *path = nullptr) { return SDL_GL_LoadLibrary(path); }
@@ -248,7 +245,7 @@ class GLContext
 
     //! Returns the address of an OpenGL function, or nullptr if it isn't found.
     //!
-    //! @param	name	The name of the function, such as "glClear"
+    //! @param name The name of the function, such as "glClear"
     //! @return The address of the function, or nullptr.
     //! @note   Some platforms return a function only for the current context, and a non-null address doesn't mean
     //!         the context supports the function. Check its version or extensions first.
@@ -267,7 +264,7 @@ class GLContext
 
     //! Returns true if the current context supports an OpenGL extension.
     //!
-    //! @param	extension	The name of the extension, such as "GL_ARB_debug_output"
+    //! @param extension The name of the extension, such as "GL_ARB_debug_output"
     //! @return true if the extension is supported
     //!
     //! @par Example
@@ -293,8 +290,8 @@ class GLContext
     // Becomes an owner of a non-null context given a non-empty hold. If there is no session, destroys the context.
     void adopt(SDL_GLContext context, detail::SubsystemHold hold) noexcept;
 
-    SDL_GLContext context_ = nullptr; // The context; nullptr if empty.
-    std::uint64_t session_ = 0;       // The session the context was taken in; 0 if empty.
+    SDL_GLContext context_ = nullptr;                  // The context; nullptr if empty.
+    std::uint64_t session_ = 0;                        // The session the context was taken in; 0 if empty.
     std::shared_ptr<detail::SubsystemHoldState> hold_; // Owner only: the video hold; empty for a borrowed handle.
 };
 

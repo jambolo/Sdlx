@@ -14,35 +14,29 @@
 using Sdlx::Mouse;
 
 static_assert(!std::is_default_constructible_v<Sdlx::Mouse>);
-static_assert(std::is_same_v<Sdlx::Mouse::TransformFunction, std::function<void(Uint64, SDL_Window *, SDL_MouseID, float *, float *)>>);
+static_assert(std::is_same_v<Sdlx::Mouse::TransformFunction,
+                             std::function<void(Uint64, SDL_Window *, SDL_MouseID, float *, float *)>>);
 
-namespace
-{
+namespace {
 
 // A transform that keeps a token alive, so a test can see when the callable is released
-Sdlx::Mouse::TransformFunction holding(std::shared_ptr<int> token)
-{
+Sdlx::Mouse::TransformFunction holding(std::shared_ptr<int> token) {
     return [token](Uint64, SDL_Window *, SDL_MouseID, float *, float *) {};
 }
 
 // Initializes the video subsystem with the dummy driver for each test
-class MouseWithVideoTest : public ::testing::Test
-{
+class MouseWithVideoTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         initialized_ = true;
     }
 
-    void TearDown() override
-    {
-        if (initialized_)
-        {
+    void TearDown() override {
+        if (initialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -52,22 +46,17 @@ class MouseWithVideoTest : public ::testing::Test
 };
 
 // Initializes video like MouseWithVideoTest, but tolerates a test that quits video itself
-class MouseLifetime : public ::testing::Test
-{
+class MouseLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
-        if (SDL_WasInit(SDL_INIT_VIDEO) != 0)
-        {
+    void TearDown() override {
+        if (SDL_WasInit(SDL_INIT_VIDEO) != 0) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -75,8 +64,7 @@ class MouseLifetime : public ::testing::Test
 
 } // namespace
 
-TEST(MouseTest, DevicesWithoutVideo)
-{
+TEST(MouseTest, DevicesWithoutVideo) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     EXPECT_FALSE(Mouse::isConnected());
     EXPECT_TRUE(Mouse::getAll().empty());
@@ -87,8 +75,7 @@ TEST(MouseTest, DevicesWithoutVideo)
     EXPECT_FALSE(Mouse::getFocus());
 }
 
-TEST(MouseTest, StateWithoutVideo)
-{
+TEST(MouseTest, StateWithoutVideo) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     float x = 7.0f;
     float y = 7.0f;
@@ -107,8 +94,7 @@ TEST(MouseTest, StateWithoutVideo)
     EXPECT_EQ(y, 0.0f);
 }
 
-TEST(MouseTest, WarpAndCaptureAreUnsupportedWithoutVideo)
-{
+TEST(MouseTest, WarpAndCaptureAreUnsupportedWithoutVideo) {
     SDL_SetError("unchanged");
     EXPECT_FALSE(Mouse::warpGlobal(1.0f, 1.0f));
     EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
@@ -120,8 +106,7 @@ TEST(MouseTest, WarpAndCaptureAreUnsupportedWithoutVideo)
     EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
 }
 
-TEST(MouseTest, RelativeTransformCanBeSetAndCleared)
-{
+TEST(MouseTest, RelativeTransformCanBeSetAndCleared) {
     SDL_MouseMotionTransformCallback cb =
         Sdlx::detail::CallbackRegistration<void(Uint64, SDL_Window *, SDL_MouseID, float *, float *)>::trampoline;
     EXPECT_NE(cb, nullptr);
@@ -143,12 +128,10 @@ TEST(MouseTest, RelativeTransformCanBeSetAndCleared)
     EXPECT_TRUE(w2.expired());
 }
 
-TEST_F(MouseWithVideoTest, DevicesAreConsistent)
-{
+TEST_F(MouseWithVideoTest, DevicesAreConsistent) {
     std::vector<SDL_MouseID> ids = Mouse::getAll();
     EXPECT_EQ(Mouse::isConnected(), !ids.empty());
-    for (SDL_MouseID id : ids)
-    {
+    for (SDL_MouseID id : ids) {
         EXPECT_FALSE(Mouse::getName(id).empty());
     }
     EXPECT_EQ(Mouse::getName(0), "Mouse");
@@ -157,8 +140,7 @@ TEST_F(MouseWithVideoTest, DevicesAreConsistent)
     EXPECT_STREQ(SDL_GetError(), "Mouse 12345 not found");
 }
 
-TEST_F(MouseWithVideoTest, FocusFollowsAShownWindow)
-{
+TEST_F(MouseWithVideoTest, FocusFollowsAShownWindow) {
     EXPECT_FALSE(Mouse::getFocus());
     Sdlx::Window w("test", 64, 48, 0);
     ASSERT_TRUE(w);
@@ -170,8 +152,7 @@ TEST_F(MouseWithVideoTest, FocusFollowsAShownWindow)
     EXPECT_FALSE(Mouse::getFocus());
 }
 
-TEST_F(MouseWithVideoTest, WarpInWindowMovesTheMouse)
-{
+TEST_F(MouseWithVideoTest, WarpInWindowMovesTheMouse) {
     Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.warpMouse(10.0f, 20.0f));
@@ -188,8 +169,7 @@ TEST_F(MouseWithVideoTest, WarpInWindowMovesTheMouse)
     EXPECT_EQ(Mouse::getRelativeState(x, y), 0u);
 }
 
-TEST_F(MouseWithVideoTest, WarpRefusesAnEmptyWindow)
-{
+TEST_F(MouseWithVideoTest, WarpRefusesAnEmptyWindow) {
     Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.warpMouse(5.0f, 6.0f));
@@ -203,8 +183,7 @@ TEST_F(MouseWithVideoTest, WarpRefusesAnEmptyWindow)
     EXPECT_EQ(y, 6.0f);
 }
 
-TEST_F(MouseWithVideoTest, WarpGlobalAndCaptureAreUnsupportedOnTheDummyDriver)
-{
+TEST_F(MouseWithVideoTest, WarpGlobalAndCaptureAreUnsupportedOnTheDummyDriver) {
     Sdlx::Window w("test", 64, 48, 0);
     ASSERT_TRUE(w);
     SDL_SetError("unchanged");
@@ -218,8 +197,7 @@ TEST_F(MouseWithVideoTest, WarpGlobalAndCaptureAreUnsupportedOnTheDummyDriver)
     EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
 }
 
-TEST_F(MouseWithVideoTest, RelativeModeOnAShownWindow)
-{
+TEST_F(MouseWithVideoTest, RelativeModeOnAShownWindow) {
     Sdlx::Window w("test", 64, 48, 0);
     ASSERT_TRUE(w);
     EXPECT_FALSE(w.getRelativeMouseMode());
@@ -246,8 +224,7 @@ TEST_F(MouseWithVideoTest, RelativeModeOnAShownWindow)
     EXPECT_TRUE(Mouse::setRelativeTransform(Sdlx::Mouse::TransformFunction()));
 }
 
-TEST_F(MouseWithVideoTest, RelativeModeOnAHiddenWindow)
-{
+TEST_F(MouseWithVideoTest, RelativeModeOnAHiddenWindow) {
     Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.setRelativeMouseMode(true));
@@ -259,8 +236,7 @@ TEST_F(MouseWithVideoTest, RelativeModeOnAHiddenWindow)
     EXPECT_TRUE(w.setRelativeMouseMode(false));
 }
 
-TEST_F(MouseWithVideoTest, EmptyWindowRelativeModeFails)
-{
+TEST_F(MouseWithVideoTest, EmptyWindowRelativeModeFails) {
     Sdlx::Window empty;
     SDL_SetError("unchanged");
     EXPECT_FALSE(empty.setRelativeMouseMode(true));
@@ -268,8 +244,7 @@ TEST_F(MouseWithVideoTest, EmptyWindowRelativeModeFails)
     EXPECT_FALSE(empty.getRelativeMouseMode());
 }
 
-TEST_F(MouseLifetime, FocusHandleEmptiesWhenVideoQuits)
-{
+TEST_F(MouseLifetime, FocusHandleEmptiesWhenVideoQuits) {
     SDL_Window *raw = SDL_CreateWindow("test", 64, 48, 0);
     ASSERT_NE(raw, nullptr);
     Sdlx::Window f = Mouse::getFocus();
@@ -279,8 +254,7 @@ TEST_F(MouseLifetime, FocusHandleEmptiesWhenVideoQuits)
     EXPECT_EQ(f.get(), nullptr);
 }
 
-TEST_F(MouseLifetime, TransformCallableIsReleasedAfterQuit)
-{
+TEST_F(MouseLifetime, TransformCallableIsReleasedAfterQuit) {
     auto t = std::make_shared<int>(1);
     std::weak_ptr<int> wt = t;
     EXPECT_TRUE(Mouse::setRelativeTransform(holding(t)));
@@ -291,8 +265,7 @@ TEST_F(MouseLifetime, TransformCallableIsReleasedAfterQuit)
     EXPECT_TRUE(wt.expired());
 }
 
-TEST_F(MouseLifetime, WarpRefusesADestroyedWindow)
-{
+TEST_F(MouseLifetime, WarpRefusesADestroyedWindow) {
     Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Sdlx::Window b = Sdlx::Window::borrow(w.get());

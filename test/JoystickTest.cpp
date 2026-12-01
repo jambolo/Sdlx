@@ -23,12 +23,10 @@ static_assert(!std::is_convertible_v<Sdlx::Joystick, bool>);
 static_assert(!std::is_copy_constructible_v<Sdlx::Joystick::Lock>);
 static_assert(!std::is_move_constructible_v<Sdlx::Joystick::Lock>);
 
-namespace
-{
+namespace {
 
 // Attaches a virtual joystick with two axes and two buttons.
-SDL_JoystickID attachVirtual(void(SDLCALL *cleanup)(void *) = nullptr, void *userdata = nullptr)
-{
+SDL_JoystickID attachVirtual(void(SDLCALL *cleanup)(void *) = nullptr, void *userdata = nullptr) {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_UNKNOWN;
@@ -42,14 +40,10 @@ SDL_JoystickID attachVirtual(void(SDLCALL *cleanup)(void *) = nullptr, void *use
     return SDL_AttachVirtualJoystick(&desc);
 }
 
-void SDLCALL countCleanup(void *userdata)
-{
-    ++*static_cast<int *>(userdata);
-}
+void SDLCALL countCleanup(void *userdata) { ++*static_cast<int *>(userdata); }
 
 // Records the calls a virtual device receives.
-struct Calls
-{
+struct Calls {
     int rumble = 0;
     int triggers = 0;
     int led = 0;
@@ -58,28 +52,24 @@ struct Calls
     int lastEffectSize = 0;
 };
 
-bool SDLCALL onRumble(void *userdata, Uint16 low, Uint16)
-{
+bool SDLCALL onRumble(void *userdata, Uint16 low, Uint16) {
     auto *calls = static_cast<Calls *>(userdata);
     ++calls->rumble;
     calls->lastLow = low;
     return true;
 }
 
-bool SDLCALL onTriggers(void *userdata, Uint16, Uint16)
-{
+bool SDLCALL onTriggers(void *userdata, Uint16, Uint16) {
     ++static_cast<Calls *>(userdata)->triggers;
     return true;
 }
 
-bool SDLCALL onLED(void *userdata, Uint8, Uint8, Uint8)
-{
+bool SDLCALL onLED(void *userdata, Uint8, Uint8, Uint8) {
     ++static_cast<Calls *>(userdata)->led;
     return true;
 }
 
-bool SDLCALL onEffect(void *userdata, const void *, int size)
-{
+bool SDLCALL onEffect(void *userdata, const void *, int size) {
     auto *calls = static_cast<Calls *>(userdata);
     ++calls->effect;
     calls->lastEffectSize = size;
@@ -87,8 +77,7 @@ bool SDLCALL onEffect(void *userdata, const void *, int size)
 }
 
 // Attaches a wheel-type virtual joystick with 3 axes, 2 balls, 1 hat and 4 buttons; callbacks if calls is given.
-SDL_JoystickID attachFull(Calls *calls = nullptr)
-{
+SDL_JoystickID attachFull(Calls *calls = nullptr) {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_WHEEL;
@@ -99,8 +88,7 @@ SDL_JoystickID attachFull(Calls *calls = nullptr)
     desc.name = "Sdlx full joystick";
     desc.vendor_id = 0x1234;
     desc.product_id = 0x5678;
-    if (calls != nullptr)
-    {
+    if (calls != nullptr) {
         desc.userdata = calls;
         desc.Rumble = onRumble;
         desc.RumbleTriggers = onTriggers;
@@ -112,26 +100,19 @@ SDL_JoystickID attachFull(Calls *calls = nullptr)
 
 } // namespace
 
-class JoystickLifetimeSdlBehavior : public ::testing::Test
-{
+class JoystickLifetimeSdlBehavior : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
-        if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK))
-        {
+    void SetUp() override {
+        if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 };
 
 // F1: opening a disconnected device fails; opening an open device returns the same pointer.
-TEST_F(JoystickLifetimeSdlBehavior, OpenFailsWhenDisconnectedAndReturnsSamePointerWhenOpen)
-{
+TEST_F(JoystickLifetimeSdlBehavior, OpenFailsWhenDisconnectedAndReturnsSamePointerWhenOpen) {
     SDL_JoystickID id = attachVirtual();
     ASSERT_NE(id, 0u) << SDL_GetError();
 
@@ -147,8 +128,7 @@ TEST_F(JoystickLifetimeSdlBehavior, OpenFailsWhenDisconnectedAndReturnsSamePoint
 }
 
 // F2: properties are destroyed only at the last close.
-TEST_F(JoystickLifetimeSdlBehavior, PropertiesDestroyedAtLastClose)
-{
+TEST_F(JoystickLifetimeSdlBehavior, PropertiesDestroyedAtLastClose) {
     SDL_JoystickID id = attachVirtual();
     ASSERT_NE(id, 0u) << SDL_GetError();
     SDL_Joystick *first = SDL_OpenJoystick(id);
@@ -169,8 +149,7 @@ TEST_F(JoystickLifetimeSdlBehavior, PropertiesDestroyedAtLastClose)
 }
 
 // F3: joystick quit force-closes every open joystick.
-TEST_F(JoystickLifetimeSdlBehavior, QuitForceClosesOpenJoysticks)
-{
+TEST_F(JoystickLifetimeSdlBehavior, QuitForceClosesOpenJoysticks) {
     SDL_JoystickID id = attachVirtual();
     ASSERT_NE(id, 0u) << SDL_GetError();
     SDL_Joystick *joystick = SDL_OpenJoystick(id);
@@ -186,8 +165,7 @@ TEST_F(JoystickLifetimeSdlBehavior, QuitForceClosesOpenJoysticks)
 }
 
 // F5: a detached joystick stays open and valid until it is closed.
-TEST_F(JoystickLifetimeSdlBehavior, DetachedJoystickStaysOpenUntilClosed)
-{
+TEST_F(JoystickLifetimeSdlBehavior, DetachedJoystickStaysOpenUntilClosed) {
     SDL_JoystickID id = attachVirtual();
     ASSERT_NE(id, 0u) << SDL_GetError();
     SDL_Joystick *joystick = SDL_OpenJoystick(id);
@@ -205,8 +183,7 @@ TEST_F(JoystickLifetimeSdlBehavior, DetachedJoystickStaysOpenUntilClosed)
 }
 
 // F11: the virtual descriptor's Cleanup runs at detach.
-TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsAtDetach)
-{
+TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsAtDetach) {
     int calls = 0;
     SDL_JoystickID id = attachVirtual(countCleanup, &calls);
     ASSERT_NE(id, 0u) << SDL_GetError();
@@ -217,8 +194,7 @@ TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsAtDetach)
 }
 
 // F11: Cleanup runs when the joystick subsystem quits with the device still attached.
-TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsAtSubsystemQuit)
-{
+TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsAtSubsystemQuit) {
     int calls = 0;
     SDL_JoystickID id = attachVirtual(countCleanup, &calls);
     ASSERT_NE(id, 0u) << SDL_GetError();
@@ -229,8 +205,7 @@ TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsAtSubsystemQuit)
 }
 
 // F11: Cleanup runs when SDL_Quit runs with the device still attached.
-TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsAtQuit)
-{
+TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsAtQuit) {
     int calls = 0;
     SDL_JoystickID id = attachVirtual(countCleanup, &calls);
     ASSERT_NE(id, 0u) << SDL_GetError();
@@ -241,8 +216,7 @@ TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsAtQuit)
 }
 
 // F11: Cleanup runs once when attaching fails after the descriptor was copied.
-TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsOnAttachFailure)
-{
+TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsOnAttachFailure) {
     int calls = 0;
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
@@ -259,8 +233,7 @@ TEST_F(JoystickLifetimeSdlBehavior, CleanupRunsOnAttachFailure)
 }
 
 // F14: instance IDs are never reused, even across SDL_Quit.
-TEST_F(JoystickLifetimeSdlBehavior, InstanceIdsAreNeverReused)
-{
+TEST_F(JoystickLifetimeSdlBehavior, InstanceIdsAreNeverReused) {
     SDL_JoystickID oldId = attachVirtual();
     ASSERT_NE(oldId, 0u) << SDL_GetError();
     ASSERT_TRUE(SDL_DetachVirtualJoystick(oldId)) << SDL_GetError();
@@ -278,13 +251,10 @@ TEST_F(JoystickLifetimeSdlBehavior, InstanceIdsAreNeverReused)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(newId));
 }
 
-class JoystickTest : public ::testing::Test
-{
+class JoystickTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
-        if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK))
-        {
+    void SetUp() override {
+        if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
@@ -292,13 +262,10 @@ class JoystickTest : public ::testing::Test
     void TearDown() override { SDL_Quit(); }
 };
 
-class JoystickLifetime : public ::testing::Test
-{
+class JoystickLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
-        if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK))
-        {
+    void SetUp() override {
+        if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
@@ -306,8 +273,7 @@ class JoystickLifetime : public ::testing::Test
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(JoystickTest, OpenCreatesOwner)
-{
+TEST_F(JoystickTest, OpenCreatesOwner) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     {
@@ -320,8 +286,7 @@ TEST_F(JoystickTest, OpenCreatesOwner)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, OpenFailsForUnknownId)
-{
+TEST_F(JoystickTest, OpenFailsForUnknownId) {
     Sdlx::Joystick j = Sdlx::Joystick::open(0);
     EXPECT_FALSE(j);
     EXPECT_EQ(j.get(), nullptr);
@@ -329,8 +294,7 @@ TEST_F(JoystickTest, OpenFailsForUnknownId)
     EXPECT_FALSE(k);
 }
 
-TEST_F(JoystickTest, OpenFailsAfterQuit)
-{
+TEST_F(JoystickTest, OpenFailsAfterQuit) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     SDL_Quit();
@@ -339,8 +303,7 @@ TEST_F(JoystickTest, OpenFailsAfterQuit)
     SDL_Quit();
 }
 
-TEST_F(JoystickTest, EmptyObject)
-{
+TEST_F(JoystickTest, EmptyObject) {
     Sdlx::Joystick j;
     EXPECT_EQ(j.get(), nullptr);
     EXPECT_FALSE(j);
@@ -348,8 +311,7 @@ TEST_F(JoystickTest, EmptyObject)
     EXPECT_EQ(j.release(), nullptr);
 }
 
-TEST_F(JoystickTest, MoveConstructionAndAssignment)
-{
+TEST_F(JoystickTest, MoveConstructionAndAssignment) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick a = Sdlx::Joystick::open(id);
@@ -382,8 +344,7 @@ TEST_F(JoystickTest, MoveConstructionAndAssignment)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, BorrowFromIdAndFromPlayerIndex)
-{
+TEST_F(JoystickTest, BorrowFromIdAndFromPlayerIndex) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     EXPECT_FALSE(Sdlx::Joystick::fromID(id));
@@ -413,8 +374,7 @@ TEST_F(JoystickTest, BorrowFromIdAndFromPlayerIndex)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, ReleaseAndReset)
-{
+TEST_F(JoystickTest, ReleaseAndReset) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick j = Sdlx::Joystick::open(id);
@@ -438,8 +398,7 @@ TEST_F(JoystickTest, ReleaseAndReset)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, ResetToOwnJoystickKeepsIt)
-{
+TEST_F(JoystickTest, ResetToOwnJoystickKeepsIt) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick j = Sdlx::Joystick::open(id);
@@ -458,8 +417,7 @@ TEST_F(JoystickTest, ResetToOwnJoystickKeepsIt)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, ReleaseThenCloseByCaller)
-{
+TEST_F(JoystickTest, ReleaseThenCloseByCaller) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     SDL_Joystick *raw = nullptr;
@@ -474,8 +432,7 @@ TEST_F(JoystickTest, ReleaseThenCloseByCaller)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, StaticsByID)
-{
+TEST_F(JoystickTest, StaticsByID) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
 
@@ -505,8 +462,7 @@ TEST_F(JoystickTest, StaticsByID)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, StaticsFailForUnknownID)
-{
+TEST_F(JoystickTest, StaticsFailForUnknownID) {
     EXPECT_EQ(Sdlx::Joystick::getNameForID(0), "");
     EXPECT_EQ(Sdlx::Joystick::getPlayerIndexForID(0), -1);
     EXPECT_EQ(Sdlx::Joystick::getVendorForID(0), 0);
@@ -514,8 +470,7 @@ TEST_F(JoystickTest, StaticsFailForUnknownID)
     EXPECT_FALSE(Sdlx::Joystick::isVirtual(0));
 }
 
-TEST_F(JoystickTest, MembersReportDeviceValues)
-{
+TEST_F(JoystickTest, MembersReportDeviceValues) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick j = Sdlx::Joystick::open(id);
@@ -559,8 +514,7 @@ TEST_F(JoystickTest, MembersReportDeviceValues)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, InputsAfterUpdate)
-{
+TEST_F(JoystickTest, InputsAfterUpdate) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick j = Sdlx::Joystick::open(id);
@@ -599,8 +553,7 @@ TEST_F(JoystickTest, InputsAfterUpdate)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, OutputsSucceedWithCallbacks)
-{
+TEST_F(JoystickTest, OutputsSucceedWithCallbacks) {
     Calls calls;
     SDL_JoystickID id = attachFull(&calls);
     ASSERT_NE(id, 0u) << SDL_GetError();
@@ -623,8 +576,7 @@ TEST_F(JoystickTest, OutputsSucceedWithCallbacks)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, OutputsFailWithoutCallbacks)
-{
+TEST_F(JoystickTest, OutputsFailWithoutCallbacks) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick j = Sdlx::Joystick::open(id);
@@ -647,8 +599,7 @@ TEST_F(JoystickTest, OutputsFailWithoutCallbacks)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, EmptyHandleMembersFail)
-{
+TEST_F(JoystickTest, EmptyHandleMembersFail) {
     Sdlx::Joystick j;
     char const *message = "Parameter 'joystick' is invalid";
     auto expectMessage = [&]() {
@@ -669,8 +620,7 @@ TEST_F(JoystickTest, EmptyHandleMembersFail)
     EXPECT_FALSE(j.setPlayerIndex(1));
     expectMessage();
     SDL_GUID guid = j.getGUID();
-    for (Uint8 byte : guid.data)
-    {
+    for (Uint8 byte : guid.data) {
         EXPECT_EQ(byte, 0);
     }
     expectMessage();
@@ -725,8 +675,7 @@ TEST_F(JoystickTest, EmptyHandleMembersFail)
     expectMessage();
 }
 
-TEST_F(JoystickTest, NegativeIndexAndEffectArgumentMessages)
-{
+TEST_F(JoystickTest, NegativeIndexAndEffectArgumentMessages) {
     Calls calls;
     SDL_JoystickID id = attachFull(&calls);
     ASSERT_NE(id, 0u) << SDL_GetError();
@@ -760,8 +709,7 @@ TEST_F(JoystickTest, NegativeIndexAndEffectArgumentMessages)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickTest, LockNestsAndAllowsCalls)
-{
+TEST_F(JoystickTest, LockNestsAndAllowsCalls) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     {
@@ -776,8 +724,7 @@ TEST_F(JoystickTest, LockNestsAndAllowsCalls)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickLifetime, TwoOwnersShareOnePointer)
-{
+TEST_F(JoystickLifetime, TwoOwnersShareOnePointer) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick a = Sdlx::Joystick::open(id);
@@ -793,8 +740,7 @@ TEST_F(JoystickLifetime, TwoOwnersShareOnePointer)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickLifetime, DetachedOwnerStaysValid)
-{
+TEST_F(JoystickLifetime, DetachedOwnerStaysValid) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick j = Sdlx::Joystick::open(id);
@@ -807,8 +753,7 @@ TEST_F(JoystickLifetime, DetachedOwnerStaysValid)
     EXPECT_FALSE(Sdlx::Joystick::open(id));
 }
 
-TEST_F(JoystickLifetime, QuitMakesOwnerAndBorrowEmpty)
-{
+TEST_F(JoystickLifetime, QuitMakesOwnerAndBorrowEmpty) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick owner = Sdlx::Joystick::open(id);
@@ -823,8 +768,7 @@ TEST_F(JoystickLifetime, QuitMakesOwnerAndBorrowEmpty)
     owner = Sdlx::Joystick();
 }
 
-TEST_F(JoystickLifetime, BorrowedReadsEmptyAfterOwnerDestroyed)
-{
+TEST_F(JoystickLifetime, BorrowedReadsEmptyAfterOwnerDestroyed) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick borrowed;
@@ -839,8 +783,7 @@ TEST_F(JoystickLifetime, BorrowedReadsEmptyAfterOwnerDestroyed)
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
 }
 
-TEST_F(JoystickLifetime, OwnerHoldsSubsystem)
-{
+TEST_F(JoystickLifetime, OwnerHoldsSubsystem) {
     SDL_JoystickID id = attachFull();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Joystick owner = Sdlx::Joystick::open(id);

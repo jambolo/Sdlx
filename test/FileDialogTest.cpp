@@ -13,29 +13,23 @@ using Sdlx::FileDialog;
 
 static_assert(!std::is_default_constructible_v<Sdlx::FileDialog>);
 
-namespace
-{
+namespace {
 
 constexpr char const *INVALID_CHAR = "Invalid dialog file filters: Invalid character in pattern (Only "
                                      "[a-zA-Z0-9_.-] allowed, or a single *)";
 constexpr char const *EMPTY_PATTERN = "Invalid dialog file filters: Empty pattern not allowed";
 
 // Makes sure SDL can never show a real dialog: on Windows the backend then fails before any UI
-void installSafetyNet()
-{
-    SDL_SetHint(SDL_HINT_FILE_DIALOG_DRIVER, "sdlx-test-none");
-}
+void installSafetyNet() { SDL_SetHint(SDL_HINT_FILE_DIALOG_DRIVER, "sdlx-test-none"); }
 
 // Tracks whether a callable was called or destroyed
-struct Probe
-{
+struct Probe {
     std::shared_ptr<int> sentinel = std::make_shared<int>(0);
     int calls = 0;
     std::string error;
     FileDialog::Result result;
 
-    FileDialog::Callback callable()
-    {
+    FileDialog::Callback callable() {
         std::shared_ptr<int> keep = sentinel;
         return [this, keep](FileDialog::Result r) {
             ++calls;
@@ -46,24 +40,19 @@ struct Probe
 };
 
 // Initializes the video subsystem with the dummy driver for each test
-class FileDialogWithVideoTest : public ::testing::Test
-{
+class FileDialogWithVideoTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         installSafetyNet();
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         initialized_ = true;
     }
 
-    void TearDown() override
-    {
-        if (initialized_)
-        {
+    void TearDown() override {
+        if (initialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -73,8 +62,7 @@ class FileDialogWithVideoTest : public ::testing::Test
 };
 
 // Runs a refused call and checks the callable's fate and the error
-template <typename Fn> void expectRefused(Fn call, char const *error)
-{
+template <typename Fn> void expectRefused(Fn call, char const *error) {
     Probe probe;
     SDL_ClearError();
     EXPECT_FALSE(call(probe.callable()));
@@ -83,15 +71,11 @@ template <typename Fn> void expectRefused(Fn call, char const *error)
     EXPECT_EQ(probe.sentinel.use_count(), 1);
 }
 
-std::vector<FileDialog::Filter> filtersWith(std::string pattern)
-{
-    return {{"Bad", std::move(pattern)}};
-}
+std::vector<FileDialog::Filter> filtersWith(std::string pattern) { return {{"Bad", std::move(pattern)}}; }
 
 } // namespace
 
-TEST(FileDialogTest, EmptyCallbackIsRefusedByAllFunctions)
-{
+TEST(FileDialogTest, EmptyCallbackIsRefusedByAllFunctions) {
     installSafetyNet();
     Sdlx::Window empty;
     char const *msg = "Parameter 'callback' is invalid";
@@ -121,8 +105,7 @@ TEST(FileDialogTest, EmptyCallbackIsRefusedByAllFunctions)
     EXPECT_STREQ(SDL_GetError(), msg);
 }
 
-TEST(FileDialogTest, EmptyWindowIsRefusedByParentOverloads)
-{
+TEST(FileDialogTest, EmptyWindowIsRefusedByParentOverloads) {
     installSafetyNet();
     Sdlx::Window empty;
     char const *msg = "Parameter 'window' is invalid";
@@ -134,8 +117,7 @@ TEST(FileDialogTest, EmptyWindowIsRefusedByParentOverloads)
         msg);
 }
 
-TEST_F(FileDialogWithVideoTest, EmptyWindowFromDestroyedWindowIsRefused)
-{
+TEST_F(FileDialogWithVideoTest, EmptyWindowFromDestroyedWindowIsRefused) {
     Sdlx::Window window("FileDialogTest", 64, 64);
     ASSERT_TRUE(window);
     SDL_DestroyWindow(window.get());
@@ -144,8 +126,7 @@ TEST_F(FileDialogWithVideoTest, EmptyWindowFromDestroyedWindowIsRefused)
                   "Parameter 'window' is invalid");
 }
 
-TEST(FileDialogTest, EmptyCallbackWinsOverEmptyWindow)
-{
+TEST(FileDialogTest, EmptyCallbackWinsOverEmptyWindow) {
     installSafetyNet();
     Sdlx::Window empty;
     SDL_ClearError();
@@ -153,39 +134,33 @@ TEST(FileDialogTest, EmptyCallbackWinsOverEmptyWindow)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'callback' is invalid");
 }
 
-TEST(FileDialogTest, UnsupportedTypeIsRefused)
-{
+TEST(FileDialogTest, UnsupportedTypeIsRefused) {
     installSafetyNet();
     expectRefused(
         [](FileDialog::Callback cb) { return FileDialog::show(static_cast<SDL_FileDialogType>(7), std::move(cb), {}); },
         "Unsupported file dialog type: 7");
 }
 
-TEST(FileDialogTest, EmptyPatternsAreRefused)
-{
+TEST(FileDialogTest, EmptyPatternsAreRefused) {
     installSafetyNet();
-    for (char const *pattern : {"", ";png", "png;", "png;;jpg"})
-    {
+    for (char const *pattern : {"", ";png", "png;", "png;;jpg"}) {
         expectRefused(
             [&](FileDialog::Callback cb) { return FileDialog::openFile(std::move(cb), filtersWith(pattern)); },
             EMPTY_PATTERN);
     }
 }
 
-TEST(FileDialogTest, InvalidCharactersAreRefused)
-{
+TEST(FileDialogTest, InvalidCharactersAreRefused) {
     installSafetyNet();
     for (std::string pattern :
-         {std::string("*.png"), std::string("png jpg"), std::string("**"), std::string("png\0x", 5)})
-    {
+         {std::string("*.png"), std::string("png jpg"), std::string("**"), std::string("png\0x", 5)}) {
         expectRefused(
             [&](FileDialog::Callback cb) { return FileDialog::saveFile(std::move(cb), filtersWith(pattern)); },
             INVALID_CHAR);
     }
 }
 
-TEST(FileDialogTest, ShowValidatesFiltersForOpenFolder)
-{
+TEST(FileDialogTest, ShowValidatesFiltersForOpenFolder) {
     installSafetyNet();
     FileDialog::Options options;
     options.filters = filtersWith("*.png");
@@ -194,15 +169,13 @@ TEST(FileDialogTest, ShowValidatesFiltersForOpenFolder)
         INVALID_CHAR);
 }
 
-TEST(FileDialogTest, FirstBadFilterIsReported)
-{
+TEST(FileDialogTest, FirstBadFilterIsReported) {
     installSafetyNet();
     std::vector<FileDialog::Filter> filters = {{"Ok", "png;jpg"}, {"One", ";x"}, {"Two", "a b"}};
     expectRefused([&](FileDialog::Callback cb) { return FileDialog::openFile(std::move(cb), filters); }, EMPTY_PATTERN);
 }
 
-TEST_F(FileDialogWithVideoTest, ParentOverloadsValidateFilters)
-{
+TEST_F(FileDialogWithVideoTest, ParentOverloadsValidateFilters) {
     Sdlx::Window window("FileDialogTest", 64, 64);
     ASSERT_TRUE(window);
     expectRefused(
@@ -219,19 +192,16 @@ TEST_F(FileDialogWithVideoTest, ParentOverloadsValidateFilters)
         INVALID_CHAR);
 }
 
-namespace
-{
+namespace {
 
-struct RawCall
-{
+struct RawCall {
     int calls = 0;
     bool nullList = false;
     int filter = 0;
     std::string error;
 };
 
-void SDLCALL rawCallback(void *userdata, const char *const *filelist, int filter)
-{
+void SDLCALL rawCallback(void *userdata, const char *const *filelist, int filter) {
     auto *call = static_cast<RawCall *>(userdata);
     ++call->calls;
     call->nullList = filelist == nullptr;
@@ -241,8 +211,7 @@ void SDLCALL rawCallback(void *userdata, const char *const *filelist, int filter
 
 } // namespace
 
-TEST(FileDialogSdlBehavior, InvalidPatternFailsSynchronously)
-{
+TEST(FileDialogSdlBehavior, InvalidPatternFailsSynchronously) {
     installSafetyNet();
     SDL_DialogFileFilter filter = {"Images", "*.png"};
     RawCall call;
@@ -254,8 +223,7 @@ TEST(FileDialogSdlBehavior, InvalidPatternFailsSynchronously)
     EXPECT_EQ(call.error, INVALID_CHAR);
 }
 
-TEST(FileDialogSdlBehavior, UnsupportedTypeFailsSynchronously)
-{
+TEST(FileDialogSdlBehavior, UnsupportedTypeFailsSynchronously) {
     installSafetyNet();
     RawCall call;
     SDL_PropertiesID props = SDL_CreateProperties();
@@ -269,8 +237,7 @@ TEST(FileDialogSdlBehavior, UnsupportedTypeFailsSynchronously)
     EXPECT_EQ(call.error, "Unsupported file dialog type: 7");
 }
 
-TEST(FileDialogSdlBehavior, FiltersWithoutCountFailSynchronously)
-{
+TEST(FileDialogSdlBehavior, FiltersWithoutCountFailSynchronously) {
     installSafetyNet();
     SDL_DialogFileFilter filter = {"Images", "png"};
     RawCall call;
@@ -289,12 +256,10 @@ TEST(FileDialogSdlBehavior, FiltersWithoutCountFailSynchronously)
 
 #ifdef _WIN32
 
-namespace
-{
+namespace {
 
 // Checks one accepted request: the Windows backend fails synchronously with the driver hint set
-template <typename Fn> void expectAccepted(Fn call)
-{
+template <typename Fn> void expectAccepted(Fn call) {
     Probe probe;
     SDL_ClearError();
     EXPECT_TRUE(call(probe.callable()));
@@ -306,13 +271,9 @@ template <typename Fn> void expectAccepted(Fn call)
     EXPECT_EQ(probe.sentinel.use_count(), 1);
 }
 
-std::vector<FileDialog::Filter> goodFilters()
-{
-    return {{"Images", "png;jpg"}, {"All", "*"}};
-}
+std::vector<FileDialog::Filter> goodFilters() { return {{"Images", "png;jpg"}, {"All", "*"}}; }
 
-FileDialog::Options goodOptions()
-{
+FileDialog::Options goodOptions() {
     FileDialog::Options options;
     options.filters = goodFilters();
     options.defaultLocation = "C:\\";
@@ -325,8 +286,7 @@ FileDialog::Options goodOptions()
 
 } // namespace
 
-TEST(FileDialogSdlBehavior, WindowsAcceptedRequestsFailBeforeAnyUi)
-{
+TEST(FileDialogSdlBehavior, WindowsAcceptedRequestsFailBeforeAnyUi) {
     installSafetyNet();
     expectAccepted(
         [](FileDialog::Callback cb) { return FileDialog::openFile(std::move(cb), goodFilters(), "C:\\", true); });
@@ -337,8 +297,7 @@ TEST(FileDialogSdlBehavior, WindowsAcceptedRequestsFailBeforeAnyUi)
     });
 }
 
-TEST_F(FileDialogWithVideoTest, WindowsAcceptedParentRequestsFailBeforeAnyUi)
-{
+TEST_F(FileDialogWithVideoTest, WindowsAcceptedParentRequestsFailBeforeAnyUi) {
     Sdlx::Window window("FileDialogTest", 64, 64);
     ASSERT_TRUE(window);
     expectAccepted([&](FileDialog::Callback cb) {
@@ -355,8 +314,7 @@ TEST_F(FileDialogWithVideoTest, WindowsAcceptedParentRequestsFailBeforeAnyUi)
 
 #else
 
-TEST(FileDialogSdlBehavior, AcceptedRequestsAreWindowsOnly)
-{
+TEST(FileDialogSdlBehavior, AcceptedRequestsAreWindowsOnly) {
     GTEST_SKIP() << "Accepted requests would open a real dialog on this platform; only Windows fails before any UI.";
 }
 

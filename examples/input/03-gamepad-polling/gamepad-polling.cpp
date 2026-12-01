@@ -36,12 +36,10 @@ constexpr int WINDOW_HEIGHT = 480;
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse, so the gamepad closes first,
    then the texture, renderer and window. */
-class GamepadPollingApp : public Sdlx::Application
-{
+class GamepadPollingApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Input Gamepad Polling", "1.0", "com.example.input-gamepad-polling");
 
         subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
@@ -72,8 +70,7 @@ class GamepadPollingApp : public Sdlx::Application
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         if (event.type() == SDL_EVENT_QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
         } else if (event.type() == SDL_EVENT_GAMEPAD_ADDED) {
@@ -95,8 +92,7 @@ class GamepadPollingApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         auto &renderer = renderer_;
         auto &gamepad = gamepad_;
         std::string text = "Plug in a gamepad, please.";
@@ -117,22 +113,22 @@ class GamepadPollingApp : public Sdlx::Application
         if (gamepad) { /* we have a stick opened? */
             /* where to draw the buttons */
             const std::array<SDL_FRect, 16> buttons = {{
-                {497, 266, 38, 38},  /* SDL_GAMEPAD_BUTTON_SOUTH */
-                {550, 217, 38, 38},  /* SDL_GAMEPAD_BUTTON_EAST */
-                {445, 221, 38, 38},  /* SDL_GAMEPAD_BUTTON_WEST */
-                {499, 173, 38, 38},  /* SDL_GAMEPAD_BUTTON_NORTH */
-                {235, 228, 32, 29},  /* SDL_GAMEPAD_BUTTON_BACK */
-                {287, 195, 69, 69},  /* SDL_GAMEPAD_BUTTON_GUIDE */
-                {377, 228, 32, 29},  /* SDL_GAMEPAD_BUTTON_START */
-                {91, 234, 63, 63},   /* SDL_GAMEPAD_BUTTON_LEFT_STICK */
-                {381, 354, 63, 63},  /* SDL_GAMEPAD_BUTTON_RIGHT_STICK */
-                {74, 73, 102, 29},   /* SDL_GAMEPAD_BUTTON_LEFT_SHOULDER */
-                {468, 73, 102, 29},  /* SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER */
-                {207, 316, 32, 32},  /* SDL_GAMEPAD_BUTTON_DPAD_UP */
-                {207, 384, 32, 32},  /* SDL_GAMEPAD_BUTTON_DPAD_DOWN */
-                {173, 351, 32, 32},  /* SDL_GAMEPAD_BUTTON_DPAD_LEFT */
-                {242, 351, 32, 32},  /* SDL_GAMEPAD_BUTTON_DPAD_RIGHT */
-                {310, 286, 23, 27},  /* SDL_GAMEPAD_BUTTON_MISC1 */
+                {497, 266, 38, 38}, /* SDL_GAMEPAD_BUTTON_SOUTH */
+                {550, 217, 38, 38}, /* SDL_GAMEPAD_BUTTON_EAST */
+                {445, 221, 38, 38}, /* SDL_GAMEPAD_BUTTON_WEST */
+                {499, 173, 38, 38}, /* SDL_GAMEPAD_BUTTON_NORTH */
+                {235, 228, 32, 29}, /* SDL_GAMEPAD_BUTTON_BACK */
+                {287, 195, 69, 69}, /* SDL_GAMEPAD_BUTTON_GUIDE */
+                {377, 228, 32, 29}, /* SDL_GAMEPAD_BUTTON_START */
+                {91, 234, 63, 63},  /* SDL_GAMEPAD_BUTTON_LEFT_STICK */
+                {381, 354, 63, 63}, /* SDL_GAMEPAD_BUTTON_RIGHT_STICK */
+                {74, 73, 102, 29},  /* SDL_GAMEPAD_BUTTON_LEFT_SHOULDER */
+                {468, 73, 102, 29}, /* SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER */
+                {207, 316, 32, 32}, /* SDL_GAMEPAD_BUTTON_DPAD_UP */
+                {207, 384, 32, 32}, /* SDL_GAMEPAD_BUTTON_DPAD_DOWN */
+                {173, 351, 32, 32}, /* SDL_GAMEPAD_BUTTON_DPAD_LEFT */
+                {242, 351, 32, 32}, /* SDL_GAMEPAD_BUTTON_DPAD_RIGHT */
+                {310, 286, 23, 27}, /* SDL_GAMEPAD_BUTTON_MISC1 */
                 /* there are other buttons: paddles on the back of the gamepad, touchpads, etc, but this is good
                    enough for now. */
             }};
@@ -153,8 +149,9 @@ class GamepadPollingApp : public Sdlx::Application
             /* left thumb axis. */
             Sint16 axisX = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFTX);
             Sint16 axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFTY);
-            if ((std::abs(axisX) > 1000) || (std::abs(axisY) > 1000)) { /* zero means centered, but it might be a little off zero... */
-                leftThumbLast_ = now; /* keep drawing, we're still moving. */
+            if ((std::abs(axisX) > 1000) ||
+                (std::abs(axisY) > 1000)) { /* zero means centered, but it might be a little off zero... */
+                leftThumbLast_ = now;       /* keep drawing, we're still moving. */
             }
             if ((now - leftThumbLast_) < 500) { /* draw if there was movement in the last half-second. */
                 const SDL_FRect box = {107 + ((axisX / 32767.0f) * 30.0f), 252 + ((axisY / 32767.0f) * 30.0f), 30, 30};
@@ -164,8 +161,9 @@ class GamepadPollingApp : public Sdlx::Application
             /* right thumb axis. */
             axisX = gamepad.getAxis(SDL_GAMEPAD_AXIS_RIGHTX);
             axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_RIGHTY);
-            if ((std::abs(axisX) > 1000) || (std::abs(axisY) > 1000)) { /* zero means centered, but it might be a little off zero... */
-                rightThumbLast_ = now; /* keep drawing, we're still moving. */
+            if ((std::abs(axisX) > 1000) ||
+                (std::abs(axisY) > 1000)) { /* zero means centered, but it might be a little off zero... */
+                rightThumbLast_ = now;      /* keep drawing, we're still moving. */
             }
             if ((now - rightThumbLast_) < 500) { /* draw if there was movement in the last half-second. */
                 const SDL_FRect box = {397 + ((axisX / 32767.0f) * 30.0f), 370 + ((axisY / 32767.0f) * 30.0f), 30, 30};

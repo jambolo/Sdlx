@@ -7,8 +7,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A GPU transfer buffer.
 //!
@@ -34,12 +33,10 @@ namespace Sdlx
 //! @warning    A transfer buffer of a borrowed GPUDevice does not keep the device alive.
 //! @see SDL_GPUTransferBuffer, SDL_ReleaseGPUTransferBuffer
 
-class GPUTransferBuffer
-{
+class GPUTransferBuffer {
   private:
     // What a GPUTransferBuffer shares with its Map
-    struct MapState
-    {
+    struct MapState {
         std::uint64_t mappedToken = 0; // The token of the live Map, or 0 if the buffer isn't mapped
         std::uint64_t lastToken = 0;   // The last token handed out
     };
@@ -80,7 +77,7 @@ class GPUTransferBuffer
     //!
     //! Its props field is always 0, since the properties may no longer exist.
     //!
-    //! @return	The description
+    //! @return The description
     SDL_GPUTransferBufferCreateInfo const &getInfo() const noexcept { return info_; }
 
     //! Releases ownership of the owned transfer buffer and returns it, or nullptr if there is none.
@@ -100,17 +97,17 @@ class GPUTransferBuffer
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPUTransferBuffers to exchange
+    //! @param a,b The GPUTransferBuffers to exchange
     friend void swap(GPUTransferBuffer &a, GPUTransferBuffer &b) noexcept { a.swap(b); }
 
     //! Returns true if a transfer buffer is owned.
     //!
-    //! @return	true if a transfer buffer is owned
+    //! @return true if a transfer buffer is owned
     explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Returns true while a Map of this transfer buffer is live.
     //!
-    //! @return	true if the transfer buffer is mapped
+    //! @return true if the transfer buffer is mapped
     bool isMapped() const noexcept;
 
     //! A mapping of a GPUTransferBuffer's memory into the application's address space, held for the lifetime of the
@@ -128,8 +125,7 @@ class GPUTransferBuffer
     //! @warning    Don't use the data pointer after the Map is destroyed or reads as empty.
     //! @warning    The memory belongs to the graphics driver. Don't free it.
 
-    class Map
-    {
+    class Map {
       public:
         //! Unmaps the transfer buffer, if it was mapped.
         //!
@@ -143,7 +139,7 @@ class GPUTransferBuffer
 
         //! Returns true if the Map is valid: the mapping succeeded and is still live.
         //!
-        //! @return	true if the Map is valid
+        //! @return true if the Map is valid
         explicit operator bool() const noexcept { return data() != nullptr; }
 
         //! Returns the mapped memory, or nullptr if the mapping failed or the Map reads as empty.
@@ -174,9 +170,8 @@ class GPUTransferBuffer
     //! On failure (no transfer buffer is owned, or it is already mapped), the Map is not valid; call SDL_GetError for
     //! the reason.
     //!
-    //! @param	cycle	true to give the transfer buffer new memory if a copy still in progress uses it, so the copy
-    //!					keeps the old contents; false to map the memory the copy uses. Use true when writing data
-    //!					for each frame.
+    //! @param cycle true to give the transfer buffer new memory if a copy still in progress uses it, so the copy keeps
+    //! the old contents; false to map the memory the copy uses. Use true when writing data for each frame.
     //! @return A Map on this GPUTransferBuffer: `auto map = transferBuffer.map(true);`
     //! @warning    Keep the result. A discarded Map unmaps the transfer buffer at the end of the statement.
     //! @see SDL_MapGPUTransferBuffer
@@ -184,8 +179,8 @@ class GPUTransferBuffer
 
     //! Deleted: a temporary GPUTransferBuffer would be released at the end of the statement, leaving the Map dangling.
     //!
-    //! @param	cycle	Whether to cycle the transfer buffer
-    //! @return	Never returns; the function is deleted
+    //! @param cycle Whether to cycle the transfer buffer
+    //! @return Never returns; the function is deleted
     Map map(bool cycle) && = delete;
 
   private:

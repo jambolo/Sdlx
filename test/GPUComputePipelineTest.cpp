@@ -24,12 +24,12 @@
 #include <type_traits>
 #include <utility>
 
+using GPUTestShaders::FILL_THREAD_COUNT;
+using GPUTestShaders::fillPipelineInfo;
 using Sdlx::GPUBuffer;
 using Sdlx::GPUComputePipeline;
 using Sdlx::GPUDevice;
 using Sdlx::GPUTransferBuffer;
-using GPUTestShaders::FILL_THREAD_COUNT;
-using GPUTestShaders::fillPipelineInfo;
 
 static_assert(!std::is_copy_constructible_v<GPUComputePipeline>, "GPUComputePipeline must not be copyable");
 static_assert(!std::is_copy_assignable_v<GPUComputePipeline>, "GPUComputePipeline must not be copyable");
@@ -46,8 +46,7 @@ static_assert(std::is_constructible_v<GPUComputePipeline, GPUDevice const &, SDL
 static_assert(!std::is_constructible_v<GPUComputePipeline, SDL_GPUDevice *, SDL_GPUComputePipeline *>,
               "GPUComputePipeline must not adopt a pipeline with a raw device");
 
-namespace
-{
+namespace {
 
 constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
@@ -57,8 +56,7 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
 
 // These need no device.
 
-TEST(GPUComputePipelineTest, DefaultOwnsNothing)
-{
+TEST(GPUComputePipelineTest, DefaultOwnsNothing) {
     GPUComputePipeline p;
     EXPECT_EQ(p.get(), nullptr);
     EXPECT_FALSE(p.getDevice());
@@ -67,8 +65,7 @@ TEST(GPUComputePipelineTest, DefaultOwnsNothing)
     EXPECT_EQ(p.release(), nullptr);
 }
 
-TEST(GPUComputePipelineTest, CreatingWithoutADeviceFails)
-{
+TEST(GPUComputePipelineTest, CreatingWithoutADeviceFails) {
     GPUDevice none;
     GPUComputePipeline p(none, fillPipelineInfo(SDL_GPU_SHADERFORMAT_DXBC));
     EXPECT_FALSE(p);
@@ -76,8 +73,7 @@ TEST(GPUComputePipelineTest, CreatingWithoutADeviceFails)
     EXPECT_EQ(p.getInfo().threadcount_x, 0u);
 }
 
-TEST(GPUComputePipelineTest, TakingNothingOwnsNothing)
-{
+TEST(GPUComputePipelineTest, TakingNothingOwnsNothing) {
     GPUDevice none;
     GPUComputePipeline p(none, nullptr, fillPipelineInfo(SDL_GPU_SHADERFORMAT_DXBC));
     EXPECT_FALSE(p);
@@ -85,8 +81,7 @@ TEST(GPUComputePipelineTest, TakingNothingOwnsNothing)
     EXPECT_EQ(p.getInfo().threadcount_x, 0u);
 }
 
-TEST(GPUComputePipelineTest, DestroyingNothingKeepsTheError)
-{
+TEST(GPUComputePipelineTest, DestroyingNothingKeepsTheError) {
     SDL_SetError("unchanged");
     {
         GPUComputePipeline p;
@@ -95,41 +90,33 @@ TEST(GPUComputePipelineTest, DestroyingNothingKeepsTheError)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-namespace
-{
+namespace {
 
 // Creates a device for each test, or skips the test if no driver works on this machine or the device accepts none of
 // the test shader's formats
-class GPUComputePipelineWithDeviceTest : public ::testing::Test
-{
+class GPUComputePipelineWithDeviceTest : public ::testing::Test {
   protected:
     // A GPU device needs the video subsystem, even without a window. The dummy driver keeps it headless.
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         videoInitialized_ = true;
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
         info_ = fillPipelineInfo(device_.getShaderFormats());
-        if (info_.code == nullptr)
-        {
+        if (info_.code == nullptr) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shader's formats";
         }
     }
 
     // The device is destroyed before the video subsystem quits
-    void TearDown() override
-    {
+    void TearDown() override {
         device_.reset();
-        if (videoInitialized_)
-        {
+        if (videoInitialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -146,8 +133,7 @@ class GPUComputePipelineWithDeviceTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUComputePipelineWithDeviceTest, CreatesAPipeline)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, CreatesAPipeline) {
     SDL_GPUComputePipelineCreateInfo info = info_;
     info.props = SDL_CreateProperties();
     GPUComputePipeline p(device_, info);
@@ -164,16 +150,14 @@ TEST_F(GPUComputePipelineWithDeviceTest, CreatesAPipeline)
     EXPECT_EQ(p.getInfo().props, 0u);
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, DeviceCreatesAPipeline)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, DeviceCreatesAPipeline) {
     GPUComputePipeline p = device_.createComputePipeline(info_);
     ASSERT_TRUE(p) << SDL_GetError();
     EXPECT_EQ(p.getDevice().get(), device_.get());
     EXPECT_EQ(p.getInfo().threadcount_x, FILL_THREAD_COUNT);
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, CodeCanBeFreedAfterCreation)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, CodeCanBeFreedAfterCreation) {
     Uint8 *code = static_cast<Uint8 *>(SDL_malloc(info_.code_size));
     ASSERT_NE(code, nullptr);
     std::memcpy(code, info_.code, info_.code_size);
@@ -185,8 +169,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, CodeCanBeFreedAfterCreation)
     ASSERT_TRUE(p) << SDL_GetError();
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, Dispatches)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, Dispatches) {
     GPUComputePipeline pipeline = device_.createComputePipeline(info_);
     ASSERT_TRUE(pipeline) << SDL_GetError();
 
@@ -223,14 +206,12 @@ TEST_F(GPUComputePipelineWithDeviceTest, Dispatches)
     ASSERT_TRUE(map) << SDL_GetError();
     Uint32 values[FILL_THREAD_COUNT];
     std::memcpy(values, map.data(), byteCount);
-    for (Uint32 i = 0; i < FILL_THREAD_COUNT; ++i)
-    {
+    for (Uint32 i = 0; i < FILL_THREAD_COUNT; ++i) {
         EXPECT_EQ(values[i], i * 3 + 1) << "element " << i;
     }
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, TakesOwnership)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, TakesOwnership) {
     SDL_GPUComputePipeline *raw = newPipeline();
     ASSERT_NE(raw, nullptr) << SDL_GetError();
     GPUComputePipeline p(device_, raw, info_);
@@ -245,8 +226,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, TakesOwnership)
     EXPECT_EQ(withoutInfo.getInfo().threadcount_x, 0u);
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, MoveConstructionTransfersOwnership)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, MoveConstructionTransfersOwnership) {
     GPUComputePipeline a = device_.createComputePipeline(info_);
     ASSERT_TRUE(a);
     SDL_GPUComputePipeline *raw = a.get();
@@ -259,8 +239,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, MoveConstructionTransfersOwnership)
     EXPECT_EQ(b.getInfo().threadcount_x, FILL_THREAD_COUNT);
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, MoveAssignmentTransfersOwnership)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, MoveAssignmentTransfersOwnership) {
     GPUComputePipeline a = device_.createComputePipeline(info_);
     GPUComputePipeline b = device_.createComputePipeline(info_);
     ASSERT_TRUE(a);
@@ -272,8 +251,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, MoveAssignmentTransfersOwnership)
     EXPECT_FALSE(b.getDevice());
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, SelfMoveAssignmentKeepsThePipeline)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, SelfMoveAssignmentKeepsThePipeline) {
     GPUComputePipeline p = device_.createComputePipeline(info_);
     ASSERT_TRUE(p);
     SDL_GPUComputePipeline *raw = p.get();
@@ -284,8 +262,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, SelfMoveAssignmentKeepsThePipeline)
     EXPECT_EQ(p.getInfo().threadcount_x, FILL_THREAD_COUNT);
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, ReleaseGivesUpOwnership)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, ReleaseGivesUpOwnership) {
     GPUComputePipeline p = device_.createComputePipeline(info_);
     ASSERT_TRUE(p);
     GPUDevice device = p.getDevice();
@@ -297,8 +274,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, ReleaseGivesUpOwnership)
     SDL_ReleaseGPUComputePipeline(device.get(), raw);
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, Reset)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, Reset) {
     GPUComputePipeline p = device_.createComputePipeline(info_);
     ASSERT_TRUE(p);
     SDL_GPUComputePipeline *raw = newPipeline();
@@ -311,8 +287,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, Reset)
     EXPECT_EQ(p.getInfo().threadcount_x, 0u);
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, ResetToTheSamePipelineKeepsIt)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, ResetToTheSamePipelineKeepsIt) {
     GPUComputePipeline p = device_.createComputePipeline(info_);
     ASSERT_TRUE(p);
     SDL_GPUComputePipeline *raw = p.get();
@@ -321,8 +296,7 @@ TEST_F(GPUComputePipelineWithDeviceTest, ResetToTheSamePipelineKeepsIt)
     EXPECT_EQ(p.getDevice().get(), device_.get());
 }
 
-TEST_F(GPUComputePipelineWithDeviceTest, SwapExchangesPipelines)
-{
+TEST_F(GPUComputePipelineWithDeviceTest, SwapExchangesPipelines) {
     GPUComputePipeline a = device_.createComputePipeline(info_);
     GPUComputePipeline b;
     ASSERT_TRUE(a);
@@ -337,32 +311,26 @@ TEST_F(GPUComputePipelineWithDeviceTest, SwapExchangesPipelines)
     EXPECT_EQ(b.get(), nullptr);
 }
 
-namespace
-{
+namespace {
 
 // Each test ends with SDL fully quit
-class GPUResourceLifetime : public ::testing::Test
-{
+class GPUResourceLifetime : public ::testing::Test {
   protected:
     // The device takes the video subsystem itself, so there is no SDL_InitSubSystem here
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
         info_ = fillPipelineInfo(device_.getShaderFormats());
-        if (info_.code == nullptr)
-        {
+        if (info_.code == nullptr) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shader's formats";
         }
     }
 
     // Each test ends with SDL fully quit, so the executable also passes as one process
-    void TearDown() override
-    {
+    void TearDown() override {
         device_.reset();
         SDL_Quit();
     }
@@ -373,8 +341,7 @@ class GPUResourceLifetime : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUResourceLifetime, ComputePipelineKeepsItsDeviceAlive)
-{
+TEST_F(GPUResourceLifetime, ComputePipelineKeepsItsDeviceAlive) {
     GPUComputePipeline v(device_, info_);
     ASSERT_TRUE(v) << SDL_GetError();
     GPUDevice observer = GPUDevice::borrow(device_.get());
@@ -386,8 +353,7 @@ TEST_F(GPUResourceLifetime, ComputePipelineKeepsItsDeviceAlive)
     EXPECT_FALSE(observer);
 }
 
-TEST_F(GPUResourceLifetime, ComputePipelineIsEmptyAfterQuit)
-{
+TEST_F(GPUResourceLifetime, ComputePipelineIsEmptyAfterQuit) {
     GPUComputePipeline v(device_, info_);
     ASSERT_TRUE(v) << SDL_GetError();
     SDL_Quit();
@@ -400,8 +366,7 @@ TEST_F(GPUResourceLifetime, ComputePipelineIsEmptyAfterQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GPUResourceLifetime, ComputePipelineGetDeviceSharesTheDevice)
-{
+TEST_F(GPUResourceLifetime, ComputePipelineGetDeviceSharesTheDevice) {
     GPUComputePipeline v(device_, info_);
     ASSERT_TRUE(v) << SDL_GetError();
     GPUDevice d = v.getDevice();

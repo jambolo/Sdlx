@@ -8,23 +8,20 @@
 #include <cstring>
 #include <string>
 
-namespace
-{
+namespace {
 
 constexpr SDL_AudioSpec MONO_S16{SDL_AUDIO_S16LE, 1, 8000};
 constexpr char INVALID_STREAM[] = "Parameter 'stream' is invalid";
 
 } // namespace
 
-class AudioStreamLifetime : public ::testing::Test
-{
+class AudioStreamLifetime : public ::testing::Test {
   protected:
     void SetUp() override { SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); }
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(AudioStreamLifetime, EmptyAfterAudioQuits)
-{
+TEST_F(AudioStreamLifetime, EmptyAfterAudioQuits) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(static_cast<bool>(audio));
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
@@ -51,8 +48,7 @@ TEST_F(AudioStreamLifetime, EmptyAfterAudioQuits)
     EXPECT_EQ(std::string(SDL_GetError()), "marker");
 }
 
-TEST_F(AudioStreamLifetime, EmptyAfterQuitWithAudio)
-{
+TEST_F(AudioStreamLifetime, EmptyAfterQuitWithAudio) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(static_cast<bool>(audio));
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
@@ -67,8 +63,7 @@ TEST_F(AudioStreamLifetime, EmptyAfterQuitWithAudio)
     EXPECT_EQ(std::string(SDL_GetError()), "marker");
 }
 
-TEST_F(AudioStreamLifetime, AutoCleanupFalseSurvivesQuit)
-{
+TEST_F(AudioStreamLifetime, AutoCleanupFalseSurvivesQuit) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(static_cast<bool>(audio));
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
@@ -84,8 +79,7 @@ TEST_F(AudioStreamLifetime, AutoCleanupFalseSurvivesQuit)
     EXPECT_EQ(s.getAvailable(), static_cast<int>(sizeof(data)));
 }
 
-TEST_F(AudioStreamLifetime, CreatedBeforeAudioSurvivesAudioQuit)
-{
+TEST_F(AudioStreamLifetime, CreatedBeforeAudioSurvivesAudioQuit) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     {
@@ -99,8 +93,7 @@ TEST_F(AudioStreamLifetime, CreatedBeforeAudioSurvivesAudioQuit)
     EXPECT_EQ(s.getAvailable(), static_cast<int>(sizeof(data)));
 }
 
-TEST_F(AudioStreamLifetime, BorrowEmptyAfterOwnerDestroys)
-{
+TEST_F(AudioStreamLifetime, BorrowEmptyAfterOwnerDestroys) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(static_cast<bool>(audio));
     Sdlx::AudioStream owner(&MONO_S16, &MONO_S16);
@@ -114,8 +107,7 @@ TEST_F(AudioStreamLifetime, BorrowEmptyAfterOwnerDestroys)
     EXPECT_EQ(b.get(), nullptr);
 }
 
-TEST_F(AudioStreamLifetime, LockEndsWhenAudioQuits)
-{
+TEST_F(AudioStreamLifetime, LockEndsWhenAudioQuits) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(static_cast<bool>(audio));
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
@@ -129,8 +121,7 @@ TEST_F(AudioStreamLifetime, LockEndsWhenAudioQuits)
     EXPECT_FALSE(s);
 }
 
-TEST_F(AudioStreamLifetime, CallbackRunsWithAudioUp)
-{
+TEST_F(AudioStreamLifetime, CallbackRunsWithAudioUp) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(static_cast<bool>(audio));
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
@@ -147,8 +138,7 @@ TEST_F(AudioStreamLifetime, CallbackRunsWithAudioUp)
     EXPECT_TRUE(borrowed);
 }
 
-TEST_F(AudioStreamLifetime, DeviceStreamHoldsAudio)
-{
+TEST_F(AudioStreamLifetime, DeviceStreamHoldsAudio) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_AUDIO), 0u);
     Sdlx::AudioStream s = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK);
     ASSERT_TRUE(s);
@@ -157,8 +147,7 @@ TEST_F(AudioStreamLifetime, DeviceStreamHoldsAudio)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_AUDIO), 0u);
 }
 
-TEST_F(AudioStreamLifetime, DestroyingDeviceStreamClosesItsDevice)
-{
+TEST_F(AudioStreamLifetime, DestroyingDeviceStreamClosesItsDevice) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(static_cast<bool>(audio));
     Sdlx::AudioStream s = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK);
@@ -171,23 +160,18 @@ TEST_F(AudioStreamLifetime, DestroyingDeviceStreamClosesItsDevice)
     EXPECT_EQ(std::string(SDL_GetError()), "Invalid audio device instance ID");
 }
 
-class AudioStreamDeviceTest : public ::testing::Test
-{
+class AudioStreamDeviceTest : public ::testing::Test {
   protected:
     void SetUp() override { SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); }
     void TearDown() override { SDL_Quit(); }
 };
 
-namespace
-{
+namespace {
 
-template <typename Pred> bool pollUntil(Pred pred)
-{
+template <typename Pred> bool pollUntil(Pred pred) {
     Uint64 const deadline = SDL_GetTicks() + 5000;
-    while (!pred())
-    {
-        if (SDL_GetTicks() > deadline)
-        {
+    while (!pred()) {
+        if (SDL_GetTicks() > deadline) {
             return false;
         }
         SDL_Delay(5);
@@ -197,8 +181,7 @@ template <typename Pred> bool pollUntil(Pred pred)
 
 } // namespace
 
-TEST_F(AudioStreamDeviceTest, StartsPausedAndToggles)
-{
+TEST_F(AudioStreamDeviceTest, StartsPausedAndToggles) {
     Sdlx::AudioStream s = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &MONO_S16);
     ASSERT_TRUE(s);
     EXPECT_NE(s.getDevice(), 0u);
@@ -209,8 +192,7 @@ TEST_F(AudioStreamDeviceTest, StartsPausedAndToggles)
     EXPECT_TRUE(s.isDevicePaused());
 }
 
-TEST_F(AudioStreamDeviceTest, UnboundStreamHasNoDevice)
-{
+TEST_F(AudioStreamDeviceTest, UnboundStreamHasNoDevice) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     SDL_ClearError();
@@ -218,8 +200,7 @@ TEST_F(AudioStreamDeviceTest, UnboundStreamHasNoDevice)
     EXPECT_FALSE(std::string(SDL_GetError()).empty());
 }
 
-TEST_F(AudioStreamDeviceTest, EmptyStreamFails)
-{
+TEST_F(AudioStreamDeviceTest, EmptyStreamFails) {
     Sdlx::AudioStream s;
     SDL_ClearError();
     EXPECT_EQ(s.getDevice(), 0u);
@@ -235,21 +216,18 @@ TEST_F(AudioStreamDeviceTest, EmptyStreamFails)
     EXPECT_EQ(std::string(SDL_GetError()), INVALID_STREAM);
 }
 
-TEST_F(AudioStreamDeviceTest, InvalidDeviceGivesEmpty)
-{
+TEST_F(AudioStreamDeviceTest, InvalidDeviceGivesEmpty) {
     Sdlx::AudioStream s = Sdlx::AudioStream::openDevice(0x12345678u, &MONO_S16);
     EXPECT_FALSE(s);
 }
 
-TEST_F(AudioStreamDeviceTest, PlaybackCallbackRunsOnAudioThread)
-{
+TEST_F(AudioStreamDeviceTest, PlaybackCallbackRunsOnAudioThread) {
     std::atomic<int> calls{0};
     std::atomic<bool> otherThread{false};
     SDL_ThreadID const testThread = SDL_GetCurrentThreadID();
-    Sdlx::AudioStream s = Sdlx::AudioStream::openDevice(
-        SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &MONO_S16, [&](Sdlx::AudioStream &, int, int) {
-            if (SDL_GetCurrentThreadID() != testThread)
-            {
+    Sdlx::AudioStream s =
+        Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &MONO_S16, [&](Sdlx::AudioStream &, int, int) {
+            if (SDL_GetCurrentThreadID() != testThread) {
                 otherThread = true;
             }
             ++calls;
@@ -261,11 +239,10 @@ TEST_F(AudioStreamDeviceTest, PlaybackCallbackRunsOnAudioThread)
     ASSERT_TRUE(s.pauseDevice());
 }
 
-TEST_F(AudioStreamDeviceTest, RecordingCallbackIsPutCallback)
-{
+TEST_F(AudioStreamDeviceTest, RecordingCallbackIsPutCallback) {
     std::atomic<int> calls{0};
-    Sdlx::AudioStream s = Sdlx::AudioStream::openDevice(
-        SDL_AUDIO_DEVICE_DEFAULT_RECORDING, &MONO_S16, [&](Sdlx::AudioStream &, int, int) { ++calls; });
+    Sdlx::AudioStream s = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_RECORDING, &MONO_S16,
+                                                        [&](Sdlx::AudioStream &, int, int) { ++calls; });
     ASSERT_TRUE(s);
     // A get callback would run on getData; a put callback does not.
     char buf[16];
@@ -276,8 +253,7 @@ TEST_F(AudioStreamDeviceTest, RecordingCallbackIsPutCallback)
     ASSERT_TRUE(s.pauseDevice());
 }
 
-TEST_F(AudioStreamDeviceTest, EmptyAfterQuit)
-{
+TEST_F(AudioStreamDeviceTest, EmptyAfterQuit) {
     Sdlx::AudioStream s = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &MONO_S16);
     ASSERT_TRUE(s);
     SDL_Quit();
@@ -285,8 +261,7 @@ TEST_F(AudioStreamDeviceTest, EmptyAfterQuit)
     EXPECT_EQ(s.get(), nullptr);
 }
 
-TEST_F(AudioStreamDeviceTest, MovesAndSwapKeepDeviceStream)
-{
+TEST_F(AudioStreamDeviceTest, MovesAndSwapKeepDeviceStream) {
     Sdlx::AudioStream a = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &MONO_S16);
     ASSERT_TRUE(a);
     Sdlx::AudioStream b(std::move(a));
@@ -305,8 +280,7 @@ TEST_F(AudioStreamDeviceTest, MovesAndSwapKeepDeviceStream)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_AUDIO), 0u);
 }
 
-TEST_F(AudioStreamDeviceTest, ReleaseReturnsRawStream)
-{
+TEST_F(AudioStreamDeviceTest, ReleaseReturnsRawStream) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(static_cast<bool>(audio));
     Sdlx::AudioStream s = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &MONO_S16);

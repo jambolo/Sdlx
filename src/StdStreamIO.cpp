@@ -5,24 +5,19 @@
 #include <new>
 #include <ostream>
 
-namespace Sdlx::detail
-{
+namespace Sdlx::detail {
 
-namespace
-{
+namespace {
 
 // What the SDL stream points to: the standard stream it reads.
-struct InputAdapter
-{
+struct InputAdapter {
     std::istream &stream;
 };
 
-Sint64 SDLCALL seekInput(void *userdata, Sint64 offset, SDL_IOWhence whence) noexcept
-{
+Sint64 SDLCALL seekInput(void *userdata, Sint64 offset, SDL_IOWhence whence) noexcept {
     std::istream &stream = static_cast<InputAdapter *>(userdata)->stream;
     std::ios_base::seekdir direction;
-    switch (whence)
-    {
+    switch (whence) {
     case SDL_IO_SEEK_SET:
         direction = std::ios_base::beg;
         break;
@@ -36,10 +31,8 @@ Sint64 SDLCALL seekInput(void *userdata, Sint64 offset, SDL_IOWhence whence) noe
         SDL_SetError("Unknown value for 'whence'");
         return -1;
     }
-    try
-    {
-        if (stream.bad())
-        {
+    try {
+        if (stream.bad()) {
             SDL_SetError("The stream is in an error state");
             return -1;
         }
@@ -47,50 +40,39 @@ Sint64 SDLCALL seekInput(void *userdata, Sint64 offset, SDL_IOWhence whence) noe
         stream.clear();
         stream.seekg(static_cast<std::streamoff>(offset), direction);
         std::streampos const position = stream.tellg();
-        if (stream.fail() || position == std::streampos(-1))
-        {
+        if (stream.fail() || position == std::streampos(-1)) {
             stream.clear();
             SDL_SetError("The stream cannot seek there");
             return -1;
         }
         return static_cast<Sint64>(static_cast<std::streamoff>(position));
-    }
-    catch (...)
-    {
+    } catch (...) {
         SDL_SetError("The stream threw an exception");
         return -1;
     }
 }
 
-std::size_t SDLCALL readInput(void *userdata, void *buffer, std::size_t size, SDL_IOStatus *status) noexcept
-{
+std::size_t SDLCALL readInput(void *userdata, void *buffer, std::size_t size, SDL_IOStatus *status) noexcept {
     std::istream &stream = static_cast<InputAdapter *>(userdata)->stream;
-    if (size == 0)
-    {
+    if (size == 0) {
         return 0;
     }
     std::streamsize constexpr MAX_COUNT = std::numeric_limits<std::streamsize>::max();
-    std::streamsize const wanted = size > static_cast<std::size_t>(MAX_COUNT) ? MAX_COUNT : static_cast<std::streamsize>(size);
-    try
-    {
+    std::streamsize const wanted =
+        size > static_cast<std::size_t>(MAX_COUNT) ? MAX_COUNT : static_cast<std::streamsize>(size);
+    try {
         stream.read(static_cast<char *>(buffer), wanted);
-    }
-    catch (...)
-    {
+    } catch (...) {
         // The stream's exception mask made it throw. What it read before that is still counted.
         *status = SDL_IO_STATUS_ERROR;
         SDL_SetError("The stream threw an exception");
         return static_cast<std::size_t>(stream.gcount());
     }
     std::size_t const count = static_cast<std::size_t>(stream.gcount());
-    if (count < size)
-    {
-        if (stream.eof() && !stream.bad())
-        {
+    if (count < size) {
+        if (stream.eof() && !stream.bad()) {
             *status = SDL_IO_STATUS_EOF;
-        }
-        else
-        {
+        } else {
             *status = SDL_IO_STATUS_ERROR;
             SDL_SetError("Failed to read from the stream");
         }
@@ -98,19 +80,16 @@ std::size_t SDLCALL readInput(void *userdata, void *buffer, std::size_t size, SD
     return count;
 }
 
-bool SDLCALL closeInput(void *userdata) noexcept
-{
+bool SDLCALL closeInput(void *userdata) noexcept {
     delete static_cast<InputAdapter *>(userdata);
     return true;
 }
 
 } // namespace
 
-IOHandle openInput(std::istream &stream) noexcept
-{
+IOHandle openInput(std::istream &stream) noexcept {
     auto *adapter = new (std::nothrow) InputAdapter{stream};
-    if (adapter == nullptr)
-    {
+    if (adapter == nullptr) {
         SDL_OutOfMemory();
         return nullptr;
     }
@@ -120,40 +99,30 @@ IOHandle openInput(std::istream &stream) noexcept
     iface.read = readInput;
     iface.close = closeInput;
     SDL_IOStream *io = SDL_OpenIO(&iface, adapter);
-    if (io == nullptr)
-    {
+    if (io == nullptr) {
         delete adapter;
         return nullptr;
     }
     return IOHandle(io);
 }
 
-IOHandle openCollector() noexcept
-{
-    return IOHandle(SDL_IOFromDynamicMem());
-}
+IOHandle openCollector() noexcept { return IOHandle(SDL_IOFromDynamicMem()); }
 
-bool drainCollector(SDL_IOStream *collector, std::ostream &destination) noexcept
-{
+bool drainCollector(SDL_IOStream *collector, std::ostream &destination) noexcept {
     Sint64 const size = SDL_GetIOSize(collector);
-    void const *data = SDL_GetPointerProperty(SDL_GetIOProperties(collector), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER,
-                                              nullptr);
-    if (size < 0 || (size > 0 && data == nullptr))
-    {
+    void const *data =
+        SDL_GetPointerProperty(SDL_GetIOProperties(collector), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER, nullptr);
+    if (size < 0 || (size > 0 && data == nullptr)) {
         SDL_SetError("Failed to get the saved data");
         return false;
     }
-    try
-    {
+    try {
         destination.write(static_cast<char const *>(data), static_cast<std::streamsize>(size));
-        if (!destination.good())
-        {
+        if (!destination.good()) {
             SDL_SetError("Failed to write to the stream");
             return false;
         }
-    }
-    catch (...)
-    {
+    } catch (...) {
         SDL_SetError("The stream threw an exception");
         return false;
     }

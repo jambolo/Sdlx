@@ -51,18 +51,16 @@ constexpr float RED_OFFSET = GRID_SIZE;
 constexpr float GREEN_OFFSET = RECT_SIZE / 3 + GRID_SIZE;
 constexpr float BLUE_OFFSET = RECT_SIZE * 2 / 3 + GRID_SIZE;
 
-constexpr std::array<char const *, ROWS * COLS> BLEND_MODE_NAMES{"NONE", "BLEND", "ADD", "MOD", "MUL",
-                                                                 "SCREEN \"CUSTOM\""};
+constexpr std::array<char const *, ROWS * COLS> BLEND_MODE_NAMES{"NONE", "BLEND", "ADD",
+                                                                 "MOD",  "MUL",   "SCREEN \"CUSTOM\""};
 
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed, the
    event handler below ends the program. */
-class BlendingApp : public Sdlx::Application
-{
+class BlendingApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Blending", "1.0", "com.example.blending");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -86,14 +84,14 @@ class BlendingApp : public Sdlx::Application
         }
 
         /* Create 'screen blend' mode */
-        blendModes_[ROWS * COLS - 1] = SDL_ComposeCustomBlendMode(
-            SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR, /* srcRGB factor    := (1 - dstRGB) */
-            SDL_BLENDFACTOR_ONE,                 /* dstRGB factor    := 1            */
-            SDL_BLENDOPERATION_ADD,              /* RGB    operation := +            */
-            SDL_BLENDFACTOR_ZERO,                /* srcA   factor    := 0            */
-            SDL_BLENDFACTOR_ONE,                 /* dstA   factor    := dstA         */
-            SDL_BLENDOPERATION_ADD               /* A      operation := +            */
-        );
+        blendModes_[ROWS * COLS - 1] =
+            SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR, /* srcRGB factor    := (1 - dstRGB) */
+                                       SDL_BLENDFACTOR_ONE,                 /* dstRGB factor    := 1            */
+                                       SDL_BLENDOPERATION_ADD,              /* RGB    operation := +            */
+                                       SDL_BLENDFACTOR_ZERO,                /* srcA   factor    := 0            */
+                                       SDL_BLENDFACTOR_ONE,                 /* dstA   factor    := dstA         */
+                                       SDL_BLENDOPERATION_ADD               /* A      operation := +            */
+            );
 
         Sdlx::Surface surface(static_cast<int>(RECT_SIZE), static_cast<int>(RECT_SIZE), SDL_PIXELFORMAT_RGBA8888);
         if (!surface) {
@@ -125,8 +123,7 @@ class BlendingApp : public Sdlx::Application
         return Result::CONTINUE;
     }
 
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         if (event.type() == SDL_EVENT_QUIT) {
             return Result::SUCCESS;
         }
@@ -145,8 +142,7 @@ class BlendingApp : public Sdlx::Application
         return Result::CONTINUE;
     }
 
-    Result iterate() override
-    {
+    Result iterate() override {
         renderer_.setDrawColor(0, 0, 0, SDL_ALPHA_OPAQUE);
         renderer_.clear();
 
@@ -191,7 +187,8 @@ class BlendingApp : public Sdlx::Application
             SDL_FRect blueDst{panels_[i].x + BLUE_OFFSET, panels_[i].y + BLUE_OFFSET, RECT_SIZE, RECT_SIZE};
 
             /* Apply the current blend mode */
-            const bool supported = redRectTexture_.setBlendMode(blendModes_[i]); /* just make sure the renderer supports this blend mode */
+            const bool supported =
+                redRectTexture_.setBlendMode(blendModes_[i]); /* just make sure the renderer supports this blend mode */
             greenRectTexture_.setBlendMode(blendModes_[i]);
             blueRectTexture_.setBlendMode(blendModes_[i]);
 
@@ -226,30 +223,29 @@ class BlendingApp : public Sdlx::Application
     Sdlx::Texture blueRectTexture_;
     std::array<SDL_FRect, ROWS * COLS> panels_{};
     Uint8 alpha_ = 255;
-    std::array<SDL_BlendMode, ROWS * COLS> blendModes_{
-        /* The default no blending: dstRGB := srcRGB
-                                    dstA   := srcA   */
-        SDL_BLENDMODE_NONE,
+    std::array<SDL_BlendMode, ROWS * COLS> blendModes_{/* The default no blending: dstRGB := srcRGB
+                                                                                   dstA   := srcA   */
+                                                       SDL_BLENDMODE_NONE,
 
-        /* Alpha blending: dstRGB := srcA * srcRGB + (1 - srcA) * dstRGB
-                           dstA   := srcA          + (1 - srcA) * dstA   */
-        SDL_BLENDMODE_BLEND,
+                                                       /* Alpha blending: dstRGB := srcA * srcRGB + (1 - srcA) * dstRGB
+                                                                          dstA   := srcA          + (1 - srcA) * dstA */
+                                                       SDL_BLENDMODE_BLEND,
 
-        /* Additive blending: dstRGB := srcRGB + dstRGB
-                              dstA   := srcA   + dstA   */
-        SDL_BLENDMODE_ADD,
+                                                       /* Additive blending: dstRGB := srcRGB + dstRGB
+                                                                             dstA   := srcA   + dstA   */
+                                                       SDL_BLENDMODE_ADD,
 
-        /* Modulate blending: dstRGB := srcRGB * dstRGB
-                              dstA   := dstA            */
-        SDL_BLENDMODE_MOD,
+                                                       /* Modulate blending: dstRGB := srcRGB * dstRGB
+                                                                             dstA   := dstA            */
+                                                       SDL_BLENDMODE_MOD,
 
-        /* Multiply blending: dstRGB := srcRGB * dstRGB + (1 - srcA) * dstRGB
-                              dstA   := dstA                                  */
-        SDL_BLENDMODE_MUL,
+                                                       /* Multiply blending: dstRGB := srcRGB * dstRGB + (1 - srcA) *
+                                                          dstRGB dstA   := dstA                                  */
+                                                       SDL_BLENDMODE_MUL,
 
-        /* Our custom blending 'Screen Blending': dstRGB := 1 - (1 - dstRGB) * (1 - srcRGB)
-                                                  dstA   := dstA                            */
-        0};
+                                                       /* Our custom blending 'Screen Blending': dstRGB := 1 - (1 -
+                                                          dstRGB) * (1 - srcRGB) dstA   := dstA */
+                                                       0};
 };
 
 SDLX_APPLICATION_MAIN(BlendingApp)

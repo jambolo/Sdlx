@@ -17,8 +17,7 @@
 #include <string>
 #include <vector>
 
-struct GamepadInfo
-{
+struct GamepadInfo {
     SDL_JoystickID gamepadId = 0;
     char const *action = nullptr;
     Sdlx::Gamepad gamepad;
@@ -27,12 +26,10 @@ struct GamepadInfo
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse, so the gamepads close first,
    then the renderer and window. */
-class GamepadRumbleApp : public Sdlx::Application
-{
+class GamepadRumbleApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Input Gamepad Rumble", "1.0", "com.example.input-gamepad-rumble");
 
         subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
@@ -41,8 +38,8 @@ class GamepadRumbleApp : public Sdlx::Application
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/input/gamepad-rumble", 640, 480, SDL_WINDOW_RESIZABLE,
-                                              window_, renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/input/gamepad-rumble", 640, 480, SDL_WINDOW_RESIZABLE, window_,
+                                              renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -51,8 +48,7 @@ class GamepadRumbleApp : public Sdlx::Application
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
-    Result event(Sdlx::Event const &event) override
-    {
+    Result event(Sdlx::Event const &event) override {
         GamepadInfo *info;
 
         if (event.type() == SDL_EVENT_QUIT) {
@@ -103,8 +99,7 @@ class GamepadRumbleApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         auto &renderer = renderer_;
         int rw = 0, rh = 0;
 
@@ -137,8 +132,7 @@ class GamepadRumbleApp : public Sdlx::Application
     }
 
   private:
-    GamepadInfo *findGamepadInfo(SDL_JoystickID which)
-    {
+    GamepadInfo *findGamepadInfo(SDL_JoystickID which) {
         for (GamepadInfo &info : gamepadsInfo_) {
             if (info.gamepadId == which) {
                 return &info;
@@ -147,8 +141,7 @@ class GamepadRumbleApp : public Sdlx::Application
         return nullptr; /* not found */
     }
 
-    static void drawCenteredText(Sdlx::Renderer &renderer, const int rw, int &y, const char *str)
-    {
+    static void drawCenteredText(Sdlx::Renderer &renderer, const int rw, int &y, const char *str) {
         const int x = (rw - (static_cast<int>(std::strlen(str)) * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE)) / 2;
         if (*str) {
             renderer.drawDebugText(static_cast<float>(x), static_cast<float>(y), str);

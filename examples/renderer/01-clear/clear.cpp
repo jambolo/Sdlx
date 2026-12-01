@@ -18,12 +18,10 @@
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class ClearApp : public Sdlx::Application
-{
+class ClearApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Clear", "1.0", "com.example.renderer-clear");
 
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
@@ -43,8 +41,7 @@ class ClearApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         const double now = static_cast<double>(SDL_GetTicks()) / 1000.0; /* convert from milliseconds to seconds. */
         /* choose the color for the frame we will draw. The sine wave trick makes it fade between colors smoothly. */
         const float red = static_cast<float>(0.5 + 0.5 * std::sin(now));

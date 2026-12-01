@@ -12,33 +12,26 @@ using Sdlx::Clipboard;
 
 static_assert(!std::is_default_constructible_v<Sdlx::Clipboard>);
 
-namespace
-{
+namespace {
 
 // Initializes the video subsystem with the dummy driver for each test
-class ClipboardWithVideoTest : public ::testing::Test
-{
+class ClipboardWithVideoTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         initialized_ = true;
-        if (SDL_strcmp(SDL_GetCurrentVideoDriver(), "dummy") != 0)
-        {
+        if (SDL_strcmp(SDL_GetCurrentVideoDriver(), "dummy") != 0) {
             GTEST_SKIP() << "would touch the real clipboard";
         }
         Clipboard::clear();
         Clipboard::setPrimarySelectionText("");
     }
 
-    void TearDown() override
-    {
-        if (initialized_)
-        {
+    void TearDown() override {
+        if (initialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -47,8 +40,7 @@ class ClipboardWithVideoTest : public ::testing::Test
     bool initialized_ = false;
 };
 
-Clipboard::DataProvider makeProvider()
-{
+Clipboard::DataProvider makeProvider() {
     return [](std::string const &mime) {
         std::string s = mime == "text/plain;charset=utf-8" ? "hello" : "bytes";
         return std::vector<Uint8>(s.begin(), s.end());
@@ -57,8 +49,7 @@ Clipboard::DataProvider makeProvider()
 
 } // namespace
 
-TEST(ClipboardTest, WithoutVideo)
-{
+TEST(ClipboardTest, WithoutVideo) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     SDL_ClearError();
     EXPECT_FALSE(Clipboard::setText("x"));
@@ -71,8 +62,7 @@ TEST(ClipboardTest, WithoutVideo)
     EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
 }
 
-TEST_F(ClipboardWithVideoTest, TextRoundTrip)
-{
+TEST_F(ClipboardWithVideoTest, TextRoundTrip) {
     EXPECT_TRUE(Clipboard::setText("hello"));
     EXPECT_EQ(Clipboard::getText(), "hello");
     EXPECT_TRUE(Clipboard::hasText());
@@ -84,8 +74,7 @@ TEST_F(ClipboardWithVideoTest, TextRoundTrip)
     EXPECT_FALSE(Clipboard::hasText());
 }
 
-TEST_F(ClipboardWithVideoTest, PrimarySelection)
-{
+TEST_F(ClipboardWithVideoTest, PrimarySelection) {
     EXPECT_TRUE(Clipboard::setText("clip"));
     EXPECT_TRUE(Clipboard::setPrimarySelectionText("primary"));
     EXPECT_EQ(Clipboard::getPrimarySelectionText(), "primary");
@@ -96,8 +85,7 @@ TEST_F(ClipboardWithVideoTest, PrimarySelection)
     EXPECT_EQ(Clipboard::getText(), "clip");
 }
 
-TEST_F(ClipboardWithVideoTest, ProviderData)
-{
+TEST_F(ClipboardWithVideoTest, ProviderData) {
     ASSERT_TRUE(Clipboard::setData(makeProvider(), {"application/x-sdlx-test", "text/plain;charset=utf-8"}));
     auto types = Clipboard::getMimeTypes();
     std::sort(types.begin(), types.end());
@@ -111,8 +99,7 @@ TEST_F(ClipboardWithVideoTest, ProviderData)
     ASSERT_TRUE(data);
     ASSERT_EQ(size, 5u);
     EXPECT_EQ(std::string(reinterpret_cast<char *>(data.get()), size), "bytes");
-    for (std::size_t i = size; i < size + 4; ++i)
-    {
+    for (std::size_t i = size; i < size + 4; ++i) {
         EXPECT_EQ(data[i], 0);
     }
     EXPECT_EQ(Clipboard::getText(), "hello");
@@ -122,8 +109,7 @@ TEST_F(ClipboardWithVideoTest, ProviderData)
     EXPECT_FALSE(Clipboard::hasData("application/x-sdlx-test"));
 }
 
-TEST_F(ClipboardWithVideoTest, EmptyProviderData)
-{
+TEST_F(ClipboardWithVideoTest, EmptyProviderData) {
     ASSERT_TRUE(
         Clipboard::setData([](std::string const &) { return std::vector<Uint8>(); }, {"application/x-sdlx-test"}));
     std::size_t size = 99;
@@ -131,8 +117,7 @@ TEST_F(ClipboardWithVideoTest, EmptyProviderData)
     EXPECT_EQ(size, 0u);
 }
 
-TEST_F(ClipboardWithVideoTest, Refusals)
-{
+TEST_F(ClipboardWithVideoTest, Refusals) {
     std::size_t size = 99;
     SDL_ClearError();
     EXPECT_FALSE(Clipboard::getData(nullptr, size));

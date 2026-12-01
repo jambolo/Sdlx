@@ -13,8 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace
-{
+namespace {
 using Sdlx::AnimatedSprite;
 using Sdlx::Sprite;
 using Sdlx::SpriteAnimation;
@@ -26,11 +25,9 @@ constexpr double INF = std::numeric_limits<double>::infinity();
 constexpr double NAN_VALUE = std::numeric_limits<double>::quiet_NaN();
 
 // Atlas texture, 32x8: four 8x8 cells, solid red, green, blue and yellow (regions 0 to 3).
-class AnimatedSpriteTest : public ::testing::Test
-{
+class AnimatedSpriteTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         fill(0, 255, 0, 0);
         fill(8, 0, 255, 0);
         fill(16, 0, 0, 255);
@@ -39,27 +36,23 @@ class AnimatedSpriteTest : public ::testing::Test
         texture.setScaleMode(SDL_SCALEMODE_NEAREST);
         texture.setBlendMode(SDL_BLENDMODE_BLEND);
         atlas = TextureAtlas(texture);
-        for (int i = 0; i < 4; ++i)
-        {
+        for (int i = 0; i < 4; ++i) {
             atlas.addRegion("r" + std::to_string(i), SDL_FRect{static_cast<float>(i * 8), 0.0f, 8.0f, 8.0f});
         }
         clearTarget();
     }
 
-    void fill(int x, Uint8 r, Uint8 g, Uint8 b)
-    {
+    void fill(int x, Uint8 r, Uint8 g, Uint8 b) {
         SDL_Rect const rect{x, 0, 8, 8};
         pixels.fillRect(&rect, pixels.mapRGBA(r, g, b, 255));
     }
 
-    void clearTarget()
-    {
+    void clearTarget() {
         renderer.setDrawColor(0, 0, 0, 255);
         renderer.clear();
     }
 
-    void expectPixel(int x, int y, int r, int g, int b) const
-    {
+    void expectPixel(int x, int y, int r, int g, int b) const {
         Uint8 pr = 0;
         Uint8 pg = 0;
         Uint8 pb = 0;
@@ -71,8 +64,7 @@ class AnimatedSpriteTest : public ::testing::Test
     }
 
     // Draws at (10,10), flushes and returns the draw result.
-    bool drawAndFlush(Sprite &sprite)
-    {
+    bool drawAndFlush(Sprite &sprite) {
         sprite.setPosition(10.0f, 10.0f);
         bool const result = sprite.draw(renderer);
         EXPECT_TRUE(renderer.flush());
@@ -80,11 +72,9 @@ class AnimatedSpriteTest : public ::testing::Test
     }
 
     // Frames of regions 0, 1, 2, ... with the given durations.
-    std::shared_ptr<SpriteAnimation const> make(std::vector<double> const &durations, Mode mode)
-    {
+    std::shared_ptr<SpriteAnimation const> make(std::vector<double> const &durations, Mode mode) {
         std::vector<Frame> frames;
-        for (std::size_t i = 0; i < durations.size(); ++i)
-        {
+        for (std::size_t i = 0; i < durations.size(); ++i) {
             frames.push_back(Frame{i, durations[i]});
         }
         return SpriteAnimation::create(atlas, frames, mode);
@@ -99,36 +89,30 @@ class AnimatedSpriteTest : public ::testing::Test
 
 using SpriteAnimationTest = AnimatedSpriteTest;
 
-std::string errorOf(std::shared_ptr<SpriteAnimation const> const &animation)
-{
+std::string errorOf(std::shared_ptr<SpriteAnimation const> const &animation) {
     EXPECT_EQ(animation, nullptr);
     return SDL_GetError();
 }
 
-TEST_F(SpriteAnimationTest, CreateFailsWithoutFrames)
-{
+TEST_F(SpriteAnimationTest, CreateFailsWithoutFrames) {
     SDL_ClearError();
     EXPECT_EQ(errorOf(SpriteAnimation::create(atlas, {})), "Animation has no frames");
 }
 
-TEST_F(SpriteAnimationTest, CreateFailsForInvalidRegion)
-{
+TEST_F(SpriteAnimationTest, CreateFailsForInvalidRegion) {
     SDL_ClearError();
     EXPECT_EQ(errorOf(SpriteAnimation::create(atlas, {Frame{0, 1.0}, Frame{atlas.getRegionCount(), 1.0}})),
               "Invalid atlas region");
 }
 
-TEST_F(SpriteAnimationTest, CreateFailsForInvalidDuration)
-{
-    for (double const d : {-0.5, NAN_VALUE, INF, -INF})
-    {
+TEST_F(SpriteAnimationTest, CreateFailsForInvalidDuration) {
+    for (double const d : {-0.5, NAN_VALUE, INF, -INF}) {
         SDL_ClearError();
         EXPECT_EQ(errorOf(SpriteAnimation::create(atlas, {Frame{0, 1.0}, Frame{1, d}})), "Invalid frame duration");
     }
 }
 
-TEST_F(SpriteAnimationTest, Getters)
-{
+TEST_F(SpriteAnimationTest, Getters) {
     auto const animation = make({0.5, 0.25, 1.0}, Mode::PING_PONG);
     ASSERT_NE(animation, nullptr);
     EXPECT_EQ(animation->getMode(), Mode::PING_PONG);
@@ -146,8 +130,7 @@ TEST_F(SpriteAnimationTest, Getters)
     EXPECT_EQ(make({0.5}, Mode::PING_PONG)->getCycleDuration(), 0.5);
 }
 
-TEST_F(SpriteAnimationTest, LoopFrameAt)
-{
+TEST_F(SpriteAnimationTest, LoopFrameAt) {
     auto const a = make({1.0, 1.0, 1.0}, Mode::LOOP);
     EXPECT_EQ(a->frameAt(0.5), 0u);
     EXPECT_EQ(a->frameAt(1.5), 1u);
@@ -159,8 +142,7 @@ TEST_F(SpriteAnimationTest, LoopFrameAt)
     EXPECT_EQ(a->frameAt(NAN_VALUE), 0u);
 }
 
-TEST_F(SpriteAnimationTest, BoundariesShowTheFrameThatStarts)
-{
+TEST_F(SpriteAnimationTest, BoundariesShowTheFrameThatStarts) {
     auto const a = make({1.0, 1.0, 1.0}, Mode::LOOP);
     EXPECT_EQ(a->frameAt(0.0), 0u);
     EXPECT_EQ(a->frameAt(1.0), 1u);
@@ -168,33 +150,28 @@ TEST_F(SpriteAnimationTest, BoundariesShowTheFrameThatStarts)
     EXPECT_EQ(a->frameAt(0.999999), 0u);
 }
 
-TEST_F(SpriteAnimationTest, OnceHoldsLastFrame)
-{
+TEST_F(SpriteAnimationTest, OnceHoldsLastFrame) {
     auto const a = make({1.0, 1.0, 1.0}, Mode::ONCE);
     EXPECT_EQ(a->frameAt(2.5), 2u);
     EXPECT_EQ(a->frameAt(3.0), 2u);
     EXPECT_EQ(a->frameAt(1e9), 2u);
 }
 
-TEST_F(SpriteAnimationTest, PingPongOrderDoesNotDoubleEnds)
-{
+TEST_F(SpriteAnimationTest, PingPongOrderDoesNotDoubleEnds) {
     auto const a = make({1.0, 1.0, 1.0}, Mode::PING_PONG);
     EXPECT_EQ(a->getCycleDuration(), 4.0);
     std::vector<std::size_t> const expected{0, 1, 2, 1, 0, 1, 2, 1, 0};
-    for (std::size_t i = 0; i < expected.size(); ++i)
-    {
+    for (std::size_t i = 0; i < expected.size(); ++i) {
         EXPECT_EQ(a->frameAt(static_cast<double>(i) + 0.5), expected[i]) << "step " << i;
     }
     EXPECT_EQ(a->frameAt(4.0), 0u);
 }
 
-TEST_F(SpriteAnimationTest, PingPongTwoFramesAndOneFrame)
-{
+TEST_F(SpriteAnimationTest, PingPongTwoFramesAndOneFrame) {
     auto const two = make({1.0, 1.0}, Mode::PING_PONG);
     EXPECT_EQ(two->getCycleDuration(), two->getDuration());
     std::vector<std::size_t> const expected{0, 1, 0, 1};
-    for (std::size_t i = 0; i < expected.size(); ++i)
-    {
+    for (std::size_t i = 0; i < expected.size(); ++i) {
         EXPECT_EQ(two->frameAt(static_cast<double>(i) + 0.5), expected[i]) << "step " << i;
     }
     auto const one = make({1.0}, Mode::PING_PONG);
@@ -203,8 +180,7 @@ TEST_F(SpriteAnimationTest, PingPongTwoFramesAndOneFrame)
     EXPECT_EQ(one->frameAt(7.5), 0u);
 }
 
-TEST_F(SpriteAnimationTest, ZeroDurationFramesAreSkipped)
-{
+TEST_F(SpriteAnimationTest, ZeroDurationFramesAreSkipped) {
     auto const a = make({1.0, 0.0, 1.0}, Mode::LOOP);
     EXPECT_EQ(a->frameAt(0.5), 0u);
     EXPECT_EQ(a->frameAt(1.0), 2u);
@@ -218,15 +194,13 @@ TEST_F(SpriteAnimationTest, ZeroDurationFramesAreSkipped)
     EXPECT_EQ(c->frameAt(2.5), 0u);
 }
 
-TEST_F(SpriteAnimationTest, ZeroLengthAnimation)
-{
+TEST_F(SpriteAnimationTest, ZeroLengthAnimation) {
     EXPECT_EQ(make({0.0, 0.0}, Mode::LOOP)->frameAt(5.0), 0u);
     EXPECT_EQ(make({0.0, 0.0}, Mode::PING_PONG)->frameAt(5.0), 0u);
     EXPECT_EQ(make({0.0, 0.0}, Mode::ONCE)->frameAt(0.0), 1u);
 }
 
-TEST_F(AnimatedSpriteTest, AdvanceFollowsLoop)
-{
+TEST_F(AnimatedSpriteTest, AdvanceFollowsLoop) {
     AnimatedSprite sprite(make({0.5, 0.5, 0.5}, Mode::LOOP));
     EXPECT_EQ(sprite.getFrameIndex(), 0u);
     sprite.advance(0.625);
@@ -240,8 +214,7 @@ TEST_F(AnimatedSpriteTest, AdvanceFollowsLoop)
     EXPECT_FALSE(sprite.isFinished());
 }
 
-TEST_F(AnimatedSpriteTest, OnceFinishes)
-{
+TEST_F(AnimatedSpriteTest, OnceFinishes) {
     AnimatedSprite sprite(make({0.5, 0.5}, Mode::ONCE));
     sprite.advance(0.75);
     EXPECT_EQ(sprite.getFrameIndex(), 1u);
@@ -254,21 +227,18 @@ TEST_F(AnimatedSpriteTest, OnceFinishes)
     EXPECT_EQ(sprite.getFrameIndex(), 1u);
 }
 
-TEST_F(AnimatedSpriteTest, PingPongAdvance)
-{
+TEST_F(AnimatedSpriteTest, PingPongAdvance) {
     AnimatedSprite sprite(make({0.5, 0.5, 0.5}, Mode::PING_PONG));
     std::vector<std::size_t> const expected{1, 2, 1, 0, 1, 2};
     sprite.advance(0.25);
     EXPECT_EQ(sprite.getFrameIndex(), 0u);
-    for (std::size_t const frame : expected)
-    {
+    for (std::size_t const frame : expected) {
         sprite.advance(0.5);
         EXPECT_EQ(sprite.getFrameIndex(), frame) << "time " << sprite.getTime();
     }
 }
 
-TEST_F(AnimatedSpriteTest, ZeroLengthAnimationDoesNotHang)
-{
+TEST_F(AnimatedSpriteTest, ZeroLengthAnimationDoesNotHang) {
     AnimatedSprite loop(make({0.0, 0.0}, Mode::LOOP));
     loop.advance(10.0);
     EXPECT_EQ(loop.getFrameIndex(), 0u);
@@ -282,8 +252,7 @@ TEST_F(AnimatedSpriteTest, ZeroLengthAnimationDoesNotHang)
     EXPECT_TRUE(once.isFinished());
 }
 
-TEST_F(AnimatedSpriteTest, HugeStepIsConstantTime)
-{
+TEST_F(AnimatedSpriteTest, HugeStepIsConstantTime) {
     AnimatedSprite sprite(make({0.25, 0.25, 0.25, 0.25}, Mode::LOOP));
     sprite.advance(1e6 + 0.375);
     EXPECT_EQ(sprite.getTime(), std::fmod(1e6 + 0.375, 1.0));
@@ -291,12 +260,10 @@ TEST_F(AnimatedSpriteTest, HugeStepIsConstantTime)
     EXPECT_EQ(sprite.getFrameIndex(), 1u);
 }
 
-TEST_F(AnimatedSpriteTest, InvalidStepsAndSeeksAreIgnored)
-{
+TEST_F(AnimatedSpriteTest, InvalidStepsAndSeeksAreIgnored) {
     AnimatedSprite sprite(make({0.5, 0.5, 0.5}, Mode::LOOP));
     sprite.advance(0.75);
-    for (double const v : {-1.0, NAN_VALUE, INF, -INF})
-    {
+    for (double const v : {-1.0, NAN_VALUE, INF, -INF}) {
         sprite.advance(v);
         EXPECT_FALSE(sprite.seekTime(v));
         EXPECT_EQ(sprite.getTime(), 0.75);
@@ -304,8 +271,7 @@ TEST_F(AnimatedSpriteTest, InvalidStepsAndSeeksAreIgnored)
     }
 }
 
-TEST_F(AnimatedSpriteTest, PlayPauseRestart)
-{
+TEST_F(AnimatedSpriteTest, PlayPauseRestart) {
     AnimatedSprite sprite(make({0.5, 0.5}, Mode::ONCE));
     EXPECT_TRUE(sprite.isPlaying());
     sprite.pause();
@@ -328,8 +294,7 @@ TEST_F(AnimatedSpriteTest, PlayPauseRestart)
     EXPECT_EQ(sprite.getFrameIndex(), 0u);
 }
 
-TEST_F(AnimatedSpriteTest, SeekTimeAndSeekFrame)
-{
+TEST_F(AnimatedSpriteTest, SeekTimeAndSeekFrame) {
     AnimatedSprite sprite(make({0.5, 0.25, 0.5}, Mode::LOOP));
     EXPECT_TRUE(sprite.seekTime(0.625));
     EXPECT_EQ(sprite.getTime(), 0.625);
@@ -353,8 +318,7 @@ TEST_F(AnimatedSpriteTest, SeekTimeAndSeekFrame)
     EXPECT_FALSE(none.seekFrame(0));
 }
 
-TEST_F(AnimatedSpriteTest, DrawsCurrentFrame)
-{
+TEST_F(AnimatedSpriteTest, DrawsCurrentFrame) {
     AnimatedSprite sprite(make({0.5, 0.5, 0.5}, Mode::LOOP));
     ASSERT_TRUE(drawAndFlush(sprite));
     expectPixel(14, 14, 255, 0, 0);
@@ -368,8 +332,7 @@ TEST_F(AnimatedSpriteTest, DrawsCurrentFrame)
     expectPixel(14, 14, 0, 0, 255);
 }
 
-TEST_F(AnimatedSpriteTest, FrameRegionOriginIsApplied)
-{
+TEST_F(AnimatedSpriteTest, FrameRegionOriginIsApplied) {
     TextureAtlas withOrigins(texture);
     withOrigins.addRegion("a", SDL_FRect{0.0f, 0.0f, 8.0f, 8.0f}, SDL_FPoint{4.0f, 4.0f});
     withOrigins.addRegion("b", SDL_FRect{8.0f, 0.0f, 8.0f, 8.0f}, SDL_FPoint{0.0f, 0.0f});
@@ -388,8 +351,7 @@ TEST_F(AnimatedSpriteTest, FrameRegionOriginIsApplied)
     expectPixel(6, 6, 0, 0, 0);
 }
 
-TEST_F(AnimatedSpriteTest, DefaultSpriteIsEmpty)
-{
+TEST_F(AnimatedSpriteTest, DefaultSpriteIsEmpty) {
     AnimatedSprite sprite;
     SDL_ClearError();
     EXPECT_FALSE(sprite.draw(renderer));
@@ -401,8 +363,7 @@ TEST_F(AnimatedSpriteTest, DefaultSpriteIsEmpty)
     EXPECT_EQ(sprite.getTime(), 0.0);
 }
 
-TEST_F(AnimatedSpriteTest, SetAnimationNullptrClears)
-{
+TEST_F(AnimatedSpriteTest, SetAnimationNullptrClears) {
     AnimatedSprite sprite(make({0.5, 0.5}, Mode::LOOP));
     sprite.setPosition(3.0f, 4.0f);
     sprite.advance(0.75);
@@ -415,8 +376,7 @@ TEST_F(AnimatedSpriteTest, SetAnimationNullptrClears)
     EXPECT_FALSE(sprite.draw(renderer));
 }
 
-TEST_F(AnimatedSpriteTest, SetAnimationResetsTimeAndPlaying)
-{
+TEST_F(AnimatedSpriteTest, SetAnimationResetsTimeAndPlaying) {
     AnimatedSprite sprite(make({0.5, 0.5}, Mode::LOOP));
     sprite.advance(0.75);
     sprite.pause();
@@ -426,8 +386,7 @@ TEST_F(AnimatedSpriteTest, SetAnimationResetsTimeAndPlaying)
     EXPECT_TRUE(sprite.isPlaying());
 }
 
-TEST_F(AnimatedSpriteTest, DrawThroughSpriteReference)
-{
+TEST_F(AnimatedSpriteTest, DrawThroughSpriteReference) {
     AnimatedSprite animated(make({0.5, 0.5}, Mode::LOOP));
     animated.advance(0.75);
     Sprite &sprite = animated;
@@ -435,8 +394,7 @@ TEST_F(AnimatedSpriteTest, DrawThroughSpriteReference)
     expectPixel(14, 14, 0, 255, 0);
 }
 
-TEST_F(AnimatedSpriteTest, CopiesShareTheAnimation)
-{
+TEST_F(AnimatedSpriteTest, CopiesShareTheAnimation) {
     auto const animation = make({0.5, 0.5}, Mode::LOOP);
     long const before = animation.use_count();
     AnimatedSprite a(animation);
@@ -449,14 +407,12 @@ TEST_F(AnimatedSpriteTest, CopiesShareTheAnimation)
     EXPECT_EQ(b.getFrameIndex(), 1u);
 }
 
-class SpriteLifetimeAnimated : public AnimatedSpriteTest
-{
+class SpriteLifetimeAnimated : public AnimatedSpriteTest {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(SpriteLifetimeAnimated, AnimationOutlivesAtlasAndTexture)
-{
+TEST_F(SpriteLifetimeAnimated, AnimationOutlivesAtlasAndTexture) {
     std::shared_ptr<SpriteAnimation const> animation;
     {
         Sdlx::Texture local(renderer, pixels);
@@ -474,8 +430,7 @@ TEST_F(SpriteLifetimeAnimated, AnimationOutlivesAtlasAndTexture)
     expectPixel(14, 14, 0, 255, 0);
 }
 
-TEST_F(SpriteLifetimeAnimated, SpriteKeepsAnimationAlive)
-{
+TEST_F(SpriteLifetimeAnimated, SpriteKeepsAnimationAlive) {
     std::weak_ptr<SpriteAnimation const> watch;
     {
         AnimatedSprite sprite;
@@ -492,8 +447,7 @@ TEST_F(SpriteLifetimeAnimated, SpriteKeepsAnimationAlive)
     EXPECT_TRUE(watch.expired());
 }
 
-TEST_F(SpriteLifetimeAnimated, DrawFailsAfterRendererReset)
-{
+TEST_F(SpriteLifetimeAnimated, DrawFailsAfterRendererReset) {
     {
         AnimatedSprite sprite(make({0.5, 0.5}, Mode::LOOP));
         renderer.reset();
@@ -502,8 +456,7 @@ TEST_F(SpriteLifetimeAnimated, DrawFailsAfterRendererReset)
     atlas = TextureAtlas();
 }
 
-TEST_F(SpriteLifetimeAnimated, DrawFailsAfterQuit)
-{
+TEST_F(SpriteLifetimeAnimated, DrawFailsAfterQuit) {
     auto animation = make({0.5, 0.5}, Mode::LOOP);
     AnimatedSprite sprite(animation);
     SDL_Quit();

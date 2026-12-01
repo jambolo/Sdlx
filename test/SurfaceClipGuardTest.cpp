@@ -18,35 +18,30 @@ static_assert(!std::is_constructible_v<Surface::ClipGuard, Surface const &, SDL_
 static_assert(std::is_constructible_v<Surface::ClipGuard, Surface &, SDL_Rect const *>);
 static_assert(!std::is_convertible_v<Surface::ClipGuard, bool>, "ClipGuard must not convert to bool implicitly");
 
-namespace
-{
+namespace {
 
 Surface newSurface() { return Surface(8, 8, SDL_PIXELFORMAT_RGBA32); }
 
-SDL_Rect clipOf(Surface const &s)
-{
+SDL_Rect clipOf(Surface const &s) {
     SDL_Rect r{-1, -1, -1, -1};
     EXPECT_TRUE(s.getClipRect(r));
     return r;
 }
 
-SDL_Rect clipOfRaw(SDL_Surface *raw)
-{
+SDL_Rect clipOfRaw(SDL_Surface *raw) {
     SDL_Rect r{-1, -1, -1, -1};
     EXPECT_TRUE(SDL_GetSurfaceClipRect(raw, &r));
     return r;
 }
 
-void expectRect(SDL_Rect const &expected, SDL_Rect const &actual)
-{
+void expectRect(SDL_Rect const &expected, SDL_Rect const &actual) {
     EXPECT_EQ(expected.x, actual.x);
     EXPECT_EQ(expected.y, actual.y);
     EXPECT_EQ(expected.w, actual.w);
     EXPECT_EQ(expected.h, actual.h);
 }
 
-Uint8 redAt(Surface const &s, int x, int y)
-{
+Uint8 redAt(Surface const &s, int x, int y) {
     Uint8 r = 0;
     Uint8 g = 0;
     Uint8 b = 0;
@@ -57,8 +52,7 @@ Uint8 redAt(Surface const &s, int x, int y)
 
 } // namespace
 
-TEST(SurfaceClipGuardTest, SetsAndRestoresTheClipRect)
-{
+TEST(SurfaceClipGuardTest, SetsAndRestoresTheClipRect) {
     Surface s = newSurface();
     SDL_Rect before = clipOf(s);
     SDL_Rect rect{2, 2, 4, 4};
@@ -70,8 +64,7 @@ TEST(SurfaceClipGuardTest, SetsAndRestoresTheClipRect)
     expectRect(before, clipOf(s));
 }
 
-TEST(SurfaceClipGuardTest, NullptrSetsTheWholeSurfaceAndRestoresASmallerRect)
-{
+TEST(SurfaceClipGuardTest, NullptrSetsTheWholeSurfaceAndRestoresASmallerRect) {
     Surface s = newSurface();
     SDL_Rect small{1, 1, 3, 3};
     ASSERT_TRUE(s.setClipRect(&small));
@@ -83,8 +76,7 @@ TEST(SurfaceClipGuardTest, NullptrSetsTheWholeSurfaceAndRestoresASmallerRect)
     expectRect(small, clipOf(s));
 }
 
-TEST(SurfaceClipGuardTest, ARectOutsideTheSurfaceLeavesAnEmptyClipRectAndRestores)
-{
+TEST(SurfaceClipGuardTest, ARectOutsideTheSurfaceLeavesAnEmptyClipRectAndRestores) {
     Surface s = newSurface();
     SDL_Rect before = clipOf(s);
     SDL_Rect outside{100, 100, 4, 4};
@@ -97,8 +89,7 @@ TEST(SurfaceClipGuardTest, ARectOutsideTheSurfaceLeavesAnEmptyClipRectAndRestore
     expectRect(before, clipOf(s));
 }
 
-TEST(SurfaceClipGuardTest, ClipsFillingInsideAndRestoresItAfter)
-{
+TEST(SurfaceClipGuardTest, ClipsFillingInsideAndRestoresItAfter) {
     Surface s = newSurface();
     Uint32 black = s.mapRGBA(0, 0, 0, 255);
     Uint32 white = s.mapRGBA(255, 255, 255, 255);
@@ -118,8 +109,7 @@ TEST(SurfaceClipGuardTest, ClipsFillingInsideAndRestoresItAfter)
     EXPECT_EQ(redAt(s, 7, 7), 128);
 }
 
-TEST(SurfaceClipGuardTest, NestedGuardsRestoreInLifoOrder)
-{
+TEST(SurfaceClipGuardTest, NestedGuardsRestoreInLifoOrder) {
     Surface s = newSurface();
     SDL_Rect before = clipOf(s);
     SDL_Rect outerRect{1, 1, 6, 6};
@@ -135,8 +125,7 @@ TEST(SurfaceClipGuardTest, NestedGuardsRestoreInLifoOrder)
     expectRect(before, clipOf(s));
 }
 
-TEST(SurfaceClipGuardTest, MoveConstructionTransfersTheRestore)
-{
+TEST(SurfaceClipGuardTest, MoveConstructionTransfersTheRestore) {
     Surface s = newSurface();
     SDL_Rect before = clipOf(s);
     SDL_Rect rect{2, 2, 4, 4};
@@ -156,8 +145,7 @@ TEST(SurfaceClipGuardTest, MoveConstructionTransfersTheRestore)
     expectRect(SDL_Rect{1, 1, 1, 1}, clipOf(s));
 }
 
-TEST(SurfaceClipGuardTest, MoveAssignmentRestoresTheAssignedToGuardFirst)
-{
+TEST(SurfaceClipGuardTest, MoveAssignmentRestoresTheAssignedToGuardFirst) {
     Surface s1 = newSurface();
     Surface s2 = newSurface();
     SDL_Rect small{1, 1, 5, 5};
@@ -177,8 +165,7 @@ TEST(SurfaceClipGuardTest, MoveAssignmentRestoresTheAssignedToGuardFirst)
     expectRect(small, clipOf(s2));
 }
 
-TEST(SurfaceClipGuardTest, SelfMoveAssignmentDoesNothing)
-{
+TEST(SurfaceClipGuardTest, SelfMoveAssignmentDoesNothing) {
     Surface s = newSurface();
     SDL_Rect rect{2, 2, 4, 4};
     Surface::ClipGuard guard(s, &rect);
@@ -188,8 +175,7 @@ TEST(SurfaceClipGuardTest, SelfMoveAssignmentDoesNothing)
     expectRect(rect, clipOf(s));
 }
 
-TEST(SurfaceClipGuardTest, ResetRestoresAtOnce)
-{
+TEST(SurfaceClipGuardTest, ResetRestoresAtOnce) {
     Surface s = newSurface();
     SDL_Rect before = clipOf(s);
     SDL_Rect rect{2, 2, 4, 4};
@@ -200,16 +186,14 @@ TEST(SurfaceClipGuardTest, ResetRestoresAtOnce)
     expectRect(before, clipOf(s));
 }
 
-TEST(SurfaceClipGuardTest, DefaultConstructedIsFalse)
-{
+TEST(SurfaceClipGuardTest, DefaultConstructedIsFalse) {
     Surface::ClipGuard guard;
     EXPECT_FALSE(guard);
     guard.reset();
     EXPECT_FALSE(guard);
 }
 
-TEST(SurfaceClipGuardTest, EmptySurfaceGivesAnEmptyGuardAndAnError)
-{
+TEST(SurfaceClipGuardTest, EmptySurfaceGivesAnEmptyGuardAndAnError) {
     Surface s;
     SDL_ClearError();
     SDL_Rect rect{0, 0, 1, 1};
@@ -218,8 +202,7 @@ TEST(SurfaceClipGuardTest, EmptySurfaceGivesAnEmptyGuardAndAnError)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'surface' is invalid");
 }
 
-TEST(SurfaceClipGuardTest, EndingAGuardKeepsTheError)
-{
+TEST(SurfaceClipGuardTest, EndingAGuardKeepsTheError) {
     Surface s = newSurface();
     SDL_Rect rect{2, 2, 4, 4};
     {
@@ -235,14 +218,12 @@ TEST(SurfaceClipGuardTest, EndingAGuardKeepsTheError)
     }
 }
 
-class SurfaceClipGuardLifetime : public ::testing::Test
-{
+class SurfaceClipGuardLifetime : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(SurfaceClipGuardLifetime, HoldsAShare)
-{
+TEST_F(SurfaceClipGuardLifetime, HoldsAShare) {
     SDL_Surface *raw = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(raw, nullptr);
     {
@@ -259,8 +240,7 @@ TEST_F(SurfaceClipGuardLifetime, HoldsAShare)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceClipGuardLifetime, RestoresAfterTheOwnerIsReset)
-{
+TEST_F(SurfaceClipGuardLifetime, RestoresAfterTheOwnerIsReset) {
     SDL_Surface *raw = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(raw, nullptr);
     SDL_Rect before = clipOfRaw(raw);
@@ -277,8 +257,7 @@ TEST_F(SurfaceClipGuardLifetime, RestoresAfterTheOwnerIsReset)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceClipGuardLifetime, GuardOnAFreedBorrowIsFalseAndEndsQuietly)
-{
+TEST_F(SurfaceClipGuardLifetime, GuardOnAFreedBorrowIsFalseAndEndsQuietly) {
     SDL_Surface *raw = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(raw, nullptr);
     Surface b = Surface::borrow(raw);
@@ -293,8 +272,7 @@ TEST_F(SurfaceClipGuardLifetime, GuardOnAFreedBorrowIsFalseAndEndsQuietly)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(SurfaceClipGuardLifetime, GuardOnAnOwnerAfterQuitIsFalseAndEndsQuietly)
-{
+TEST_F(SurfaceClipGuardLifetime, GuardOnAnOwnerAfterQuitIsFalseAndEndsQuietly) {
     {
         Surface s(8, 8, SDL_PIXELFORMAT_RGBA32);
         SDL_Rect rect{2, 2, 4, 4};

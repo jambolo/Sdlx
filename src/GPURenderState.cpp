@@ -10,11 +10,9 @@
 #include <new>
 #include <utility>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace
-{
+namespace {
 
 // Its address is the key the registry is attached to a renderer's state block with.
 char const g_registryKey = 0;
@@ -22,41 +20,32 @@ char const g_registryKey = 0;
 // Returns the renderer's registry, attaching a new one if there is none. Returns nullptr (with SDL's error set) when
 // it can't be allocated.
 std::shared_ptr<detail::GPURenderStateRegistry> getOrCreateRegistry(detail::ObjectState &block,
-                                                                    SDL_Renderer *renderer) noexcept
-{
-    if (std::shared_ptr<detail::GPURenderStateRegistry> existing = detail::findGPURenderStateRegistry(block))
-    {
+                                                                    SDL_Renderer *renderer) noexcept {
+    if (std::shared_ptr<detail::GPURenderStateRegistry> existing = detail::findGPURenderStateRegistry(block)) {
         return existing;
     }
-    try
-    {
+    try {
         auto registry = std::make_shared<detail::GPURenderStateRegistry>();
         registry->renderer = renderer;
         block.attach(&g_registryKey, registry);
         return registry;
-    }
-    catch (std::bad_alloc const &)
-    {
+    } catch (std::bad_alloc const &) {
         SDL_OutOfMemory();
         return nullptr;
     }
 }
 
 // The pre-destroy step: runs while the renderer is still alive, so the states may be cleared and destroyed.
-void destroyLiveStates(detail::GPURenderStateRegistry &registry) noexcept
-{
+void destroyLiveStates(detail::GPURenderStateRegistry &registry) noexcept {
     registry.stepId = 0;
-    if (registry.current != 0)
-    {
+    if (registry.current != 0) {
         SDL_SetGPURenderState(registry.renderer, nullptr);
         registry.current = 0;
     }
     std::map<std::uint64_t, SDL_GPURenderState *> states;
     states.swap(registry.live);
-    for (auto const &entry : states)
-    {
-        if (entry.second != nullptr)
-        {
+    for (auto const &entry : states) {
+        if (entry.second != nullptr) {
             SDL_DestroyGPURenderState(entry.second);
         }
     }
@@ -64,13 +53,11 @@ void destroyLiveStates(detail::GPURenderStateRegistry &registry) noexcept
 
 } // namespace
 
-namespace detail
-{
+namespace detail {
 
-//! @param	rendererState	The renderer's state block.
+//! @param rendererState The renderer's state block.
 //! @return The registry, or nullptr if none is attached.
-std::shared_ptr<GPURenderStateRegistry> findGPURenderStateRegistry(ObjectState &rendererState) noexcept
-{
+std::shared_ptr<GPURenderStateRegistry> findGPURenderStateRegistry(ObjectState &rendererState) noexcept {
     return std::static_pointer_cast<GPURenderStateRegistry>(rendererState.attached(&g_registryKey));
 }
 
@@ -79,36 +66,26 @@ std::shared_ptr<GPURenderStateRegistry> findGPURenderStateRegistry(ObjectState &
 //! @details On failure (for example, when the renderer isn't a GPU renderer, or is empty), the GPURenderState owns
 //! nothing; call SDL_GetError for the reason.
 //!
-//! @param	renderer	The GPU renderer that will use the state (see also Renderer::createGPURenderState)
-//! @param	info		The description of the state: the fragment shader, created on the renderer's GPU device
-//!						(see Renderer::getGPUDevice), and the extra resources to bind. The arrays are copied.
-GPURenderState::GPURenderState(Renderer const &renderer, SDL_GPURenderStateCreateInfo const &info)
-{
+//! @param renderer The GPU renderer that will use the state (see also Renderer::createGPURenderState)
+//! @param info The description of the state: the fragment shader, created on the renderer's GPU device (see
+//! Renderer::getGPUDevice), and the extra resources to bind. The arrays are copied.
+GPURenderState::GPURenderState(Renderer const &renderer, SDL_GPURenderStateCreateInfo const &info) {
     track(renderer, SDL_CreateGPURenderState(renderer.get(), &info));
 }
 
-//! @param	renderer	The renderer the state was created for
-//! @param	state		The state to own. It may be nullptr.
+//! @param renderer The renderer the state was created for
+//! @param state The state to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_DestroyGPURenderState. But if the renderer is empty or
 //!            destroyed and state isn't nullptr, the GPURenderState stays empty, SDL_GetError says why, and the
 //!            caller keeps the state.
-GPURenderState::GPURenderState(Renderer const &renderer, SDL_GPURenderState *state) noexcept
-{
-    track(renderer, state);
-}
+GPURenderState::GPURenderState(Renderer const &renderer, SDL_GPURenderState *state) noexcept { track(renderer, state); }
 
-GPURenderState::~GPURenderState()
-{
-    destroy();
-}
+GPURenderState::~GPURenderState() { destroy(); }
 
-//! @param	other	The GPURenderState to take the state from; it is left empty
+//! @param other The GPURenderState to take the state from; it is left empty
 GPURenderState::GPURenderState(GPURenderState &&other) noexcept
-    : rendererState_(std::move(other.rendererState_))
-    , registry_(std::move(other.registry_))
-    , state_(other.state_)
-    , token_(other.token_)
-{
+    : rendererState_(std::move(other.rendererState_)), registry_(std::move(other.registry_)), state_(other.state_),
+      token_(other.token_) {
     other.rendererState_.reset();
     other.registry_.reset();
     other.state_ = nullptr;
@@ -117,12 +94,10 @@ GPURenderState::GPURenderState(GPURenderState &&other) noexcept
 
 //! @details The state owned before, if any, is destroyed as by reset().
 //!
-//! @param	other	The GPURenderState to take the state from; it is left empty
+//! @param other The GPURenderState to take the state from; it is left empty
 //! @return This GPURenderState.
-GPURenderState &GPURenderState::operator=(GPURenderState &&other) noexcept
-{
-    if (this != &other)
-    {
+GPURenderState &GPURenderState::operator=(GPURenderState &&other) noexcept {
+    if (this != &other) {
         GPURenderState moved(std::move(other));
         swap(moved);
     }
@@ -131,11 +106,9 @@ GPURenderState &GPURenderState::operator=(GPURenderState &&other) noexcept
 
 //! @note   The returned pointer is borrowed. Do not call SDL_DestroyGPURenderState on it.
 //! @return The owned state, or nullptr.
-SDL_GPURenderState *GPURenderState::get() const noexcept
-{
+SDL_GPURenderState *GPURenderState::get() const noexcept {
     if (state_ != nullptr && rendererState_ != nullptr && rendererState_->alive() && registry_ != nullptr &&
-        registry_->live.count(token_) != 0)
-    {
+        registry_->live.count(token_) != 0) {
         return state_;
     }
     return nullptr;
@@ -146,14 +119,11 @@ SDL_GPURenderState *GPURenderState::get() const noexcept
 //! @return The state, or nullptr if there is none.
 //! @warning   Ownership is transferred. The caller must call SDL_DestroyGPURenderState on the returned pointer,
 //!            after clearing it from the renderer if it is current, and before the renderer is destroyed.
-SDL_GPURenderState *GPURenderState::release() noexcept
-{
+SDL_GPURenderState *GPURenderState::release() noexcept {
     SDL_GPURenderState *result = get();
-    if (result != nullptr)
-    {
+    if (result != nullptr) {
         registry_->live.erase(token_);
-        if (registry_->current == token_)
-        {
+        if (registry_->current == token_) {
             // The state stays set on the renderer; the caller clears and destroys it.
             registry_->current = 0;
         }
@@ -167,19 +137,14 @@ SDL_GPURenderState *GPURenderState::release() noexcept
 
 //! @details A state whose renderer was destroyed is dropped, not destroyed.
 //! @see SDL_DestroyGPURenderState
-void GPURenderState::reset() noexcept
-{
-    destroy();
-}
+void GPURenderState::reset() noexcept { destroy(); }
 
-//! @param	renderer	The renderer the state was created for
-//! @param	state		The state to own. It may be nullptr.
+//! @param renderer The renderer the state was created for
+//! @param state The state to own. It may be nullptr.
 //! @warning   Ownership is transferred. Do not call SDL_DestroyGPURenderState. But if the renderer is empty or
 //!            destroyed and state isn't nullptr, the GPURenderState becomes empty and the caller keeps the state.
-void GPURenderState::reset(Renderer const &renderer, SDL_GPURenderState *state) noexcept
-{
-    if (state != nullptr && state == get())
-    {
+void GPURenderState::reset(Renderer const &renderer, SDL_GPURenderState *state) noexcept {
+    if (state != nullptr && state == get()) {
         return;
     }
     // The new state is tracked before the old one is destroyed.
@@ -187,62 +152,48 @@ void GPURenderState::reset(Renderer const &renderer, SDL_GPURenderState *state) 
     swap(adopted);
 }
 
-//! @param	other	The GPURenderState to exchange with
-void GPURenderState::swap(GPURenderState &other) noexcept
-{
+//! @param other The GPURenderState to exchange with
+void GPURenderState::swap(GPURenderState &other) noexcept {
     rendererState_.swap(other.rendererState_);
     registry_.swap(other.registry_);
     std::swap(state_, other.state_);
     std::swap(token_, other.token_);
 }
 
-void GPURenderState::track(Renderer const &renderer, SDL_GPURenderState *state) noexcept
-{
-    if (state == nullptr)
-    {
+void GPURenderState::track(Renderer const &renderer, SDL_GPURenderState *state) noexcept {
+    if (state == nullptr) {
         return;
     }
     SDL_Renderer *raw = renderer.get();
-    if (raw == nullptr)
-    {
+    if (raw == nullptr) {
         // The caller keeps the state.
         SDL_InvalidParamError("renderer");
         return;
     }
     std::shared_ptr<detail::ObjectState> block = detail::getObjectState(SDL_GetRendererProperties(raw));
     std::shared_ptr<detail::GPURenderStateRegistry> registry;
-    if (block != nullptr)
-    {
+    if (block != nullptr) {
         registry = getOrCreateRegistry(*block, raw);
     }
-    if (block == nullptr || registry == nullptr)
-    {
+    if (block == nullptr || registry == nullptr) {
         SDL_DestroyGPURenderState(state);
         return;
     }
     std::uint64_t const token = ++registry->lastToken;
-    try
-    {
+    try {
         registry->live.emplace(token, state);
-    }
-    catch (std::bad_alloc const &)
-    {
+    } catch (std::bad_alloc const &) {
         SDL_OutOfMemory();
         SDL_DestroyGPURenderState(state);
         return;
     }
-    if (registry->stepId == 0)
-    {
-        try
-        {
+    if (registry->stepId == 0) {
+        try {
             registry->stepId = block->addPreDestroyStep([registry]() { destroyLiveStates(*registry); });
-        }
-        catch (std::bad_alloc const &)
-        {
+        } catch (std::bad_alloc const &) {
             registry->stepId = 0;
         }
-        if (registry->stepId == 0)
-        {
+        if (registry->stepId == 0) {
             registry->live.erase(token);
             SDL_OutOfMemory();
             SDL_DestroyGPURenderState(state);
@@ -257,12 +208,9 @@ void GPURenderState::track(Renderer const &renderer, SDL_GPURenderState *state) 
 
 // A state that is no longer live (its renderer was destroyed, or it was released) is only dropped: destroying it
 // would read its freed renderer.
-void GPURenderState::destroy() noexcept
-{
-    if (SDL_GPURenderState *state = get())
-    {
-        if (registry_->current == token_)
-        {
+void GPURenderState::destroy() noexcept {
+    if (SDL_GPURenderState *state = get()) {
+        if (registry_->current == token_) {
             SDL_SetGPURenderState(registry_->renderer, nullptr);
             registry_->current = 0;
         }

@@ -20,8 +20,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace
-{
+namespace {
 SDL_malloc_func g_savedMalloc = nullptr;
 SDL_calloc_func g_savedCalloc = nullptr;
 SDL_realloc_func g_savedRealloc = nullptr;
@@ -29,47 +28,38 @@ SDL_free_func g_savedFree = nullptr;
 std::mutex g_freedMutex;
 std::vector<void *> g_freed;
 
-void SDLCALL recordingFree(void *mem)
-{
-    if (mem != nullptr)
-    {
+void SDLCALL recordingFree(void *mem) {
+    if (mem != nullptr) {
         std::lock_guard<std::mutex> lock(g_freedMutex);
         g_freed.push_back(mem);
     }
     g_savedFree(mem);
 }
 
-std::size_t freedCount(void *mem)
-{
+std::size_t freedCount(void *mem) {
     std::lock_guard<std::mutex> lock(g_freedMutex);
     std::size_t n = 0;
-    for (void *p : g_freed)
-    {
-        if (p == mem)
-        {
+    for (void *p : g_freed) {
+        if (p == mem) {
             ++n;
         }
     }
     return n;
 }
 
-void clearFreed()
-{
+void clearFreed() {
     std::lock_guard<std::mutex> lock(g_freedMutex);
     g_freed.clear();
 }
 
-bool nothingFreed()
-{
+bool nothingFreed() {
     std::lock_guard<std::mutex> lock(g_freedMutex);
     return g_freed.empty();
 }
 
-class RecordingFixture : public ::testing::Test
-{
+class RecordingFixture : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_GetMemoryFunctions(&g_savedMalloc, &g_savedCalloc, &g_savedRealloc, &g_savedFree);
         {
             std::lock_guard<std::mutex> lock(g_freedMutex);
@@ -78,15 +68,13 @@ class RecordingFixture : public ::testing::Test
         SDL_SetMemoryFunctions(g_savedMalloc, g_savedCalloc, g_savedRealloc, recordingFree);
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         SDL_SetMemoryFunctions(g_savedMalloc, g_savedCalloc, g_savedRealloc, g_savedFree);
         SDL_Quit();
     }
 };
 
-int *makeInts(int *count)
-{
+int *makeInts(int *count) {
     int *items = static_cast<int *>(SDL_malloc(3 * sizeof(int)));
     items[0] = 10;
     items[1] = 20;
@@ -95,42 +83,34 @@ int *makeInts(int *count)
     return items;
 }
 
-char *makeText(char const *text)
-{
+char *makeText(char const *text) {
     char *copy = static_cast<char *>(SDL_malloc(std::strlen(text) + 1));
     std::strcpy(copy, text);
     return copy;
 }
 
-struct Item
-{
+struct Item {
     int a;
     int b;
 };
 
 // One block as SDL lays it out: count pointers followed by count structs the pointers point to.
-Item **makeItemBlock(int count)
-{
+Item **makeItemBlock(int count) {
     auto n = static_cast<std::size_t>(count);
     void *block = SDL_malloc(n * sizeof(Item *) + n * sizeof(Item));
     auto **pointers = static_cast<Item **>(block);
     auto *structs = reinterpret_cast<Item *>(pointers + n);
-    for (int i = 0; i < count; ++i)
-    {
+    for (int i = 0; i < count; ++i) {
         structs[i] = Item{i, i * 10};
         pointers[i] = &structs[i];
     }
     return pointers;
 }
 
-template <typename P, typename = void> struct CanTakeArray : std::false_type
-{
-};
+template <typename P, typename = void> struct CanTakeArray : std::false_type {};
 template <typename P>
 struct CanTakeArray<P, std::void_t<decltype(Sdlx::detail::takeArray(std::declval<P>(), std::declval<int const &>()))>>
-    : std::true_type
-{
-};
+    : std::true_type {};
 static_assert(CanTakeArray<int *>::value && !CanTakeArray<int const *>::value);
 static_assert(!std::is_invocable_v<decltype(&Sdlx::detail::takeString), char const *>);
 static_assert(sizeof(Sdlx::SdlPtr<int>) == sizeof(int *));
@@ -138,16 +118,11 @@ static_assert(!std::is_invocable_v<Sdlx::SdlDeleter, int const *>);
 static_assert(std::is_invocable_v<Sdlx::SdlDeleter, int *>);
 } // namespace
 
-class MemorySdlPtr : public RecordingFixture
-{
-};
+class MemorySdlPtr : public RecordingFixture {};
 
-class MemoryTake : public RecordingFixture
-{
-};
+class MemoryTake : public RecordingFixture {};
 
-TEST_F(MemorySdlPtr, IntFreesOnResetAndDestroy)
-{
+TEST_F(MemorySdlPtr, IntFreesOnResetAndDestroy) {
     int *raw = static_cast<int *>(SDL_malloc(sizeof(int)));
     {
         Sdlx::SdlPtr<int> ptr(raw);
@@ -159,14 +134,11 @@ TEST_F(MemorySdlPtr, IntFreesOnResetAndDestroy)
 
     clearFreed(); // a new allocation may reuse the address
     int *raw2 = static_cast<int *>(SDL_malloc(sizeof(int)));
-    {
-        Sdlx::SdlPtr<int> ptr(raw2);
-    }
+    { Sdlx::SdlPtr<int> ptr(raw2); }
     EXPECT_EQ(freedCount(raw2), 1u);
 }
 
-TEST_F(MemorySdlPtr, ArraysFree)
-{
+TEST_F(MemorySdlPtr, ArraysFree) {
     int *ints = static_cast<int *>(SDL_malloc(4 * sizeof(int)));
     char *chars = static_cast<char *>(SDL_malloc(8));
     {
@@ -179,17 +151,13 @@ TEST_F(MemorySdlPtr, ArraysFree)
     EXPECT_EQ(freedCount(chars), 1u);
 }
 
-TEST_F(MemorySdlPtr, VoidFrees)
-{
+TEST_F(MemorySdlPtr, VoidFrees) {
     void *raw = SDL_malloc(16);
-    {
-        Sdlx::SdlPtr<void> ptr(raw);
-    }
+    { Sdlx::SdlPtr<void> ptr(raw); }
     EXPECT_EQ(freedCount(raw), 1u);
 }
 
-TEST_F(MemorySdlPtr, ReleaseFreesNothing)
-{
+TEST_F(MemorySdlPtr, ReleaseFreesNothing) {
     int *raw = static_cast<int *>(SDL_malloc(sizeof(int)));
     {
         Sdlx::SdlPtr<int> ptr(raw);
@@ -200,21 +168,18 @@ TEST_F(MemorySdlPtr, ReleaseFreesNothing)
     EXPECT_EQ(freedCount(raw), 1u);
 }
 
-TEST_F(MemoryTake, StringCopiesAndFrees)
-{
+TEST_F(MemoryTake, StringCopiesAndFrees) {
     char *text = makeText("hello");
     EXPECT_EQ(Sdlx::detail::takeString(text), "hello");
     EXPECT_EQ(freedCount(text), 1u);
 }
 
-TEST_F(MemoryTake, StringNullptr)
-{
+TEST_F(MemoryTake, StringNullptr) {
     EXPECT_EQ(Sdlx::detail::takeString(nullptr), "");
     EXPECT_TRUE(nothingFreed());
 }
 
-TEST_F(MemoryTake, ArrayCopiesAndFrees)
-{
+TEST_F(MemoryTake, ArrayCopiesAndFrees) {
     int *items = static_cast<int *>(SDL_malloc(2 * sizeof(int)));
     items[0] = 1;
     items[1] = 2;
@@ -225,16 +190,14 @@ TEST_F(MemoryTake, ArrayCopiesAndFrees)
     EXPECT_EQ(freedCount(items), 1u);
 }
 
-TEST_F(MemoryTake, ArrayCountOrder)
-{
+TEST_F(MemoryTake, ArrayCountOrder) {
     int count = 0;
     auto v = Sdlx::detail::takeArray(makeInts(&count), count);
     ASSERT_EQ(v.size(), 3u);
     EXPECT_EQ(v[2], 30);
 }
 
-TEST_F(MemoryTake, ArraySizeTCount)
-{
+TEST_F(MemoryTake, ArraySizeTCount) {
     int *items = static_cast<int *>(SDL_malloc(2 * sizeof(int)));
     items[0] = 5;
     items[1] = 6;
@@ -245,8 +208,7 @@ TEST_F(MemoryTake, ArraySizeTCount)
     EXPECT_EQ(freedCount(items), 1u);
 }
 
-TEST_F(MemoryTake, ArrayZeroAndNegativeCount)
-{
+TEST_F(MemoryTake, ArrayZeroAndNegativeCount) {
     int *a = static_cast<int *>(SDL_malloc(sizeof(int)));
     EXPECT_TRUE(Sdlx::detail::takeArray(a, 0).empty());
     EXPECT_EQ(freedCount(a), 1u);
@@ -256,14 +218,12 @@ TEST_F(MemoryTake, ArrayZeroAndNegativeCount)
     EXPECT_EQ(freedCount(b), 1u);
 }
 
-TEST_F(MemoryTake, ArrayNullptr)
-{
+TEST_F(MemoryTake, ArrayNullptr) {
     int *items = nullptr;
     EXPECT_TRUE(Sdlx::detail::takeArray(items, 3).empty());
 }
 
-TEST_F(MemoryTake, ArrayConverter)
-{
+TEST_F(MemoryTake, ArrayConverter) {
     Item **block = makeItemBlock(3);
     int count = 3;
     auto v = Sdlx::detail::takeArray(block, count, [](Item *item) { return *item; });
@@ -274,8 +234,7 @@ TEST_F(MemoryTake, ArrayConverter)
     EXPECT_EQ(freedCount(block), 1u);
 }
 
-TEST_F(MemoryTake, StringsWithCount)
-{
+TEST_F(MemoryTake, StringsWithCount) {
     // One block: 3 pointers, then the string bytes.
     char *block = static_cast<char *>(SDL_malloc(3 * sizeof(char *) + 8));
     char **items = reinterpret_cast<char **>(block);
@@ -294,8 +253,7 @@ TEST_F(MemoryTake, StringsWithCount)
     EXPECT_EQ(freedCount(items), 1u);
 }
 
-TEST_F(MemoryTake, StringsNullTerminated)
-{
+TEST_F(MemoryTake, StringsNullTerminated) {
     char *block = static_cast<char *>(SDL_malloc(3 * sizeof(char *) + 8));
     char **items = reinterpret_cast<char **>(block);
     char *bytes = block + 3 * sizeof(char *);
@@ -311,22 +269,19 @@ TEST_F(MemoryTake, StringsNullTerminated)
     EXPECT_EQ(freedCount(items), 1u);
 }
 
-TEST_F(MemoryTake, StringsNullptr)
-{
+TEST_F(MemoryTake, StringsNullptr) {
     EXPECT_TRUE(Sdlx::detail::takeStrings(nullptr).empty());
     EXPECT_TRUE(nothingFreed());
 }
 
-namespace
-{
+namespace {
 using VoidReg = Sdlx::detail::CallbackRegistration<void()>;
 using TimerReg = Sdlx::detail::CallbackRegistration<Uint32(SDL_TimerID, Uint32)>;
 
 VoidReg g_staticRegistration;
 } // namespace
 
-TEST(MemoryCallbackRegistry, KeysNonNullAndDistinct)
-{
+TEST(MemoryCallbackRegistry, KeysNonNullAndDistinct) {
     auto a = std::make_shared<int>(1);
     auto b = std::make_shared<int>(2);
     void *ka = Sdlx::detail::registerCallback(a);
@@ -338,8 +293,7 @@ TEST(MemoryCallbackRegistry, KeysNonNullAndDistinct)
     EXPECT_TRUE(Sdlx::detail::unregisterCallback(kb));
 }
 
-TEST(MemoryCallbackRegistry, FindReturnsStoredObject)
-{
+TEST(MemoryCallbackRegistry, FindReturnsStoredObject) {
     auto a = std::make_shared<int>(1);
     void *key = Sdlx::detail::registerCallback(a);
     EXPECT_EQ(Sdlx::detail::findCallback(key).get(), a.get());
@@ -349,16 +303,14 @@ TEST(MemoryCallbackRegistry, FindReturnsStoredObject)
     EXPECT_EQ(Sdlx::detail::findCallback(key), nullptr);
 }
 
-TEST(MemoryCallbackRegistry, UnregisterTrueOnce)
-{
+TEST(MemoryCallbackRegistry, UnregisterTrueOnce) {
     void *key = Sdlx::detail::registerCallback(std::make_shared<int>(1));
     EXPECT_TRUE(Sdlx::detail::unregisterCallback(key));
     EXPECT_FALSE(Sdlx::detail::unregisterCallback(key));
     EXPECT_FALSE(Sdlx::detail::unregisterCallback(nullptr));
 }
 
-TEST(MemoryCallbackRegistry, KeysAreNotReused)
-{
+TEST(MemoryCallbackRegistry, KeysAreNotReused) {
     void *first = Sdlx::detail::registerCallback(std::make_shared<int>(1));
     EXPECT_TRUE(Sdlx::detail::unregisterCallback(first));
     void *second = Sdlx::detail::registerCallback(std::make_shared<int>(1));
@@ -367,15 +319,13 @@ TEST(MemoryCallbackRegistry, KeysAreNotReused)
     EXPECT_TRUE(Sdlx::detail::unregisterCallback(second));
 }
 
-TEST(MemoryCallbackRegistry, NullCallableFails)
-{
+TEST(MemoryCallbackRegistry, NullCallableFails) {
     SDL_ClearError();
     EXPECT_EQ(Sdlx::detail::registerCallback(nullptr), nullptr);
     EXPECT_NE(std::string(SDL_GetError()), "");
 }
 
-TEST(MemoryCallbackRegistration, DefaultAndEmptyFunctionAreEmpty)
-{
+TEST(MemoryCallbackRegistration, DefaultAndEmptyFunctionAreEmpty) {
     VoidReg defaulted;
     EXPECT_EQ(defaulted.userdata(), nullptr);
     EXPECT_FALSE(defaulted);
@@ -386,15 +336,13 @@ TEST(MemoryCallbackRegistration, DefaultAndEmptyFunctionAreEmpty)
     EXPECT_NE(std::string(SDL_GetError()), "");
 }
 
-TEST(MemoryCallbackRegistration, TrampolineNullKeyReturnsDefault)
-{
+TEST(MemoryCallbackRegistration, TrampolineNullKeyReturnsDefault) {
     EXPECT_EQ(TimerReg::trampoline(nullptr, 1, 2u), 0u);
     EXPECT_FALSE((Sdlx::detail::CallbackRegistration<bool(SDL_Event *)>::trampoline(nullptr, nullptr)));
     VoidReg::trampoline(nullptr);
 }
 
-TEST(MemoryCallbackRegistration, TrampolineCallsWithArguments)
-{
+TEST(MemoryCallbackRegistration, TrampolineCallsWithArguments) {
     int calls = 0;
     SDL_TimerID seenId = 0;
     Uint32 seenInterval = 0;
@@ -411,8 +359,7 @@ TEST(MemoryCallbackRegistration, TrampolineCallsWithArguments)
     EXPECT_EQ(seenInterval, 100u);
 }
 
-TEST(MemoryCallbackRegistration, UnregisterAndDestroyStopCalls)
-{
+TEST(MemoryCallbackRegistration, UnregisterAndDestroyStopCalls) {
     int calls = 0;
     {
         TimerReg record([&](SDL_TimerID, Uint32) {
@@ -442,8 +389,7 @@ TEST(MemoryCallbackRegistration, UnregisterAndDestroyStopCalls)
     EXPECT_EQ(calls, 2);
 }
 
-TEST(MemoryCallbackRegistration, MoveTransfersAndLeavesSourceEmpty)
-{
+TEST(MemoryCallbackRegistration, MoveTransfersAndLeavesSourceEmpty) {
     int calls = 0;
     VoidReg a([&] { ++calls; });
     void *keyA = a.userdata();
@@ -471,8 +417,7 @@ TEST(MemoryCallbackRegistration, MoveTransfersAndLeavesSourceEmpty)
     EXPECT_EQ(c.userdata(), keyA);
 }
 
-TEST(MemoryCallbackRegistration, FitsSdlCallbackTypes)
-{
+TEST(MemoryCallbackRegistration, FitsSdlCallbackTypes) {
     SDL_TimerCallback t = Sdlx::detail::CallbackRegistration<Uint32(SDL_TimerID, Uint32)>::trampoline;
     SDL_NSTimerCallback ns = Sdlx::detail::CallbackRegistration<Uint64(SDL_TimerID, Uint64)>::trampoline;
     SDL_EventFilter f = Sdlx::detail::CallbackRegistration<bool(SDL_Event *)>::trampoline;
@@ -491,8 +436,7 @@ TEST(MemoryCallbackRegistration, FitsSdlCallbackTypes)
     static_assert(noexcept(Sdlx::detail::CallbackRegistration<void()>::trampoline(nullptr)));
 }
 
-TEST(MemoryCallbackRegistration, InFlightCallKeepsCallableAlive)
-{
+TEST(MemoryCallbackRegistration, InFlightCallKeepsCallableAlive) {
     auto token = std::make_shared<int>(1);
     std::weak_ptr<int> weak = token;
     std::atomic<int> calls{0};
@@ -500,8 +444,7 @@ TEST(MemoryCallbackRegistration, InFlightCallKeepsCallableAlive)
     std::promise<void> release;
     std::shared_future<void> releaseFuture = release.get_future().share();
     VoidReg record([token, &calls, &entered, releaseFuture] {
-        if (++calls == 1)
-        {
+        if (++calls == 1) {
             entered.set_value();
             releaseFuture.wait();
         }
@@ -521,8 +464,7 @@ TEST(MemoryCallbackRegistration, InFlightCallKeepsCallableAlive)
     EXPECT_TRUE(weak.expired());
 }
 
-TEST(MemoryCallbackRegistration, SelfUnregistrationByDestroyingRecord)
-{
+TEST(MemoryCallbackRegistration, SelfUnregistrationByDestroyingRecord) {
     auto token = std::make_shared<int>(1);
     std::weak_ptr<int> weak = token;
     std::optional<VoidReg> record;
@@ -542,8 +484,7 @@ TEST(MemoryCallbackRegistration, SelfUnregistrationByDestroyingRecord)
     EXPECT_EQ(calls.load(), 1);
 }
 
-TEST(MemoryCallbackRegistration, StressTrampolineWhileUnregistering)
-{
+TEST(MemoryCallbackRegistration, StressTrampolineWhileUnregistering) {
     std::atomic<long> calls{0};
     std::atomic<bool> stop{false};
     std::atomic<int> started{0};
@@ -551,26 +492,22 @@ TEST(MemoryCallbackRegistration, StressTrampolineWhileUnregistering)
     void *key = record.userdata();
     ASSERT_NE(key, nullptr);
     std::vector<std::thread> threads;
-    for (int i = 0; i < 4; ++i)
-    {
+    for (int i = 0; i < 4; ++i) {
         threads.emplace_back([&] {
             ++started;
-            while (!stop)
-            {
+            while (!stop) {
                 VoidReg::trampoline(key);
             }
         });
     }
-    while (started < 4)
-    {
+    while (started < 4) {
         std::this_thread::yield();
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
     record.unregister();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
     stop = true;
-    for (auto &thread : threads)
-    {
+    for (auto &thread : threads) {
         thread.join();
     }
     long const after = calls.load();
@@ -578,20 +515,17 @@ TEST(MemoryCallbackRegistration, StressTrampolineWhileUnregistering)
     EXPECT_EQ(calls.load(), after);
 }
 
-TEST(MemoryCallbackRegistration, StaticRegistrationSurvivesExit)
-{
+TEST(MemoryCallbackRegistration, StaticRegistrationSurvivesExit) {
     g_staticRegistration = VoidReg([] {});
     EXPECT_TRUE(g_staticRegistration);
 }
 
-namespace
-{
+namespace {
 using VoidOnce = Sdlx::detail::OneShotCallback<void()>;
 using IntOnce = Sdlx::detail::OneShotCallback<int(int)>;
 } // namespace
 
-TEST(MemoryOneShotCallback, DefaultAndEmptyFunctionAreEmpty)
-{
+TEST(MemoryOneShotCallback, DefaultAndEmptyFunctionAreEmpty) {
     VoidOnce defaulted;
     EXPECT_EQ(defaulted.userdata(), nullptr);
     EXPECT_FALSE(defaulted);
@@ -602,14 +536,12 @@ TEST(MemoryOneShotCallback, DefaultAndEmptyFunctionAreEmpty)
     EXPECT_NE(std::string(SDL_GetError()), "");
 }
 
-TEST(MemoryOneShotCallback, TrampolineNullReturnsDefault)
-{
+TEST(MemoryOneShotCallback, TrampolineNullReturnsDefault) {
     EXPECT_EQ(IntOnce::trampoline(nullptr, 5), 0);
     VoidOnce::trampoline(nullptr);
 }
 
-TEST(MemoryOneShotCallback, TrampolineCallsOnceAndDeletesRecord)
-{
+TEST(MemoryOneShotCallback, TrampolineCallsOnceAndDeletesRecord) {
     auto token = std::make_shared<int>(1);
     std::weak_ptr<int> weak = token;
     int calls = 0;
@@ -630,8 +562,7 @@ TEST(MemoryOneShotCallback, TrampolineCallsOnceAndDeletesRecord)
     EXPECT_TRUE(weak.expired());
 }
 
-TEST(MemoryOneShotCallback, DestroyingUnreleasedRecordDestroysCallableUncalled)
-{
+TEST(MemoryOneShotCallback, DestroyingUnreleasedRecordDestroysCallableUncalled) {
     auto token = std::make_shared<int>(1);
     std::weak_ptr<int> weak = token;
     int calls = 0;
@@ -644,8 +575,7 @@ TEST(MemoryOneShotCallback, DestroyingUnreleasedRecordDestroysCallableUncalled)
     EXPECT_EQ(calls, 0);
 }
 
-TEST(MemoryOneShotCallback, ReleaseEmptiesAndReturnsRecord)
-{
+TEST(MemoryOneShotCallback, ReleaseEmptiesAndReturnsRecord) {
     VoidOnce record([] {});
     void *before = record.userdata();
     ASSERT_NE(before, nullptr);
@@ -657,8 +587,7 @@ TEST(MemoryOneShotCallback, ReleaseEmptiesAndReturnsRecord)
     delete static_cast<VoidOnce::Function *>(released);
 }
 
-TEST(MemoryOneShotCallback, MoveTransfersRecord)
-{
+TEST(MemoryOneShotCallback, MoveTransfersRecord) {
     int calls = 0;
     VoidOnce a([&] { ++calls; });
     void *recordA = a.userdata();
@@ -685,8 +614,7 @@ TEST(MemoryOneShotCallback, MoveTransfersRecord)
     EXPECT_EQ(calls, 1);
 }
 
-TEST(MemoryOneShotCallback, CallRunsOnCallingThread)
-{
+TEST(MemoryOneShotCallback, CallRunsOnCallingThread) {
     std::thread::id seen;
     VoidOnce record([&seen] { seen = std::this_thread::get_id(); });
     void *userdata = record.release();
@@ -697,24 +625,18 @@ TEST(MemoryOneShotCallback, CallRunsOnCallingThread)
     EXPECT_NE(seen, std::this_thread::get_id());
 }
 
-TEST(MemoryOneShotCallback, FitsSdlMainThreadCallback)
-{
+TEST(MemoryOneShotCallback, FitsSdlMainThreadCallback) {
     SDL_MainThreadCallback f = Sdlx::detail::OneShotCallback<void()>::trampoline;
     EXPECT_NE(f, nullptr);
     static_assert(noexcept(Sdlx::detail::OneShotCallback<void()>::trampoline(nullptr)));
 }
 
-class MemoryCallbackSdl : public ::testing::Test
-{
-protected:
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+class MemoryCallbackSdl : public ::testing::Test {
+  protected:
+    void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(MemoryCallbackSdl, RunOnMainThreadRunsOnceAndReleases)
-{
+TEST_F(MemoryCallbackSdl, RunOnMainThreadRunsOnceAndReleases) {
     auto token = std::make_shared<int>(1);
     std::weak_ptr<int> weak = token;
     int calls = 0;
@@ -726,8 +648,7 @@ TEST_F(MemoryCallbackSdl, RunOnMainThreadRunsOnceAndReleases)
     EXPECT_TRUE(weak.expired());
 }
 
-TEST_F(MemoryCallbackSdl, TimerRunsOnSdlThreadAndUnregisters)
-{
+TEST_F(MemoryCallbackSdl, TimerRunsOnSdlThreadAndUnregisters) {
     using Reg = Sdlx::detail::CallbackRegistration<Uint32(SDL_TimerID, Uint32)>;
     auto token = std::make_shared<int>(1);
     std::weak_ptr<int> weak = token;
@@ -747,8 +668,7 @@ TEST_F(MemoryCallbackSdl, TimerRunsOnSdlThreadAndUnregisters)
     ASSERT_NE(id, 0u);
 
     auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-    while (count.load() < 3 && std::chrono::steady_clock::now() < deadline)
-    {
+    while (count.load() < 3 && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     EXPECT_GE(count.load(), 3);
@@ -760,22 +680,19 @@ TEST_F(MemoryCallbackSdl, TimerRunsOnSdlThreadAndUnregisters)
     SDL_RemoveTimer(id);
     reg.unregister();
     auto const deadline2 = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-    while (!weak.expired() && std::chrono::steady_clock::now() < deadline2)
-    {
+    while (!weak.expired() && std::chrono::steady_clock::now() < deadline2) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     EXPECT_TRUE(weak.expired());
 }
 
-TEST(MemoryCallbackDeathTest, ThrowingRegistrationTerminates)
-{
+TEST(MemoryCallbackDeathTest, ThrowingRegistrationTerminates) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     Sdlx::detail::CallbackRegistration<void()> reg([] { throw std::runtime_error("x"); });
     EXPECT_DEATH(Sdlx::detail::CallbackRegistration<void()>::trampoline(reg.userdata()), "");
 }
 
-TEST(MemoryCallbackDeathTest, ThrowingOneShotTerminates)
-{
+TEST(MemoryCallbackDeathTest, ThrowingOneShotTerminates) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     Sdlx::detail::OneShotCallback<void()> cb([] { throw std::runtime_error("x"); });
     EXPECT_DEATH(Sdlx::detail::OneShotCallback<void()>::trampoline(cb.release()), "");

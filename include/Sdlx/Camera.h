@@ -11,11 +11,9 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 template <typename T> struct SharedBlock;
 struct SubsystemHoldState;
 } // namespace detail
@@ -44,8 +42,7 @@ struct SubsystemHoldState;
 //! @warning    The ID in getProperties() is dead after the device was closed and reopened; it is never reset.
 //! @warning    A raw SDL_QuitSubSystem(SDL_INIT_CAMERA) not balanced by an init frees cameras under their owners.
 //! @see SDL_Camera, SDL_CloseCamera
-class Camera
-{
+class Camera {
   public:
     class Frame;
 
@@ -69,7 +66,7 @@ class Camera
 
     //! Copy constructor. The copy shares the open camera.
     //!
-    //! @param	other	The Camera to copy
+    //! @param other The Camera to copy
     Camera(Camera const &other) noexcept = default;
 
     //! Copy-assignment operator.
@@ -87,10 +84,7 @@ class Camera
     //! Returns true if a camera is available (see get).
     //!
     //! @return true if get() is not nullptr.
-    explicit operator bool() const noexcept
-    {
-        return get() != nullptr;
-    }
+    explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Gives up the camera and returns it, or nullptr if there is none.
     SDL_Camera *release() noexcept;
@@ -104,11 +98,8 @@ class Camera
     //! Exchanges two Cameras. Found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The Cameras to exchange
-    friend void swap(Camera &a, Camera &b) noexcept
-    {
-        a.swap(b);
-    }
+    //! @param a,b The Cameras to exchange
+    friend void swap(Camera &a, Camera &b) noexcept { a.swap(b); }
 
     //! Returns the ID of the camera's device.
     //!
@@ -187,8 +178,7 @@ class Camera
 //! @warning    The borrowed frame Surface must not be shared (Surface::share), destroyed or used after the Frame ends.
 //! @warning    Every Surface::Lock on the frame Surface must end before the Frame does.
 //! @see SDL_ReleaseCameraFrame
-class Camera::Frame
-{
+class Camera::Frame {
   public:
     //! Makes an empty Frame.
     Frame() noexcept = default;

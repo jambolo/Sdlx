@@ -19,28 +19,21 @@ static_assert(std::is_nothrow_move_constructible_v<Sdlx::Sensor>);
 static_assert(std::is_nothrow_move_assignable_v<Sdlx::Sensor>);
 static_assert(!std::is_convertible_v<Sdlx::Sensor, bool>);
 
-namespace
-{
+namespace {
 
 // Initializes the sensor subsystem for each test and quits SDL afterwards.
-class SensorFixture : public ::testing::Test
-{
+class SensorFixture : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         if (!SDL_InitSubSystem(SDL_INIT_SENSOR))
             GTEST_SKIP() << SDL_GetError();
     }
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
     // Returns the first enumerated sensor ID, or 0 when there is none.
     static SDL_SensorID firstSensor();
 };
 
-SDL_SensorID SensorFixture::firstSensor()
-{
+SDL_SensorID SensorFixture::firstSensor() {
     int count = 0;
     SDL_SensorID *ids = SDL_GetSensors(&count);
     SDL_SensorID id = 0;
@@ -50,31 +43,21 @@ SDL_SensorID SensorFixture::firstSensor()
     return id;
 }
 
-class SensorTest : public SensorFixture
-{
-};
+class SensorTest : public SensorFixture {};
 
-class SensorLifetime : public SensorFixture
-{
-};
+class SensorLifetime : public SensorFixture {};
 
-class SensorLifetimeSdlBehavior : public SensorFixture
-{
-};
+class SensorLifetimeSdlBehavior : public SensorFixture {};
 
 // Property cleanup probe: records that the property was destroyed.
-void SDLCALL probeCleanup(void *userdata, void * /*value*/)
-{
-    *static_cast<bool *>(userdata) = true;
-}
+void SDLCALL probeCleanup(void *userdata, void * /*value*/) { *static_cast<bool *>(userdata) = true; }
 
 constexpr char const *invalidSensor = "Parameter 'sensor' is invalid";
 constexpr char const *notFound = "Sensor 0 not found";
 
 } // namespace
 
-TEST_F(SensorTest, EmptyObject)
-{
+TEST_F(SensorTest, EmptyObject) {
     Sdlx::Sensor s;
     EXPECT_FALSE(s);
     EXPECT_EQ(s.get(), nullptr);
@@ -98,8 +81,7 @@ TEST_F(SensorTest, EmptyObject)
     EXPECT_FALSE(b.owns());
 }
 
-TEST_F(SensorTest, EmptyMembersFail)
-{
+TEST_F(SensorTest, EmptyMembersFail) {
     Sdlx::Sensor s;
     float buf[3] = {};
 
@@ -132,8 +114,7 @@ TEST_F(SensorTest, EmptyMembersFail)
     EXPECT_STREQ(SDL_GetError(), invalidSensor);
 }
 
-TEST_F(SensorTest, InvalidID)
-{
+TEST_F(SensorTest, InvalidID) {
     SDL_ClearError();
     Sdlx::Sensor s = Sdlx::Sensor::open(0);
     EXPECT_FALSE(s);
@@ -159,8 +140,7 @@ TEST_F(SensorTest, InvalidID)
     EXPECT_FALSE(b.owns());
 }
 
-TEST_F(SensorTest, GetAllMatchesSdl)
-{
+TEST_F(SensorTest, GetAllMatchesSdl) {
     std::vector<SDL_SensorID> const all = Sdlx::Sensor::getAll();
 
     int count = 0;
@@ -170,22 +150,19 @@ TEST_F(SensorTest, GetAllMatchesSdl)
         EXPECT_EQ(all[static_cast<std::size_t>(i)], raw[i]);
     SDL_free(raw);
 
-    for (SDL_SensorID id : all)
-    {
+    for (SDL_SensorID id : all) {
         EXPECT_NE(id, 0u);
         EXPECT_NE(Sdlx::Sensor::getTypeForID(id), SDL_SENSOR_INVALID);
     }
 }
 
-TEST_F(SensorTest, UpdateIsSafe)
-{
+TEST_F(SensorTest, UpdateIsSafe) {
     Sdlx::Sensor::update();
     SDL_Quit();
     Sdlx::Sensor::update();
 }
 
-TEST_F(SensorTest, OpenReal)
-{
+TEST_F(SensorTest, OpenReal) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -202,8 +179,7 @@ TEST_F(SensorTest, OpenReal)
     EXPECT_FALSE(props.owns());
 }
 
-TEST_F(SensorTest, GetDataReal)
-{
+TEST_F(SensorTest, GetDataReal) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -228,8 +204,7 @@ TEST_F(SensorTest, GetDataReal)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'num_values' is invalid");
 }
 
-TEST_F(SensorTest, MoveReal)
-{
+TEST_F(SensorTest, MoveReal) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -258,8 +233,7 @@ TEST_F(SensorTest, MoveReal)
     EXPECT_FALSE(d);
 }
 
-TEST_F(SensorTest, ResetToOwnSensorKeepsItReal)
-{
+TEST_F(SensorTest, ResetToOwnSensorKeepsItReal) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -279,8 +253,7 @@ TEST_F(SensorTest, ResetToOwnSensorKeepsItReal)
     EXPECT_EQ(SDL_GetSensorFromID(id), nullptr);
 }
 
-TEST_F(SensorTest, ReleaseReal)
-{
+TEST_F(SensorTest, ReleaseReal) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -293,8 +266,7 @@ TEST_F(SensorTest, ReleaseReal)
     SDL_CloseSensor(raw);
 }
 
-TEST_F(SensorTest, BorrowReal)
-{
+TEST_F(SensorTest, BorrowReal) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -315,8 +287,7 @@ TEST_F(SensorTest, BorrowReal)
     EXPECT_EQ(Sdlx::Sensor::fromID(id).get(), nullptr);
 }
 
-TEST_F(SensorTest, TwoOwnersReal)
-{
+TEST_F(SensorTest, TwoOwnersReal) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -331,16 +302,14 @@ TEST_F(SensorTest, TwoOwnersReal)
     EXPECT_EQ(b.getID(), id);
 }
 
-TEST_F(SensorLifetime, OpenWithoutSubsystemDropsHold)
-{
+TEST_F(SensorLifetime, OpenWithoutSubsystemDropsHold) {
     SDL_Quit();
     Sdlx::Sensor s = Sdlx::Sensor::open(0);
     EXPECT_FALSE(s);
     EXPECT_EQ(SDL_WasInit(SDL_INIT_SENSOR), 0u);
 }
 
-TEST_F(SensorLifetime, OwnerHoldsSubsystem)
-{
+TEST_F(SensorLifetime, OwnerHoldsSubsystem) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -355,8 +324,7 @@ TEST_F(SensorLifetime, OwnerHoldsSubsystem)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_SENSOR), 0u);
 }
 
-TEST_F(SensorLifetime, EmptyAfterQuit)
-{
+TEST_F(SensorLifetime, EmptyAfterQuit) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -374,8 +342,7 @@ TEST_F(SensorLifetime, EmptyAfterQuit)
     b.reset();
 }
 
-TEST_F(SensorLifetime, BorrowEmptyAfterSubsystemQuit)
-{
+TEST_F(SensorLifetime, BorrowEmptyAfterSubsystemQuit) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -388,16 +355,14 @@ TEST_F(SensorLifetime, BorrowEmptyAfterSubsystemQuit)
     EXPECT_FALSE(b);
 }
 
-TEST_F(SensorLifetimeSdlBehavior, OpenInvalidID)
-{
+TEST_F(SensorLifetimeSdlBehavior, OpenInvalidID) {
     SDL_ClearError();
     EXPECT_EQ(SDL_OpenSensor(0), nullptr);
     EXPECT_STREQ(SDL_GetError(), notFound);
     EXPECT_EQ(SDL_GetSensorFromID(0), nullptr);
 }
 
-TEST_F(SensorLifetimeSdlBehavior, ReopenReturnsSamePointer)
-{
+TEST_F(SensorLifetimeSdlBehavior, ReopenReturnsSamePointer) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -410,8 +375,7 @@ TEST_F(SensorLifetimeSdlBehavior, ReopenReturnsSamePointer)
     SDL_CloseSensor(b);
 }
 
-TEST_F(SensorLifetimeSdlBehavior, PropertiesDestroyedAtLastClose)
-{
+TEST_F(SensorLifetimeSdlBehavior, PropertiesDestroyedAtLastClose) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";
@@ -430,8 +394,7 @@ TEST_F(SensorLifetimeSdlBehavior, PropertiesDestroyedAtLastClose)
     EXPECT_TRUE(flag);
 }
 
-TEST_F(SensorLifetimeSdlBehavior, SubsystemQuitForceCloses)
-{
+TEST_F(SensorLifetimeSdlBehavior, SubsystemQuitForceCloses) {
     SDL_SensorID const id = firstSensor();
     if (id == 0)
         GTEST_SKIP() << "No sensor";

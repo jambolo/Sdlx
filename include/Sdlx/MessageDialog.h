@@ -8,22 +8,19 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A copyable value describing a native message box; show() displays it.
 //!
 //! The parent window is stored as a window ID, so the builder stays copyable and a stale parent is rejected by lookup.
 //!
 //! @see SDL_MessageBoxData, SDL_ShowMessageBox
-class MessageDialog
-{
+class MessageDialog {
   public:
     //! One button of the message box.
     //!
     //! @see SDL_MessageBoxButtonData
-    struct Button
-    {
+    struct Button {
         int id = 0;                          //!< The value show() returns when the user picks this button.
         std::string text;                    //!< The UTF-8 label.
         SDL_MessageBoxButtonFlags flags = 0; //!< SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT / _ESCAPEKEY_DEFAULT.

@@ -12,11 +12,9 @@
 #include <optional>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 template <typename T> struct SharedBlock;
 } // namespace detail
 
@@ -26,8 +24,7 @@ template <typename T> struct SharedBlock;
 //! task was started.
 //!
 //! @see SDL_AsyncIOOutcome
-struct AsyncIOOutcome
-{
+struct AsyncIOOutcome {
     SDL_AsyncIOTaskType type = SDL_ASYNCIO_TASK_READ; //!< Read, write or close.
     SDL_AsyncIOResult result = SDL_ASYNCIO_FAILURE;   //!< Complete, failure or canceled.
     Uint64 offset = 0;                                //!< The file offset of the task.
@@ -56,8 +53,7 @@ struct AsyncIOOutcome
 //!             the vector and the user value of another task.
 //! @warning    release() of a queue leaks the vectors and user values of its untaken results.
 //! @see SDL_AsyncIOQueue, SDL_DestroyAsyncIOQueue
-class AsyncIOQueue
-{
+class AsyncIOQueue {
   public:
     //! Makes an empty queue. It makes no SDL call.
     AsyncIOQueue() noexcept = default;
@@ -72,19 +68,19 @@ class AsyncIOQueue
 
     //! Copies an AsyncIOQueue; both share the same queue.
     //!
-    //! @param	other	The queue to copy.
+    //! @param other The queue to copy.
     AsyncIOQueue(AsyncIOQueue const &other) noexcept = default;
 
     //! Moves a queue; the source is left empty.
     //!
-    //! @param	other	The queue to move from.
+    //! @param other The queue to move from.
     AsyncIOQueue(AsyncIOQueue &&other) noexcept = default;
 
     //! Copy-assigns an AsyncIOQueue; both share the same queue.
     //!
     //! The queue this AsyncIOQueue shared is let go of, as the destructor does.
     //!
-    //! @param	other	The queue to copy.
+    //! @param other The queue to copy.
     //! @return This AsyncIOQueue.
     AsyncIOQueue &operator=(AsyncIOQueue const &other) noexcept = default;
 
@@ -92,7 +88,7 @@ class AsyncIOQueue
     //!
     //! The queue this AsyncIOQueue shared is let go of, as the destructor does.
     //!
-    //! @param	other	The queue to move from.
+    //! @param other The queue to move from.
     //! @return This AsyncIOQueue.
     AsyncIOQueue &operator=(AsyncIOQueue &&other) noexcept = default;
 
@@ -151,8 +147,7 @@ class AsyncIOQueue
 //!             the vector and the user value of another task.
 //! @warning    Do not adopt a handle another AsyncIO owns.
 //! @see SDL_AsyncIO, SDL_CloseAsyncIO
-class AsyncIO
-{
+class AsyncIO {
   public:
     //! Makes an empty AsyncIO.
     AsyncIO() noexcept;

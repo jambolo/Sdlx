@@ -23,12 +23,10 @@
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
    members are declared in the order they must be created: they are destroyed in reverse. When the window is closed,
    Application's default event handler ends the program. */
-class SimplePlaybackCallbackApp : public Sdlx::Application
-{
+class SimplePlaybackCallbackApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
-    Result init(std::vector<std::string> const &) override
-    {
+    Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Simple Audio Playback Callback", "1.0",
                                       "com.example.audio-simple-playback-callback");
 
@@ -98,8 +96,7 @@ class SimplePlaybackCallbackApp : public Sdlx::Application
     }
 
     /* This function runs once per frame, and is the heart of the program. */
-    Result iterate() override
-    {
+    Result iterate() override {
         /* we're not doing anything with the renderer, so just blank it out. */
         renderer_.clear();
         renderer_.present();

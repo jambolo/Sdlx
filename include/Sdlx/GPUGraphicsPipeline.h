@@ -4,8 +4,7 @@
 
 #include <SDL3/SDL.h>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
 //! A GPU graphics pipeline.
 //!
@@ -32,8 +31,7 @@ namespace Sdlx
 //! @warning    A pipeline of a borrowed GPUDevice does not keep the device alive.
 //! @see SDL_GPUGraphicsPipeline, SDL_ReleaseGPUGraphicsPipeline
 
-class GPUGraphicsPipeline
-{
+class GPUGraphicsPipeline {
   public:
     //! Creates a graphics pipeline.
     GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphicsPipelineCreateInfo const &info);
@@ -72,7 +70,7 @@ class GPUGraphicsPipeline
     //! Its pointers (the shaders, the vertex buffer descriptions and attributes, and the color target descriptions)
     //! are always nullptr, and its props field 0, since what they pointed to may no longer exist; the counts are kept.
     //!
-    //! @return	The description
+    //! @return The description
     SDL_GPUGraphicsPipelineCreateInfo const &getInfo() const noexcept { return info_; }
 
     //! Releases ownership of the owned pipeline and returns it, or nullptr if there is none.
@@ -92,12 +90,12 @@ class GPUGraphicsPipeline
     //!
     //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
     //!
-    //! @param	a,b		The GPUGraphicsPipelines to exchange
+    //! @param a,b The GPUGraphicsPipelines to exchange
     friend void swap(GPUGraphicsPipeline &a, GPUGraphicsPipeline &b) noexcept { a.swap(b); }
 
     //! Returns true if a pipeline is owned.
     //!
-    //! @return	true if a pipeline is owned
+    //! @return true if a pipeline is owned
     explicit operator bool() const noexcept { return get() != nullptr; }
 
   private:

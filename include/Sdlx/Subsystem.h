@@ -6,11 +6,9 @@
 
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 struct SubsystemHoldState;
 } // namespace detail
 
@@ -23,8 +21,7 @@ struct SubsystemHoldState;
 //! subsystems they depend on (events).
 //!
 //! @warning An unbalanced SDL_QuitSubSystem in application code can take a subsystem down under a live Subsystem.
-class Subsystem
-{
+class Subsystem {
   public:
     //! Makes an empty Subsystem.
     //!
@@ -36,23 +33,23 @@ class Subsystem
 
     //! Copies a Subsystem; both share the same hold.
     //!
-    //! @param	other	The Subsystem to copy.
+    //! @param other The Subsystem to copy.
     Subsystem(Subsystem const &other) noexcept = default;
 
     //! Moves a Subsystem; the source is left empty.
     //!
-    //! @param	other	The Subsystem to move from.
+    //! @param other The Subsystem to move from.
     Subsystem(Subsystem &&other) noexcept = default;
 
     //! Copy-assigns a Subsystem; both share the same hold.
     //!
-    //! @param	other	The Subsystem to copy.
+    //! @param other The Subsystem to copy.
     //! @return *this.
     Subsystem &operator=(Subsystem const &other) noexcept = default;
 
     //! Move-assigns a Subsystem; the source is left empty.
     //!
-    //! @param	other	The Subsystem to move from.
+    //! @param other The Subsystem to move from.
     //! @return *this.
     Subsystem &operator=(Subsystem &&other) noexcept = default;
 

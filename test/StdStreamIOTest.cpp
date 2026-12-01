@@ -11,8 +11,7 @@
 
 using Sdlx::detail::IOHandle;
 
-TEST(StdStreamIOTest, ReadsAndSeeksTheStandardStream)
-{
+TEST(StdStreamIOTest, ReadsAndSeeksTheStandardStream) {
     std::istringstream in("0123456789");
     IOHandle io = Sdlx::detail::openInput(in);
     ASSERT_TRUE(io) << SDL_GetError();
@@ -34,8 +33,7 @@ TEST(StdStreamIOTest, ReadsAndSeeksTheStandardStream)
     EXPECT_EQ(in.tellg(), std::streampos(3));
 }
 
-TEST(StdStreamIOTest, StartsAtTheCurrentPositionAndLeavesTheStreamOpen)
-{
+TEST(StdStreamIOTest, StartsAtTheCurrentPositionAndLeavesTheStreamOpen) {
     std::istringstream in("headBODY");
     in.seekg(4);
     {
@@ -52,8 +50,7 @@ TEST(StdStreamIOTest, StartsAtTheCurrentPositionAndLeavesTheStreamOpen)
     EXPECT_EQ(std::string(rest, 2), "DY");
 }
 
-TEST(StdStreamIOTest, ItIsReadOnly)
-{
+TEST(StdStreamIOTest, ItIsReadOnly) {
     std::istringstream in("abc");
     IOHandle io = Sdlx::detail::openInput(in);
     ASSERT_TRUE(io);
@@ -61,10 +58,8 @@ TEST(StdStreamIOTest, ItIsReadOnly)
     EXPECT_EQ(SDL_GetIOStatus(io.get()), SDL_IO_STATUS_READONLY);
 }
 
-TEST(StdStreamIOTest, SeekRejectsUnseekableStreamsAndBadOffsets)
-{
-    class ForwardOnly final : public std::streambuf
-    {
+TEST(StdStreamIOTest, SeekRejectsUnseekableStreamsAndBadOffsets) {
+    class ForwardOnly final : public std::streambuf {
       public:
         ForwardOnly() { setg(text_, text_, text_ + 3); }
 
@@ -85,8 +80,7 @@ TEST(StdStreamIOTest, SeekRejectsUnseekableStreamsAndBadOffsets)
     EXPECT_EQ(SDL_SeekIO(other.get(), 1, SDL_IO_SEEK_SET), 1);
 }
 
-TEST(StdStreamIOTest, ReadReportsAFailedStreamAsAnError)
-{
+TEST(StdStreamIOTest, ReadReportsAFailedStreamAsAnError) {
     std::istringstream in("abc");
     in.setstate(std::ios::badbit);
     IOHandle io = Sdlx::detail::openInput(in);
@@ -97,8 +91,7 @@ TEST(StdStreamIOTest, ReadReportsAFailedStreamAsAnError)
     EXPECT_EQ(SDL_SeekIO(io.get(), 0, SDL_IO_SEEK_SET), -1);
 }
 
-TEST(StdStreamIOTest, ReadSurvivesAnExceptionFromTheStream)
-{
+TEST(StdStreamIOTest, ReadSurvivesAnExceptionFromTheStream) {
     std::istringstream in("abc");
     in.exceptions(std::ios::eofbit | std::ios::failbit | std::ios::badbit);
     IOHandle io = Sdlx::detail::openInput(in);
@@ -109,8 +102,7 @@ TEST(StdStreamIOTest, ReadSurvivesAnExceptionFromTheStream)
     EXPECT_EQ(std::string(buffer, 3), "abc");
 }
 
-TEST(StdStreamIOTest, CollectorHoldsWhatIsWrittenAndDrainsIt)
-{
+TEST(StdStreamIOTest, CollectorHoldsWhatIsWrittenAndDrainsIt) {
     IOHandle io = Sdlx::detail::openCollector();
     ASSERT_TRUE(io) << SDL_GetError();
     EXPECT_EQ(SDL_WriteIO(io.get(), "hello ", 6), 6u);
@@ -122,8 +114,7 @@ TEST(StdStreamIOTest, CollectorHoldsWhatIsWrittenAndDrainsIt)
     EXPECT_EQ(out.str(), "[hello world");
 }
 
-TEST(StdStreamIOTest, DrainingAnEmptyCollectorWritesNothing)
-{
+TEST(StdStreamIOTest, DrainingAnEmptyCollectorWritesNothing) {
     IOHandle io = Sdlx::detail::openCollector();
     ASSERT_TRUE(io);
     std::ostringstream out;
@@ -131,8 +122,7 @@ TEST(StdStreamIOTest, DrainingAnEmptyCollectorWritesNothing)
     EXPECT_TRUE(out.str().empty());
 }
 
-TEST(StdStreamIOTest, DrainingToAFailedStreamFails)
-{
+TEST(StdStreamIOTest, DrainingToAFailedStreamFails) {
     IOHandle io = Sdlx::detail::openCollector();
     ASSERT_TRUE(io);
     EXPECT_EQ(SDL_WriteIO(io.get(), "data", 4), 4u);

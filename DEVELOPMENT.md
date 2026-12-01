@@ -243,8 +243,10 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 Every `*.cpp` file in `test/` is built as its own executable named `Sdlx_<filename>`, and its tests are discovered
-automatically. The tests run headless, using in-memory surfaces and the SDL event queue, so keep real windows out of
-them. The texture and renderer tests (`TextureTest.cpp`, `RendererTest.cpp`) use a software renderer that draws to
+automatically. The one exception is `test/ApplicationMain/`, which holds a program whose `main` comes from SDL; it is
+built without `gtest_main` and registered with `add_test`, and the glob does not recurse into it. The tests run
+headless, using in-memory surfaces and the SDL event queue, so keep real windows out of them. The texture and
+renderer tests (`TextureTest.cpp`, `RendererTest.cpp`) use a software renderer that draws to
 an in-memory surface. The tests that need a window or the mouse (`WindowTest.cpp`, `CursorTest.cpp`, and the window
 tests in `RendererTest.cpp`) use SDL's `dummy` video driver, which creates windows without a display. It accepts a
 parent at creation (`SDL_PROP_WINDOW_CREATE_PARENT_POINTER`; the child is destroyed with its parent), but

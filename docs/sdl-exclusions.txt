@@ -65,6 +65,12 @@ excluded SDL_LogError       printf-style variadic, Log statics pass a formatted 
 excluded SDL_LogCritical    printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
 excluded SDL_LogMessageV    va_list form of SDL_LogMessage, Log statics pass a formatted std::string
 
+# App entry, SDL_main.h
+excluded SDL_SetMainReady   SDL's own main calls it through SDL_RunApp, and Application::run is for platforms that start ready
+excluded SDL_RunApp         the main that SDL_main.h defines for SDLX_APPLICATION_MAIN calls it, and a program with its own main uses Application::run
+excluded SDL_RegisterApp    Windows window class registration that SDL makes itself when video initializes
+excluded SDL_UnregisterApp  undoes SDL_RegisterApp, which SDL calls itself when video quits
+
 # Deferred headers
 deferred SDL_touch.h       2.5
 deferred SDL_pen.h         2.5
@@ -76,7 +82,6 @@ deferred SDL_vulkan.h      3.7
 deferred SDL_metal.h       3.7
 deferred SDL_egl.h         3.7
 deferred SDL_system.h      3.8
-deferred SDL_main.h        3.8
 deferred SDL_locale.h      3.9
 deferred SDL_assert.h      3.9
 

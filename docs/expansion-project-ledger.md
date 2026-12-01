@@ -4,7 +4,7 @@
 - project-name: expansion
 - artifacts-dir: docs
 - develop-branch: develop
-- current-milestone: 11
+- current-milestone: done
 
 ## Milestones
 | # | Name | Status  | Branch | Merge commit | Notes |
@@ -20,8 +20,8 @@
 | 9 | Async I/O | done | milestone/9-async-io | cc3ba41 | archive/expansion-m9 |
 | 10 | Sensor | done | milestone/10-sensor | 66c846b | archive/expansion-m10 |
 | 11 | Haptic | done | milestone/11-haptic | 13d38d7 | archive/expansion-m11 |
-| 12 | Camera | in-progress | milestone/12-camera | | |
-| 13 | Application | pending | | | |
+| 12 | Camera | done | milestone/12-camera | f92e8e6 | archive/expansion-m12 |
+| 13 | Application | done | milestone/13-application | 5fbc40d | archive/expansion-m13 |
 
 ## Events
 <!-- lead-developer appends: milestone | event (planned / phase N done / evaluated /
@@ -73,3 +73,22 @@
 | 10 | phase 1 done | decomposer: 111569 tokens, 23 tool uses, 265 s; supervisor: 78060 tokens, 36 tool uses, 2234 s; 4 steps, 0 retries; Phase 1 DoD 10/10; real-sensor tests skip on this host (no sensor) |
 | 10 | evaluated | Milestone 10 DoD PASS 6/6 |
 | 10 | merged | 66c846b on develop; archive/expansion-m10 |
+| 11 | planned | planner: 153514 tokens, 33 tool uses, 487 s; e1bc429; SDL_OpenHapticFromMouse index/ID bug and Windows SDL_Quit joystick-before-haptic order documented, not worked around |
+| 11 | escalated | supervisor phase 1: Phase 1 DoD reported killed by host low-memory after all 6 steps merged (its log later showed a complete pass); owner chose re-run via supervisor |
+| 11 | phase 1 done | decomposer: 129880 tokens, 38 tool uses, 405 s; supervisor: 89892 tokens, 36 tool uses, 2991 s + resume 66337 tokens, 10 tool uses, 249 s; 6 steps, 1 revision (step 06 docs placement corrected by supervisor); Phase 1 DoD 10/10 |
+| 11 | evaluated | Milestone 11 DoD PASS 6/6 |
+| 11 | merged | 13d38d7 on develop; archive/expansion-m11 |
+| 12 | planned | planner: 155789 tokens, 36 tool uses, 467 s; e16722e; dummy camera driver reports no devices, so device tests skip on both hosts |
+| 12 | phase 1 done | decomposer: 130405 tokens, 30 tool uses, 324 s; supervisor: 87291 tokens, 45 tool uses, 3248 s; 4 steps, 0 retries; Phase 1 DoD 10/10 |
+| 12 | evaluated | Milestone 12 DoD PASS 6/6 |
+| 12 | merged | f92e8e6 on develop; archive/expansion-m12 |
+| 13 | planned | planner: 148705 tokens, 37 tool uses, 522 s; 040e59d |
+| 13 | phase 1 done | decomposer: 139258 tokens, 32 tool uses, 428 s; supervisor: 90570 tokens, 30 tool uses, 2676 s; 4 steps, 0 retries; Phase 1 DoD 12/12; ApplicationMain.h passes header-set verification |
+| 13 | evaluated | Milestone 13 DoD PASS 6/6 |
+| 13 | merged | 5fbc40d on develop; archive/expansion-m13 |
+| project | evaluated | Project DoD PASS 8/8 on a5bfcdc; manual item "CI is green" skipped by owner (not checked, nothing pushed) |
+| project | complete | all 13 milestones merged into develop |
+| project | history rewritten | after completion, develop was reset to dfbeceb (owner's examples work) and the expansion rebased onto feature/expansion as 4871609..25fdd39: messages shifted one milestone off their contents, m7+m10, m8+m11 and m9+m12 combined, m13 dropped, ledger left at m12 in-progress, archive tags lost; owner chose to keep those commits as they are |
+| project | recovered | m1-m12 content on feature/expansion verified against the original develop (82bb23b, now tag archive/expansion-develop, which keeps the Merge commit SHAs above reachable); archive/expansion-m1..m13 and archive/implementation-m1..m22 re-tagged from the reflog |
+| 13 | restored | 5fbc40d re-applied on feature/expansion as 590d0b8, docs conflicts resolved to the owner's high-level docs; Milestone 13 DoD PASS 6/6 |
+| project | evaluated | Project DoD PASS 8/8 on 590d0b8; manual item "CI is green" not checked (nothing pushed) |

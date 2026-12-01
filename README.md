@@ -93,6 +93,11 @@ on it goes, so once wrappers hold the subsystems they need (video for a `Window`
 otherwise quit with its last object and initialize again with the next. Holds made before a `Session` ends, or before
 any `SDL_Quit`, read as empty afterwards and quit nothing.
 
+A program driven by SDL's main callbacks (needed on Emscripten, iOS and Android) derives from `Application` instead,
+started by `Application::run<T>` from its own `main` or by `SDLX_APPLICATION_MAIN(T)` from
+`<Sdlx/ApplicationMain.h>` where SDL owns `main`. An `Application` takes the place of the `Session`, so do not hold a
+`Session` in one.
+
 ## Documentation
 
 API documentation is generated with Doxygen and published at <https://jambolo.github.io/Sdlx>.

@@ -1,10 +1,8 @@
 // Tests AudioStream; runs headless with no subsystem initialized.
 
 #include <Sdlx/AudioStream.h>
-#include <Sdlx/IOStream.h>
 #include <Sdlx/Properties.h>
 
-#include "IOStreamTestInterface.h"
 #include "Lifetime.h"
 
 #include <gtest/gtest.h>
@@ -13,7 +11,9 @@
 #include <chrono>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -1034,64 +1034,56 @@ TEST(AudioStreamNoCopyTest, EmptyStreamFails)
 TEST(AudioStreamStaticsTest, LoadWAVFromAStream)
 {
     auto wav = makeWav({1, -2, 300, -400});
-    auto io = Sdlx::IOStream::fromConstMemory(wav.data(), wav.size());
+    std::istringstream stream(std::string(wav.begin(), wav.end()), std::ios::binary);
     SDL_AudioSpec spec{};
     Uint32 length = 0;
-    auto data = Sdlx::AudioStream::loadWAV(io, spec, length);
+    auto data = Sdlx::AudioStream::loadWAV(stream, spec, length);
     ASSERT_TRUE(data);
     EXPECT_TRUE(sameSpec(spec, MONO_S16));
     EXPECT_EQ(length, 8u);
     Sint16 const expected[4] = {1, -2, 300, -400};
     EXPECT_EQ(std::memcmp(data.get(), expected, 8), 0);
-    EXPECT_TRUE(io);
+    EXPECT_FALSE(stream.bad());
 }
 
-TEST(AudioStreamStaticsTest, LoadWAVLeavesAReferencedStreamOpen)
+TEST(AudioStreamStaticsTest, LoadWAVReadsFromTheStreamPosition)
 {
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    log->data = makeWav({1, 2});
-    auto io = Sdlx::IOStream::open(std::make_unique<IOStreamTestSupport::RecordingInterface>(log));
-    ASSERT_TRUE(io);
+    auto wav = makeWav({1, 2});
+    std::string text = "junk";
+    text.append(wav.begin(), wav.end());
+    std::istringstream stream(text, std::ios::binary);
+    stream.seekg(4);
     SDL_AudioSpec spec{};
     Uint32 length = 0;
-    EXPECT_TRUE(Sdlx::AudioStream::loadWAV(io, spec, length));
-    EXPECT_EQ(log->closes, 0);
-    EXPECT_TRUE(io);
-    EXPECT_TRUE(io.close());
-    EXPECT_EQ(log->closes, 1);
-}
+    auto data = Sdlx::AudioStream::loadWAV(stream, spec, length);
+    ASSERT_TRUE(data);
+    EXPECT_EQ(length, 4u);
 
-TEST(AudioStreamStaticsTest, LoadWAVClosesAMovedStream)
-{
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    log->data = makeWav({1, 2});
-    auto io = Sdlx::IOStream::open(std::make_unique<IOStreamTestSupport::RecordingInterface>(log));
-    ASSERT_TRUE(io);
-    SDL_AudioSpec spec{};
-    Uint32 length = 0;
-    EXPECT_TRUE(Sdlx::AudioStream::loadWAV(std::move(io), spec, length));
-    EXPECT_EQ(log->closes, 1);
-
-    auto log2 = std::make_shared<IOStreamTestSupport::StreamLog>();
-    log2->data = {'N', 'O', 'P', 'E', 0, 0, 0, 0, 'W', 'A', 'V', 'E'};
-    auto io2 = Sdlx::IOStream::open(std::make_unique<IOStreamTestSupport::RecordingInterface>(log2));
-    ASSERT_TRUE(io2);
-    EXPECT_FALSE(Sdlx::AudioStream::loadWAV(std::move(io2), spec, length));
-    EXPECT_EQ(length, 0u);
-    EXPECT_EQ(spec.format, SDL_AUDIO_UNKNOWN);
-    EXPECT_EQ(log2->closes, 1);
+    // The stream can be loaded again after it is rewound.
+    stream.clear();
+    stream.seekg(4);
+    EXPECT_TRUE(Sdlx::AudioStream::loadWAV(stream, spec, length));
 }
 
 TEST(AudioStreamStaticsTest, LoadWAVFromAFile)
 {
     auto wav = makeWav({1, -2, 300, -400});
     TempFile file("Load");
-    ASSERT_TRUE(Sdlx::IOStream::saveFile(file.c_str(), wav.data(), wav.size()));
+    {
+        std::ofstream out(file.c_str(), std::ios::binary);
+        ASSERT_TRUE(out);
+        out.write(reinterpret_cast<char const *>(wav.data()), static_cast<std::streamsize>(wav.size()));
+    }
     SDL_AudioSpec spec{};
     Uint32 length = 0;
     auto data = Sdlx::AudioStream::loadWAV(file.c_str(), spec, length);
     ASSERT_TRUE(data);
     EXPECT_TRUE(sameSpec(spec, MONO_S16));
+    EXPECT_EQ(length, 8u);
+
+    std::ifstream in(file.c_str(), std::ios::binary);
+    ASSERT_TRUE(in);
+    EXPECT_TRUE(Sdlx::AudioStream::loadWAV(in, spec, length));
     EXPECT_EQ(length, 8u);
 
     TempFile missing("Missing");
@@ -1103,13 +1095,13 @@ TEST(AudioStreamStaticsTest, LoadWAVFromAFile)
 
 TEST(AudioStreamStaticsTest, LoadWAVRejectsNonWaveData)
 {
-    std::string text = "This is not a WAVE file at all.";
-    auto io = Sdlx::IOStream::fromConstMemory(text.data(), text.size());
+    std::istringstream stream("This is not a WAVE file at all.");
     SDL_AudioSpec spec{};
     Uint32 length = 5;
     SDL_SetError("unchanged");
-    EXPECT_FALSE(Sdlx::AudioStream::loadWAV(io, spec, length));
+    EXPECT_FALSE(Sdlx::AudioStream::loadWAV(stream, spec, length));
     EXPECT_EQ(length, 0u);
+    EXPECT_EQ(spec.format, SDL_AUDIO_UNKNOWN);
     EXPECT_NE(error().find("not a Waveform file"), std::string::npos);
 }
 
@@ -1117,16 +1109,8 @@ TEST(AudioStreamStaticsTest, LoadWAVRefusesAnEmptyStreamAndPath)
 {
     SDL_AudioSpec spec{};
     Uint32 length = 5;
-    Sdlx::IOStream empty;
-    SDL_SetError("unchanged");
+    std::istringstream empty;
     EXPECT_FALSE(Sdlx::AudioStream::loadWAV(empty, spec, length));
-    EXPECT_EQ(error(), "Parameter 'src' is invalid");
-    EXPECT_EQ(length, 0u);
-
-    length = 5;
-    SDL_SetError("unchanged");
-    EXPECT_FALSE(Sdlx::AudioStream::loadWAV(Sdlx::IOStream(), spec, length));
-    EXPECT_EQ(error(), "Parameter 'src' is invalid");
     EXPECT_EQ(length, 0u);
 
     length = 5;

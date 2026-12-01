@@ -3,13 +3,15 @@
  */
 
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
-#include <Sdlx/IOStream.h>
 #include <Sdlx/Keyboard.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
 #include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -131,13 +133,12 @@ class InfiniteMonkeysApp : public Sdlx::Application
 
         if (arg < args.size()) {
             const char *file = args[arg].c_str();
-            size_t size;
-            auto data = Sdlx::IOStream::loadFile(file, size);
-            if (!data) {
-                SDL_Log("Couldn't open %s: %s", file, SDL_GetError());
+            std::ifstream input(std::filesystem::u8path(file), std::ios::binary);
+            if (!input) {
+                SDL_Log("Couldn't open %s", file);
                 return Result::FAILURE;
             }
-            text_.assign(reinterpret_cast<char const *>(data.get()), size);
+            text_.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
         } else {
             text_ = DEFAULT_TEXT;
         }

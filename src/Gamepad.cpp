@@ -1,6 +1,7 @@
 #include "Gamepad.h"
 
 #include "Lifetime.h"
+#include "StdStreamIO.h"
 #include "Take.h"
 
 #include <utility>
@@ -812,28 +813,16 @@ int Gamepad::addMappingsFromFile(char const *file) noexcept
 }
 
 //! @details Needs the gamepad subsystem initialized.
-//! @param	src	The stream.
+//! @param	src	The stream, which must be seekable. It is read to its end and left open.
 //! @return The number of mappings added or updated, or -1 on failure.
-int Gamepad::addMappingsFromFile(IOStream &src) noexcept
+int Gamepad::addMappingsFromFile(std::istream &src) noexcept
 {
-    SDL_IOStream *raw = src.get();
-    if (raw == nullptr)
+    detail::IOHandle io = detail::openInput(src);
+    if (!io)
     {
-        SDL_InvalidParamError("src");
         return -1;
     }
-    return SDL_AddGamepadMappingsFromIO(raw, false);
-}
-
-//! @details Needs the gamepad subsystem initialized.
-//! @param	src	The stream.
-//! @return The number of mappings added or updated, or -1 on failure.
-int Gamepad::addMappingsFromFile(IOStream &&src) noexcept
-{
-    IOStream stream(std::move(src));
-    int result = addMappingsFromFile(stream);
-    stream.close();
-    return result;
+    return SDL_AddGamepadMappingsFromIO(io.get(), false);
 }
 
 //! @details Needs the gamepad subsystem initialized.

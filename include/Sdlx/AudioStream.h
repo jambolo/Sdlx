@@ -2,13 +2,13 @@
 
 #pragma once
 
-#include "IOStream.h"
 #include "Memory.h"
 #include "Properties.h"
 
 #include <SDL3/SDL.h>
 
 #include <functional>
+#include <iosfwd>
 #include <memory>
 #include <vector>
 
@@ -289,15 +289,10 @@ class AudioStream
     //! @see SDL_LoadWAV
     [[nodiscard]] static SdlPtr<Uint8[]> loadWAV(char const *path, SDL_AudioSpec &spec, Uint32 &length) noexcept;
 
-    //! Loads WAV data from a stream, which is left open.
+    //! Loads WAV data from a stream, which must be seekable.
     //!
     //! @see SDL_LoadWAV_IO
-    [[nodiscard]] static SdlPtr<Uint8[]> loadWAV(IOStream &src, SDL_AudioSpec &spec, Uint32 &length) noexcept;
-
-    //! Loads WAV data from a stream and closes it.
-    //!
-    //! @see SDL_LoadWAV_IO
-    [[nodiscard]] static SdlPtr<Uint8[]> loadWAV(IOStream &&src, SDL_AudioSpec &spec, Uint32 &length) noexcept;
+    [[nodiscard]] static SdlPtr<Uint8[]> loadWAV(std::istream &src, SDL_AudioSpec &spec, Uint32 &length) noexcept;
 
     //! Mixes audio into a buffer, clamping the sum.
     //!

@@ -1,12 +1,12 @@
 #pragma once
 
-#include "IOStream.h"
 #include "Palette.h"
 #include "Properties.h"
 
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <iosfwd>
 #include <memory>
 #include <vector>
 
@@ -727,8 +727,8 @@ class Surface
     //! @name Loading and saving
     //! These load and save BMP and PNG files without SDL3_image. A load function returns a Surface that owns nothing on
     //! failure, and a save function returns false; call SDL_GetError for the reason.
-    //! A function that takes an `IOStream &` leaves the stream open, and one that takes an `IOStream &&` closes it
-    //! afterwards, even if it fails.
+    //! A function that takes a `std::istream &` or a `std::ostream &` uses the stream from its current position and
+    //! leaves it open. A `std::istream` must be seekable, as a file or string stream is.
     //! @{
 
     //! Loads a BMP or PNG file.
@@ -738,15 +738,12 @@ class Surface
     //! @see SDL_LoadSurface
     [[nodiscard]] static Surface load(char const *file) { return Surface(SDL_LoadSurface(file)); }
 
-    //! Loads a BMP or PNG image from a stream, leaving the stream open.
+    //! Loads a BMP or PNG image from a stream.
     //!
-    //! @param	src	The stream to read from; it is left open, at the position after what was read
+    //! @param	src	The stream to read from, which must be seekable; it is left at the position after what was read
     //! @return The loaded Surface.
     //! @see SDL_LoadSurface_IO
-    [[nodiscard]] static Surface load(IOStream &src) { return Surface(SDL_LoadSurface_IO(src.get(), false)); }
-
-    //! Loads a BMP or PNG image from a stream, then closes the stream, even if loading fails.
-    [[nodiscard]] static Surface load(IOStream &&src);
+    [[nodiscard]] static Surface load(std::istream &src);
 
     //! Loads a BMP file.
     //!
@@ -755,15 +752,12 @@ class Surface
     //! @see SDL_LoadBMP
     [[nodiscard]] static Surface loadBMP(char const *file) { return Surface(SDL_LoadBMP(file)); }
 
-    //! Loads a BMP image from a stream, leaving the stream open.
+    //! Loads a BMP image from a stream.
     //!
-    //! @param	src	The stream to read from; it is left open, at the position after what was read
+    //! @param	src	The stream to read from, which must be seekable; it is left at the position after what was read
     //! @return The loaded Surface.
     //! @see SDL_LoadBMP_IO
-    [[nodiscard]] static Surface loadBMP(IOStream &src) { return Surface(SDL_LoadBMP_IO(src.get(), false)); }
-
-    //! Loads a BMP image from a stream, then closes the stream, even if loading fails.
-    [[nodiscard]] static Surface loadBMP(IOStream &&src);
+    [[nodiscard]] static Surface loadBMP(std::istream &src);
 
     //! Loads a PNG file.
     //!
@@ -773,16 +767,13 @@ class Surface
     //! @see SDL_LoadPNG
     [[nodiscard]] static Surface loadPNG(char const *file) { return Surface(SDL_LoadPNG(file)); }
 
-    //! Loads a PNG image from a stream, leaving the stream open.
+    //! Loads a PNG image from a stream.
     //!
-    //! @param	src	The stream to read from; it is left open, at the position after what was read
+    //! @param	src	The stream to read from, which must be seekable; it is left at the position after what was read
     //! @return The loaded Surface.
     //! @warning    Load PNG files only from trusted sources. SDL's PNG loader isn't hardened against malicious files.
     //! @see SDL_LoadPNG_IO
-    [[nodiscard]] static Surface loadPNG(IOStream &src) { return Surface(SDL_LoadPNG_IO(src.get(), false)); }
-
-    //! Loads a PNG image from a stream, then closes the stream, even if loading fails.
-    [[nodiscard]] static Surface loadPNG(IOStream &&src);
+    [[nodiscard]] static Surface loadPNG(std::istream &src);
 
     //! Saves the surface to a BMP file.
     //!
@@ -793,15 +784,14 @@ class Surface
     //! @see SDL_SaveBMP
     bool saveBMP(char const *file) const { return SDL_SaveBMP(get(), file); }
 
-    //! Saves the surface as a BMP image to a stream, leaving the stream open.
+    //! Saves the surface as a BMP image to a stream.
     //!
-    //! @param	dst	The stream to write to; it is left open, at the position after what was written
+    //! The image is written to the stream only if it was saved in full.
+    //!
+    //! @param	dst	The stream to write to; it is left at the position after what was written
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SaveBMP_IO
-    bool saveBMP(IOStream &dst) const { return SDL_SaveBMP_IO(get(), dst.get(), false); }
-
-    //! Saves the surface as a BMP image to a stream, then closes the stream, even if saving fails.
-    bool saveBMP(IOStream &&dst) const;
+    bool saveBMP(std::ostream &dst) const;
 
     //! Saves the surface to a PNG file.
     //!
@@ -810,15 +800,14 @@ class Surface
     //! @see SDL_SavePNG
     bool savePNG(char const *file) const { return SDL_SavePNG(get(), file); }
 
-    //! Saves the surface as a PNG image to a stream, leaving the stream open.
+    //! Saves the surface as a PNG image to a stream.
     //!
-    //! @param	dst	The stream to write to; it is left open, at the position after what was written
+    //! The image is written to the stream only if it was saved in full.
+    //!
+    //! @param	dst	The stream to write to; it is left at the position after what was written
     //! @return True on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SavePNG_IO
-    bool savePNG(IOStream &dst) const { return SDL_SavePNG_IO(get(), dst.get(), false); }
-
-    //! Saves the surface as a PNG image to a stream, then closes the stream, even if saving fails.
-    bool savePNG(IOStream &&dst) const;
+    bool savePNG(std::ostream &dst) const;
 
     //! @}
 

@@ -2,6 +2,7 @@
 
 #include "Callbacks.h"
 #include "Lifetime.h"
+#include "StdStreamIO.h"
 #include "Take.h"
 
 #include <memory>
@@ -850,37 +851,23 @@ SdlPtr<Uint8[]> AudioStream::loadWAV(char const *path, SDL_AudioSpec &spec, Uint
     return SdlPtr<Uint8[]>(buffer);
 }
 
-//! @details The stream is left open. The outputs are zero on failure.
-//! @param	src	The stream.
+//! @details The stream is left open, at the position after what was read. The outputs are zero on failure.
+//! @param	src	The stream, which must be seekable.
 //! @param	spec	Receives the format of the audio.
 //! @param	length	Receives the length in bytes.
 //! @return The samples, or an empty handle on failure.
-SdlPtr<Uint8[]> AudioStream::loadWAV(IOStream &src, SDL_AudioSpec &spec, Uint32 &length) noexcept
+SdlPtr<Uint8[]> AudioStream::loadWAV(std::istream &src, SDL_AudioSpec &spec, Uint32 &length) noexcept
 {
     spec = SDL_AudioSpec{};
     length = 0;
-    // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
-    if (src.get() == nullptr)
+    detail::IOHandle io = detail::openInput(src);
+    if (!io)
     {
-        SDL_InvalidParamError("src");
         return nullptr;
     }
     Uint8 *buffer = nullptr;
-    SDL_LoadWAV_IO(src.get(), false, &spec, &buffer, &length);
+    SDL_LoadWAV_IO(io.get(), false, &spec, &buffer, &length);
     return SdlPtr<Uint8[]>(buffer);
-}
-
-//! @details The stream is closed, also on failure (a borrowed stream is left open). The outputs are zero on failure.
-//! @param	src	The stream.
-//! @param	spec	Receives the format of the audio.
-//! @param	length	Receives the length in bytes.
-//! @return The samples, or an empty handle on failure.
-SdlPtr<Uint8[]> AudioStream::loadWAV(IOStream &&src, SDL_AudioSpec &spec, Uint32 &length) noexcept
-{
-    IOStream stream(std::move(src));
-    SdlPtr<Uint8[]> data = loadWAV(stream, spec, length);
-    (void)stream.close();
-    return data;
 }
 
 //! @details It refuses null pointers when len is above 0.

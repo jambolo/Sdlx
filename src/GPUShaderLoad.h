@@ -5,13 +5,17 @@
 
 #include "GPUDevice.h"
 #include "GPUShader.h"
-#include "IOStream.h"
-#include "Memory.h"
 
 #include <SDL3/SDL.h>
 
 #include <cstddef>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <new>
 #include <string>
+#include <vector>
 
 namespace Sdlx::detail
 {
@@ -19,12 +23,46 @@ namespace Sdlx::detail
 //! The shader code chosen for a device, with its size, format and entry point.
 struct ShaderCode
 {
-    SdlPtr<Uint8[]> data;                                      //!< The file contents when loaded from disk, else null.
+    std::vector<Uint8> data;                                   //!< The file contents when loaded from disk, else empty.
     Uint8 const *code = nullptr;                               //!< The chosen code.
     std::size_t size = 0;                                      //!< The size of the code in bytes.
     SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID; //!< The format of the code.
     char const *entrypoint = nullptr;                          //!< The entry point: "main", or "main0" for MSL.
 };
+
+//! Reads a whole file.
+//!
+//! @param	path	The path of the file, in UTF-8
+//! @param	bytes	Receives the contents
+//! @return true on success, false on failure; call SDL_GetError for the reason.
+inline bool readFile(std::string const &path, std::vector<Uint8> &bytes)
+{
+    try
+    {
+        std::ifstream file(std::filesystem::u8path(path), std::ios::binary);
+        if (!file)
+        {
+            SDL_SetError("Couldn't open %s", path.c_str());
+            return false;
+        }
+        bytes.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        if (file.bad())
+        {
+            SDL_SetError("Couldn't read %s", path.c_str());
+            return false;
+        }
+        return true;
+    }
+    catch (std::bad_alloc const &)
+    {
+        return SDL_OutOfMemory();
+    }
+    catch (std::exception const &)
+    {
+        SDL_SetError("Couldn't read %s", path.c_str());
+        return false;
+    }
+}
 
 //! Loads the shader code of the first format, of SPIR-V, DXIL and MSL, that the device accepts.
 //!
@@ -76,14 +114,12 @@ inline bool loadShaderCode(GPUDevice const &device, std::string const &directory
         {
             path = directory + "/" + name + candidate.extension;
         }
-        std::size_t size = 0;
-        code.data = IOStream::loadFile(path.c_str(), size);
-        if (!code.data)
+        if (!readFile(path, code.data))
         {
             return false;
         }
-        code.code = code.data.get();
-        code.size = size;
+        code.code = code.data.data();
+        code.size = code.data.size();
         code.format = candidate.format;
         code.entrypoint = candidate.entrypoint;
         return true;

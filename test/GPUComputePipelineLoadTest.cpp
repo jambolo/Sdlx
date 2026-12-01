@@ -9,7 +9,6 @@
 #include <Sdlx/GPUFence.h>
 #include <Sdlx/GPUShader.h>
 #include <Sdlx/GPUTransferBuffer.h>
-#include <Sdlx/IOStream.h>
 
 #include <gtest/gtest.h>
 
@@ -123,9 +122,9 @@ class GPUComputePipelineLoadWithDeviceTest : public ::testing::Test
     // Writes fill.dxil and fill.msl to the directory
     void writeFiles() const
     {
-        EXPECT_TRUE(Sdlx::IOStream::saveFile((dir_ / "fill.dxil").u8string().c_str(), FILL_DXIL, sizeof(FILL_DXIL)))
+        EXPECT_TRUE(GPUTestShaders::saveFile(dir_ / "fill.dxil", FILL_DXIL, sizeof(FILL_DXIL)))
             << SDL_GetError();
-        EXPECT_TRUE(Sdlx::IOStream::saveFile((dir_ / "fill.msl").u8string().c_str(), FILL_MSL, std::strlen(FILL_MSL)))
+        EXPECT_TRUE(GPUTestShaders::saveFile(dir_ / "fill.msl", FILL_MSL, std::strlen(FILL_MSL)))
             << SDL_GetError();
     }
 

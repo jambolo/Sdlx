@@ -7,7 +7,6 @@
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
 #include <Sdlx/AsyncIO.h>
 #include <Sdlx/Filesystem.h>
-#include <Sdlx/IOStream.h>
 #include <Sdlx/MessageDialog.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Subsystem.h>
@@ -18,6 +17,7 @@
 #include <any>
 #include <array>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -77,8 +77,10 @@ class LoadBitmapsApp : public Sdlx::Application
                 std::size_t const *index = std::any_cast<std::size_t>(&outcome->userValue);
                 if (index && *index < TOTAL_TEXTURES) { /* (just in case.) */
                     /* the renderer is not multithreaded, so create the texture here once the data loads. */
-                    Sdlx::Surface surface = Sdlx::Surface::load(Sdlx::IOStream::fromConstMemory(
-                        outcome->data.get(), static_cast<std::size_t>(outcome->bytesTransferred)));
+                    std::istringstream stream(std::string(reinterpret_cast<char const *>(outcome->data.get()),
+                                                          static_cast<std::size_t>(outcome->bytesTransferred)),
+                                              std::ios::binary);
+                    Sdlx::Surface surface = Sdlx::Surface::load(stream);
                     textures_[*index] = Sdlx::Texture(renderer_, surface);
                     if (!textures_[*index]) {
                         Sdlx::MessageDialog::showSimple(SDL_MESSAGEBOX_ERROR, "Couldn't create texture!",

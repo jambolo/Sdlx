@@ -176,7 +176,6 @@ set(PUBLIC_HEADERS
     include/Sdlx/GPUUploader.h
     include/Sdlx/Haptic.h
     include/Sdlx/Hints.h
-    include/Sdlx/IOStream.h
     include/Sdlx/Joystick.h
     include/Sdlx/Keyboard.h
     include/Sdlx/Log.h
@@ -238,7 +237,6 @@ set(SOURCES
     src/Haptic.cpp
     src/HapticEffect.cpp
     src/Hints.cpp
-    src/IOStream.cpp
     src/Joystick.cpp
     src/Keyboard.cpp
     src/Lifetime.cpp
@@ -254,6 +252,7 @@ set(SOURCES
     src/Sensor.cpp
     src/Session.cpp
     src/Sprite.cpp
+    src/StdStreamIO.cpp
     src/Storage.cpp
     src/Subsystem.cpp
     src/Surface.cpp
@@ -274,6 +273,7 @@ set(PRIVATE_HEADERS
     src/GPUShaderLoad.h
     src/HapticState.h
     src/Lifetime.h
+    src/StdStreamIO.h
     src/Take.h
 )
 

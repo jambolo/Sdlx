@@ -10,7 +10,6 @@
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
 #include <Sdlx/AudioStream.h>
 #include <Sdlx/Display.h>
-#include <Sdlx/IOStream.h>
 #include <Sdlx/Palette.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
@@ -21,6 +20,9 @@
 #include <array>
 #include <cstdarg>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <istream>
 #include <string>
 #include <vector>
 
@@ -328,11 +330,8 @@ class BytePusherApp : public Sdlx::Application
         statusTicks_ = FRAMES_PER_SECOND * 3;
     }
 
-    bool load(Sdlx::IOStream &&stream)
+    bool load(std::istream &stream)
     {
-        size_t bytes_read = 0;
-        bool ok = true;
-
         displayHelp_ = true; // will set to false if load succeeds.
 
         std::fill(ram_.begin(), ram_.begin() + RAM_SIZE, 0);
@@ -341,15 +340,9 @@ class BytePusherApp : public Sdlx::Application
             return false;
         }
 
-        while (bytes_read < RAM_SIZE) {
-            size_t read = stream.read(&ram_[bytes_read], RAM_SIZE - bytes_read);
-            bytes_read += read;
-            if (read == 0) {
-                ok = stream.getStatus() == SDL_IO_STATUS_EOF;
-                break;
-            }
-        }
-        stream.close();
+        // A file shorter than the RAM is fine: the read stops at the end of the file, which sets eofbit and failbit.
+        stream.read(reinterpret_cast<char *>(ram_.data()), RAM_SIZE);
+        bool const ok = !stream.bad();
 
         audiostream_.clear();
 
@@ -359,7 +352,8 @@ class BytePusherApp : public Sdlx::Application
 
     bool loadFile(const char *path)
     {
-        if (load(Sdlx::IOStream::fromFile(path, "rb"))) {
+        std::ifstream file(std::filesystem::u8path(path), std::ios::binary);
+        if (load(file)) {
             setStatus("loaded %s", filename(path));
             return true;
         } else {

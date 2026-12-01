@@ -2,13 +2,13 @@
 
 #pragma once
 
-#include "IOStream.h"
 #include "Joystick.h"
 #include "Properties.h"
 
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <iosfwd>
 #include <memory>
 #include <string>
 #include <vector>
@@ -428,15 +428,10 @@ class Gamepad
     //! @see SDL_AddGamepadMappingsFromFile
     static int addMappingsFromFile(char const *file) noexcept;
 
-    //! Adds mappings from a stream, which is left open.
+    //! Adds mappings from a stream, which must be seekable and is read to its end.
     //!
     //! @see SDL_AddGamepadMappingsFromIO
-    static int addMappingsFromFile(IOStream &src) noexcept;
-
-    //! Adds mappings from a stream and closes it, on success or failure.
-    //!
-    //! @see SDL_AddGamepadMappingsFromIO
-    static int addMappingsFromFile(IOStream &&src) noexcept;
+    static int addMappingsFromFile(std::istream &src) noexcept;
 
     //! Reloads the mappings from the built-in tables, the hint and the environment.
     //!

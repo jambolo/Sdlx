@@ -2,6 +2,7 @@
 
 #include "ErrorSaver.h"
 #include "Lifetime.h"
+#include "StdStreamIO.h"
 #include "Take.h"
 
 #include <cassert>
@@ -445,66 +446,55 @@ void Surface::ClipGuard::reset() noexcept
     surface_.reset();
 }
 
-//! @details The stream is closed even if loading fails.
-//! @param	src	The stream to read from; it is closed afterwards (a borrowed stream is left open).
+//! @details The stream is left open, at the position after what was read.
+//! @param	src	The stream to read from, which must be seekable.
 //! @return The loaded Surface, empty on failure; call SDL_GetError for the reason.
 //! @see SDL_LoadSurface_IO
-Surface Surface::load(IOStream &&src)
+Surface Surface::load(std::istream &src)
 {
-    IOStream stream(std::move(src));
-    Surface result = load(stream);
-    stream.close();
-    return result;
+    detail::IOHandle io = detail::openInput(src);
+    return io ? Surface(SDL_LoadSurface_IO(io.get(), false)) : Surface();
 }
 
-//! @details The stream is closed even if loading fails.
-//! @param	src	The stream to read from; it is closed afterwards (a borrowed stream is left open).
+//! @details The stream is left open, at the position after what was read.
+//! @param	src	The stream to read from, which must be seekable.
 //! @return The loaded Surface, empty on failure; call SDL_GetError for the reason.
 //! @see SDL_LoadBMP_IO
-Surface Surface::loadBMP(IOStream &&src)
+Surface Surface::loadBMP(std::istream &src)
 {
-    IOStream stream(std::move(src));
-    Surface result = loadBMP(stream);
-    stream.close();
-    return result;
+    detail::IOHandle io = detail::openInput(src);
+    return io ? Surface(SDL_LoadBMP_IO(io.get(), false)) : Surface();
 }
 
-//! @details The stream is closed even if loading fails.
-//! @param	src	The stream to read from; it is closed afterwards (a borrowed stream is left open).
+//! @details The stream is left open, at the position after what was read.
+//! @param	src	The stream to read from, which must be seekable.
 //! @return The loaded Surface, empty on failure; call SDL_GetError for the reason.
 //! @warning    Load PNG files only from trusted sources. SDL's PNG loader isn't hardened against malicious files.
 //! @see SDL_LoadPNG_IO
-Surface Surface::loadPNG(IOStream &&src)
+Surface Surface::loadPNG(std::istream &src)
 {
-    IOStream stream(std::move(src));
-    Surface result = loadPNG(stream);
-    stream.close();
-    return result;
+    detail::IOHandle io = detail::openInput(src);
+    return io ? Surface(SDL_LoadPNG_IO(io.get(), false)) : Surface();
 }
 
-//! @details The stream is closed even if saving fails before anything is written.
-//! @param	dst	The stream to write to; it is closed afterwards (a borrowed stream is left open).
-//! @return True if the surface was saved and the stream was closed; false if either failed.
+//! @details The image is saved in memory first, so nothing is written to the stream if saving fails.
+//! @param	dst	The stream to write to; it is left at the position after what was written.
+//! @return True if the surface was saved and written; false on failure, and call SDL_GetError for the reason.
 //! @see SDL_SaveBMP_IO
-// SDL_SaveBMP_IO returns without closing the stream when the surface is invalid or can't be converted.
-bool Surface::saveBMP(IOStream &&dst) const
+bool Surface::saveBMP(std::ostream &dst) const
 {
-    IOStream stream(std::move(dst));
-    bool const saved = saveBMP(stream);
-    bool const closed = stream.close();
-    return saved && closed;
+    detail::IOHandle io = detail::openCollector();
+    return io && SDL_SaveBMP_IO(get(), io.get(), false) && detail::drainCollector(io.get(), dst);
 }
 
-//! @details The stream is closed even if saving fails.
-//! @param	dst	The stream to write to; it is closed afterwards (a borrowed stream is left open).
-//! @return True if the surface was saved and the stream was closed; false if either failed.
+//! @details The image is saved in memory first, so nothing is written to the stream if saving fails.
+//! @param	dst	The stream to write to; it is left at the position after what was written.
+//! @return True if the surface was saved and written; false on failure, and call SDL_GetError for the reason.
 //! @see SDL_SavePNG_IO
-bool Surface::savePNG(IOStream &&dst) const
+bool Surface::savePNG(std::ostream &dst) const
 {
-    IOStream stream(std::move(dst));
-    bool const saved = savePNG(stream);
-    bool const closed = stream.close();
-    return saved && closed;
+    detail::IOHandle io = detail::openCollector();
+    return io && SDL_SavePNG_IO(get(), io.get(), false) && detail::drainCollector(io.get(), dst);
 }
 
 } // namespace Sdlx

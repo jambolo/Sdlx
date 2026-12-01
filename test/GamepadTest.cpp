@@ -1,7 +1,6 @@
 // Tests Gamepad; runs headless with virtual gamepads.
 
 #include <Sdlx/Gamepad.h>
-#include <Sdlx/IOStream.h>
 #include <Sdlx/Joystick.h>
 #include <Sdlx/VirtualJoystick.h>
 
@@ -11,6 +10,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <sstream>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -1014,22 +1014,21 @@ TEST_F(GamepadTest, Mappings)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'mappingString' is invalid");
 
     std::string textB = std::string(guidB) + ",Sdlx io mapping,a:b0,b:b1,platform:" + platform + ",\n";
-    Sdlx::IOStream moved = Sdlx::IOStream::fromConstMemory(textB.data(), textB.size());
-    ASSERT_TRUE(moved);
-    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(std::move(moved)), 1) << SDL_GetError();
-    EXPECT_FALSE(moved);
+    std::istringstream streamB(textB);
+    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(streamB), 1) << SDL_GetError();
+    EXPECT_FALSE(streamB.bad());
     EXPECT_TRUE(contains(Sdlx::Gamepad::getMappingForGUID(SDL_StringToGUID(guidB)), "Sdlx io mapping"));
 
     std::string textC = std::string(guidC) + ",Sdlx ref mapping,a:b0,b:b1,platform:" + platform + ",\n";
-    Sdlx::IOStream kept = Sdlx::IOStream::fromConstMemory(textC.data(), textC.size());
-    ASSERT_TRUE(kept);
-    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(kept), 1) << SDL_GetError();
-    EXPECT_TRUE(kept);
+    std::istringstream streamC(textC);
+    streamC.seekg(0);
+    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(streamC), 1) << SDL_GetError();
     EXPECT_TRUE(contains(Sdlx::Gamepad::getMappingForGUID(SDL_StringToGUID(guidC)), "Sdlx ref mapping"));
 
-    SDL_ClearError();
-    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(Sdlx::IOStream()), -1);
-    EXPECT_STREQ(SDL_GetError(), "Parameter 'src' is invalid");
+    // A stream with no mappings adds none.
+    std::istringstream emptyStream;
+    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(emptyStream), 0) << SDL_GetError();
+
     SDL_ClearError();
     EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(static_cast<char const *>(nullptr)), -1);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'file' is invalid");

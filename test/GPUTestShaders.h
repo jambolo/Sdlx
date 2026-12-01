@@ -10,10 +10,21 @@
 #include <SDL3/SDL.h>
 #include <Sdlx/GPUShader.h>
 
+#include <cstddef>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 
 namespace GPUTestShaders
 {
+
+// Writes data to a file, replacing the file; returns false if that fails.
+inline bool saveFile(std::filesystem::path const &path, void const *data, std::size_t size)
+{
+    std::ofstream out(path, std::ios::binary);
+    out.write(static_cast<char const *>(data), static_cast<std::streamsize>(size));
+    return out.good();
+}
 
 // A vertex shader that draws a triangle covering the whole target from vertices 0 to 2, in HLSL:
 //

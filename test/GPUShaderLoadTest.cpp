@@ -7,7 +7,6 @@
 #include <Sdlx/GPUDevice.h>
 #include <Sdlx/GPUGraphicsPipeline.h>
 #include <Sdlx/GPUShader.h>
-#include <Sdlx/IOStream.h>
 
 #include <gtest/gtest.h>
 
@@ -22,7 +21,6 @@ using Sdlx::GPUDevice;
 using Sdlx::GPUGraphicsPipeline;
 using Sdlx::GPUShader;
 using Sdlx::GPUShaderBlobs;
-using Sdlx::IOStream;
 
 namespace
 {
@@ -119,7 +117,7 @@ class GPUShaderLoadWithDeviceTest : public ::testing::Test
     {
         namespace S = GPUTestShaders;
         auto const save = [this](char const *file, void const *data, std::size_t size)
-        { ASSERT_TRUE(IOStream::saveFile((dir_ / file).u8string().c_str(), data, size)) << SDL_GetError(); };
+        { ASSERT_TRUE(GPUTestShaders::saveFile(dir_ / file, data, size)) << SDL_GetError(); };
         save("fullscreen.dxil", S::FULLSCREEN_DXIL, sizeof(S::FULLSCREEN_DXIL));
         save("fullscreen.msl", S::FULLSCREEN_MSL, std::strlen(S::FULLSCREEN_MSL));
         save("red.dxil", S::RED_DXIL, sizeof(S::RED_DXIL));

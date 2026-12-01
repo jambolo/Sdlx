@@ -3,6 +3,7 @@
 #include "ErrorSaver.h"
 #include "GPURenderStateRegistry.h"
 #include "Lifetime.h"
+#include "Memory.h"
 
 #include <cstdarg>
 #include <utility>

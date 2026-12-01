@@ -3,22 +3,22 @@
 // A surface has a reference count. A test holds an extra reference to the surface its Surface owns, so that it can tell
 // whether the Surface released its own reference: the count drops back to 1.
 
-#include <Sdlx/IOStream.h>
 #include <Sdlx/Surface.h>
-
-#include "IOStreamTestInterface.h"
 
 #include <gtest/gtest.h>
 
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <memory>
+#include <sstream>
+#include <stdexcept>
+#include <streambuf>
 #include <string>
 #include <type_traits>
 #include <vector>
 #include <utility>
 
-using Sdlx::IOStream;
 using Sdlx::Surface;
 
 namespace
@@ -1888,21 +1888,51 @@ TEST_F(SurfaceLifetimeWindow, BorrowedWindowSurfaceEmptiesWithItsWindow)
     EXPECT_FALSE(c);
 }
 
-// Saving a surface to a stream and loading it back gives the same image, and the stream stays open.
+namespace
+{
+
+// Rewinds a stream that a load or save moved, and clears the end-of-file state a read can leave.
+void rewind(std::iostream &stream)
+{
+    stream.clear();
+    stream.seekg(0);
+}
+
+// A stream buffer over a string that can't seek: like a pipe, it only reads forward.
+class ForwardOnlyBuffer final : public std::streambuf
+{
+  public:
+    explicit ForwardOnlyBuffer(std::string text) : text_(std::move(text)) { setg(text_.data(), text_.data(), text_.data() + text_.size()); }
+
+  private:
+    std::string text_;
+};
+
+// A stream buffer whose writes throw.
+class ThrowingBuffer final : public std::streambuf
+{
+  protected:
+    int_type overflow(int_type) override { throw std::runtime_error("overflow"); }
+    std::streamsize xsputn(char const *, std::streamsize) override { throw std::runtime_error("xsputn"); }
+};
+
+} // namespace
+
+// Saving a surface to a stream and loading it back gives the same image, and the stream stays usable.
 TEST(SurfaceStreamTest, SaveBMPToAStreamThenLoad)
 {
     Surface image = newImage();
     ASSERT_TRUE(image);
-    IOStream d = IOStream::dynamic();
-    EXPECT_TRUE(image.saveBMP(d));
-    EXPECT_TRUE(d);
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::loadBMP(d)));
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::load(d)));
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_FALSE(Surface::loadPNG(d));
-    EXPECT_TRUE(d);
+    std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+    EXPECT_TRUE(image.saveBMP(stream));
+    EXPECT_FALSE(stream.str().empty());
+    rewind(stream);
+    EXPECT_TRUE(matchesImage(Surface::loadBMP(stream)));
+    rewind(stream);
+    EXPECT_TRUE(matchesImage(Surface::load(stream)));
+    rewind(stream);
+    EXPECT_FALSE(Surface::loadPNG(stream));
+    EXPECT_FALSE(stream.bad());
 }
 
 // Saving a PNG to a stream and loading it back gives the same image.
@@ -1910,156 +1940,126 @@ TEST(SurfaceStreamTest, SavePNGToAStreamThenLoad)
 {
     Surface image = newImage();
     ASSERT_TRUE(image);
-    IOStream d = IOStream::dynamic();
-    EXPECT_TRUE(image.savePNG(d));
-    EXPECT_TRUE(d);
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::loadPNG(d)));
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::load(d)));
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_FALSE(Surface::loadBMP(d));
-    EXPECT_TRUE(d);
+    std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+    EXPECT_TRUE(image.savePNG(stream));
+    EXPECT_FALSE(stream.str().empty());
+    rewind(stream);
+    EXPECT_TRUE(matchesImage(Surface::loadPNG(stream)));
+    rewind(stream);
+    EXPECT_TRUE(matchesImage(Surface::load(stream)));
+    rewind(stream);
+    EXPECT_FALSE(Surface::loadBMP(stream));
+    EXPECT_FALSE(stream.bad());
 }
 
-// The lvalue stream forms never close the stream.
-TEST(SurfaceStreamTest, StreamFormsLeaveTheStreamOpen)
+// A save writes at the stream's position, and a load reads from it and leaves the stream after the image.
+TEST(SurfaceStreamTest, StreamsUseTheirCurrentPosition)
 {
     Surface image = newImage();
     ASSERT_TRUE(image);
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    auto log2 = std::make_shared<IOStreamTestSupport::StreamLog>();
-    IOStream s = IOStream::open(IOStreamTestSupport::makeRecording(log));
-    IOStream s2 = IOStream::open(IOStreamTestSupport::makeRecording(log2));
-    EXPECT_TRUE(image.saveBMP(s));
-    EXPECT_TRUE(image.savePNG(s2));
-    EXPECT_EQ(log->closes, 0);
-    EXPECT_EQ(log2->closes, 0);
-    s.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::load(s)));
-    s.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::loadBMP(s)));
-    s2.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::loadPNG(s2)));
-    EXPECT_EQ(log->closes, 0);
-    EXPECT_EQ(log2->closes, 0);
-    EXPECT_TRUE(s);
-    EXPECT_TRUE(s2);
+    std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+    stream << "head";
+    EXPECT_TRUE(image.saveBMP(stream));
+    EXPECT_TRUE(image.saveBMP(stream));
+    stream << "tail";
+    stream.seekg(4);
+    EXPECT_TRUE(matchesImage(Surface::loadBMP(stream)));
+    EXPECT_TRUE(matchesImage(Surface::loadBMP(stream)));
+    stream.clear();
+    char tail[4] = {};
+    stream.read(tail, 4);
+    EXPECT_EQ(std::string(tail, 4), "tail");
 }
 
-// The rvalue stream forms close the stream on success.
-TEST(SurfaceStreamTest, MovedStreamFormsCloseTheStream)
+// Files work as streams.
+TEST(SurfaceStreamTest, FileStreams)
 {
     Surface image = newImage();
     ASSERT_TRUE(image);
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    EXPECT_TRUE(image.saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(log))));
-    EXPECT_EQ(log->closes, 1);
-    auto in = std::make_shared<IOStreamTestSupport::StreamLog>();
-    in->data = log->data;
-    EXPECT_TRUE(matchesImage(Surface::loadBMP(IOStream::open(IOStreamTestSupport::makeRecording(in)))));
-    EXPECT_EQ(in->closes, 1);
-
-    auto plog = std::make_shared<IOStreamTestSupport::StreamLog>();
-    EXPECT_TRUE(image.savePNG(IOStream::open(IOStreamTestSupport::makeRecording(plog))));
-    EXPECT_EQ(plog->closes, 1);
-    auto pin = std::make_shared<IOStreamTestSupport::StreamLog>();
-    pin->data = plog->data;
-    EXPECT_TRUE(matchesImage(Surface::loadPNG(IOStream::open(IOStreamTestSupport::makeRecording(pin)))));
-    EXPECT_EQ(pin->closes, 1);
-
-    auto gin = std::make_shared<IOStreamTestSupport::StreamLog>();
-    gin->data = log->data;
-    EXPECT_TRUE(matchesImage(Surface::load(IOStream::open(IOStreamTestSupport::makeRecording(gin)))));
-    EXPECT_EQ(gin->closes, 1);
-
-    auto min = std::make_shared<IOStreamTestSupport::StreamLog>();
-    min->data = log->data;
-    IOStream m = IOStream::open(IOStreamTestSupport::makeRecording(min));
-    EXPECT_TRUE(matchesImage(Surface::loadBMP(std::move(m))));
-    EXPECT_FALSE(m); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(min->closes, 1);
-}
-
-// The rvalue stream forms close the stream on failure too.
-TEST(SurfaceStreamTest, MovedStreamFormsCloseTheStreamOnFailure)
-{
-    auto makeBad = []()
+    std::filesystem::path const file = std::filesystem::temp_directory_path() / "SdlxSurfaceStreamTest.bmp";
     {
-        auto l = std::make_shared<IOStreamTestSupport::StreamLog>();
-        l->data = {'x', 'y', 'z'};
-        return l;
-    };
-    auto l1 = makeBad();
-    EXPECT_FALSE(Surface::load(IOStream::open(IOStreamTestSupport::makeRecording(l1))));
-    EXPECT_EQ(l1->closes, 1);
-    auto l2 = makeBad();
-    EXPECT_FALSE(Surface::loadBMP(IOStream::open(IOStreamTestSupport::makeRecording(l2))));
-    EXPECT_EQ(l2->closes, 1);
-    auto l3 = makeBad();
-    EXPECT_FALSE(Surface::loadPNG(IOStream::open(IOStreamTestSupport::makeRecording(l3))));
-    EXPECT_EQ(l3->closes, 1);
+        std::ofstream out(file, std::ios::binary);
+        ASSERT_TRUE(out);
+        EXPECT_TRUE(image.saveBMP(out));
+    }
+    {
+        std::ifstream in(file, std::ios::binary);
+        ASSERT_TRUE(in);
+        EXPECT_TRUE(matchesImage(Surface::load(in)));
+    }
+    std::filesystem::remove(file);
+}
 
-    auto l = std::make_shared<IOStreamTestSupport::StreamLog>();
-    EXPECT_FALSE(Surface().saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(l))));
-    EXPECT_EQ(l->closes, 1);
-    auto lp = std::make_shared<IOStreamTestSupport::StreamLog>();
-    EXPECT_FALSE(Surface().savePNG(IOStream::open(IOStreamTestSupport::makeRecording(lp))));
-    EXPECT_EQ(lp->closes, 1);
+// A stream with no valid image fails to load, with an error.
+TEST(SurfaceStreamTest, LoadingGarbageFails)
+{
+    std::istringstream bad("xyz");
+    EXPECT_FALSE(Surface::load(bad));
+    bad.clear();
+    bad.seekg(0);
+    EXPECT_FALSE(Surface::loadBMP(bad));
+    bad.clear();
+    bad.seekg(0);
+    EXPECT_FALSE(Surface::loadPNG(bad));
+    std::istringstream empty;
+    EXPECT_FALSE(Surface::load(empty));
+    EXPECT_FALSE(Surface::loadBMP(empty));
+    EXPECT_FALSE(Surface::loadPNG(empty));
+}
+
+// A stream that can't seek fails to load instead of misbehaving.
+TEST(SurfaceStreamTest, LoadingFromAStreamThatCannotSeekFails)
+{
+    Surface image = newImage();
+    ASSERT_TRUE(image);
+    std::ostringstream out(std::ios::binary);
+    ASSERT_TRUE(image.saveBMP(out));
+    ForwardOnlyBuffer buffer(out.str());
+    std::istream in(&buffer);
+    EXPECT_FALSE(Surface::load(in));
+}
+
+// A stream that throws never makes an exception escape.
+TEST(SurfaceStreamTest, StreamExceptionsDoNotEscape)
+{
+    std::istringstream in("xyz");
+    in.exceptions(std::ios::failbit | std::ios::badbit | std::ios::eofbit);
+    EXPECT_FALSE(Surface::load(in));
+
+    Surface image = newImage();
+    ASSERT_TRUE(image);
+    ThrowingBuffer buffer;
+    std::ostream out(&buffer);
+    out.exceptions(std::ios::badbit);
+    EXPECT_FALSE(image.saveBMP(out));
+    EXPECT_FALSE(image.savePNG(out));
+}
+
+// A save that fails writes nothing.
+TEST(SurfaceStreamTest, FailedSavesWriteNothing)
+{
+    std::ostringstream out(std::ios::binary);
+    EXPECT_FALSE(Surface().saveBMP(out));
+    EXPECT_FALSE(Surface().savePNG(out));
 
     Surface s4(4, 4, SDL_PIXELFORMAT_INDEX4LSB);
     ASSERT_TRUE(s4);
     ASSERT_TRUE(s4.createPalette());
-    auto l4 = std::make_shared<IOStreamTestSupport::StreamLog>();
-    EXPECT_FALSE(s4.saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(l4))));
+    EXPECT_FALSE(s4.saveBMP(out));
     EXPECT_STREQ(SDL_GetError(), "4 bpp BMP files not supported");
-    EXPECT_EQ(l4->closes, 1);
+    EXPECT_TRUE(out.str().empty());
 }
 
-// A failing close makes the rvalue save forms return false.
-TEST(SurfaceStreamTest, SavingToAMovedStreamFailsIfTheCloseFails)
+// A stream that can't be written to makes a save fail.
+TEST(SurfaceStreamTest, SavingToAFailedStreamFails)
 {
     Surface image = newImage();
     ASSERT_TRUE(image);
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    log->closeResult = false;
-    EXPECT_FALSE(image.saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(log))));
-    EXPECT_FALSE(log->data.empty());
-    EXPECT_EQ(log->closes, 1);
-    auto plog = std::make_shared<IOStreamTestSupport::StreamLog>();
-    plog->closeResult = false;
-    EXPECT_FALSE(image.savePNG(IOStream::open(IOStreamTestSupport::makeRecording(plog))));
-    EXPECT_FALSE(plog->data.empty());
-    EXPECT_EQ(plog->closes, 1);
-}
-
-// An empty IOStream makes every load and save fail.
-TEST(SurfaceStreamTest, EmptyStreamFails)
-{
-    Surface image = newImage();
-    ASSERT_TRUE(image);
-    IOStream empty;
-    EXPECT_FALSE(Surface::load(empty));
-    EXPECT_FALSE(Surface::loadBMP(empty));
-    EXPECT_FALSE(Surface::loadPNG(empty));
-    EXPECT_FALSE(Surface::load(IOStream()));
-    EXPECT_FALSE(image.saveBMP(empty));
-    EXPECT_FALSE(image.savePNG(empty));
-    EXPECT_FALSE(image.saveBMP(IOStream()));
-    EXPECT_FALSE(image.savePNG(IOStream()));
-}
-
-// SDL tripwire: SDL_SaveBMP_IO does not close the stream when the surface is invalid.
-TEST(SurfaceStreamSdlBehavior, SaveBMPIOLeavesTheStreamOpenWhenTheSurfaceIsInvalid)
-{
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    SDL_IOStream *raw = IOStream::open(IOStreamTestSupport::makeRecording(log)).release();
-    ASSERT_NE(raw, nullptr);
-    EXPECT_FALSE(SDL_SaveBMP_IO(nullptr, raw, true));
-    // If SDL ever closes here, stop before touching raw, which is then freed: SDL changed, report it.
-    ASSERT_EQ(log->closes, 0);
-    SDL_CloseIO(raw);
-    EXPECT_EQ(log->closes, 1);
+    std::ostringstream out(std::ios::binary);
+    out.setstate(std::ios::failbit);
+    EXPECT_FALSE(image.saveBMP(out));
+    EXPECT_FALSE(image.savePNG(out));
+    EXPECT_TRUE(out.str().empty());
 }
 
 TEST(SurfacePixelsTest, ConvertPixelsChangesTheFormat)

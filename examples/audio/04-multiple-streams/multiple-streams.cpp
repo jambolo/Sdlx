@@ -8,7 +8,6 @@
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
 #include <Sdlx/AudioDevice.h>
 #include <Sdlx/AudioStream.h>
-#include <Sdlx/Filesystem.h>
 #include <Sdlx/Memory.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
@@ -30,7 +29,7 @@ static bool initSound(Sdlx::AudioDevice &audioDevice, char const *fname, Sound &
     SDL_AudioSpec spec;
 
     /* Load the .wav files from wherever the app is being run from. */
-    std::string const wavPath = Sdlx::Filesystem::getBasePath() + fname;
+    std::string const wavPath = std::string(SDL_GetBasePath() ? SDL_GetBasePath() : "") + fname;
     sound.wavData = Sdlx::AudioStream::loadWAV(wavPath.c_str(), spec, sound.wavDataLen);
     if (!sound.wavData) {
         SDL_Log("Couldn't load .wav file: %s", SDL_GetError());

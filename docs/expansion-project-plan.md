@@ -34,6 +34,14 @@
   - every milestone is gated on a Windows build and test run and on a Linux build and test run in WSL;
   - CI is confirmed by a person once, at project end.
 
+## Scope change (2026-12-02)
+
+Sdlx covers rendering, user interface (including input and output devices) and audio; camera capture counts as
+rendering. After this plan was carried out, the following were removed from the library as out of scope: GPU compute,
+timers, logging, the OpenGL context, filesystem paths, storage and async I/O, with their tests and examples. The
+milestones below record the work as it was done. Their deliverables and Definitions of Done for the removed features
+no longer apply, and the design reference (section 1, Scope) governs new work.
+
 ## Architecture
 
 ### Repository layout
@@ -176,7 +184,7 @@ Every milestone's planner applies all of this.
 
 ## Out of scope
 
-- items of the design reference not named in a milestone: 2.5 touch and pen; 3.1 process and environment; 3.4 tray; 3.5 HID; 3.6 shared objects; 3.7 Vulkan, Metal, EGL; 3.8 platform functions (`SDL_system.h`; the app-callback part of 3.8 is Milestone 13); 3.9 locales and assertions.
+- items of the design reference not named in a milestone and still in scope: 2.5 touch and pen; 3.4 tray; 3.5 HID; 3.8 platform functions (`SDL_system.h`; the app-callback part of 3.8 is Milestone 13); 3.9 locales.
 - other ideas from the brainstorm that produced this plan: `BitmapFont`, `Framebuffer`, `ResourceCache`, a GPU frame helper (acquire, swapchain, clear, submit), `FrameClock`, `EventDispatcher`, typed user events, `InputState` and action maps, `GamepadManager`, `Sound`/`Mixer`, `System` and `DateTime` statics, rect helpers.
 - an atlas file format; loading sprite or animation data from files.
 - anything the C++ standard library covers, including the file operations of `SDL_filesystem.h` (already excluded).

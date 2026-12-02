@@ -6,7 +6,6 @@
  */
 
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
-#include <Sdlx/Filesystem.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Sdlx.h>
 #include <Sdlx/Session.h>
@@ -44,7 +43,7 @@ class ViewportApp : public Sdlx::Application {
 
         /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D engines refer to
            these as "sprites." We'll do a static texture (upload once, draw many times) with data from a bitmap file. */
-        std::string const pngPath = Sdlx::Filesystem::getBasePath() + "sample.png";
+        std::string const pngPath = std::string(SDL_GetBasePath() ? SDL_GetBasePath() : "") + "sample.png";
         texture_ = Sdlx::loadTexture(renderer_, pngPath.c_str());
         if (!texture_) {
             SDL_Log("Couldn't load texture: %s", SDL_GetError());

@@ -7,9 +7,7 @@
 renderer
 input
 audio
-storage
 camera
-asyncio
 pen
 misc
 demo

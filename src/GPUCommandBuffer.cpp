@@ -116,14 +116,11 @@ void GPUCommandBuffer::endPass() noexcept {
             SDL_EndGPURenderPass(state_->renderPass);
         } else if (state_->copyPass != nullptr) {
             SDL_EndGPUCopyPass(state_->copyPass);
-        } else if (state_->computePass != nullptr) {
-            SDL_EndGPUComputePass(state_->computePass);
         }
     }
     state_->openToken = 0;
     state_->renderPass = nullptr;
     state_->copyPass = nullptr;
-    state_->computePass = nullptr;
 }
 
 std::shared_ptr<detail::GPUCommandBufferState> GPUCommandBuffer::track() noexcept {

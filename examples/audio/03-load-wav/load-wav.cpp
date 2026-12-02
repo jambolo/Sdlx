@@ -16,7 +16,6 @@
 
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
 #include <Sdlx/AudioStream.h>
-#include <Sdlx/Filesystem.h>
 #include <Sdlx/Memory.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
@@ -51,7 +50,7 @@ class LoadWavApp : public Sdlx::Application {
 
         /* Load the .wav file from wherever the app is being run from. */
         SDL_AudioSpec spec;
-        std::string const wavPath = Sdlx::Filesystem::getBasePath() + "sample.wav";
+        std::string const wavPath = std::string(SDL_GetBasePath() ? SDL_GetBasePath() : "") + "sample.wav";
         wavData_ = Sdlx::AudioStream::loadWAV(wavPath.c_str(), spec, wavDataLen_);
         if (!wavData_) {
             SDL_Log("Couldn't load .wav file: %s", SDL_GetError());

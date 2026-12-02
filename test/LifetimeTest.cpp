@@ -1551,25 +1551,6 @@ TEST_F(LifetimeSdlBehaviorWindowInit, CursorCreatedWithoutVideoIsOrphanedByVideo
     SDL_DestroySurface(surface);
 }
 
-// Answer: without video, SDL's GL current-state functions fail, and SDL_GL_DestroyContext fails before it looks
-// at the context.
-TEST_F(LifetimeSdlBehaviorWindowInit, GLFunctionsNeedVideo) {
-    EXPECT_EQ(SDL_GL_GetCurrentContext(), nullptr);
-    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
-    EXPECT_EQ(SDL_GL_GetCurrentWindow(), nullptr);
-    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
-    EXPECT_FALSE(SDL_GL_MakeCurrent(nullptr, nullptr));
-    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
-
-    // SDL checks for video before it looks at the context, so fake is never touched; this is why a context
-    // can't be destroyed once video has quit.
-    int marker = 0;
-    SDL_GLContext fake = reinterpret_cast<SDL_GLContext>(&marker);
-    EXPECT_FALSE(SDL_GL_DestroyContext(fake));
-    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
-    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
-}
-
 class LifetimeSdlBehaviorGPU : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -1665,13 +1646,6 @@ TEST_F(LifetimeSdlBehaviorGPU, EachPassOfAKindHasOnePointer) {
     ASSERT_NE(b, nullptr) << SDL_GetError();
     EXPECT_EQ(a, b);
     SDL_EndGPUCopyPass(b);
-    SDL_GPUComputePass *c = SDL_BeginGPUComputePass(cb, nullptr, 0, nullptr, 0);
-    ASSERT_NE(c, nullptr) << SDL_GetError();
-    SDL_EndGPUComputePass(c);
-    SDL_GPUComputePass *d = SDL_BeginGPUComputePass(cb, nullptr, 0, nullptr, 0);
-    ASSERT_NE(d, nullptr) << SDL_GetError();
-    EXPECT_EQ(c, d);
-    SDL_EndGPUComputePass(d);
     EXPECT_TRUE(SDL_SubmitGPUCommandBuffer(cb));
 }
 

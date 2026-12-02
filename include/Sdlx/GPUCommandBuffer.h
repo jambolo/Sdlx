@@ -1,6 +1,5 @@
 #pragma once
 
-#include "GPUComputePass.h"
 #include "GPUCopyPass.h"
 #include "GPUDevice.h"
 #include "GPUFence.h"
@@ -132,7 +131,7 @@ class GPUCommandBuffer {
 
     //! Ends the pass begun through Sdlx on this buffer that is still open, if any.
     //!
-    //! @see SDL_EndGPURenderPass, SDL_EndGPUCopyPass, SDL_EndGPUComputePass
+    //! @see SDL_EndGPURenderPass, SDL_EndGPUCopyPass
     void endPass() noexcept;
 
     //! @}
@@ -159,21 +158,6 @@ class GPUCommandBuffer {
     //! @see SDL_BeginGPUCopyPass
     [[nodiscard]] GPUCopyPass beginCopyPass() { return GPUCopyPass(*this); }
 
-    //! Begins a compute pass (see the matching GPUComputePass constructor).
-    //!
-    //! @param storageTextures The textures the pipelines write, or nullptr if there are none
-    //! @param storageTextureCount The number of storage textures
-    //! @param storageBuffers The buffers the pipelines write, or nullptr if there are none
-    //! @param storageBufferCount The number of storage buffers
-    //! @return The pass.
-    //! @see SDL_BeginGPUComputePass
-    [[nodiscard]] GPUComputePass beginComputePass(SDL_GPUStorageTextureReadWriteBinding const *storageTextures,
-                                                  Uint32 storageTextureCount,
-                                                  SDL_GPUStorageBufferReadWriteBinding const *storageBuffers,
-                                                  Uint32 storageBufferCount) {
-        return GPUComputePass(*this, storageTextures, storageTextureCount, storageBuffers, storageBufferCount);
-    }
-
     //! @}
 
     //! @name Commands
@@ -198,16 +182,6 @@ class GPUCommandBuffer {
     //! @see SDL_PushGPUFragmentUniformData
     void pushFragmentUniformData(Uint32 slot, void const *data, Uint32 length) {
         SDL_PushGPUFragmentUniformData(get(), slot, data, length);
-    }
-
-    //! Sets the data of one of the compute shaders' uniform buffers, for the dispatches that follow in this buffer.
-    //!
-    //! @param slot The uniform buffer slot
-    //! @param data The data. It is copied.
-    //! @param length The length of the data in bytes
-    //! @see SDL_PushGPUComputeUniformData
-    void pushComputeUniformData(Uint32 slot, void const *data, Uint32 length) {
-        SDL_PushGPUComputeUniformData(get(), slot, data, length);
     }
 
     //! Copies a region of one texture to a region of another, scaling and converting it.
@@ -265,7 +239,6 @@ class GPUCommandBuffer {
   private:
     friend class GPURenderPass;
     friend class GPUCopyPass;
-    friend class GPUComputePass;
 
     // Returns the state shared with the passes, creating it on first use, or nullptr if there is no buffer or memory
     // ran out.

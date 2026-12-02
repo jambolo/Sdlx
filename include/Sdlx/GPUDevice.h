@@ -17,7 +17,6 @@ struct SubsystemHoldState;
 
 class GPUBuffer;
 class GPUCommandBuffer;
-class GPUComputePipeline;
 class GPUFence;
 class GPUGraphicsPipeline;
 class GPUSampler;
@@ -289,9 +288,6 @@ class GPUDevice {
 
     //! Creates a shader (see the matching GPUShader constructor).
     [[nodiscard]] GPUShader createShader(SDL_GPUShaderCreateInfo const &info) const;
-
-    //! Creates a compute pipeline (see the matching GPUComputePipeline constructor).
-    [[nodiscard]] GPUComputePipeline createComputePipeline(SDL_GPUComputePipelineCreateInfo const &info) const;
 
     //! Creates a graphics pipeline (see the matching GPUGraphicsPipeline constructor).
     [[nodiscard]] GPUGraphicsPipeline createGraphicsPipeline(SDL_GPUGraphicsPipelineCreateInfo const &info) const;

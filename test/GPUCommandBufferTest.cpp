@@ -8,7 +8,6 @@
 
 #include <Sdlx/GPUBuffer.h>
 #include <Sdlx/GPUCommandBuffer.h>
-#include <Sdlx/GPUComputePass.h>
 #include <Sdlx/GPUCopyPass.h>
 #include <Sdlx/GPUDevice.h>
 #include <Sdlx/GPUFence.h>
@@ -356,16 +355,6 @@ TEST_F(GPUCommandBufferWithDeviceTest, BeginsARenderPass) {
     }
 }
 
-TEST_F(GPUCommandBufferWithDeviceTest, BeginsAComputePass) {
-    GPUCommandBuffer commands = device_.acquireCommandBuffer();
-    ASSERT_TRUE(commands) << SDL_GetError();
-    {
-        auto pass = commands.beginComputePass(nullptr, 0, nullptr, 0);
-        EXPECT_TRUE(pass) << SDL_GetError();
-    }
-    EXPECT_TRUE(commands.submit());
-}
-
 TEST_F(GPUCommandBufferWithDeviceTest, Blits) {
     SDL_GPUTextureCreateInfo textureInfo{};
     textureInfo.type = SDL_GPU_TEXTURETYPE_2D;
@@ -413,7 +402,6 @@ TEST_F(GPUCommandBufferWithDeviceTest, UniformDataAndDebugGroups) {
     commands.insertDebugLabel("test label");
     commands.pushVertexUniformData(0, values, sizeof(values));
     commands.pushFragmentUniformData(0, values, sizeof(values));
-    commands.pushComputeUniformData(0, values, sizeof(values));
     recordUpload(commands, uploadB_);
     commands.popDebugGroup();
     EXPECT_TRUE(commands.submit()) << SDL_GetError();
@@ -553,7 +541,7 @@ class GPUCommandBufferLifetime : public ::testing::Test {
 TEST_F(GPUCommandBufferLifetime, BeginningAPassEndsTheOpenPass) {
     Sdlx::GPUCopyPass first(commands_);
     ASSERT_TRUE(first) << SDL_GetError();
-    Sdlx::GPUComputePass second(commands_, nullptr, 0, nullptr, 0);
+    Sdlx::GPUCopyPass second(commands_);
     ASSERT_TRUE(second) << SDL_GetError();
     EXPECT_FALSE(first);
     EXPECT_EQ(first.get(), nullptr);

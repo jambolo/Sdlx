@@ -6,7 +6,6 @@
 
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
 #include <Sdlx/FileDialog.h>
-#include <Sdlx/Filesystem.h>
 #include <Sdlx/MessageDialog.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Subsystem.h>
@@ -42,7 +41,7 @@ class DialogApp : public Sdlx::Application {
         }
         renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
-        initialPath_ = Sdlx::Filesystem::getUserFolder(SDL_FOLDER_HOME);
+        initialPath_ = SDL_GetUserFolder(SDL_FOLDER_HOME) ? SDL_GetUserFolder(SDL_FOLDER_HOME) : "";
         if (initialPath_.empty()) {
             SDL_Log("Will not use an initial path, couldn't get the home directory path: %s", SDL_GetError());
         }

@@ -1,4 +1,4 @@
-// Internal header, shared by GPUShader.cpp and GPUComputePipeline.cpp: selects the shader code a device accepts, from
+// Internal header, used by GPUShader.cpp: selects the shader code a device accepts, from
 // files on disk or from code in memory.
 
 #pragma once
@@ -60,7 +60,7 @@ inline bool readFile(std::string const &path, std::vector<Uint8> &bytes) {
 //! directory that ends in a slash or backslash is not given another. If the file of the first accepted format can't
 //! be read, the load fails.
 //!
-//! @param device The device that will create the shader or compute pipeline
+//! @param device The device that will create the shader
 //! @param directory The directory of the shader files
 //! @param name The file name without the extension
 //! @param code Receives the code; on success it owns the file contents
@@ -109,7 +109,7 @@ inline bool loadShaderCode(GPUDevice const &device, std::string const &directory
 
 //! Picks the first of the blobs, in the order SPIR-V, DXIL, MSL, DXBC, that the device accepts and that is present.
 //!
-//! @param device The device that will create the shader or compute pipeline
+//! @param device The device that will create the shader
 //! @param blobs The code in each format
 //! @param code Receives the chosen code, which points into the blob
 //! @return true on success, false on failure; call SDL_GetError for the reason.

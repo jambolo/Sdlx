@@ -21,7 +21,6 @@ struct GPUCommandBufferState {
     std::uint64_t lastToken = 0;               //!< The last token handed out.
     SDL_GPURenderPass *renderPass = nullptr;   //!< The open tracked render pass, if it is one.
     SDL_GPUCopyPass *copyPass = nullptr;       //!< The open tracked copy pass, if it is one.
-    SDL_GPUComputePass *computePass = nullptr; //!< The open tracked compute pass, if it is one.
 };
 
 } // namespace Sdlx::detail

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Sdlx is an adaptation of SDL3 to C++17 that maintains compatibility with SDL3, with RAII ownership of resources and higher-level abstractions. The Doxygen comments in `include/Sdlx/` and `src/` document every symbol. `README.md` covers usage and `DEVELOPMENT.md` covers architecture, build, test, docs and CI in detail. Read them rather than duplicating them here.
+Sdlx is an adaptation of SDL3 to C++17 that maintains compatibility with SDL3, with RAII ownership of resources and higher-level abstractions. Its scope is rendering, UI (including input and output devices, and camera capture) and audio. GPU compute, OpenGL and other graphics API interop, timers, logging, storage and file I/O are out of scope: do not add them. The Doxygen comments in `include/Sdlx/` and `src/` document every symbol. `README.md` covers usage and `DEVELOPMENT.md` covers architecture, build, test, docs and CI in detail. Read them rather than duplicating them here.
 
 ## Commands
 

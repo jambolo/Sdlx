@@ -17,7 +17,7 @@ struct GPUShaderBlob {
     std::size_t size = 0;        //!< Its size in bytes (for MSL, the source length).
 };
 
-//! The code of one shader (or compute pipeline) in several formats; any subset may be present.
+//! The code of one shader in several formats; any subset may be present.
 struct GPUShaderBlobs {
     GPUShaderBlob spirv; //!< SPIR-V, entry point main.
     GPUShaderBlob dxil;  //!< DXIL, entry point main.

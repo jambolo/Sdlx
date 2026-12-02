@@ -462,7 +462,7 @@ TEST_F(GPUPassLifetime, CopyPassOnAnEmptyBufferBeginsNothing) {
 TEST_F(GPUPassLifetime, CopyPassIsEmptyOnceAnotherPassBegins) {
     GPUCopyPass pass(commands_);
     ASSERT_TRUE(pass) << SDL_GetError();
-    Sdlx::GPUComputePass next(commands_, nullptr, 0, nullptr, 0);
+    GPUCopyPass next(commands_);
     ASSERT_TRUE(next) << SDL_GetError();
     EXPECT_FALSE(pass);
     EXPECT_EQ(pass.get(), nullptr);

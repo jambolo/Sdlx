@@ -143,7 +143,6 @@ add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 set(PUBLIC_HEADERS
     include/Sdlx/Application.h
     include/Sdlx/ApplicationMain.h
-    include/Sdlx/AsyncIO.h
     include/Sdlx/AudioDevice.h
     include/Sdlx/AudioStream.h
     include/Sdlx/Camera.h
@@ -151,17 +150,13 @@ set(PUBLIC_HEADERS
     include/Sdlx/Cursor.h
     include/Sdlx/Display.h
     include/Sdlx/Gamepad.h
-    include/Sdlx/GLContext.h
     include/Sdlx/ErrorSaver.h
     include/Sdlx/Event.h
     include/Sdlx/EventFilter.h
     include/Sdlx/EventWatch.h
     include/Sdlx/FileDialog.h
-    include/Sdlx/Filesystem.h
     include/Sdlx/GPUBuffer.h
     include/Sdlx/GPUCommandBuffer.h
-    include/Sdlx/GPUComputePass.h
-    include/Sdlx/GPUComputePipeline.h
     include/Sdlx/GPUCopyPass.h
     include/Sdlx/GPUDevice.h
     include/Sdlx/GPUFence.h
@@ -178,7 +173,6 @@ set(PUBLIC_HEADERS
     include/Sdlx/Hints.h
     include/Sdlx/Joystick.h
     include/Sdlx/Keyboard.h
-    include/Sdlx/Log.h
     include/Sdlx/Memory.h
     include/Sdlx/MessageDialog.h
     include/Sdlx/Mouse.h
@@ -190,12 +184,10 @@ set(PUBLIC_HEADERS
     include/Sdlx/Sensor.h
     include/Sdlx/Session.h
     include/Sdlx/Sprite.h
-    include/Sdlx/Storage.h
     include/Sdlx/Subsystem.h
     include/Sdlx/Surface.h
     include/Sdlx/Texture.h
     include/Sdlx/TextureAtlas.h
-    include/Sdlx/Timer.h
     include/Sdlx/Video.h
     include/Sdlx/VirtualJoystick.h
     include/Sdlx/Window.h
@@ -203,7 +195,6 @@ set(PUBLIC_HEADERS
 
 set(SOURCES
     src/Application.cpp
-    src/AsyncIO.cpp
     src/AudioDevice.cpp
     src/AudioStream.cpp
     src/Camera.cpp
@@ -211,17 +202,13 @@ set(SOURCES
     src/Cursor.cpp
     src/Display.cpp
     src/Gamepad.cpp
-    src/GLContext.cpp
     src/ErrorSaver.cpp
     src/Event.cpp
     src/EventFilter.cpp
     src/EventWatch.cpp
     src/FileDialog.cpp
-    src/Filesystem.cpp
     src/GPUBuffer.cpp
     src/GPUCommandBuffer.cpp
-    src/GPUComputePass.cpp
-    src/GPUComputePipeline.cpp
     src/GPUCopyPass.cpp
     src/GPUDevice.cpp
     src/GPUFence.cpp
@@ -240,7 +227,6 @@ set(SOURCES
     src/Joystick.cpp
     src/Keyboard.cpp
     src/Lifetime.cpp
-    src/Log.cpp
     src/Memory.cpp
     src/MessageDialog.cpp
     src/Mouse.cpp
@@ -253,12 +239,10 @@ set(SOURCES
     src/Session.cpp
     src/Sprite.cpp
     src/StdStreamIO.cpp
-    src/Storage.cpp
     src/Subsystem.cpp
     src/Surface.cpp
     src/Texture.cpp
     src/TextureAtlas.cpp
-    src/Timer.cpp
     src/Video.cpp
     src/VirtualJoystick.cpp
     src/Window.cpp

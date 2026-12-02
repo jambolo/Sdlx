@@ -20,8 +20,9 @@ excluded SDL_thread.h      covered by std::thread and thread_local
 excluded SDL_mutex.h       covered by std::mutex and std::condition_variable
 excluded SDL_atomic.h      covered by std::atomic
 excluded SDL_time.h        covered by std::chrono
-excluded SDL_stdinc.h      libc replacements, its environment functions are deferred to 3.1
+excluded SDL_stdinc.h      libc replacements and environment functions, outside the scope of Sdlx
 excluded SDL_error.h       the error string is read with SDL_GetError directly
+excluded SDL_iostream.h    covered by std::iostream, apart from the stream adaptor that Sdlx uses internally
 excluded SDL_rect.h        functions on plain structs, which Sdlx uses as is
 excluded SDL_blendmode.h   functions on plain structs, which Sdlx uses as is
 excluded SDL_guid.h        functions on plain structs, which Sdlx uses as is
@@ -36,34 +37,27 @@ excluded SDL_intrin.h      macros, inline functions and enums only
 excluded SDL_keycode.h     macros, inline functions and enums only
 excluded SDL_scancode.h    macros, inline functions and enums only
 
-# Timing, covered by std::chrono and std::this_thread
-excluded SDL_GetTicks                 covered by std::chrono
-excluded SDL_GetTicksNS               covered by std::chrono
-excluded SDL_GetPerformanceCounter    covered by std::chrono
-excluded SDL_GetPerformanceFrequency  covered by std::chrono
-excluded SDL_Delay                    covered by std::this_thread
-excluded SDL_DelayNS                  covered by std::this_thread
-excluded SDL_DelayPrecise             covered by std::this_thread
-
-# File operations, covered by std::filesystem
-excluded SDL_CreateDirectory      covered by std::filesystem
-excluded SDL_EnumerateDirectory   covered by std::filesystem
-excluded SDL_RemovePath           covered by std::filesystem
-excluded SDL_RenamePath           covered by std::filesystem
-excluded SDL_CopyFile             covered by std::filesystem
-excluded SDL_GetPathInfo          covered by std::filesystem
-excluded SDL_GetCurrentDirectory  covered by std::filesystem
-
-# Printf-style loggers, Log takes a formatted std::string
-excluded SDL_Log            printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
-excluded SDL_LogTrace       printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
-excluded SDL_LogVerbose     printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
-excluded SDL_LogDebug       printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
-excluded SDL_LogInfo        printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
-excluded SDL_LogWarn        printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
-excluded SDL_LogError       printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
-excluded SDL_LogCritical    printf-style variadic, Log statics pass a formatted std::string to SDL_LogMessage
-excluded SDL_LogMessageV    va_list form of SDL_LogMessage, Log statics pass a formatted std::string
+# Outside the scope of Sdlx, which is rendering, UI (including input and output devices) and audio
+excluded SDL_asyncio.h     outside the scope of Sdlx
+excluded SDL_storage.h     outside the scope of Sdlx
+excluded SDL_filesystem.h  outside the scope of Sdlx, and std::filesystem covers the file operations
+excluded SDL_timer.h       outside the scope of Sdlx, and std::chrono and std::this_thread cover timing
+excluded SDL_log.h         outside the scope of Sdlx
+excluded SDL_process.h     outside the scope of Sdlx
+excluded SDL_loadso.h      outside the scope of Sdlx
+excluded SDL_assert.h      outside the scope of Sdlx
+excluded SDL_vulkan.h      graphics API interop, outside the scope of Sdlx
+excluded SDL_metal.h       graphics API interop, outside the scope of Sdlx
+excluded SDL_egl.h         graphics API interop, outside the scope of Sdlx
+excluded SDL_GL_*                          OpenGL context, outside the scope of Sdlx
+excluded SDL_EGL_*                         EGL interop, outside the scope of Sdlx
+excluded SDL_CreateGPUComputePipeline      GPU compute, outside the scope of Sdlx
+excluded SDL_ReleaseGPUComputePipeline     GPU compute, outside the scope of Sdlx
+excluded SDL_BeginGPUComputePass           GPU compute, outside the scope of Sdlx
+excluded SDL_BindGPUCompute*               GPU compute, outside the scope of Sdlx
+excluded SDL_DispatchGPUCompute*           GPU compute, outside the scope of Sdlx
+excluded SDL_EndGPUComputePass             GPU compute, outside the scope of Sdlx
+excluded SDL_PushGPUComputeUniformData     GPU compute, outside the scope of Sdlx
 
 # App entry, SDL_main.h
 excluded SDL_SetMainReady   SDL's own main calls it through SDL_RunApp, and Application::run is for platforms that start ready
@@ -74,24 +68,10 @@ excluded SDL_UnregisterApp  undoes SDL_RegisterApp, which SDL calls itself when 
 # Deferred headers
 deferred SDL_touch.h       2.5
 deferred SDL_pen.h         2.5
-deferred SDL_process.h     3.1
 deferred SDL_tray.h        3.4
 deferred SDL_hidapi.h      3.5
-deferred SDL_loadso.h      3.6
-deferred SDL_vulkan.h      3.7
-deferred SDL_metal.h       3.7
-deferred SDL_egl.h         3.7
 deferred SDL_system.h      3.8
 deferred SDL_locale.h      3.9
-deferred SDL_assert.h      3.9
 
 # Deferred functions
-deferred SDL_GetEnvironment            3.1
-deferred SDL_CreateEnvironment         3.1
-deferred SDL_GetEnvironmentVariable    3.1
-deferred SDL_GetEnvironmentVariables   3.1
-deferred SDL_SetEnvironmentVariable    3.1
-deferred SDL_UnsetEnvironmentVariable  3.1
-deferred SDL_DestroyEnvironment        3.1
-deferred SDL_EGL_*                     3.7
 deferred SDL_GDK*                      3.8

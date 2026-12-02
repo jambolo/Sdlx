@@ -2,7 +2,6 @@
 
 #include "GPUBuffer.h"
 #include "GPUCommandBuffer.h"
-#include "GPUComputePipeline.h"
 #include "GPUFence.h"
 #include "GPUGraphicsPipeline.h"
 #include "GPUSampler.h"
@@ -303,13 +302,6 @@ GPUSampler GPUDevice::createSampler(SDL_GPUSamplerCreateInfo const &info) const 
 //! @return The shader, empty on failure
 //! @see SDL_CreateGPUShader
 GPUShader GPUDevice::createShader(SDL_GPUShaderCreateInfo const &info) const { return GPUShader(*this, info); }
-
-//! @param info The description of the pipeline
-//! @return The pipeline, empty on failure
-//! @see SDL_CreateGPUComputePipeline
-GPUComputePipeline GPUDevice::createComputePipeline(SDL_GPUComputePipelineCreateInfo const &info) const {
-    return GPUComputePipeline(*this, info);
-}
 
 //! @param info The description of the pipeline
 //! @return The pipeline, empty on failure

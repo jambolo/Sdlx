@@ -15,7 +15,6 @@
 /* A program can handle multiple gamepads, but for simplicity, this one only deals with the first gamepad it sees. */
 
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
-#include <Sdlx/Filesystem.h>
 #include <Sdlx/Gamepad.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Sdlx.h>
@@ -59,7 +58,7 @@ class GamepadPollingApp : public Sdlx::Application {
 
         /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D engines refer to
            these as "sprites." We'll do a static texture (upload once, draw many times) with data from a bitmap file. */
-        std::string const pngPath = Sdlx::Filesystem::getBasePath() + "gamepad_front.png";
+        std::string const pngPath = std::string(SDL_GetBasePath() ? SDL_GetBasePath() : "") + "gamepad_front.png";
         texture_ = Sdlx::loadTexture(renderer_, pngPath.c_str());
         if (!texture_) {
             SDL_Log("Couldn't load bitmap: %s", SDL_GetError());

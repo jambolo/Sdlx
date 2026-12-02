@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24...4.5)
 
 # The Sdlx examples. Every example is its own executable. Data files go next to the executable, where
-# Filesystem::getBasePath() finds them.
+# SDL_GetBasePath() finds them.
 
 function(sdlx_add_example name)
     cmake_parse_arguments(EX "" "" "SOURCES;DATAFILES" ${ARGN})
@@ -72,9 +72,6 @@ sdlx_add_example(input-gamepad-events SOURCES input/04-gamepad-events/gamepad-ev
 sdlx_add_example(input-gamepad-rumble SOURCES input/05-gamepad-rumble/gamepad-rumble.cpp)
 sdlx_add_example(camera-read-and-draw SOURCES camera/01-read-and-draw/read-and-draw.cpp)
 sdlx_add_example(pen-drawing-lines SOURCES pen/01-drawing-lines/drawing-lines.cpp)
-sdlx_add_example(asyncio-load-bitmaps SOURCES asyncio/01-load-bitmaps/load-bitmaps.cpp
-    DATAFILES sample.png gamepad_front.png speaker.png icon2x.png)
-sdlx_add_example(storage-user SOURCES storage/01-user/user.cpp)
 sdlx_add_example(misc-power SOURCES misc/01-power/power.cpp)
 sdlx_add_example(misc-clipboard SOURCES misc/02-clipboard/clipboard.cpp)
 sdlx_add_example(misc-locale SOURCES misc/03-locale/locale.cpp)
@@ -83,4 +80,3 @@ sdlx_add_example(demo-snake SOURCES demo/01-snake/snake.cpp)
 sdlx_add_example(demo-woodeneye-008 SOURCES demo/02-woodeneye-008/woodeneye-008.cpp)
 sdlx_add_example(demo-infinite-monkeys SOURCES demo/03-infinite-monkeys/infinite-monkeys.cpp)
 sdlx_add_example(demo-bytepusher SOURCES demo/04-bytepusher/bytepusher.cpp)
-sdlx_add_example(gpu-orbital-simulation SOURCES gpu/01-orbital-simulation/orbit.cpp gpu/01-orbital-simulation/math.cpp)

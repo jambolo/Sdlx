@@ -32,7 +32,7 @@ include(FetchContent)
 FetchContent_Declare(
     Sdlx
     GIT_REPOSITORY https://github.com/jambolo/Sdlx.git
-    GIT_TAG        master   # or a release tag, e.g. v0.0.1
+    GIT_TAG        master   # or a release tag, e.g. v0.0.2
 )
 FetchContent_MakeAvailable(Sdlx)
 

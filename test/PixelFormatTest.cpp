@@ -11,18 +11,15 @@ static_assert(std::is_trivially_copyable_v<PixelFormat>, "PixelFormat must be tr
 static_assert(!std::is_convertible_v<SDL_PixelFormat, PixelFormat>, "construction must be explicit");
 static_assert(!std::is_convertible_v<PixelFormat, bool>, "bool conversion must be explicit");
 
-namespace
-{
+namespace {
 
-SDL_PixelFormat bogusFormat()
-{
+SDL_PixelFormat bogusFormat() {
     return static_cast<SDL_PixelFormat>(SDL_DEFINE_PIXELFORMAT(SDL_PIXELTYPE_ARRAYU8, SDL_ARRAYORDER_RGB, 0, 16, 2));
 }
 
 } // namespace
 
-TEST(PixelFormatTest, DefaultIsUnknown)
-{
+TEST(PixelFormatTest, DefaultIsUnknown) {
     PixelFormat f;
     EXPECT_EQ(f.get(), SDL_PIXELFORMAT_UNKNOWN);
     EXPECT_FALSE(f);
@@ -32,14 +29,12 @@ TEST(PixelFormatTest, DefaultIsUnknown)
     EXPECT_TRUE(PixelFormat(SDL_PIXELFORMAT_RGBA32) != PixelFormat());
 }
 
-TEST(PixelFormatTest, NamesFormats)
-{
+TEST(PixelFormatTest, NamesFormats) {
     EXPECT_STREQ(PixelFormat(SDL_PIXELFORMAT_ARGB8888).getName(), "SDL_PIXELFORMAT_ARGB8888");
     EXPECT_STREQ(PixelFormat(bogusFormat()).getName(), "SDL_PIXELFORMAT_UNKNOWN");
 }
 
-TEST(PixelFormatTest, MasksOfPackedFormats)
-{
+TEST(PixelFormatTest, MasksOfPackedFormats) {
     int bpp = 0;
     Uint32 r = 0, g = 0, b = 0, a = 0;
     EXPECT_TRUE(PixelFormat(SDL_PIXELFORMAT_ARGB8888).getMasks(bpp, r, g, b, a));
@@ -56,8 +51,7 @@ TEST(PixelFormatTest, MasksOfPackedFormats)
     EXPECT_EQ(a, 0u);
 }
 
-TEST(PixelFormatTest, MasksOfAnIndexedFormat)
-{
+TEST(PixelFormatTest, MasksOfAnIndexedFormat) {
     int bpp = 0;
     Uint32 r = 1, g = 1, b = 1, a = 1;
     EXPECT_TRUE(PixelFormat(SDL_PIXELFORMAT_INDEX8).getMasks(bpp, r, g, b, a));
@@ -68,23 +62,21 @@ TEST(PixelFormatTest, MasksOfAnIndexedFormat)
     EXPECT_EQ(a, 0u);
 }
 
-TEST(PixelFormatTest, MasksOfAnInvalidFormatFail)
-{
+TEST(PixelFormatTest, MasksOfAnInvalidFormatFail) {
     int bpp = 0;
     Uint32 r = 0, g = 0, b = 0, a = 0;
     EXPECT_FALSE(PixelFormat(bogusFormat()).getMasks(bpp, r, g, b, a));
     EXPECT_STREQ(SDL_GetError(), "Unknown pixel format");
 }
 
-TEST(PixelFormatTest, FormatForMasks)
-{
-    EXPECT_EQ(PixelFormat::forMasks(32, 0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000).get(), SDL_PIXELFORMAT_ARGB8888);
+TEST(PixelFormatTest, FormatForMasks) {
+    EXPECT_EQ(PixelFormat::forMasks(32, 0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000).get(),
+              SDL_PIXELFORMAT_ARGB8888);
     EXPECT_EQ(PixelFormat::forMasks(16, 0xF800, 0x07E0, 0x001F, 0).get(), SDL_PIXELFORMAT_RGB565);
     EXPECT_EQ(PixelFormat::forMasks(7, 0x1, 0x2, 0x4, 0).get(), SDL_PIXELFORMAT_UNKNOWN);
 }
 
-TEST(PixelFormatTest, DetailsDescribeTheFormat)
-{
+TEST(PixelFormatTest, DetailsDescribeTheFormat) {
     SDL_PixelFormatDetails d{};
     EXPECT_TRUE(PixelFormat(SDL_PIXELFORMAT_ARGB8888).getDetails(d));
     EXPECT_EQ(d.format, SDL_PIXELFORMAT_ARGB8888);
@@ -97,8 +89,7 @@ TEST(PixelFormatTest, DetailsDescribeTheFormat)
     EXPECT_EQ(d.Abits, 8);
 }
 
-TEST(PixelFormatTest, DetailsOfAnInvalidFormatFail)
-{
+TEST(PixelFormatTest, DetailsOfAnInvalidFormatFail) {
     SDL_PixelFormatDetails d{};
     d.bits_per_pixel = 77;
     EXPECT_FALSE(PixelFormat(bogusFormat()).getDetails(d));
@@ -106,8 +97,7 @@ TEST(PixelFormatTest, DetailsOfAnInvalidFormatFail)
     EXPECT_EQ(d.bits_per_pixel, 77);
 }
 
-TEST(PixelFormatTest, MapsAndReadsRGB)
-{
+TEST(PixelFormatTest, MapsAndReadsRGB) {
     PixelFormat argb(SDL_PIXELFORMAT_ARGB8888);
     EXPECT_EQ(argb.mapRGB(0x12, 0x34, 0x56), 0xFF123456u);
     EXPECT_EQ(argb.mapRGBA(0x12, 0x34, 0x56, 0x78), 0x78123456u);
@@ -131,8 +121,7 @@ TEST(PixelFormatTest, MapsAndReadsRGB)
     EXPECT_EQ(b, 0u);
 }
 
-TEST(PixelFormatTest, MapsThroughAPalette)
-{
+TEST(PixelFormatTest, MapsThroughAPalette) {
     SDL_Color colors[2] = {{0, 0, 0, 255}, {255, 0, 0, 255}};
     Sdlx::Palette palette(colors, 2);
     ASSERT_NE(palette.get(), nullptr);
@@ -152,14 +141,12 @@ TEST(PixelFormatTest, MapsThroughAPalette)
     EXPECT_EQ(a, 0u);
 }
 
-TEST(PixelFormatTest, IndexedFormatsNeedAPalette)
-{
+TEST(PixelFormatTest, IndexedFormatsNeedAPalette) {
     EXPECT_EQ(PixelFormat(SDL_PIXELFORMAT_INDEX8).mapRGB(1, 2, 3), 0u);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'palette' is invalid");
 }
 
-TEST(PixelFormatTest, MappingAnInvalidFormatFails)
-{
+TEST(PixelFormatTest, MappingAnInvalidFormatFails) {
     PixelFormat bogus(bogusFormat());
     EXPECT_EQ(bogus.mapRGB(1, 2, 3), 0u);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'format' is invalid");
@@ -171,8 +158,7 @@ TEST(PixelFormatTest, MappingAnInvalidFormatFails)
     EXPECT_EQ(a, 0u);
 }
 
-TEST(PixelFormatLifetime, WorksAfterQuit)
-{
+TEST(PixelFormatLifetime, WorksAfterQuit) {
     PixelFormat argb(SDL_PIXELFORMAT_ARGB8888);
     SDL_PixelFormatDetails before{};
     SDL_PixelFormatDetails after{};

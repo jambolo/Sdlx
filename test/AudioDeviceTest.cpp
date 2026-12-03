@@ -28,17 +28,13 @@ static_assert(std::is_nothrow_move_constructible_v<Sdlx::AudioDevice>);
 static_assert(std::is_nothrow_move_assignable_v<Sdlx::AudioDevice>);
 static_assert(!std::is_convertible_v<Sdlx::AudioDevice, bool>);
 
-namespace
-{
+namespace {
 
 // Polls a condition until it holds or 5 seconds pass.
-bool waitFor(std::function<bool()> const &condition)
-{
+bool waitFor(std::function<bool()> const &condition) {
     auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-    while (!condition())
-    {
-        if (std::chrono::steady_clock::now() > deadline)
-        {
+    while (!condition()) {
+        if (std::chrono::steady_clock::now() > deadline) {
             return false;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -55,37 +51,25 @@ char const *const g_physicalMessage =
 
 } // namespace
 
-class AudioDeviceTest : public ::testing::Test
-{
+class AudioDeviceTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
-        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
-    }
+    void SetUp() override { SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); }
 
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 
     // A stream whose formats both equal the format of the device.
-    static Sdlx::AudioStream makeStream(Sdlx::AudioDevice const &device)
-    {
+    static Sdlx::AudioStream makeStream(Sdlx::AudioDevice const &device) {
         SDL_AudioSpec spec{};
         EXPECT_TRUE(device.getFormat(spec));
         return Sdlx::AudioStream(&spec, &spec);
     }
 };
 
-class AudioDeviceLifetime : public AudioDeviceTest
-{
-};
+class AudioDeviceLifetime : public AudioDeviceTest {};
 
-class AudioDeviceDiskTest : public ::testing::Test
-{
+class AudioDeviceDiskTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         path_ = std::filesystem::temp_directory_path() /
                 ("sdlx_audiodevice_" + std::to_string(reinterpret_cast<std::uintptr_t>(this)) + ".raw");
         std::filesystem::remove(path_);
@@ -93,8 +77,7 @@ class AudioDeviceDiskTest : public ::testing::Test
         SDL_SetHint(SDL_HINT_AUDIO_DISK_OUTPUT_FILE, path_.string().c_str());
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         SDL_Quit();
         std::error_code ec;
         std::filesystem::remove(path_, ec);
@@ -105,8 +88,7 @@ class AudioDeviceDiskTest : public ::testing::Test
 
 // ---------------------------------------------------------------- lifetime
 
-TEST_F(AudioDeviceLifetime, EmptyAfterQuit)
-{
+TEST_F(AudioDeviceLifetime, EmptyAfterQuit) {
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
     auto state = std::make_shared<int>(1);
@@ -125,8 +107,7 @@ TEST_F(AudioDeviceLifetime, EmptyAfterQuit)
     EXPECT_TRUE(weak.expired());
 }
 
-TEST_F(AudioDeviceLifetime, HoldsAudio)
-{
+TEST_F(AudioDeviceLifetime, HoldsAudio) {
     EXPECT_EQ(SDL_WasInit(SDL_INIT_AUDIO), 0u);
     {
         Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
@@ -136,8 +117,7 @@ TEST_F(AudioDeviceLifetime, HoldsAudio)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_AUDIO), 0u);
 }
 
-TEST_F(AudioDeviceLifetime, ClosingUnbindsWithoutDestroyingStreams)
-{
+TEST_F(AudioDeviceLifetime, ClosingUnbindsWithoutDestroyingStreams) {
     Sdlx::Subsystem keepAudio(SDL_INIT_AUDIO); // a stream must not outlive the audio subsystem
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
@@ -153,8 +133,7 @@ TEST_F(AudioDeviceLifetime, ClosingUnbindsWithoutDestroyingStreams)
     EXPECT_EQ(SDL_GetAudioStreamDevice(stream.get()), 0u);
 }
 
-TEST_F(AudioDeviceLifetime, DestroyingStreamUnbindsIt)
-{
+TEST_F(AudioDeviceLifetime, DestroyingStreamUnbindsIt) {
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
     Sdlx::AudioStream first = makeStream(device);
@@ -171,35 +150,27 @@ TEST_F(AudioDeviceLifetime, DestroyingStreamUnbindsIt)
     EXPECT_EQ(SDL_GetAudioStreamDevice(second.get()), device.get());
 }
 
-TEST_F(AudioDeviceLifetime, PostmixClearedBeforeCallableReleased)
-{
+TEST_F(AudioDeviceLifetime, PostmixClearedBeforeCallableReleased) {
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
     std::thread::id testThread = std::this_thread::get_id();
 
-    for (int round = 0; round < 2; ++round)
-    {
+    for (int round = 0; round < 2; ++round) {
         auto state = std::make_shared<int>(round);
         std::weak_ptr<int> weak = state;
         auto ran = std::make_shared<std::atomic<bool>>(false);
-        ASSERT_TRUE(device.setPostmixCallback(
-            [state, ran, testThread](SDL_AudioSpec const &, float *, int)
-            {
-                if (std::this_thread::get_id() != testThread)
-                {
-                    ran->store(true);
-                }
-                (void)state;
-            }));
+        ASSERT_TRUE(device.setPostmixCallback([state, ran, testThread](SDL_AudioSpec const &, float *, int) {
+            if (std::this_thread::get_id() != testThread) {
+                ran->store(true);
+            }
+            (void)state;
+        }));
         state.reset();
         ASSERT_TRUE(waitFor([&] { return ran->load(); }));
-        if (round == 0)
-        {
+        if (round == 0) {
             ASSERT_TRUE(device.setPostmixCallback({}));
             EXPECT_TRUE(weak.expired());
-        }
-        else
-        {
+        } else {
             device.reset();
             EXPECT_TRUE(weak.expired());
         }
@@ -208,8 +179,7 @@ TEST_F(AudioDeviceLifetime, PostmixClearedBeforeCallableReleased)
 
 // -------------------------------------------------------------- disk driver
 
-TEST_F(AudioDeviceDiskTest, PlaybackWritesExactBytes)
-{
+TEST_F(AudioDeviceDiskTest, PlaybackWritesExactBytes) {
     std::vector<unsigned char> expected;
     {
         Sdlx::Subsystem keepAudio(SDL_INIT_AUDIO); // a stream must not outlive the audio subsystem
@@ -224,11 +194,9 @@ TEST_F(AudioDeviceDiskTest, PlaybackWritesExactBytes)
         int silence = Sdlx::AudioStream::getSilenceValue(fmt.format);
         ASSERT_GT(frameSize, 0);
         expected.resize(static_cast<std::size_t>(frameSize) * 400);
-        for (std::size_t i = 0; i < expected.size(); ++i)
-        {
+        for (std::size_t i = 0; i < expected.size(); ++i) {
             int value = 1 + static_cast<int>((i * 7) % 250);
-            if (value == silence)
-            {
+            if (value == silence) {
                 value = 251;
             }
             expected[i] = static_cast<unsigned char>(value);
@@ -247,8 +215,7 @@ TEST_F(AudioDeviceDiskTest, PlaybackWritesExactBytes)
 
 // ------------------------------------------------------------ general tests
 
-TEST_F(AudioDeviceTest, AudioDownFailures)
-{
+TEST_F(AudioDeviceTest, AudioDownFailures) {
     Sdlx::AudioDevice borrowed = Sdlx::AudioDevice::borrow(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK);
     SDL_ClearError();
     EXPECT_FALSE(borrowed.pause());
@@ -261,8 +228,7 @@ TEST_F(AudioDeviceTest, AudioDownFailures)
     EXPECT_EQ(Sdlx::AudioDevice::getCurrentDriver(), nullptr);
 }
 
-TEST_F(AudioDeviceTest, StaleId)
-{
+TEST_F(AudioDeviceTest, StaleId) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(audio);
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
@@ -279,8 +245,7 @@ TEST_F(AudioDeviceTest, StaleId)
     EXPECT_STREQ(SDL_GetError(), g_staleId);
 }
 
-TEST_F(AudioDeviceTest, OpenInvalidIdFails)
-{
+TEST_F(AudioDeviceTest, OpenInvalidIdFails) {
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open(0xDEADBEEFu);
     EXPECT_FALSE(device);
     EXPECT_EQ(device.get(), 0u);
@@ -289,8 +254,7 @@ TEST_F(AudioDeviceTest, OpenInvalidIdFails)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_AUDIO), 0u);
 }
 
-TEST_F(AudioDeviceTest, EmptyObject)
-{
+TEST_F(AudioDeviceTest, EmptyObject) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(audio);
     Sdlx::AudioDevice device;
@@ -317,8 +281,7 @@ TEST_F(AudioDeviceTest, EmptyObject)
     EXPECT_FALSE(device);
 }
 
-TEST_F(AudioDeviceTest, Moves)
-{
+TEST_F(AudioDeviceTest, Moves) {
     Sdlx::AudioDevice a = Sdlx::AudioDevice::open();
     ASSERT_TRUE(a);
     SDL_AudioDeviceID id = a.get();
@@ -349,8 +312,7 @@ TEST_F(AudioDeviceTest, Moves)
     EXPECT_EQ(e.get(), otherId);
 }
 
-TEST_F(AudioDeviceTest, ReleaseResetBorrow)
-{
+TEST_F(AudioDeviceTest, ReleaseResetBorrow) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(audio);
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
@@ -384,8 +346,7 @@ TEST_F(AudioDeviceTest, ReleaseResetBorrow)
     EXPECT_TRUE(reopened.resume());
 }
 
-TEST_F(AudioDeviceTest, PauseResume)
-{
+TEST_F(AudioDeviceTest, PauseResume) {
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
     EXPECT_FALSE(device.isPaused());
@@ -395,8 +356,7 @@ TEST_F(AudioDeviceTest, PauseResume)
     EXPECT_FALSE(device.isPaused());
 }
 
-TEST_F(AudioDeviceTest, Gain)
-{
+TEST_F(AudioDeviceTest, Gain) {
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
     EXPECT_FLOAT_EQ(device.getGain(), 1.0f);
@@ -408,8 +368,7 @@ TEST_F(AudioDeviceTest, Gain)
     EXPECT_FLOAT_EQ(device.getGain(), 0.5f);
 }
 
-TEST_F(AudioDeviceTest, Queries)
-{
+TEST_F(AudioDeviceTest, Queries) {
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
     SDL_AudioSpec spec{};
@@ -450,8 +409,7 @@ TEST_F(AudioDeviceTest, Queries)
     EXPECT_FALSE(recorder.isPlayback());
 }
 
-TEST_F(AudioDeviceTest, Drivers)
-{
+TEST_F(AudioDeviceTest, Drivers) {
     EXPECT_GT(Sdlx::AudioDevice::getNumDrivers(), 0);
     EXPECT_NE(Sdlx::AudioDevice::getDriverName(0), nullptr);
     EXPECT_EQ(Sdlx::AudioDevice::getDriverName(-1), nullptr);
@@ -463,8 +421,7 @@ TEST_F(AudioDeviceTest, Drivers)
     EXPECT_STREQ(Sdlx::AudioDevice::getCurrentDriver(), "dummy");
 }
 
-TEST_F(AudioDeviceTest, PostmixRefusedOnEmptyAndBorrowed)
-{
+TEST_F(AudioDeviceTest, PostmixRefusedOnEmptyAndBorrowed) {
     auto callback = [](SDL_AudioSpec const &, float *, int) {};
     Sdlx::AudioDevice empty;
     SDL_ClearError();
@@ -480,8 +437,7 @@ TEST_F(AudioDeviceTest, PostmixRefusedOnEmptyAndBorrowed)
     EXPECT_FALSE(borrowed.setPostmixCallback({}));
 }
 
-TEST_F(AudioDeviceTest, ReplacingPostmixReleasesOld)
-{
+TEST_F(AudioDeviceTest, ReplacingPostmixReleasesOld) {
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
     auto first = std::make_shared<int>(1);
@@ -500,20 +456,18 @@ TEST_F(AudioDeviceTest, ReplacingPostmixReleasesOld)
     EXPECT_TRUE(weakSecond.expired());
 }
 
-TEST_F(AudioDeviceTest, PostmixSeesF32Spec)
-{
+TEST_F(AudioDeviceTest, PostmixSeesF32Spec) {
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
     auto format = std::make_shared<std::atomic<int>>(0);
-    ASSERT_TRUE(device.setPostmixCallback([format](SDL_AudioSpec const &spec, float *, int)
-                                          { format->store(static_cast<int>(spec.format)); }));
+    ASSERT_TRUE(device.setPostmixCallback(
+        [format](SDL_AudioSpec const &spec, float *, int) { format->store(static_cast<int>(spec.format)); }));
     ASSERT_TRUE(waitFor([&] { return format->load() != 0; }));
     EXPECT_EQ(format->load(), static_cast<int>(SDL_AUDIO_F32));
     EXPECT_TRUE(device.setPostmixCallback({}));
 }
 
-TEST_F(AudioDeviceTest, BindErrors)
-{
+TEST_F(AudioDeviceTest, BindErrors) {
     Sdlx::Subsystem audio(SDL_INIT_AUDIO);
     ASSERT_TRUE(audio);
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
@@ -559,8 +513,7 @@ TEST_F(AudioDeviceTest, BindErrors)
     EXPECT_TRUE(empty.bind(DeviceStreams{}));
 }
 
-TEST_F(AudioDeviceTest, UnbindOverloads)
-{
+TEST_F(AudioDeviceTest, UnbindOverloads) {
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
     Sdlx::AudioStream a = makeStream(device);

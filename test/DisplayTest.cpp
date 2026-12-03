@@ -1,5 +1,4 @@
-// Tests for Display, the SDL_DisplayID value wrapper. They run headless with SDL's dummy video driver, which has one
-// display and no fullscreen modes.
+// Tests for Display. They run headless with SDL's dummy video driver, which has one display and no fullscreen modes.
 
 #include <Sdlx/Display.h>
 #include <Sdlx/Window.h>
@@ -17,27 +16,21 @@ static_assert(std::is_nothrow_default_constructible_v<Display>, "Display must be
 static_assert(!std::is_convertible_v<SDL_DisplayID, Display>, "Creating from an ID must be explicit");
 static_assert(!std::is_convertible_v<Display, bool>, "operator bool must be explicit");
 
-namespace
-{
+namespace {
 
 // Initializes the video subsystem with the dummy driver for each test
-class DisplayWithVideoTest : public ::testing::Test
-{
+class DisplayWithVideoTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         initialized_ = true;
     }
 
-    void TearDown() override
-    {
-        if (initialized_)
-        {
+    void TearDown() override {
+        if (initialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -47,23 +40,18 @@ class DisplayWithVideoTest : public ::testing::Test
 };
 
 // Like DisplayWithVideoTest, but a test may quit video itself
-class DisplayLifetime : public ::testing::Test
-{
+class DisplayLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         initialized_ = true;
     }
 
-    void TearDown() override
-    {
-        if (initialized_ && SDL_WasInit(SDL_INIT_VIDEO) != 0)
-        {
+    void TearDown() override {
+        if (initialized_ && SDL_WasInit(SDL_INIT_VIDEO) != 0) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -72,8 +60,7 @@ class DisplayLifetime : public ::testing::Test
     bool initialized_ = false;
 };
 
-void expectRect(SDL_Rect const &r, int x, int y, int w, int h)
-{
+void expectRect(SDL_Rect const &r, int x, int y, int w, int h) {
     EXPECT_EQ(r.x, x);
     EXPECT_EQ(r.y, y);
     EXPECT_EQ(r.w, w);
@@ -82,8 +69,7 @@ void expectRect(SDL_Rect const &r, int x, int y, int w, int h)
 
 } // namespace
 
-TEST(DisplayTest, DefaultIsZero)
-{
+TEST(DisplayTest, DefaultIsZero) {
     Display d;
     EXPECT_EQ(d.get(), 0u);
     EXPECT_FALSE(d);
@@ -91,15 +77,13 @@ TEST(DisplayTest, DefaultIsZero)
     EXPECT_TRUE(Display(5));
 }
 
-TEST(DisplayTest, ComparesByID)
-{
+TEST(DisplayTest, ComparesByID) {
     EXPECT_TRUE(Display(3) == Display(3));
     EXPECT_TRUE(Display(3) != Display(4));
     EXPECT_FALSE(Display(3) == Display(4));
 }
 
-TEST(DisplayTest, FailsWithoutVideo)
-{
+TEST(DisplayTest, FailsWithoutVideo) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 
     EXPECT_TRUE(Display::getAll().empty());
@@ -123,15 +107,13 @@ TEST(DisplayTest, FailsWithoutVideo)
     EXPECT_FALSE(Display(1).getProperties());
 }
 
-TEST_F(DisplayWithVideoTest, GetAllListsTheDummyDisplay)
-{
+TEST_F(DisplayWithVideoTest, GetAllListsTheDummyDisplay) {
     EXPECT_EQ(Display::getAll().size(), 1u);
     EXPECT_EQ(Display::getAll()[0], Display::getPrimary());
     EXPECT_TRUE(Display::getPrimary());
 }
 
-TEST_F(DisplayWithVideoTest, PrimaryDisplayValues)
-{
+TEST_F(DisplayWithVideoTest, PrimaryDisplayValues) {
     Display p = Display::getPrimary();
     EXPECT_EQ(p.getName(), std::to_string(p.get()));
 
@@ -148,8 +130,7 @@ TEST_F(DisplayWithVideoTest, PrimaryDisplayValues)
     EXPECT_FLOAT_EQ(p.getContentScale(), 1.0f);
 }
 
-TEST_F(DisplayWithVideoTest, DesktopAndCurrentModes)
-{
+TEST_F(DisplayWithVideoTest, DesktopAndCurrentModes) {
     Display p = Display::getPrimary();
     SDL_DisplayMode m{};
     EXPECT_TRUE(p.getDesktopMode(m));
@@ -167,8 +148,7 @@ TEST_F(DisplayWithVideoTest, DesktopAndCurrentModes)
     EXPECT_EQ(c.h, m.h);
 }
 
-TEST_F(DisplayWithVideoTest, FullscreenModesAreEmptyOnTheDummyDriver)
-{
+TEST_F(DisplayWithVideoTest, FullscreenModesAreEmptyOnTheDummyDriver) {
     Display p = Display::getPrimary();
     EXPECT_TRUE(p.getFullscreenModes().empty());
 
@@ -177,16 +157,14 @@ TEST_F(DisplayWithVideoTest, FullscreenModesAreEmptyOnTheDummyDriver)
     EXPECT_STREQ(SDL_GetError(), "Couldn't find any matching video modes");
 }
 
-TEST_F(DisplayWithVideoTest, LookupByPointAndRect)
-{
+TEST_F(DisplayWithVideoTest, LookupByPointAndRect) {
     Display p = Display::getPrimary();
     EXPECT_EQ(Display::forPoint(SDL_Point{10, 10}), p);
     EXPECT_EQ(Display::forRect(SDL_Rect{0, 0, 100, 100}), p);
     EXPECT_EQ(Display::forPoint(SDL_Point{5000, 5000}), p);
 }
 
-TEST_F(DisplayWithVideoTest, PropertiesAreBorrowed)
-{
+TEST_F(DisplayWithVideoTest, PropertiesAreBorrowed) {
     Display p = Display::getPrimary();
     auto props = p.getProperties();
     EXPECT_TRUE(props);
@@ -194,8 +172,7 @@ TEST_F(DisplayWithVideoTest, PropertiesAreBorrowed)
     EXPECT_EQ(p.getProperties().get(), props.get());
 }
 
-TEST_F(DisplayWithVideoTest, InvalidDisplayFails)
-{
+TEST_F(DisplayWithVideoTest, InvalidDisplayFails) {
     Display bad;
     EXPECT_EQ(bad.getName(), "");
     EXPECT_STREQ(SDL_GetError(), "Invalid display");
@@ -216,8 +193,7 @@ TEST_F(DisplayWithVideoTest, InvalidDisplayFails)
     EXPECT_STREQ(SDL_GetError(), "Invalid display");
 }
 
-TEST_F(DisplayWithVideoTest, FailedModeQueriesLeaveTheModeUnchanged)
-{
+TEST_F(DisplayWithVideoTest, FailedModeQueriesLeaveTheModeUnchanged) {
     SDL_DisplayMode m{};
     m.w = 123;
     EXPECT_FALSE(Display().getDesktopMode(m));
@@ -226,16 +202,14 @@ TEST_F(DisplayWithVideoTest, FailedModeQueriesLeaveTheModeUnchanged)
     EXPECT_EQ(m.w, 123);
 }
 
-TEST_F(DisplayWithVideoTest, WindowGetDisplayReturnsADisplay)
-{
+TEST_F(DisplayWithVideoTest, WindowGetDisplayReturnsADisplay) {
     Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_EQ(w.getDisplay(), Display::getPrimary());
     EXPECT_EQ(Sdlx::Window().getDisplay().get(), 0u);
 }
 
-TEST_F(DisplayLifetime, StaleDisplayFailsAfterVideoRestarts)
-{
+TEST_F(DisplayLifetime, StaleDisplayFailsAfterVideoRestarts) {
     Display d = Display::getPrimary();
     ASSERT_TRUE(d);
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -248,8 +222,7 @@ TEST_F(DisplayLifetime, StaleDisplayFailsAfterVideoRestarts)
     EXPECT_TRUE(d);
 }
 
-TEST_F(DisplayLifetime, DisplayFailsAfterQuit)
-{
+TEST_F(DisplayLifetime, DisplayFailsAfterQuit) {
     Display d = Display::getPrimary();
     SDL_Quit();
     EXPECT_EQ(d.getName(), "");

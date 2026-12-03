@@ -19,6 +19,13 @@ Sdlx ports the SDL3 C API to an object-oriented C++17 API:
   to remember.
 - The underlying SDL entity stays reachable through an escape hatch.
 
+**Scope (set 2026-12-02).** Sdlx covers rendering, user interface and audio. Input and output devices (game
+controllers, haptics, virtual joysticks, sensors) are part of the user interface, and camera capture is part of
+rendering. Out of scope, and removed from the library: GPU compute, timers (item 1.10), logging (the log half of
+2.1), the OpenGL context, paths (2.4), storage (3.2) and async I/O (3.3). Out of scope and never to be built:
+process and environment (3.1), shared objects (3.6), Vulkan, Metal and EGL interop (3.7), and the assertion handler
+(in 3.9). Where text below still describes an out-of-scope item, this paragraph overrides it.
+
 Three decisions shape everything below:
 
 1. **Hybrid lifetime model** (section 2.3).
@@ -236,7 +243,6 @@ plan is complete when nothing is missing.
 | 1.7 | Input and events: `Keyboard`, `Mouse`, text input, `EventWatch` | 1.3 | M |
 | 1.8 | Audio: `AudioDevice`, `AudioStream` | 1.2, 1.5 | L |
 | 1.9 | `Joystick`, `VirtualJoystick`, `Gamepad` | 1.2, 1.5 | L |
-| 1.10 | `Timer` | 0.2 | S |
 
 **1.1 `Session` and `Subsystem`** (`SDL_init.h`).
 - `Subsystem(flags)` is copyable; copies share Sdlx's hold on those subsystems.
@@ -330,35 +336,26 @@ didn't release.
   `Joystick`. Mapping functions are statics that return `std::string`s and accept an `IOStream`.
 - Tests use virtual joysticks of plain and gamepad type, which work on both runners.
 
-**1.10 `Timer`** (`SDL_AddTimer`, `SDL_AddTimerNS`, `SDL_RemoveTimer`). A move-only registration. The callable goes
-into a registry before the timer is added, because the callback runs on SDL's timer thread and can fire at once.
-`SDL_RemoveTimer` only flags the timer, so the registry keeps the callable alive until a call in progress returns.
-
 ### Tier 2: Lesser-used features
 
 | # | Item | Depends on | Size |
 |---|---|---|:-:|
-| 2.1 | Hints and log | 0.2 | S |
+| 2.1 | Hints | 0.2 | S |
 | 2.2 | Clipboard | 1.3 | S |
 | 2.3 | File dialogs, `MessageDialog` | 1.3 | S |
-| 2.4 | Paths | 0.2 | S |
 | 2.5 | Touch and pen | 1.3 | S |
 | 2.6 | `Haptic`, `HapticEffect` | 1.9 | M |
 | 2.7 | `Sensor` | 1.2 | S |
 | 2.8 | `Camera` | 1.3 | M |
 
-- **2.1 Hints and log.** `Hints` statics, `HintCallback` (a registration; SDL fires it once on add), `ScopedHint`
-  (sets and restores). `Log` statics and `LogOutput`, a guard that swaps the output function and restores the old
-  one. SDL doesn't reset the output function at quit, so the guard is what keeps the callable valid. This item is
-  cheap and useful to tests, so it may move ahead of 1.3.
+- **2.1 Hints.** `Hints` statics, `HintCallback` (a registration; SDL fires it once on add) and `ScopedHint` (sets and
+  restores).
 - **2.2 Clipboard.** Static `Clipboard`: text and primary selection as `std::string`; `setData` with a provider
   callable freed in SDL's cleanup callback; `getData` as `SdlPtr`; MIME types as a vector. The dummy driver
   round-trips text through SDL's internal store.
 - **2.3 Dialogs.** `FileDialog` statics for open, save and folder. A one-shot record owns the callable and a copy
   of the filters, which SDL requires to live until the callback. `MessageDialog` (named to avoid Windows'
   `MessageBox` macro) wraps both message-box functions. Tests cover failure paths only.
-- **2.4 Paths.** `getBasePath`, `getPrefPath`, `getUserFolder` return `std::string`; `globDirectory` returns a
-  vector. The rest of `SDL_filesystem.h` is `std::filesystem`'s job.
 - **2.5 Touch and pen.** Static-only `Touch` and `Pen`.
 - **2.6 Haptic.** `Haptic` is move-only with the session check. Opened from a `Joystick`, it takes its own SDL
   reference on that joystick, because SDL takes none and the backend borrows the joystick's device.
@@ -373,33 +370,19 @@ into a registry before the timer is added, because the callback runs on SDL's ti
 
 | # | Item | Depends on | Size |
 |---|---|---|:-:|
-| 3.1 | `Process`, `Environment` | 1.2, 1.5 | M |
-| 3.2 | `Storage` | 0.2 | S |
-| 3.3 | `AsyncIO`, `AsyncIOQueue` | 0.2 | M |
 | 3.4 | `Tray`, `TrayMenu`, `TrayEntry` | 1.3 | M |
 | 3.5 | `HidApi`, `HidDevice` | 0.2 | S |
-| 3.6 | `SharedObject` | — | S |
-| 3.7 | Vulkan, Metal, EGL | 1.3 | M |
 | 3.8 | Platform functions, app-callback adaptor | 1.1 | M |
-| 3.9 | Locales, assertion handler, final audit | 0.3 | S |
+| 3.9 | Locales, final audit | 0.3 | S |
 
-- **3.1 Process.** `Environment` (move-only; the process environment is borrowed). `Process` (move-only; its input
-  and output are borrowed, observed `IOStream`s; `read` returns `SdlPtr`). Destroying a `Process` doesn't kill the
-  child, as in SDL. Tests spawn `cmake -E echo`, with the CMake path passed in as a compile definition.
-- **3.2 Storage.** Move-only owner with `openTitle`, `openUser`, `openFile` and a `StorageInterface` adaptor.
-- **3.3 Async I/O.** `AsyncIOQueue` is a copyable Sdlx share. `AsyncIO` is move-only and bound to one queue, because
-  SDL's close is itself an asynchronous task reported on a queue; the destructor requests it there.
 - **3.4 Tray.** `Tray` owns everything and uses the session check. `TrayMenu` and `TrayEntry` are handles checked
   against the tray's own registry, since SDL validates only the tray pointer. Creation may fail headless.
 - **3.5 HID.** `HidApi` is a share over `SDL_hid_init`/`SDL_hid_exit`; each `HidDevice` holds one. Enumeration is
   copied into a vector.
-- **3.6 `SharedObject`.** Move-only, with a typed `loadFunction<T>`.
-- **3.7 Graphics interop.** `VulkanLibrary` (a share; video quit force-unloads the loader), `VulkanSurface`
-  (destroyed before its window by a pre-destroy step), `MetalView` (Apple only), static `Egl`.
 - **3.8 Platform and app entry.** `SDL_system.h` as `#ifdef`-guarded statics on `System`, plus an optional `App`
   base class for SDL's main callbacks. SDL calls `SDL_Quit` after the app's quit callback, so the session check
   matters there.
-- **3.9 Wrap-up.** `getPreferredLocales` as a vector, an assertion-handler guard, then the final audit: the coverage
+- **3.9 Wrap-up.** `getPreferredLocales` as a vector, then the final audit: the coverage
   script reports nothing missing and every exclusion has a reason.
 
 ## 4. Lifetime catalog
@@ -414,14 +397,13 @@ How each relationship is handled. "SDL safe" means SDL already validates or clea
 | Window → window surface | Replaces it on resize; frees it with the window | Borrowed `Surface`, observed; never shared | 1.3 |
 | Software renderer → its surface | Adds no reference | SDL share held by the `Renderer` | 1.3 |
 | `Surface::Lock`, `Texture::Lock` → subject | Nothing | Guard holding an SDL share | 1.3 |
-| Cursors, GL contexts → video | Frees cursors at quit; contexts can't be destroyed after | Subsystem hold + session check | 1.3 |
+| Cursors → video | Frees cursors at quit | Subsystem hold + session check | 1.3 |
 | Anything → `SDL_Quit` | Forces every subsystem down; sweeps all properties | Session check | 1.1 |
 | GPU resources, fences, command buffers → device | Nothing; the device is only null-checked | Sdlx share | 1.4 |
 | GPU renderer → device | Nothing | Sdlx share held by the `Renderer` | 1.3 |
 | GPU device → claimed window | Leaks the swapchain if the window goes first | Pre-destroy step on the window | 1.4 |
 | Command buffer → open pass, swapchain texture | Both invalid after submit | Guard tracked by the buffer | 1.4 |
 | Renderer → GPU render state | Never clears it; destroying the state uses the renderer | Tracked; cleared and emptied by the renderer | 1.4 |
-| Process → its I/O streams | Owns them | Borrowed `IOStream`, observed | 3.1 |
 | Audio device → bound streams | Unbinds on close; a stream unbinds on destroy | SDL safe | 1.8 |
 | Device-owning stream → device | Closes the device with the stream | `AudioStream` owns both | 1.8 |
 | Audio quit → streams | Destroys them | Observe | 1.8 |
@@ -432,10 +414,8 @@ How each relationship is handled. "SDL safe" means SDL already validates or clea
 | Haptic → effects | Frees them at close; reuses slot IDs | Owner tracked by its `Haptic` | 2.6 |
 | Camera → acquired frames | Destroys them at close | Guard holding an Sdlx share | 2.8 |
 | Tray → menus → entries | Destroys them with the tray | Handles checked by the tray's registry | 3.4 |
-| Async I/O handle → queue | Close completes on a queue | Sdlx share of the queue | 3.3 |
 | HID devices → `SDL_hid_init` | Counted init and exit | Sdlx share | 3.5 |
 | Event watches, hint callbacks, clipboard data | Dropped or cleaned up at quit | SDL safe | 1.7, 2.1, 2.2 |
-| Timer callback still running at remove | Remove only flags the timer | Registry keeps the callable | 1.10 |
 
 ## 5. Not wrapped
 
@@ -443,13 +423,15 @@ How each relationship is handled. "SDL safe" means SDL already validates or clea
 |---|---:|---|
 | `SDL_thread.h`, `SDL_mutex.h`, `SDL_atomic.h` | 58 | `std::thread`, `std::mutex`, `std::condition_variable`, `std::atomic`, `thread_local` |
 | `SDL_time.h`; ticks, counters and delays in `SDL_timer.h` | 16 | `std::chrono`, `std::this_thread` |
-| `SDL_stdinc.h` | 166 | libc replacements. The environment functions are the exception (3.1). |
+| `SDL_stdinc.h` | 166 | libc replacements and environment functions |
 | File operations in `SDL_filesystem.h` | 7 | `std::filesystem` |
 | `SDL_error.h` | 5 | The error string is read with `SDL_GetError` directly. |
 | `SDL_rect.h`, `SDL_blendmode.h`, `SDL_guid.h` | 13 | Functions on plain structs, which Sdlx uses as is |
 | `SDL_cpuinfo.h`, `SDL_power.h`, `SDL_platform.h`, `SDL_misc.h`, `SDL_version.h` | 24 | Stateless queries with nothing to own |
 | `SDL_bits.h`, `SDL_endian.h`, `SDL_intrin.h`, key and scancode headers | 0 | Macros, inline functions and enums |
 | SDL_image, SDL_ttf, SDL_mixer | — | Separate libraries; out of scope |
+| Async I/O, storage, filesystem, timer, log, process, shared object and assertion headers | — | Out of scope (section 1) |
+| GPU compute, OpenGL, Vulkan, Metal, EGL | — | Out of scope (section 1) |
 
 Sdlx still calls excluded functions internally where it needs them (`SDL_free`, `SDL_SetError`, `SDL_Delay`).
 

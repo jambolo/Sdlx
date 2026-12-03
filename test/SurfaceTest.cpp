@@ -1,40 +1,34 @@
-// Tests for Surface, the owning SDL_Surface wrapper. These run headless: they use in-memory surfaces only.
+// Tests for Surface. These run headless: they use in-memory surfaces only.
 //
-// An SDL_Surface has a reference count. A test holds an extra reference to the surface it wraps, so that it can tell
-// whether the wrapper released its own reference: the count drops back to 1.
+// A surface has a reference count. A test holds an extra reference to the surface its Surface owns, so that it can tell
+// whether the Surface released its own reference: the count drops back to 1.
 
-#include <Sdlx/IOStream.h>
 #include <Sdlx/Surface.h>
-
-#include "IOStreamTestInterface.h"
 
 #include <gtest/gtest.h>
 
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <memory>
+#include <sstream>
+#include <stdexcept>
+#include <streambuf>
 #include <string>
 #include <type_traits>
-#include <vector>
 #include <utility>
+#include <vector>
 
-using Sdlx::IOStream;
 using Sdlx::Surface;
 
-namespace
-{
+namespace {
 
-SDL_Surface *newSurface()
-{
-    return SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
-}
+SDL_Surface *newSurface() { return SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32); }
 
-// Returns a new surface with an extra reference, so that it survives the wrapper that owns it
-SDL_Surface *newTrackedSurface()
-{
+// Returns a new surface with an extra reference, so that it survives the Surface that owns it
+SDL_Surface *newTrackedSurface() {
     SDL_Surface *s = newSurface();
-    if (s != nullptr)
-    {
+    if (s != nullptr) {
         ++s->refcount;
     }
     return s;
@@ -53,15 +47,13 @@ static_assert(!std::is_convertible_v<SDL_Surface *, Surface>, "Taking ownership 
 static_assert(!std::is_convertible_v<Surface, bool>, "operator bool must be explicit");
 static_assert(!std::is_constructible_v<Surface, int, int, SDL_PixelFormat, void const *, int>);
 
-TEST(SurfaceTest, DefaultOwnsNothing)
-{
+TEST(SurfaceTest, DefaultOwnsNothing) {
     Surface s;
     EXPECT_EQ(s.get(), nullptr);
     EXPECT_FALSE(s);
 }
 
-TEST(SurfaceTest, OwnsTheSurface)
-{
+TEST(SurfaceTest, OwnsTheSurface) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
     Surface s(raw);
@@ -71,8 +63,7 @@ TEST(SurfaceTest, OwnsTheSurface)
     EXPECT_EQ(s->h, 4);
 }
 
-TEST(SurfaceTest, DestructorDestroysTheSurface)
-{
+TEST(SurfaceTest, DestructorDestroysTheSurface) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -83,8 +74,7 @@ TEST(SurfaceTest, DestructorDestroysTheSurface)
     SDL_DestroySurface(raw);
 }
 
-TEST(SurfaceTest, MoveConstructionTransfersOwnership)
-{
+TEST(SurfaceTest, MoveConstructionTransfersOwnership) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -98,8 +88,7 @@ TEST(SurfaceTest, MoveConstructionTransfersOwnership)
     SDL_DestroySurface(raw);
 }
 
-TEST(SurfaceTest, MoveAssignmentDestroysTheOldSurface)
-{
+TEST(SurfaceTest, MoveAssignmentDestroysTheOldSurface) {
     SDL_Surface *first = newTrackedSurface();
     SDL_Surface *second = newTrackedSurface();
     ASSERT_NE(first, nullptr);
@@ -117,8 +106,7 @@ TEST(SurfaceTest, MoveAssignmentDestroysTheOldSurface)
     SDL_DestroySurface(second);
 }
 
-TEST(SurfaceTest, SelfMoveAssignmentKeepsTheSurface)
-{
+TEST(SurfaceTest, SelfMoveAssignmentKeepsTheSurface) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -132,8 +120,7 @@ TEST(SurfaceTest, SelfMoveAssignmentKeepsTheSurface)
     SDL_DestroySurface(raw);
 }
 
-TEST(SurfaceTest, ReleaseGivesUpOwnership)
-{
+TEST(SurfaceTest, ReleaseGivesUpOwnership) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
     SDL_Surface *released = nullptr;
@@ -147,8 +134,7 @@ TEST(SurfaceTest, ReleaseGivesUpOwnership)
     SDL_DestroySurface(raw);
 }
 
-TEST(SurfaceTest, ResetDestroysTheOldSurface)
-{
+TEST(SurfaceTest, ResetDestroysTheOldSurface) {
     SDL_Surface *first = newTrackedSurface();
     SDL_Surface *second = newTrackedSurface();
     ASSERT_NE(first, nullptr);
@@ -166,8 +152,7 @@ TEST(SurfaceTest, ResetDestroysTheOldSurface)
     SDL_DestroySurface(second);
 }
 
-TEST(SurfaceTest, ResetToTheSameSurfaceKeepsIt)
-{
+TEST(SurfaceTest, ResetToTheSameSurfaceKeepsIt) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -180,8 +165,7 @@ TEST(SurfaceTest, ResetToTheSameSurfaceKeepsIt)
     SDL_DestroySurface(raw);
 }
 
-TEST(SurfaceTest, SwapExchangesSurfaces)
-{
+TEST(SurfaceTest, SwapExchangesSurfaces) {
     SDL_Surface *first = newSurface();
     SDL_Surface *second = newSurface();
     ASSERT_NE(first, nullptr);
@@ -197,8 +181,7 @@ TEST(SurfaceTest, SwapExchangesSurfaces)
     EXPECT_EQ(b.get(), second);
 }
 
-TEST(SurfaceTest, ColorKey)
-{
+TEST(SurfaceTest, ColorKey) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     Uint32 key = 0;
@@ -215,8 +198,7 @@ TEST(SurfaceTest, ColorKey)
     EXPECT_FALSE(s.hasColorKey());
 }
 
-TEST(SurfaceTest, ColorAndAlphaMod)
-{
+TEST(SurfaceTest, ColorAndAlphaMod) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.setColorMod(10, 20, 30));
@@ -234,8 +216,7 @@ TEST(SurfaceTest, ColorAndAlphaMod)
     EXPECT_EQ(alpha, 40);
 }
 
-TEST(SurfaceTest, BlendMode)
-{
+TEST(SurfaceTest, BlendMode) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.setBlendMode(SDL_BLENDMODE_ADD));
@@ -244,8 +225,7 @@ TEST(SurfaceTest, BlendMode)
     EXPECT_EQ(mode, SDL_BLENDMODE_ADD);
 }
 
-TEST(SurfaceTest, ClipRect)
-{
+TEST(SurfaceTest, ClipRect) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     SDL_Rect const clip = {1, 1, 2, 2};
@@ -260,8 +240,7 @@ TEST(SurfaceTest, ClipRect)
     EXPECT_TRUE(SDL_RectsEqual(&rect, &whole));
 }
 
-TEST(SurfaceTest, RLE)
-{
+TEST(SurfaceTest, RLE) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.setRLE(true));
@@ -270,16 +249,14 @@ TEST(SurfaceTest, RLE)
     EXPECT_FALSE(s.hasRLE());
 }
 
-TEST(SurfaceTest, Colorspace)
-{
+TEST(SurfaceTest, Colorspace) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.setColorspace(SDL_COLORSPACE_SRGB_LINEAR));
     EXPECT_EQ(s.getColorspace(), SDL_COLORSPACE_SRGB_LINEAR);
 }
 
-TEST(SurfaceTest, Palette)
-{
+TEST(SurfaceTest, Palette) {
     Surface s(SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_INDEX8));
     ASSERT_TRUE(s);
     Sdlx::Palette created = s.createPalette();
@@ -298,8 +275,7 @@ TEST(SurfaceTest, Palette)
     EXPECT_EQ(raw->refcount, 1);
 }
 
-TEST(SurfaceTest, PaletteSharesItsColors)
-{
+TEST(SurfaceTest, PaletteSharesItsColors) {
     Surface s(4, 4, SDL_PIXELFORMAT_INDEX8);
     ASSERT_TRUE(s);
     Sdlx::Palette palette = s.createPalette();
@@ -316,8 +292,7 @@ TEST(SurfaceTest, PaletteSharesItsColors)
     EXPECT_EQ(b, 0);
 }
 
-TEST(SurfaceTest, PaletteOutlivesItsSurface)
-{
+TEST(SurfaceTest, PaletteOutlivesItsSurface) {
     Sdlx::Palette palette;
     {
         Surface s(4, 4, SDL_PIXELFORMAT_INDEX8);
@@ -329,8 +304,7 @@ TEST(SurfaceTest, PaletteOutlivesItsSurface)
     EXPECT_GT(palette.size(), 0);
 }
 
-TEST(SurfaceTest, AlternateImages)
-{
+TEST(SurfaceTest, AlternateImages) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     EXPECT_FALSE(s.hasAlternateImages());
@@ -352,8 +326,7 @@ TEST(SurfaceTest, AlternateImages)
     EXPECT_EQ(s.getImages().size(), 1u);
 }
 
-TEST(SurfaceTest, Properties)
-{
+TEST(SurfaceTest, Properties) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.getProperties());
@@ -361,8 +334,7 @@ TEST(SurfaceTest, Properties)
     EXPECT_EQ(s.getProperties().get(), SDL_GetSurfaceProperties(s.get()));
 }
 
-TEST(SurfaceTest, PropertiesOutliveABorrowedHandle)
-{
+TEST(SurfaceTest, PropertiesOutliveABorrowedHandle) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     {
@@ -374,8 +346,7 @@ TEST(SurfaceTest, PropertiesOutliveABorrowedHandle)
     EXPECT_FALSE(b.owns());
 }
 
-TEST(SurfaceTest, AccessorsFailWithoutASurface)
-{
+TEST(SurfaceTest, AccessorsFailWithoutASurface) {
     Surface s;
     Uint32 key = 0;
     Uint8 alpha = 0;
@@ -395,36 +366,26 @@ static_assert(!std::is_move_constructible_v<Surface::Lock>, "Lock must not be mo
 static_assert(!std::is_convertible_v<Surface &, Surface::Lock>, "Locking must be explicit");
 static_assert(std::is_nothrow_constructible_v<Surface::Lock, Surface &>);
 
-namespace
-{
+namespace {
 
 // True if lock can be called on a T: Surface & for a named Surface, Surface for a temporary
-template <typename T, typename = void>
-struct CanLock : std::false_type
-{
-};
+template <typename T, typename = void> struct CanLock : std::false_type {};
 
-template <typename T>
-struct CanLock<T, std::void_t<decltype(std::declval<T>().lock())>> : std::true_type
-{
-};
+template <typename T> struct CanLock<T, std::void_t<decltype(std::declval<T>().lock())>> : std::true_type {};
 
 } // anonymous namespace
 
 static_assert(CanLock<Surface &>::value, "A named Surface must be lockable");
 static_assert(!CanLock<Surface>::value, "Locking a temporary Surface would leave the Lock dangling");
 
-namespace
-{
+namespace {
 
 // Returns a surface that must be locked to access its pixels. An RLE surface is encoded the first time it is
 // blitted, and an encoded surface must be locked.
-SDL_Surface *newSurfaceThatMustBeLocked()
-{
+SDL_Surface *newSurfaceThatMustBeLocked() {
     SDL_Surface *s = newSurface();
     SDL_Surface *dst = newSurface();
-    if (s != nullptr && dst != nullptr)
-    {
+    if (s != nullptr && dst != nullptr) {
         SDL_SetSurfaceRLE(s, true);
         SDL_BlitSurface(s, nullptr, dst, nullptr);
     }
@@ -432,23 +393,18 @@ SDL_Surface *newSurfaceThatMustBeLocked()
     return s;
 }
 
-bool isLocked(Surface const &s)
-{
-    return (s->flags & SDL_SURFACE_LOCKED) != 0;
-}
+bool isLocked(Surface const &s) { return (s->flags & SDL_SURFACE_LOCKED) != 0; }
 
 } // namespace
 
-TEST(SurfaceTest, MapRGB)
-{
+TEST(SurfaceTest, MapRGB) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     EXPECT_EQ(s.mapRGB(1, 2, 3), SDL_MapSurfaceRGB(s.get(), 1, 2, 3));
     EXPECT_EQ(s.mapRGBA(1, 2, 3, 4), SDL_MapSurfaceRGBA(s.get(), 1, 2, 3, 4));
 }
 
-TEST(SurfaceTest, WriteThenReadPixel)
-{
+TEST(SurfaceTest, WriteThenReadPixel) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.writePixel(1, 2, 10, 20, 30, 40));
@@ -463,8 +419,7 @@ TEST(SurfaceTest, WriteThenReadPixel)
     EXPECT_EQ(a, 40);
 }
 
-TEST(SurfaceTest, WriteThenReadPixelFloat)
-{
+TEST(SurfaceTest, WriteThenReadPixelFloat) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.writePixelFloat(3, 0, 1.0f, 0.0f, 1.0f, 1.0f));
@@ -479,8 +434,7 @@ TEST(SurfaceTest, WriteThenReadPixelFloat)
     EXPECT_FLOAT_EQ(a, 1.0f);
 }
 
-TEST(SurfaceTest, PixelAccessOutsideTheSurfaceFails)
-{
+TEST(SurfaceTest, PixelAccessOutsideTheSurfaceFails) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     Uint8 r, g, b, a;
@@ -488,16 +442,14 @@ TEST(SurfaceTest, PixelAccessOutsideTheSurfaceFails)
     EXPECT_FALSE(s.readPixel(0, -1, r, g, b, a));
 }
 
-TEST(SurfaceTest, PixelAccessFailsWithoutASurface)
-{
+TEST(SurfaceTest, PixelAccessFailsWithoutASurface) {
     Surface s;
     Uint8 r, g, b, a;
     EXPECT_FALSE(s.writePixel(0, 0, 0, 0, 0, 0));
     EXPECT_FALSE(s.readPixel(0, 0, r, g, b, a));
 }
 
-TEST(SurfaceTest, LockDoesNotLockASurfaceThatDoesNotNeedIt)
-{
+TEST(SurfaceTest, LockDoesNotLockASurfaceThatDoesNotNeedIt) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     ASSERT_FALSE(SDL_MUSTLOCK(s.get()));
@@ -509,8 +461,7 @@ TEST(SurfaceTest, LockDoesNotLockASurfaceThatDoesNotNeedIt)
     EXPECT_FALSE(isLocked(s));
 }
 
-TEST(SurfaceTest, LockLocksAndUnlocksASurfaceThatMustBeLocked)
-{
+TEST(SurfaceTest, LockLocksAndUnlocksASurfaceThatMustBeLocked) {
     Surface s(newSurfaceThatMustBeLocked());
     ASSERT_TRUE(s);
     ASSERT_TRUE(SDL_MUSTLOCK(s.get()));
@@ -523,8 +474,7 @@ TEST(SurfaceTest, LockLocksAndUnlocksASurfaceThatMustBeLocked)
     EXPECT_FALSE(isLocked(s));
 }
 
-TEST(SurfaceTest, NestedLocksUnlockWithTheLastOne)
-{
+TEST(SurfaceTest, NestedLocksUnlockWithTheLastOne) {
     Surface s(newSurfaceThatMustBeLocked());
     ASSERT_TRUE(s);
     ASSERT_TRUE(SDL_MUSTLOCK(s.get()));
@@ -539,15 +489,13 @@ TEST(SurfaceTest, NestedLocksUnlockWithTheLastOne)
     EXPECT_FALSE(isLocked(s));
 }
 
-TEST(SurfaceTest, LockWithoutASurfaceIsNotValid)
-{
+TEST(SurfaceTest, LockWithoutASurfaceIsNotValid) {
     Surface s;
     Surface::Lock lock(s);
     EXPECT_FALSE(lock);
 }
 
-TEST(SurfaceTest, LockFunctionReturnsALock)
-{
+TEST(SurfaceTest, LockFunctionReturnsALock) {
     Surface s(newSurfaceThatMustBeLocked());
     ASSERT_TRUE(s);
     ASSERT_TRUE(SDL_MUSTLOCK(s.get()));
@@ -560,30 +508,23 @@ TEST(SurfaceTest, LockFunctionReturnsALock)
     EXPECT_FALSE(isLocked(s));
 }
 
-namespace
-{
+namespace {
 
-struct Rgba
-{
+struct Rgba {
     Uint8 r = 0, g = 0, b = 0, a = 0;
 };
 
-Rgba pixelAt(Surface const &s, int x, int y)
-{
+Rgba pixelAt(Surface const &s, int x, int y) {
     Rgba p;
     s.readPixel(x, y, p.r, p.g, p.b, p.a);
     return p;
 }
 
-bool isColor(Rgba p, Uint8 r, Uint8 g, Uint8 b, Uint8 a)
-{
-    return p.r == r && p.g == g && p.b == b && p.a == a;
-}
+bool isColor(Rgba p, Uint8 r, Uint8 g, Uint8 b, Uint8 a) { return p.r == r && p.g == g && p.b == b && p.a == a; }
 
 } // namespace
 
-TEST(SurfaceTest, FillRectFillsOnlyTheRectangle)
-{
+TEST(SurfaceTest, FillRectFillsOnlyTheRectangle) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     SDL_Rect const rect = {1, 1, 2, 2};
@@ -594,8 +535,7 @@ TEST(SurfaceTest, FillRectFillsOnlyTheRectangle)
     EXPECT_TRUE(isColor(pixelAt(s, 3, 3), 0, 0, 0, 0));
 }
 
-TEST(SurfaceTest, FillRectWithNoRectangleFillsTheWholeSurface)
-{
+TEST(SurfaceTest, FillRectWithNoRectangleFillsTheWholeSurface) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.fillRect(nullptr, s.mapRGBA(0, 255, 0, 255)));
@@ -603,8 +543,7 @@ TEST(SurfaceTest, FillRectWithNoRectangleFillsTheWholeSurface)
     EXPECT_TRUE(isColor(pixelAt(s, 3, 3), 0, 255, 0, 255));
 }
 
-TEST(SurfaceTest, FillRectsFillsEachRectangle)
-{
+TEST(SurfaceTest, FillRectsFillsEachRectangle) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     SDL_Rect const rects[] = {{0, 0, 1, 1}, {3, 3, 1, 1}};
@@ -614,8 +553,7 @@ TEST(SurfaceTest, FillRectsFillsEachRectangle)
     EXPECT_TRUE(isColor(pixelAt(s, 1, 1), 0, 0, 0, 0));
 }
 
-TEST(SurfaceTest, ClearFillsTheWholeSurfaceIgnoringTheClipRect)
-{
+TEST(SurfaceTest, ClearFillsTheWholeSurfaceIgnoringTheClipRect) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     SDL_Rect const clip = {0, 0, 1, 1};
@@ -625,8 +563,7 @@ TEST(SurfaceTest, ClearFillsTheWholeSurfaceIgnoringTheClipRect)
     EXPECT_TRUE(isColor(pixelAt(s, 3, 3), 255, 255, 0, 255));
 }
 
-TEST(SurfaceTest, FlipMovesPixels)
-{
+TEST(SurfaceTest, FlipMovesPixels) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     s.writePixel(0, 0, 255, 0, 0, 255);
@@ -637,8 +574,7 @@ TEST(SurfaceTest, FlipMovesPixels)
     EXPECT_TRUE(isColor(pixelAt(s, 3, 3), 255, 0, 0, 255));
 }
 
-TEST(SurfaceTest, PremultiplyAlphaScalesTheColor)
-{
+TEST(SurfaceTest, PremultiplyAlphaScalesTheColor) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     s.writePixel(0, 0, 200, 100, 50, 128);
@@ -650,8 +586,7 @@ TEST(SurfaceTest, PremultiplyAlphaScalesTheColor)
     EXPECT_EQ(p.a, 128);
 }
 
-TEST(SurfaceTest, ChangesFailWithoutASurface)
-{
+TEST(SurfaceTest, ChangesFailWithoutASurface) {
     Surface s;
     EXPECT_FALSE(s.fillRect(nullptr, 0));
     EXPECT_FALSE(s.clear(0.0f, 0.0f, 0.0f, 0.0f));
@@ -659,44 +594,28 @@ TEST(SurfaceTest, ChangesFailWithoutASurface)
     EXPECT_FALSE(s.premultiplyAlpha(false));
 }
 
-namespace
-{
+namespace {
 
 // Returns a transparent black RGBA32 surface that copies its pixels when blitted, instead of blending them
-Surface newOpaqueCopySurface(int w, int h)
-{
+Surface newOpaqueCopySurface(int w, int h) {
     Surface s(SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32));
-    if (s)
-    {
+    if (s) {
         s.setBlendMode(SDL_BLENDMODE_NONE);
     }
     return s;
 }
 
-void paint(Surface &s, int x, int y, Uint8 r, Uint8 g, Uint8 b)
-{
-    s.writePixel(x, y, r, g, b, 255);
-}
+void paint(Surface &s, int x, int y, Uint8 r, Uint8 g, Uint8 b) { s.writePixel(x, y, r, g, b, 255); }
 
-bool isRed(Surface const &s, int x, int y)
-{
-    return isColor(pixelAt(s, x, y), 255, 0, 0, 255);
-}
+bool isRed(Surface const &s, int x, int y) { return isColor(pixelAt(s, x, y), 255, 0, 0, 255); }
 
-bool isGreen(Surface const &s, int x, int y)
-{
-    return isColor(pixelAt(s, x, y), 0, 255, 0, 255);
-}
+bool isGreen(Surface const &s, int x, int y) { return isColor(pixelAt(s, x, y), 0, 255, 0, 255); }
 
-bool isUntouched(Surface const &s, int x, int y)
-{
-    return isColor(pixelAt(s, x, y), 0, 0, 0, 0);
-}
+bool isUntouched(Surface const &s, int x, int y) { return isColor(pixelAt(s, x, y), 0, 0, 0, 0); }
 
 } // namespace
 
-TEST(SurfaceTest, BlitCopiesToTheLocation)
-{
+TEST(SurfaceTest, BlitCopiesToTheLocation) {
     Surface src = newOpaqueCopySurface(2, 2);
     Surface dst = newOpaqueCopySurface(4, 4);
     ASSERT_TRUE(src && dst);
@@ -709,8 +628,7 @@ TEST(SurfaceTest, BlitCopiesToTheLocation)
     EXPECT_TRUE(isUntouched(dst, 2, 3));
 }
 
-TEST(SurfaceTest, BlitCopiesOnlyTheSourceRectangle)
-{
+TEST(SurfaceTest, BlitCopiesOnlyTheSourceRectangle) {
     Surface src = newOpaqueCopySurface(2, 1);
     Surface dst = newOpaqueCopySurface(4, 4);
     ASSERT_TRUE(src && dst);
@@ -722,8 +640,7 @@ TEST(SurfaceTest, BlitCopiesOnlyTheSourceRectangle)
     EXPECT_TRUE(isUntouched(dst, 1, 0));
 }
 
-TEST(SurfaceTest, BlitIsClippedToTheDestinationClipRect)
-{
+TEST(SurfaceTest, BlitIsClippedToTheDestinationClipRect) {
     Surface src = newOpaqueCopySurface(4, 4);
     Surface dst = newOpaqueCopySurface(4, 4);
     ASSERT_TRUE(src && dst);
@@ -735,8 +652,7 @@ TEST(SurfaceTest, BlitIsClippedToTheDestinationClipRect)
     EXPECT_TRUE(isUntouched(dst, 2, 2));
 }
 
-TEST(SurfaceTest, BlitUncheckedCopiesTheRectangles)
-{
+TEST(SurfaceTest, BlitUncheckedCopiesTheRectangles) {
     Surface src = newOpaqueCopySurface(2, 2);
     Surface dst = newOpaqueCopySurface(4, 4);
     ASSERT_TRUE(src && dst);
@@ -750,8 +666,7 @@ TEST(SurfaceTest, BlitUncheckedCopiesTheRectangles)
     EXPECT_TRUE(isUntouched(dst, 3, 3));
 }
 
-TEST(SurfaceTest, BlitScaledFillsTheDestinationRectangle)
-{
+TEST(SurfaceTest, BlitScaledFillsTheDestinationRectangle) {
     Surface src = newOpaqueCopySurface(1, 1);
     Surface dst = newOpaqueCopySurface(4, 4);
     ASSERT_TRUE(src && dst);
@@ -764,8 +679,7 @@ TEST(SurfaceTest, BlitScaledFillsTheDestinationRectangle)
     EXPECT_TRUE(isUntouched(dst, 0, 2));
 }
 
-TEST(SurfaceTest, BlitUncheckedScaledFillsTheDestinationRectangle)
-{
+TEST(SurfaceTest, BlitUncheckedScaledFillsTheDestinationRectangle) {
     Surface src = newOpaqueCopySurface(1, 1);
     Surface dst = newOpaqueCopySurface(4, 4);
     ASSERT_TRUE(src && dst);
@@ -778,8 +692,7 @@ TEST(SurfaceTest, BlitUncheckedScaledFillsTheDestinationRectangle)
     EXPECT_TRUE(isUntouched(dst, 1, 1));
 }
 
-TEST(SurfaceTest, StretchCopiesPixelsThatBlitWouldSkip)
-{
+TEST(SurfaceTest, StretchCopiesPixelsThatBlitWouldSkip) {
     Surface src = newOpaqueCopySurface(1, 1);
     Surface dst = newOpaqueCopySurface(2, 2);
     ASSERT_TRUE(src && dst);
@@ -794,8 +707,7 @@ TEST(SurfaceTest, StretchCopiesPixelsThatBlitWouldSkip)
     EXPECT_TRUE(isRed(dst, 1, 1));
 }
 
-TEST(SurfaceTest, BlitTiledRepeatsTheSource)
-{
+TEST(SurfaceTest, BlitTiledRepeatsTheSource) {
     Surface src = newOpaqueCopySurface(2, 1);
     Surface dst = newOpaqueCopySurface(5, 1);
     ASSERT_TRUE(src && dst);
@@ -809,24 +721,21 @@ TEST(SurfaceTest, BlitTiledRepeatsTheSource)
     EXPECT_TRUE(isRed(dst, 4, 0));
 }
 
-TEST(SurfaceTest, BlitTiledWithScaleRepeatsTheScaledSource)
-{
+TEST(SurfaceTest, BlitTiledWithScaleRepeatsTheScaledSource) {
     Surface src = newOpaqueCopySurface(2, 1);
     Surface dst = newOpaqueCopySurface(8, 2);
     ASSERT_TRUE(src && dst);
     paint(src, 0, 0, 255, 0, 0);
     paint(src, 1, 0, 0, 255, 0);
     EXPECT_TRUE(dst.blitTiledWithScale(src, nullptr, 2.0f, SDL_SCALEMODE_NEAREST, nullptr));
-    for (int x = 0; x < 8; ++x)
-    {
+    for (int x = 0; x < 8; ++x) {
         bool const red = (x / 2) % 2 == 0;
         EXPECT_EQ(isRed(dst, x, 0), red) << "x = " << x;
         EXPECT_EQ(isGreen(dst, x, 0), !red) << "x = " << x;
     }
 }
 
-TEST(SurfaceTest, Blit9GridKeepsTheCornersAndStretchesTheRest)
-{
+TEST(SurfaceTest, Blit9GridKeepsTheCornersAndStretchesTheRest) {
     // A 3x3 source with red corners and green edges and center
     Surface src = newOpaqueCopySurface(3, 3);
     Surface dst = newOpaqueCopySurface(6, 5);
@@ -847,8 +756,7 @@ TEST(SurfaceTest, Blit9GridKeepsTheCornersAndStretchesTheRest)
     EXPECT_TRUE(isGreen(dst, 2, 2)); // center
 }
 
-TEST(SurfaceTest, BlitFailsWhileTheSourceIsLocked)
-{
+TEST(SurfaceTest, BlitFailsWhileTheSourceIsLocked) {
     Surface src(newSurfaceThatMustBeLocked());
     Surface dst = newOpaqueCopySurface(4, 4);
     ASSERT_TRUE(src && dst);
@@ -859,8 +767,7 @@ TEST(SurfaceTest, BlitFailsWhileTheSourceIsLocked)
     EXPECT_TRUE(dst.blit(src, nullptr, nullptr));
 }
 
-TEST(SurfaceTest, BlitFailsWhileTheDestinationIsLocked)
-{
+TEST(SurfaceTest, BlitFailsWhileTheDestinationIsLocked) {
     Surface src = newOpaqueCopySurface(4, 4);
     Surface dst(newSurfaceThatMustBeLocked());
     ASSERT_TRUE(src && dst);
@@ -871,8 +778,7 @@ TEST(SurfaceTest, BlitFailsWhileTheDestinationIsLocked)
     EXPECT_TRUE(dst.blit(src, nullptr, nullptr));
 }
 
-TEST(SurfaceTest, BlitsFailWithoutASource)
-{
+TEST(SurfaceTest, BlitsFailWithoutASource) {
     Surface src;
     Surface dst = newOpaqueCopySurface(4, 4);
     ASSERT_TRUE(dst);
@@ -884,8 +790,7 @@ TEST(SurfaceTest, BlitsFailWithoutASource)
     EXPECT_FALSE(dst.blit9Grid(src, nullptr, 1, 1, 1, 1, 0.0f, SDL_SCALEMODE_NEAREST, nullptr));
 }
 
-TEST(SurfaceTest, BlitsFailWithoutADestination)
-{
+TEST(SurfaceTest, BlitsFailWithoutADestination) {
     Surface src = newOpaqueCopySurface(4, 4);
     Surface dst;
     ASSERT_TRUE(src);
@@ -897,8 +802,7 @@ TEST(SurfaceTest, BlitsFailWithoutADestination)
     EXPECT_FALSE(dst.blit9Grid(src, nullptr, 1, 1, 1, 1, 0.0f, SDL_SCALEMODE_NEAREST, nullptr));
 }
 
-TEST(SurfaceTest, BlitAcceptsAConstSource)
-{
+TEST(SurfaceTest, BlitAcceptsAConstSource) {
     Surface source = newOpaqueCopySurface(1, 1);
     Surface dst = newOpaqueCopySurface(1, 1);
     ASSERT_TRUE(source && dst);
@@ -908,8 +812,7 @@ TEST(SurfaceTest, BlitAcceptsAConstSource)
     EXPECT_TRUE(isRed(dst, 0, 0));
 }
 
-TEST(SurfaceTest, CloneIsAnIndependentCopy)
-{
+TEST(SurfaceTest, CloneIsAnIndependentCopy) {
     Surface original = newOpaqueCopySurface(2, 2);
     ASSERT_TRUE(original);
     paint(original, 0, 0, 255, 0, 0);
@@ -925,8 +828,7 @@ TEST(SurfaceTest, CloneIsAnIndependentCopy)
     EXPECT_TRUE(isUntouched(original, 1, 1));
 }
 
-TEST(SurfaceTest, ConvertedChangesTheFormatAndKeepsThePixels)
-{
+TEST(SurfaceTest, ConvertedChangesTheFormatAndKeepsThePixels) {
     Surface original = newOpaqueCopySurface(2, 2);
     ASSERT_TRUE(original);
     paint(original, 1, 0, 255, 0, 0);
@@ -937,8 +839,7 @@ TEST(SurfaceTest, ConvertedChangesTheFormatAndKeepsThePixels)
     EXPECT_TRUE(isRed(converted, 1, 0));
 }
 
-TEST(SurfaceTest, ConvertedWithAPaletteMapsToIt)
-{
+TEST(SurfaceTest, ConvertedWithAPaletteMapsToIt) {
     Surface original = newOpaqueCopySurface(1, 1);
     ASSERT_TRUE(original);
     paint(original, 0, 0, 0, 255, 0);
@@ -958,8 +859,7 @@ TEST(SurfaceTest, ConvertedWithAPaletteMapsToIt)
     EXPECT_TRUE(isGreen(converted, 0, 0));
 }
 
-TEST(SurfaceTest, ScaledMakesACopyOfTheNewSize)
-{
+TEST(SurfaceTest, ScaledMakesACopyOfTheNewSize) {
     Surface original = newOpaqueCopySurface(1, 1);
     ASSERT_TRUE(original);
     paint(original, 0, 0, 255, 0, 0);
@@ -972,8 +872,7 @@ TEST(SurfaceTest, ScaledMakesACopyOfTheNewSize)
     EXPECT_EQ(original->w, 1);
 }
 
-TEST(SurfaceTest, RotatedTurnsClockwise)
-{
+TEST(SurfaceTest, RotatedTurnsClockwise) {
     Surface original = newOpaqueCopySurface(3, 2);
     ASSERT_TRUE(original);
     paint(original, 0, 0, 255, 0, 0); // top left
@@ -985,8 +884,7 @@ TEST(SurfaceTest, RotatedTurnsClockwise)
     EXPECT_EQ(original->w, 3);
 }
 
-TEST(SurfaceTest, RotatedByAnOddAngleMakesALargerSurface)
-{
+TEST(SurfaceTest, RotatedByAnOddAngleMakesALargerSurface) {
     Surface original = newOpaqueCopySurface(4, 4);
     ASSERT_TRUE(original);
     Surface rotated = original.rotated(45.0f);
@@ -995,8 +893,7 @@ TEST(SurfaceTest, RotatedByAnOddAngleMakesALargerSurface)
     EXPECT_GT(rotated->h, 4);
 }
 
-TEST(SurfaceTest, NewSurfacesAreEmptyWithoutASurface)
-{
+TEST(SurfaceTest, NewSurfacesAreEmptyWithoutASurface) {
     Surface s;
     EXPECT_FALSE(s.clone());
     EXPECT_FALSE(s.converted(SDL_PIXELFORMAT_RGBA32));
@@ -1006,8 +903,7 @@ TEST(SurfaceTest, NewSurfacesAreEmptyWithoutASurface)
     EXPECT_FALSE(s.rotated(90.0f));
 }
 
-TEST(SurfaceTest, ConstructorFromPixelsUsesTheData)
-{
+TEST(SurfaceTest, ConstructorFromPixelsUsesTheData) {
     std::vector<Uint32> data(4 * 2, 0);
     {
         Surface s(4, 2, SDL_PIXELFORMAT_RGBA32, data.data(), 4 * sizeof(Uint32));
@@ -1026,22 +922,19 @@ TEST(SurfaceTest, ConstructorFromPixelsUsesTheData)
     EXPECT_EQ(data.size(), 8u); // still usable after the surface is destroyed
 }
 
-TEST(SurfaceTest, ConstructorWithoutPixelsMakesASurfaceToFillInLater)
-{
+TEST(SurfaceTest, ConstructorWithoutPixelsMakesASurfaceToFillInLater) {
     Surface s(4, 4, SDL_PIXELFORMAT_RGBA32, nullptr, 0);
     ASSERT_TRUE(s);
     EXPECT_EQ(s->pixels, nullptr);
 }
 
-TEST(SurfaceTest, ConstructorFromPixelsCanFail)
-{
+TEST(SurfaceTest, ConstructorFromPixelsCanFail) {
     Uint32 pixel = 0;
     Surface s(-1, 1, SDL_PIXELFORMAT_RGBA32, &pixel, 4);
     EXPECT_FALSE(s);
 }
 
-TEST(SurfaceTest, CopyPixelsConstructorCopiesTheData)
-{
+TEST(SurfaceTest, CopyPixelsConstructorCopiesTheData) {
     std::vector<Uint32> data = {0xFF112233u, 0x80445566u, 0x01778899u, 0xFFAABBCCu, 0x12345678u, 0x9ABCDEF0u};
     Surface s(Surface::COPY_PIXELS, 3, 2, SDL_PIXELFORMAT_ARGB8888, data.data(), 3 * static_cast<int>(sizeof(Uint32)));
     ASSERT_TRUE(s);
@@ -1050,16 +943,14 @@ TEST(SurfaceTest, CopyPixelsConstructorCopiesTheData)
     EXPECT_EQ(s->w, 3);
     EXPECT_EQ(s->h, 2);
     EXPECT_EQ(s->format, SDL_PIXELFORMAT_ARGB8888);
-    for (int y = 0; y < 2; ++y)
-    {
+    for (int y = 0; y < 2; ++y) {
         auto const *src = reinterpret_cast<Uint8 const *>(data.data()) + y * 3 * sizeof(Uint32);
         auto const *dst = static_cast<Uint8 const *>(s->pixels) + y * s->pitch;
         EXPECT_EQ(std::memcmp(src, dst, 3 * sizeof(Uint32)), 0);
     }
 }
 
-TEST(SurfaceTest, CopyPixelsConstructorIsIndependentOfTheCallersData)
-{
+TEST(SurfaceTest, CopyPixelsConstructorIsIndependentOfTheCallersData) {
     std::vector<Uint32> data(4, 0xFF102030u);
     Surface s(Surface::COPY_PIXELS, 2, 2, SDL_PIXELFORMAT_ARGB8888, data.data(), 2 * static_cast<int>(sizeof(Uint32)));
     ASSERT_TRUE(s);
@@ -1072,8 +963,7 @@ TEST(SurfaceTest, CopyPixelsConstructorIsIndependentOfTheCallersData)
     EXPECT_EQ(a, 0xFF);
 }
 
-TEST(SurfaceTest, CopyPixelsConstructorAcceptsConstData)
-{
+TEST(SurfaceTest, CopyPixelsConstructorAcceptsConstData) {
     std::vector<Uint32> const data(4, 0x80010203u);
     Surface s(Surface::COPY_PIXELS, 2, 2, SDL_PIXELFORMAT_ARGB8888, data.data(), 2 * static_cast<int>(sizeof(Uint32)));
     ASSERT_TRUE(s);
@@ -1085,16 +975,13 @@ TEST(SurfaceTest, CopyPixelsConstructorAcceptsConstData)
     EXPECT_EQ(a, 0x80);
 }
 
-TEST(SurfaceTest, CopyPixelsConstructorHonorsTheCallersPitch)
-{
+TEST(SurfaceTest, CopyPixelsConstructorHonorsTheCallersPitch) {
     // Width 2, pitch 12: each row has one padding pixel
     std::vector<Uint32> data = {0xFF000001u, 0xFF000002u, 0xFFFFFFFFu, 0xFF000003u, 0xFF000004u, 0xFFFFFFFFu};
     Surface s(Surface::COPY_PIXELS, 2, 2, SDL_PIXELFORMAT_ARGB8888, data.data(), 12);
     ASSERT_TRUE(s);
-    for (int y = 0; y < 2; ++y)
-    {
-        for (int x = 0; x < 2; ++x)
-        {
+    for (int y = 0; y < 2; ++y) {
+        for (int x = 0; x < 2; ++x) {
             Uint8 r = 0, g = 0, b = 0, a = 0;
             ASSERT_TRUE(s.readPixel(x, y, r, g, b, a));
             EXPECT_EQ(r, 0);
@@ -1105,41 +992,34 @@ TEST(SurfaceTest, CopyPixelsConstructorHonorsTheCallersPitch)
     }
 }
 
-TEST(SurfaceTest, CopyPixelsConstructorRefusesNullPixels)
-{
+TEST(SurfaceTest, CopyPixelsConstructorRefusesNullPixels) {
     SDL_ClearError();
     Surface s(Surface::COPY_PIXELS, 2, 2, SDL_PIXELFORMAT_ARGB8888, nullptr, 8);
     EXPECT_FALSE(s);
     EXPECT_NE(std::string(SDL_GetError()).find("pixels"), std::string::npos);
 }
 
-TEST(SurfaceTest, CopyPixelsConstructorRefusesATooSmallPitch)
-{
+TEST(SurfaceTest, CopyPixelsConstructorRefusesATooSmallPitch) {
     std::vector<Uint32> data(4, 0u);
     Surface s(Surface::COPY_PIXELS, 2, 2, SDL_PIXELFORMAT_ARGB8888, data.data(), 4);
     EXPECT_FALSE(s);
 }
 
-TEST(SurfaceTest, CopyPixelsConstructorRefusesANegativeWidth)
-{
+TEST(SurfaceTest, CopyPixelsConstructorRefusesANegativeWidth) {
     Uint32 pixel = 0;
     Surface s(Surface::COPY_PIXELS, -1, 1, SDL_PIXELFORMAT_ARGB8888, &pixel, 4);
     EXPECT_FALSE(s);
 }
 
-namespace
-{
+namespace {
 
 // A path in the temporary directory that is deleted, if the file exists, when the TempFile is destroyed
-class TempFile
-{
+class TempFile {
   public:
-    explicit TempFile(char const *name) : path_((std::filesystem::temp_directory_path() / name).string())
-    {
+    explicit TempFile(char const *name) : path_((std::filesystem::temp_directory_path() / name).string()) {
         std::filesystem::remove(path_);
     }
-    ~TempFile()
-    {
+    ~TempFile() {
         std::error_code ignored;
         std::filesystem::remove(path_, ignored);
     }
@@ -1153,11 +1033,9 @@ class TempFile
 };
 
 // Returns an opaque 3x2 surface with a red pixel at (0, 0) and a green pixel at (2, 1)
-Surface newImage()
-{
+Surface newImage() {
     Surface s = newOpaqueCopySurface(3, 2);
-    if (s)
-    {
+    if (s) {
         s.clear(0.0f, 0.0f, 1.0f, 1.0f);
         paint(s, 0, 0, 255, 0, 0);
         paint(s, 2, 1, 0, 255, 0);
@@ -1165,16 +1043,14 @@ Surface newImage()
     return s;
 }
 
-bool matchesImage(Surface const &s)
-{
+bool matchesImage(Surface const &s) {
     return s && s->w == 3 && s->h == 2 && isRed(s, 0, 0) && isGreen(s, 2, 1) &&
            isColor(pixelAt(s, 1, 0), 0, 0, 255, 255);
 }
 
 } // namespace
 
-TEST(SurfaceTest, SaveBMPThenLoad)
-{
+TEST(SurfaceTest, SaveBMPThenLoad) {
     TempFile file("SdlxSurfaceTest_SaveBMPThenLoad.bmp");
     Surface image = newImage();
     ASSERT_TRUE(image);
@@ -1184,8 +1060,7 @@ TEST(SurfaceTest, SaveBMPThenLoad)
     EXPECT_FALSE(Surface::loadPNG(file.c_str())); // not a PNG
 }
 
-TEST(SurfaceTest, SavePNGThenLoad)
-{
+TEST(SurfaceTest, SavePNGThenLoad) {
     TempFile file("SdlxSurfaceTest_SavePNGThenLoad.png");
     Surface image = newImage();
     ASSERT_TRUE(image);
@@ -1195,16 +1070,14 @@ TEST(SurfaceTest, SavePNGThenLoad)
     EXPECT_FALSE(Surface::loadBMP(file.c_str())); // not a BMP
 }
 
-TEST(SurfaceTest, LoadingAMissingFileFails)
-{
+TEST(SurfaceTest, LoadingAMissingFileFails) {
     TempFile file("SdlxSurfaceTest_LoadingAMissingFileFails.bmp"); // removed, so it doesn't exist
     EXPECT_FALSE(Surface::load(file.c_str()));
     EXPECT_FALSE(Surface::loadBMP(file.c_str()));
     EXPECT_FALSE(Surface::loadPNG(file.c_str()));
 }
 
-TEST(SurfaceTest, SavingFailsWithoutASurface)
-{
+TEST(SurfaceTest, SavingFailsWithoutASurface) {
     TempFile file("SdlxSurfaceTest_SavingFailsWithoutASurface.bmp");
     Surface s;
     EXPECT_FALSE(s.saveBMP(file.c_str()));
@@ -1212,8 +1085,7 @@ TEST(SurfaceTest, SavingFailsWithoutASurface)
     EXPECT_FALSE(std::filesystem::exists(file.c_str()));
 }
 
-TEST(SurfaceTest, CopySharesTheSurface)
-{
+TEST(SurfaceTest, CopySharesTheSurface) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1234,8 +1106,7 @@ TEST(SurfaceTest, CopySharesTheSurface)
     SDL_DestroySurface(raw);
 }
 
-TEST(SurfaceTest, CopyOfAnEmptySurfaceIsEmpty)
-{
+TEST(SurfaceTest, CopyOfAnEmptySurfaceIsEmpty) {
     Surface a;
     Surface b(a);
     EXPECT_FALSE(b);
@@ -1244,8 +1115,7 @@ TEST(SurfaceTest, CopyOfAnEmptySurfaceIsEmpty)
     EXPECT_FALSE(c);
 }
 
-TEST(SurfaceTest, CopyAssignmentReleasesTheOldSurfaceAndSharesTheNewOne)
-{
+TEST(SurfaceTest, CopyAssignmentReleasesTheOldSurfaceAndSharesTheNewOne) {
     SDL_Surface *first = newTrackedSurface();
     SDL_Surface *second = newTrackedSurface();
     ASSERT_NE(first, nullptr);
@@ -1263,8 +1133,7 @@ TEST(SurfaceTest, CopyAssignmentReleasesTheOldSurfaceAndSharesTheNewOne)
     SDL_DestroySurface(second);
 }
 
-TEST(SurfaceTest, SelfCopyAssignmentKeepsTheCount)
-{
+TEST(SurfaceTest, SelfCopyAssignmentKeepsTheCount) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1278,8 +1147,7 @@ TEST(SurfaceTest, SelfCopyAssignmentKeepsTheCount)
     SDL_DestroySurface(raw);
 }
 
-TEST(SurfaceTest, CopyAssignmentBetweenSharersKeepsTheCount)
-{
+TEST(SurfaceTest, CopyAssignmentBetweenSharersKeepsTheCount) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1292,8 +1160,7 @@ TEST(SurfaceTest, CopyAssignmentBetweenSharersKeepsTheCount)
     SDL_DestroySurface(raw);
 }
 
-TEST(SurfaceTest, MoveAssignmentBetweenSharersReleasesTheMovedReference)
-{
+TEST(SurfaceTest, MoveAssignmentBetweenSharersReleasesTheMovedReference) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1309,16 +1176,14 @@ TEST(SurfaceTest, MoveAssignmentBetweenSharersReleasesTheMovedReference)
     SDL_DestroySurface(raw);
 }
 
-TEST(SurfaceTest, CopiesInAContainerShareTheSurface)
-{
+TEST(SurfaceTest, CopiesInAContainerShareTheSurface) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
         Surface s(raw);
         std::vector<Surface> copies(3, s);
         EXPECT_EQ(raw->refcount, 5);
-        for (Surface const &copy : copies)
-        {
+        for (Surface const &copy : copies) {
             EXPECT_EQ(copy.get(), raw);
         }
     }
@@ -1326,8 +1191,7 @@ TEST(SurfaceTest, CopiesInAContainerShareTheSurface)
     SDL_DestroySurface(raw);
 }
 
-TEST(SurfaceTest, ConstructorCreatesAClearedSurface)
-{
+TEST(SurfaceTest, ConstructorCreatesAClearedSurface) {
     Surface s(3, 2, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(s);
     EXPECT_EQ(s->w, 3);
@@ -1340,21 +1204,18 @@ TEST(SurfaceTest, ConstructorCreatesAClearedSurface)
     EXPECT_TRUE(isUntouched(s, 2, 1));
 }
 
-TEST(SurfaceTest, ConstructorCanFail)
-{
+TEST(SurfaceTest, ConstructorCanFail) {
     Surface s(-1, 2, SDL_PIXELFORMAT_RGBA32);
     EXPECT_FALSE(s);
 }
 
 // Tests for the handle forms and the lifetime model: share and borrow.
-class SurfaceLifetime : public ::testing::Test
-{
+class SurfaceLifetime : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(SurfaceLifetime, ShareAddsAReference)
-{
+TEST_F(SurfaceLifetime, ShareAddsAReference) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1367,15 +1228,13 @@ TEST_F(SurfaceLifetime, ShareAddsAReference)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, ShareOfNullptrIsEmpty)
-{
+TEST_F(SurfaceLifetime, ShareOfNullptrIsEmpty) {
     Surface s = Surface::share(nullptr);
     EXPECT_FALSE(s);
     EXPECT_FALSE(s.owns());
 }
 
-TEST_F(SurfaceLifetime, CopyOfAShareAddsAReference)
-{
+TEST_F(SurfaceLifetime, CopyOfAShareAddsAReference) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1388,8 +1247,7 @@ TEST_F(SurfaceLifetime, CopyOfAShareAddsAReference)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, BorrowObservesWithoutAReference)
-{
+TEST_F(SurfaceLifetime, BorrowObservesWithoutAReference) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1403,8 +1261,7 @@ TEST_F(SurfaceLifetime, BorrowObservesWithoutAReference)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, CopiesAndMovesOfABorrowAreBorrowed)
-{
+TEST_F(SurfaceLifetime, CopiesAndMovesOfABorrowAreBorrowed) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1428,8 +1285,7 @@ TEST_F(SurfaceLifetime, CopiesAndMovesOfABorrowAreBorrowed)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, SwapExchangesOwnerAndBorrow)
-{
+TEST_F(SurfaceLifetime, SwapExchangesOwnerAndBorrow) {
     SDL_Surface *ownedRaw = newTrackedSurface();
     SDL_Surface *observedRaw = newSurface();
     ASSERT_NE(ownedRaw, nullptr);
@@ -1452,8 +1308,7 @@ TEST_F(SurfaceLifetime, SwapExchangesOwnerAndBorrow)
     SDL_DestroySurface(observedRaw);
 }
 
-TEST_F(SurfaceLifetime, ResetAndReleaseOfABorrowKeepTheCount)
-{
+TEST_F(SurfaceLifetime, ResetAndReleaseOfABorrowKeepTheCount) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
 
@@ -1472,8 +1327,7 @@ TEST_F(SurfaceLifetime, ResetAndReleaseOfABorrowKeepTheCount)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, OwnerAfterQuitIsEmpty)
-{
+TEST_F(SurfaceLifetime, OwnerAfterQuitIsEmpty) {
     Surface s(newSurface());
     SDL_Quit();
     EXPECT_EQ(s.get(), nullptr);
@@ -1486,8 +1340,7 @@ TEST_F(SurfaceLifetime, OwnerAfterQuitIsEmpty)
     EXPECT_FALSE(c);
 }
 
-TEST_F(SurfaceLifetime, DestructorAfterQuitReleasesTheReference)
-{
+TEST_F(SurfaceLifetime, DestructorAfterQuitReleasesTheReference) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1498,8 +1351,7 @@ TEST_F(SurfaceLifetime, DestructorAfterQuitReleasesTheReference)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, ResetAfterQuitReleasesTheReference)
-{
+TEST_F(SurfaceLifetime, ResetAfterQuitReleasesTheReference) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1512,8 +1364,7 @@ TEST_F(SurfaceLifetime, ResetAfterQuitReleasesTheReference)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, ReleaseAfterQuitDropsTheReference)
-{
+TEST_F(SurfaceLifetime, ReleaseAfterQuitDropsTheReference) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1527,8 +1378,7 @@ TEST_F(SurfaceLifetime, ReleaseAfterQuitDropsTheReference)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, CopyOfAStaleOwnerIsEmpty)
-{
+TEST_F(SurfaceLifetime, CopyOfAStaleOwnerIsEmpty) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1546,8 +1396,7 @@ TEST_F(SurfaceLifetime, CopyOfAStaleOwnerIsEmpty)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, SurfaceCreatedAfterQuitWorks)
-{
+TEST_F(SurfaceLifetime, SurfaceCreatedAfterQuitWorks) {
     SDL_Quit();
     Surface s(4, 4, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(s);
@@ -1563,12 +1412,10 @@ TEST_F(SurfaceLifetime, SurfaceCreatedAfterQuitWorks)
     EXPECT_EQ(a, 255);
 }
 
-TEST_F(SurfaceLifetime, RleSurfaceDroppedAfterQuit)
-{
+TEST_F(SurfaceLifetime, RleSurfaceDroppedAfterQuit) {
     SDL_Surface *raw = newSurfaceThatMustBeLocked();
     ASSERT_NE(raw, nullptr);
-    if (!SDL_MUSTLOCK(raw))
-    {
+    if (!SDL_MUSTLOCK(raw)) {
         SDL_DestroySurface(raw);
         GTEST_SKIP();
     }
@@ -1580,8 +1427,7 @@ TEST_F(SurfaceLifetime, RleSurfaceDroppedAfterQuit)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, StaleSurfaceReleasesItsPalette)
-{
+TEST_F(SurfaceLifetime, StaleSurfaceReleasesItsPalette) {
     Surface s(4, 4, SDL_PIXELFORMAT_INDEX8);
     Sdlx::Palette p = s.createPalette();
     ASSERT_TRUE(p);
@@ -1593,8 +1439,7 @@ TEST_F(SurfaceLifetime, StaleSurfaceReleasesItsPalette)
     EXPECT_TRUE(p.setColor(0, SDL_Color{1, 2, 3, 255}));
 }
 
-TEST_F(SurfaceLifetime, BorrowEmptiesWhenTheLastReferenceGoes)
-{
+TEST_F(SurfaceLifetime, BorrowEmptiesWhenTheLastReferenceGoes) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
     Surface b = Surface::borrow(raw);
@@ -1609,8 +1454,7 @@ TEST_F(SurfaceLifetime, BorrowEmptiesWhenTheLastReferenceGoes)
     EXPECT_FALSE(c.owns());
 }
 
-TEST_F(SurfaceLifetime, BorrowSurvivesUntilTheLastReference)
-{
+TEST_F(SurfaceLifetime, BorrowSurvivesUntilTheLastReference) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
     ++raw->refcount;
@@ -1621,8 +1465,7 @@ TEST_F(SurfaceLifetime, BorrowSurvivesUntilTheLastReference)
     EXPECT_FALSE(b);
 }
 
-TEST_F(SurfaceLifetime, BorrowEmptiesWhenTheOwnerResets)
-{
+TEST_F(SurfaceLifetime, BorrowEmptiesWhenTheOwnerResets) {
     Surface o(newSurface());
     ASSERT_TRUE(o);
     Surface b = Surface::borrow(o.get());
@@ -1631,8 +1474,7 @@ TEST_F(SurfaceLifetime, BorrowEmptiesWhenTheOwnerResets)
     EXPECT_FALSE(b);
 }
 
-TEST_F(SurfaceLifetime, BorrowEmptiesAfterQuit)
-{
+TEST_F(SurfaceLifetime, BorrowEmptiesAfterQuit) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
     Surface b = Surface::borrow(raw);
@@ -1643,8 +1485,7 @@ TEST_F(SurfaceLifetime, BorrowEmptiesAfterQuit)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, BorrowAfterQuitSweptItsPropertiesIsEmpty)
-{
+TEST_F(SurfaceLifetime, BorrowAfterQuitSweptItsPropertiesIsEmpty) {
     SDL_Surface *raw = newSurface();
     ASSERT_NE(raw, nullptr);
     EXPECT_NE(SDL_GetSurfaceProperties(raw), 0u);
@@ -1655,8 +1496,7 @@ TEST_F(SurfaceLifetime, BorrowAfterQuitSweptItsPropertiesIsEmpty)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, AlternateImageIsSharedAndListedAsOwners)
-{
+TEST_F(SurfaceLifetime, AlternateImageIsSharedAndListedAsOwners) {
     SDL_Surface *sRaw = newTrackedSurface();
     SDL_Surface *iRaw = newTrackedSurface();
     ASSERT_NE(sRaw, nullptr);
@@ -1685,8 +1525,7 @@ TEST_F(SurfaceLifetime, AlternateImageIsSharedAndListedAsOwners)
     SDL_DestroySurface(iRaw);
 }
 
-TEST_F(SurfaceLifetime, BorrowedAlternateImageIsRefused)
-{
+TEST_F(SurfaceLifetime, BorrowedAlternateImageIsRefused) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     SDL_Surface *raw = newSurface();
@@ -1703,8 +1542,7 @@ TEST_F(SurfaceLifetime, BorrowedAlternateImageIsRefused)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, EmptyAlternateImageIsRefused)
-{
+TEST_F(SurfaceLifetime, EmptyAlternateImageIsRefused) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     Surface empty;
@@ -1714,8 +1552,7 @@ TEST_F(SurfaceLifetime, EmptyAlternateImageIsRefused)
     EXPECT_FALSE(s.hasAlternateImages());
 }
 
-TEST_F(SurfaceLifetime, GetImagesOfABorrowedSurfaceIsABorrowedHandle)
-{
+TEST_F(SurfaceLifetime, GetImagesOfABorrowedSurfaceIsABorrowedHandle) {
     Surface o(newSurface());
     ASSERT_TRUE(o);
     Surface b = Surface::borrow(o.get());
@@ -1727,8 +1564,7 @@ TEST_F(SurfaceLifetime, GetImagesOfABorrowedSurfaceIsABorrowedHandle)
     EXPECT_EQ(o->refcount, before);
 }
 
-TEST_F(SurfaceLifetime, LockOnAnOwnerAddsAReference)
-{
+TEST_F(SurfaceLifetime, LockOnAnOwnerAddsAReference) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1750,8 +1586,7 @@ TEST_F(SurfaceLifetime, LockOnAnOwnerAddsAReference)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, ResetWhileLockedKeepsTheSurfaceForTheLock)
-{
+TEST_F(SurfaceLifetime, ResetWhileLockedKeepsTheSurfaceForTheLock) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1768,12 +1603,10 @@ TEST_F(SurfaceLifetime, ResetWhileLockedKeepsTheSurfaceForTheLock)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, MustLockSurfaceResetWhileLockedIsUnlockedWhenTheLockEnds)
-{
+TEST_F(SurfaceLifetime, MustLockSurfaceResetWhileLockedIsUnlockedWhenTheLockEnds) {
     SDL_Surface *raw = newSurfaceThatMustBeLocked();
     ASSERT_NE(raw, nullptr);
-    if (!SDL_MUSTLOCK(raw))
-    {
+    if (!SDL_MUSTLOCK(raw)) {
         SDL_DestroySurface(raw);
         GTEST_SKIP();
     }
@@ -1793,8 +1626,7 @@ TEST_F(SurfaceLifetime, MustLockSurfaceResetWhileLockedIsUnlockedWhenTheLockEnds
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, LockOnABorrowedSurfaceAddsNoReference)
-{
+TEST_F(SurfaceLifetime, LockOnABorrowedSurfaceAddsNoReference) {
     Surface o(newSurface());
     ASSERT_TRUE(o);
     Surface b = Surface::borrow(o.get());
@@ -1807,8 +1639,7 @@ TEST_F(SurfaceLifetime, LockOnABorrowedSurfaceAddsNoReference)
     EXPECT_EQ(o->refcount, before);
 }
 
-TEST_F(SurfaceLifetime, LockFromAStaleOwnerIsNotValid)
-{
+TEST_F(SurfaceLifetime, LockFromAStaleOwnerIsNotValid) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     SDL_Quit();
@@ -1816,8 +1647,7 @@ TEST_F(SurfaceLifetime, LockFromAStaleOwnerIsNotValid)
     EXPECT_FALSE(lock);
 }
 
-TEST_F(SurfaceLifetime, LockAliveAcrossQuitReadsAsFalseAndReleasesItsReference)
-{
+TEST_F(SurfaceLifetime, LockAliveAcrossQuitReadsAsFalseAndReleasesItsReference) {
     SDL_Surface *raw = newTrackedSurface();
     ASSERT_NE(raw, nullptr);
     {
@@ -1832,8 +1662,7 @@ TEST_F(SurfaceLifetime, LockAliveAcrossQuitReadsAsFalseAndReleasesItsReference)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(SurfaceLifetime, CopiedPixelsOutliveTheCallersBuffer)
-{
+TEST_F(SurfaceLifetime, CopiedPixelsOutliveTheCallersBuffer) {
     Surface s;
     {
         std::vector<Uint32> data(4, 0xFF0A0B0Cu);
@@ -1850,14 +1679,11 @@ TEST_F(SurfaceLifetime, CopiedPixelsOutliveTheCallersBuffer)
 }
 
 // A window's surface is owned by the window; a borrow observes it.
-class SurfaceLifetimeWindow : public ::testing::Test
-{
+class SurfaceLifetimeWindow : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
@@ -1865,13 +1691,11 @@ class SurfaceLifetimeWindow : public ::testing::Test
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(SurfaceLifetimeWindow, BorrowedWindowSurfaceEmptiesWithItsWindow)
-{
+TEST_F(SurfaceLifetimeWindow, BorrowedWindowSurfaceEmptiesWithItsWindow) {
     SDL_Window *w = SDL_CreateWindow("", 8, 8, 0);
     ASSERT_NE(w, nullptr) << SDL_GetError();
     SDL_Surface *raw = SDL_GetWindowSurface(w);
-    if (raw == nullptr)
-    {
+    if (raw == nullptr) {
         GTEST_SKIP() << SDL_GetError();
     }
     int before = raw->refcount;
@@ -1888,182 +1712,170 @@ TEST_F(SurfaceLifetimeWindow, BorrowedWindowSurfaceEmptiesWithItsWindow)
     EXPECT_FALSE(c);
 }
 
-// Saving a surface to a stream and loading it back gives the same image, and the stream stays open.
-TEST(SurfaceStreamTest, SaveBMPToAStreamThenLoad)
-{
+namespace {
+
+// Rewinds a stream that a load or save moved, and clears the end-of-file state a read can leave.
+void rewind(std::iostream &stream) {
+    stream.clear();
+    stream.seekg(0);
+}
+
+// A stream buffer over a string that can't seek: like a pipe, it only reads forward.
+class ForwardOnlyBuffer final : public std::streambuf {
+  public:
+    explicit ForwardOnlyBuffer(std::string text) : text_(std::move(text)) {
+        setg(text_.data(), text_.data(), text_.data() + text_.size());
+    }
+
+  private:
+    std::string text_;
+};
+
+// A stream buffer whose writes throw.
+class ThrowingBuffer final : public std::streambuf {
+  protected:
+    int_type overflow(int_type) override { throw std::runtime_error("overflow"); }
+    std::streamsize xsputn(char const *, std::streamsize) override { throw std::runtime_error("xsputn"); }
+};
+
+} // namespace
+
+// Saving a surface to a stream and loading it back gives the same image, and the stream stays usable.
+TEST(SurfaceStreamTest, SaveBMPToAStreamThenLoad) {
     Surface image = newImage();
     ASSERT_TRUE(image);
-    IOStream d = IOStream::dynamic();
-    EXPECT_TRUE(image.saveBMP(d));
-    EXPECT_TRUE(d);
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::loadBMP(d)));
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::load(d)));
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_FALSE(Surface::loadPNG(d));
-    EXPECT_TRUE(d);
+    std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+    EXPECT_TRUE(image.saveBMP(stream));
+    EXPECT_FALSE(stream.str().empty());
+    rewind(stream);
+    EXPECT_TRUE(matchesImage(Surface::loadBMP(stream)));
+    rewind(stream);
+    EXPECT_TRUE(matchesImage(Surface::load(stream)));
+    rewind(stream);
+    EXPECT_FALSE(Surface::loadPNG(stream));
+    EXPECT_FALSE(stream.bad());
 }
 
 // Saving a PNG to a stream and loading it back gives the same image.
-TEST(SurfaceStreamTest, SavePNGToAStreamThenLoad)
-{
+TEST(SurfaceStreamTest, SavePNGToAStreamThenLoad) {
     Surface image = newImage();
     ASSERT_TRUE(image);
-    IOStream d = IOStream::dynamic();
-    EXPECT_TRUE(image.savePNG(d));
-    EXPECT_TRUE(d);
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::loadPNG(d)));
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::load(d)));
-    d.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_FALSE(Surface::loadBMP(d));
-    EXPECT_TRUE(d);
+    std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+    EXPECT_TRUE(image.savePNG(stream));
+    EXPECT_FALSE(stream.str().empty());
+    rewind(stream);
+    EXPECT_TRUE(matchesImage(Surface::loadPNG(stream)));
+    rewind(stream);
+    EXPECT_TRUE(matchesImage(Surface::load(stream)));
+    rewind(stream);
+    EXPECT_FALSE(Surface::loadBMP(stream));
+    EXPECT_FALSE(stream.bad());
 }
 
-// The lvalue stream forms never close the stream.
-TEST(SurfaceStreamTest, StreamFormsLeaveTheStreamOpen)
-{
+// A save writes at the stream's position, and a load reads from it and leaves the stream after the image.
+TEST(SurfaceStreamTest, StreamsUseTheirCurrentPosition) {
     Surface image = newImage();
     ASSERT_TRUE(image);
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    auto log2 = std::make_shared<IOStreamTestSupport::StreamLog>();
-    IOStream s = IOStream::open(IOStreamTestSupport::makeRecording(log));
-    IOStream s2 = IOStream::open(IOStreamTestSupport::makeRecording(log2));
-    EXPECT_TRUE(image.saveBMP(s));
-    EXPECT_TRUE(image.savePNG(s2));
-    EXPECT_EQ(log->closes, 0);
-    EXPECT_EQ(log2->closes, 0);
-    s.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::load(s)));
-    s.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::loadBMP(s)));
-    s2.seek(0, SDL_IO_SEEK_SET);
-    EXPECT_TRUE(matchesImage(Surface::loadPNG(s2)));
-    EXPECT_EQ(log->closes, 0);
-    EXPECT_EQ(log2->closes, 0);
-    EXPECT_TRUE(s);
-    EXPECT_TRUE(s2);
+    std::stringstream stream(std::ios::in | std::ios::out | std::ios::binary);
+    stream << "head";
+    EXPECT_TRUE(image.saveBMP(stream));
+    EXPECT_TRUE(image.saveBMP(stream));
+    stream << "tail";
+    stream.seekg(4);
+    EXPECT_TRUE(matchesImage(Surface::loadBMP(stream)));
+    EXPECT_TRUE(matchesImage(Surface::loadBMP(stream)));
+    stream.clear();
+    char tail[4] = {};
+    stream.read(tail, 4);
+    EXPECT_EQ(std::string(tail, 4), "tail");
 }
 
-// The rvalue stream forms close the stream on success.
-TEST(SurfaceStreamTest, MovedStreamFormsCloseTheStream)
-{
+// Files work as streams.
+TEST(SurfaceStreamTest, FileStreams) {
     Surface image = newImage();
     ASSERT_TRUE(image);
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    EXPECT_TRUE(image.saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(log))));
-    EXPECT_EQ(log->closes, 1);
-    auto in = std::make_shared<IOStreamTestSupport::StreamLog>();
-    in->data = log->data;
-    EXPECT_TRUE(matchesImage(Surface::loadBMP(IOStream::open(IOStreamTestSupport::makeRecording(in)))));
-    EXPECT_EQ(in->closes, 1);
-
-    auto plog = std::make_shared<IOStreamTestSupport::StreamLog>();
-    EXPECT_TRUE(image.savePNG(IOStream::open(IOStreamTestSupport::makeRecording(plog))));
-    EXPECT_EQ(plog->closes, 1);
-    auto pin = std::make_shared<IOStreamTestSupport::StreamLog>();
-    pin->data = plog->data;
-    EXPECT_TRUE(matchesImage(Surface::loadPNG(IOStream::open(IOStreamTestSupport::makeRecording(pin)))));
-    EXPECT_EQ(pin->closes, 1);
-
-    auto gin = std::make_shared<IOStreamTestSupport::StreamLog>();
-    gin->data = log->data;
-    EXPECT_TRUE(matchesImage(Surface::load(IOStream::open(IOStreamTestSupport::makeRecording(gin)))));
-    EXPECT_EQ(gin->closes, 1);
-
-    auto min = std::make_shared<IOStreamTestSupport::StreamLog>();
-    min->data = log->data;
-    IOStream m = IOStream::open(IOStreamTestSupport::makeRecording(min));
-    EXPECT_TRUE(matchesImage(Surface::loadBMP(std::move(m))));
-    EXPECT_FALSE(m); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
-    EXPECT_EQ(min->closes, 1);
-}
-
-// The rvalue stream forms close the stream on failure too.
-TEST(SurfaceStreamTest, MovedStreamFormsCloseTheStreamOnFailure)
-{
-    auto makeBad = []()
+    std::filesystem::path const file = std::filesystem::temp_directory_path() / "SdlxSurfaceStreamTest.bmp";
     {
-        auto l = std::make_shared<IOStreamTestSupport::StreamLog>();
-        l->data = {'x', 'y', 'z'};
-        return l;
-    };
-    auto l1 = makeBad();
-    EXPECT_FALSE(Surface::load(IOStream::open(IOStreamTestSupport::makeRecording(l1))));
-    EXPECT_EQ(l1->closes, 1);
-    auto l2 = makeBad();
-    EXPECT_FALSE(Surface::loadBMP(IOStream::open(IOStreamTestSupport::makeRecording(l2))));
-    EXPECT_EQ(l2->closes, 1);
-    auto l3 = makeBad();
-    EXPECT_FALSE(Surface::loadPNG(IOStream::open(IOStreamTestSupport::makeRecording(l3))));
-    EXPECT_EQ(l3->closes, 1);
+        std::ofstream out(file, std::ios::binary);
+        ASSERT_TRUE(out);
+        EXPECT_TRUE(image.saveBMP(out));
+    }
+    {
+        std::ifstream in(file, std::ios::binary);
+        ASSERT_TRUE(in);
+        EXPECT_TRUE(matchesImage(Surface::load(in)));
+    }
+    std::filesystem::remove(file);
+}
 
-    auto l = std::make_shared<IOStreamTestSupport::StreamLog>();
-    EXPECT_FALSE(Surface().saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(l))));
-    EXPECT_EQ(l->closes, 1);
-    auto lp = std::make_shared<IOStreamTestSupport::StreamLog>();
-    EXPECT_FALSE(Surface().savePNG(IOStream::open(IOStreamTestSupport::makeRecording(lp))));
-    EXPECT_EQ(lp->closes, 1);
+// A stream with no valid image fails to load, with an error.
+TEST(SurfaceStreamTest, LoadingGarbageFails) {
+    std::istringstream bad("xyz");
+    EXPECT_FALSE(Surface::load(bad));
+    bad.clear();
+    bad.seekg(0);
+    EXPECT_FALSE(Surface::loadBMP(bad));
+    bad.clear();
+    bad.seekg(0);
+    EXPECT_FALSE(Surface::loadPNG(bad));
+    std::istringstream empty;
+    EXPECT_FALSE(Surface::load(empty));
+    EXPECT_FALSE(Surface::loadBMP(empty));
+    EXPECT_FALSE(Surface::loadPNG(empty));
+}
+
+// A stream that can't seek fails to load instead of misbehaving.
+TEST(SurfaceStreamTest, LoadingFromAStreamThatCannotSeekFails) {
+    Surface image = newImage();
+    ASSERT_TRUE(image);
+    std::ostringstream out(std::ios::binary);
+    ASSERT_TRUE(image.saveBMP(out));
+    ForwardOnlyBuffer buffer(out.str());
+    std::istream in(&buffer);
+    EXPECT_FALSE(Surface::load(in));
+}
+
+// A stream that throws never makes an exception escape.
+TEST(SurfaceStreamTest, StreamExceptionsDoNotEscape) {
+    std::istringstream in("xyz");
+    in.exceptions(std::ios::failbit | std::ios::badbit | std::ios::eofbit);
+    EXPECT_FALSE(Surface::load(in));
+
+    Surface image = newImage();
+    ASSERT_TRUE(image);
+    ThrowingBuffer buffer;
+    std::ostream out(&buffer);
+    out.exceptions(std::ios::badbit);
+    EXPECT_FALSE(image.saveBMP(out));
+    EXPECT_FALSE(image.savePNG(out));
+}
+
+// A save that fails writes nothing.
+TEST(SurfaceStreamTest, FailedSavesWriteNothing) {
+    std::ostringstream out(std::ios::binary);
+    EXPECT_FALSE(Surface().saveBMP(out));
+    EXPECT_FALSE(Surface().savePNG(out));
 
     Surface s4(4, 4, SDL_PIXELFORMAT_INDEX4LSB);
     ASSERT_TRUE(s4);
     ASSERT_TRUE(s4.createPalette());
-    auto l4 = std::make_shared<IOStreamTestSupport::StreamLog>();
-    EXPECT_FALSE(s4.saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(l4))));
+    EXPECT_FALSE(s4.saveBMP(out));
     EXPECT_STREQ(SDL_GetError(), "4 bpp BMP files not supported");
-    EXPECT_EQ(l4->closes, 1);
+    EXPECT_TRUE(out.str().empty());
 }
 
-// A failing close makes the rvalue save forms return false.
-TEST(SurfaceStreamTest, SavingToAMovedStreamFailsIfTheCloseFails)
-{
+// A stream that can't be written to makes a save fail.
+TEST(SurfaceStreamTest, SavingToAFailedStreamFails) {
     Surface image = newImage();
     ASSERT_TRUE(image);
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    log->closeResult = false;
-    EXPECT_FALSE(image.saveBMP(IOStream::open(IOStreamTestSupport::makeRecording(log))));
-    EXPECT_FALSE(log->data.empty());
-    EXPECT_EQ(log->closes, 1);
-    auto plog = std::make_shared<IOStreamTestSupport::StreamLog>();
-    plog->closeResult = false;
-    EXPECT_FALSE(image.savePNG(IOStream::open(IOStreamTestSupport::makeRecording(plog))));
-    EXPECT_FALSE(plog->data.empty());
-    EXPECT_EQ(plog->closes, 1);
+    std::ostringstream out(std::ios::binary);
+    out.setstate(std::ios::failbit);
+    EXPECT_FALSE(image.saveBMP(out));
+    EXPECT_FALSE(image.savePNG(out));
+    EXPECT_TRUE(out.str().empty());
 }
 
-// An empty stream wrapper makes every load and save fail.
-TEST(SurfaceStreamTest, EmptyStreamFails)
-{
-    Surface image = newImage();
-    ASSERT_TRUE(image);
-    IOStream empty;
-    EXPECT_FALSE(Surface::load(empty));
-    EXPECT_FALSE(Surface::loadBMP(empty));
-    EXPECT_FALSE(Surface::loadPNG(empty));
-    EXPECT_FALSE(Surface::load(IOStream()));
-    EXPECT_FALSE(image.saveBMP(empty));
-    EXPECT_FALSE(image.savePNG(empty));
-    EXPECT_FALSE(image.saveBMP(IOStream()));
-    EXPECT_FALSE(image.savePNG(IOStream()));
-}
-
-// SDL tripwire: SDL_SaveBMP_IO does not close the stream when the surface is invalid.
-TEST(SurfaceStreamSdlBehavior, SaveBMPIOLeavesTheStreamOpenWhenTheSurfaceIsInvalid)
-{
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    SDL_IOStream *raw = IOStream::open(IOStreamTestSupport::makeRecording(log)).release();
-    ASSERT_NE(raw, nullptr);
-    EXPECT_FALSE(SDL_SaveBMP_IO(nullptr, raw, true));
-    // If SDL ever closes here, stop before touching raw, which is then freed: SDL changed, report it.
-    ASSERT_EQ(log->closes, 0);
-    SDL_CloseIO(raw);
-    EXPECT_EQ(log->closes, 1);
-}
-
-TEST(SurfacePixelsTest, ConvertPixelsChangesTheFormat)
-{
+TEST(SurfacePixelsTest, ConvertPixelsChangesTheFormat) {
     Uint32 src[2] = {0xFF112233u, 0x80445566u};
     Uint32 dst[2] = {0, 0};
     EXPECT_TRUE(Surface::convertPixels(2, 1, SDL_PIXELFORMAT_ARGB8888, src, 8, SDL_PIXELFORMAT_ABGR8888, dst, 8));
@@ -2071,8 +1883,7 @@ TEST(SurfacePixelsTest, ConvertPixelsChangesTheFormat)
     EXPECT_EQ(dst[1], 0x80665544u);
 }
 
-TEST(SurfacePixelsTest, ConvertPixelsCopiesRowsOfTheSameFormat)
-{
+TEST(SurfacePixelsTest, ConvertPixelsCopiesRowsOfTheSameFormat) {
     Uint32 src[6] = {1, 2, 99, 3, 4, 99};
     Uint32 dst[4] = {0, 0, 0, 0};
     EXPECT_TRUE(Surface::convertPixels(2, 2, SDL_PIXELFORMAT_ARGB8888, src, 12, SDL_PIXELFORMAT_ARGB8888, dst, 8));
@@ -2082,8 +1893,7 @@ TEST(SurfacePixelsTest, ConvertPixelsCopiesRowsOfTheSameFormat)
     EXPECT_EQ(dst[3], 4u);
 }
 
-TEST(SurfacePixelsTest, ConvertPixelsAndColorspace)
-{
+TEST(SurfacePixelsTest, ConvertPixelsAndColorspace) {
     Uint32 src[2] = {0xFF112233u, 0x80445566u};
     Uint32 dst[2] = {0, 0};
     EXPECT_TRUE(Surface::convertPixelsAndColorspace(2, 1, SDL_PIXELFORMAT_ARGB8888, SDL_COLORSPACE_SRGB,
@@ -2093,19 +1903,17 @@ TEST(SurfacePixelsTest, ConvertPixelsAndColorspace)
     EXPECT_EQ(dst[1], 0x80665544u);
 }
 
-TEST(SurfacePixelsTest, PremultiplyAlpha)
-{
+TEST(SurfacePixelsTest, PremultiplyAlpha) {
     Uint32 src[3] = {0x80FF4020u, 0xFF102030u, 0x00FFFFFFu};
     Uint32 dst[3] = {0, 0, 0};
-    EXPECT_TRUE(Surface::premultiplyAlpha(3, 1, SDL_PIXELFORMAT_ARGB8888, src, 12, SDL_PIXELFORMAT_ARGB8888, dst, 12,
-                                          false));
+    EXPECT_TRUE(
+        Surface::premultiplyAlpha(3, 1, SDL_PIXELFORMAT_ARGB8888, src, 12, SDL_PIXELFORMAT_ARGB8888, dst, 12, false));
     EXPECT_EQ(dst[0], 0x80802010u);
     EXPECT_EQ(dst[1], 0xFF102030u);
     EXPECT_EQ(dst[2], 0x00000000u);
 }
 
-TEST(SurfacePixelsTest, RefusesNegativeSizesAndPitches)
-{
+TEST(SurfacePixelsTest, RefusesNegativeSizesAndPitches) {
     Uint32 src[1] = {0xFF112233u};
     Uint32 dst[1] = {0xDEADBEEFu};
     SDL_PixelFormat const f = SDL_PIXELFORMAT_ARGB8888;
@@ -2126,8 +1934,7 @@ TEST(SurfacePixelsTest, RefusesNegativeSizesAndPitches)
     EXPECT_EQ(dst[0], 0xDEADBEEFu);
 }
 
-TEST(SurfacePixelsTest, SDLRefusesNullBuffersAndZeroPitch)
-{
+TEST(SurfacePixelsTest, SDLRefusesNullBuffersAndZeroPitch) {
     Uint32 src[1] = {0xFF112233u};
     Uint32 dst[1] = {0};
     SDL_PixelFormat const f = SDL_PIXELFORMAT_ARGB8888;

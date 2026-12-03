@@ -1,5 +1,5 @@
-// Tests for Window, the owning SDL_Window wrapper. These run headless: the tests that need a window use SDL's dummy
-// video driver, which creates windows without a display. If the driver isn't available, those tests are skipped.
+// Tests for Window. These run headless: the tests that need a window use SDL's dummy video driver, which creates
+// windows without a display. If the driver isn't available, those tests are skipped.
 //
 // A test can tell whether a window was destroyed by looking up its ID: SDL_GetWindowFromID returns nullptr for a
 // destroyed window.
@@ -36,16 +36,14 @@ static_assert(noexcept(Window::borrow(nullptr)));
 
 // These need no video subsystem.
 
-TEST(WindowTest, DefaultOwnsNothing)
-{
+TEST(WindowTest, DefaultOwnsNothing) {
     Window w;
     EXPECT_EQ(w.get(), nullptr);
     EXPECT_FALSE(w);
     EXPECT_EQ(w.release(), nullptr);
 }
 
-TEST(WindowTest, AccessorsFailWithoutAWindow)
-{
+TEST(WindowTest, AccessorsFailWithoutAWindow) {
     Window w;
     int width = 0;
     int height = 0;
@@ -66,8 +64,7 @@ TEST(WindowTest, AccessorsFailWithoutAWindow)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST(WindowTest, DestroyingNothingKeepsTheError)
-{
+TEST(WindowTest, DestroyingNothingKeepsTheError) {
     SDL_SetError("unchanged");
     {
         Window w;
@@ -76,27 +73,21 @@ TEST(WindowTest, DestroyingNothingKeepsTheError)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-namespace
-{
+namespace {
 
 // Initializes the video subsystem with the dummy driver for each test
-class WindowWithVideoTest : public ::testing::Test
-{
+class WindowWithVideoTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         initialized_ = true;
     }
 
-    void TearDown() override
-    {
-        if (initialized_)
-        {
+    void TearDown() override {
+        if (initialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -113,8 +104,7 @@ class WindowWithVideoTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(WindowWithVideoTest, CreatesAWindow)
-{
+TEST_F(WindowWithVideoTest, CreatesAWindow) {
     Window w("title", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_STREQ(w.getTitle(), "title");
@@ -126,8 +116,7 @@ TEST_F(WindowWithVideoTest, CreatesAWindow)
     EXPECT_NE(w.getFlags() & SDL_WINDOW_HIDDEN, 0u);
 }
 
-TEST_F(WindowWithVideoTest, CreatesAWindowWithProperties)
-{
+TEST_F(WindowWithVideoTest, CreatesAWindowWithProperties) {
     Sdlx::Properties props = Sdlx::Properties::create();
     ASSERT_TRUE(props);
     props.setString(SDL_PROP_WINDOW_CREATE_TITLE_STRING, "props");
@@ -144,8 +133,7 @@ TEST_F(WindowWithVideoTest, CreatesAWindowWithProperties)
     EXPECT_EQ(height, 16);
 }
 
-TEST_F(WindowWithVideoTest, DestructorDestroysTheWindow)
-{
+TEST_F(WindowWithVideoTest, DestructorDestroysTheWindow) {
     SDL_WindowID id = 0;
     {
         Window w(newWindow());
@@ -156,8 +144,7 @@ TEST_F(WindowWithVideoTest, DestructorDestroysTheWindow)
     EXPECT_FALSE(exists(id));
 }
 
-TEST_F(WindowWithVideoTest, MoveConstructionTransfersOwnership)
-{
+TEST_F(WindowWithVideoTest, MoveConstructionTransfersOwnership) {
     SDL_Window *raw = newWindow();
     ASSERT_NE(raw, nullptr);
     SDL_WindowID id = SDL_GetWindowID(raw);
@@ -171,8 +158,7 @@ TEST_F(WindowWithVideoTest, MoveConstructionTransfersOwnership)
     EXPECT_FALSE(exists(id));
 }
 
-TEST_F(WindowWithVideoTest, MoveAssignmentDestroysTheOldWindow)
-{
+TEST_F(WindowWithVideoTest, MoveAssignmentDestroysTheOldWindow) {
     SDL_Window *first = newWindow();
     SDL_Window *second = newWindow();
     ASSERT_NE(first, nullptr);
@@ -191,8 +177,7 @@ TEST_F(WindowWithVideoTest, MoveAssignmentDestroysTheOldWindow)
     EXPECT_FALSE(exists(secondID));
 }
 
-TEST_F(WindowWithVideoTest, SelfMoveAssignmentKeepsTheWindow)
-{
+TEST_F(WindowWithVideoTest, SelfMoveAssignmentKeepsTheWindow) {
     SDL_Window *raw = newWindow();
     ASSERT_NE(raw, nullptr);
     SDL_WindowID id = SDL_GetWindowID(raw);
@@ -203,8 +188,7 @@ TEST_F(WindowWithVideoTest, SelfMoveAssignmentKeepsTheWindow)
     EXPECT_TRUE(exists(id));
 }
 
-TEST_F(WindowWithVideoTest, ReleaseGivesUpOwnership)
-{
+TEST_F(WindowWithVideoTest, ReleaseGivesUpOwnership) {
     SDL_Window *raw = newWindow();
     ASSERT_NE(raw, nullptr);
     SDL_WindowID id = SDL_GetWindowID(raw);
@@ -217,8 +201,7 @@ TEST_F(WindowWithVideoTest, ReleaseGivesUpOwnership)
     SDL_DestroyWindow(raw);
 }
 
-TEST_F(WindowWithVideoTest, ResetDestroysTheOldWindow)
-{
+TEST_F(WindowWithVideoTest, ResetDestroysTheOldWindow) {
     SDL_Window *first = newWindow();
     SDL_Window *second = newWindow();
     ASSERT_NE(first, nullptr);
@@ -234,8 +217,7 @@ TEST_F(WindowWithVideoTest, ResetDestroysTheOldWindow)
     EXPECT_EQ(w.get(), nullptr);
 }
 
-TEST_F(WindowWithVideoTest, ResetToTheSameWindowKeepsIt)
-{
+TEST_F(WindowWithVideoTest, ResetToTheSameWindowKeepsIt) {
     SDL_Window *raw = newWindow();
     ASSERT_NE(raw, nullptr);
     SDL_WindowID id = SDL_GetWindowID(raw);
@@ -245,8 +227,7 @@ TEST_F(WindowWithVideoTest, ResetToTheSameWindowKeepsIt)
     EXPECT_TRUE(exists(id));
 }
 
-TEST_F(WindowWithVideoTest, SwapExchangesWindows)
-{
+TEST_F(WindowWithVideoTest, SwapExchangesWindows) {
     SDL_Window *first = newWindow();
     SDL_Window *second = newWindow();
     ASSERT_NE(first, nullptr);
@@ -262,16 +243,14 @@ TEST_F(WindowWithVideoTest, SwapExchangesWindows)
     EXPECT_EQ(b.get(), second);
 }
 
-TEST_F(WindowWithVideoTest, Title)
-{
+TEST_F(WindowWithVideoTest, Title) {
     Window w(newWindow());
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.setTitle("new title"));
     EXPECT_STREQ(w.getTitle(), "new title");
 }
 
-TEST_F(WindowWithVideoTest, Size)
-{
+TEST_F(WindowWithVideoTest, Size) {
     Window w(newWindow());
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.setSize(100, 80));
@@ -286,8 +265,7 @@ TEST_F(WindowWithVideoTest, Size)
     EXPECT_GT(height, 0);
 }
 
-TEST_F(WindowWithVideoTest, MinimumAndMaximumSize)
-{
+TEST_F(WindowWithVideoTest, MinimumAndMaximumSize) {
     Window w(newWindow());
     ASSERT_TRUE(w);
     int width = 0;
@@ -302,8 +280,7 @@ TEST_F(WindowWithVideoTest, MinimumAndMaximumSize)
     EXPECT_EQ(height, 100);
 }
 
-TEST_F(WindowWithVideoTest, AspectRatio)
-{
+TEST_F(WindowWithVideoTest, AspectRatio) {
     Window w(newWindow());
     ASSERT_TRUE(w);
     float minAspect = 0.0f;
@@ -314,8 +291,7 @@ TEST_F(WindowWithVideoTest, AspectRatio)
     EXPECT_FLOAT_EQ(maxAspect, 2.0f);
 }
 
-TEST_F(WindowWithVideoTest, ShowAndHide)
-{
+TEST_F(WindowWithVideoTest, ShowAndHide) {
     Window w(newWindow());
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.show());
@@ -324,8 +300,7 @@ TEST_F(WindowWithVideoTest, ShowAndHide)
     EXPECT_NE(w.getFlags() & SDL_WINDOW_HIDDEN, 0u);
 }
 
-TEST_F(WindowWithVideoTest, Properties)
-{
+TEST_F(WindowWithVideoTest, Properties) {
     Window w(newWindow());
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.getProperties());
@@ -333,8 +308,7 @@ TEST_F(WindowWithVideoTest, Properties)
     EXPECT_EQ(w.getProperties().get(), SDL_GetWindowProperties(w.get()));
 }
 
-TEST_F(WindowWithVideoTest, PropertiesOutliveABorrowedHandle)
-{
+TEST_F(WindowWithVideoTest, PropertiesOutliveABorrowedHandle) {
     Window w(newWindow());
     ASSERT_TRUE(w);
     {
@@ -346,8 +320,7 @@ TEST_F(WindowWithVideoTest, PropertiesOutliveABorrowedHandle)
     EXPECT_FALSE(b.owns());
 }
 
-TEST_F(WindowWithVideoTest, Surface)
-{
+TEST_F(WindowWithVideoTest, Surface) {
     Window w(newWindow());
     ASSERT_TRUE(w);
     EXPECT_FALSE(w.hasSurface());
@@ -365,33 +338,26 @@ TEST_F(WindowWithVideoTest, Surface)
     EXPECT_FALSE(w.hasSurface());
 }
 
-
-namespace
-{
+namespace {
 
 // Brings video up with the dummy driver, held by a Subsystem, for each test
-class WindowLifetime : public ::testing::Test
-{
+class WindowLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
-        if (!video_)
-        {
+        if (!video_) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         video_.reset();
         SDL_Quit();
     }
 
     // Returns a hidden 16x16 child of the parent
-    static Window newChild(Window const &parent)
-    {
+    static Window newChild(Window const &parent) {
         Sdlx::Properties p = Sdlx::Properties::create();
         p.setPointer(SDL_PROP_WINDOW_CREATE_PARENT_POINTER, parent.get());
         p.setBoolean(SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
@@ -407,8 +373,7 @@ class WindowLifetime : public ::testing::Test
 
 } // namespace
 
-TEST_F(WindowLifetime, ChildCascade)
-{
+TEST_F(WindowLifetime, ChildCascade) {
     Window p = newTopLevel();
     ASSERT_TRUE(p);
     Window c = newChild(p);
@@ -429,8 +394,7 @@ TEST_F(WindowLifetime, ChildCascade)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(WindowLifetime, DeadOwnerFailsLikeEmpty)
-{
+TEST_F(WindowLifetime, DeadOwnerFailsLikeEmpty) {
     Window p = newTopLevel();
     ASSERT_TRUE(p);
     Window c = newChild(p);
@@ -444,8 +408,7 @@ TEST_F(WindowLifetime, DeadOwnerFailsLikeEmpty)
     EXPECT_FALSE(popup);
 }
 
-TEST_F(WindowLifetime, BorrowObservesWithoutOwning)
-{
+TEST_F(WindowLifetime, BorrowObservesWithoutOwning) {
     Window w = newTopLevel();
     ASSERT_TRUE(w);
     SDL_Window *raw = w.get();
@@ -482,8 +445,7 @@ TEST_F(WindowLifetime, BorrowObservesWithoutOwning)
     EXPECT_FALSE(none);
 }
 
-TEST_F(WindowLifetime, BorrowedHandleEmptiesWhenOwnerDestroys)
-{
+TEST_F(WindowLifetime, BorrowedHandleEmptiesWhenOwnerDestroys) {
     Window w = newTopLevel();
     ASSERT_TRUE(w);
     Window b = Window::borrow(w.get());
@@ -497,8 +459,7 @@ TEST_F(WindowLifetime, BorrowedHandleEmptiesWhenOwnerDestroys)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(WindowLifetime, BorrowedHandleEmptiesAfterQuit)
-{
+TEST_F(WindowLifetime, BorrowedHandleEmptiesAfterQuit) {
     SDL_Window *raw = SDL_CreateWindow("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_NE(raw, nullptr);
     Window b = Window::borrow(raw);
@@ -508,8 +469,7 @@ TEST_F(WindowLifetime, BorrowedHandleEmptiesAfterQuit)
     EXPECT_EQ(b.get(), nullptr);
 }
 
-TEST_F(WindowLifetime, GetParentIsBorrowed)
-{
+TEST_F(WindowLifetime, GetParentIsBorrowed) {
     Window w = newTopLevel();
     ASSERT_TRUE(w);
     EXPECT_FALSE(w.getParent());
@@ -525,8 +485,7 @@ TEST_F(WindowLifetime, GetParentIsBorrowed)
     EXPECT_FALSE(parent);
 }
 
-TEST_F(WindowLifetime, OwnerAfterQuitIsEmpty)
-{
+TEST_F(WindowLifetime, OwnerAfterQuitIsEmpty) {
     Window w = newTopLevel();
     ASSERT_TRUE(w);
     Window w2 = newTopLevel();
@@ -538,44 +497,35 @@ TEST_F(WindowLifetime, OwnerAfterQuitIsEmpty)
     w.reset();
 }
 
-namespace
-{
+namespace {
 
 // Adds a pre-destroy step to a raw window
-void addStep(SDL_Window *raw, std::function<void()> step)
-{
+void addStep(SDL_Window *raw, std::function<void()> step) {
     auto state = Sdlx::detail::getObjectState(SDL_GetWindowProperties(raw));
     ASSERT_NE(state, nullptr);
     state->addPreDestroyStep(std::move(step));
 }
 
 // What a step saw while it ran
-struct StepProbe
-{
+struct StepProbe {
     int counter = 0;
     bool idResolved = false;
     bool borrowNonEmpty = false;
 };
 
-void addProbe(SDL_Window *raw, StepProbe &probe)
-{
+void addProbe(SDL_Window *raw, StepProbe &probe) {
     SDL_WindowID id = SDL_GetWindowID(raw);
-    addStep(raw,
-            [&probe, raw, id]
-            {
-                ++probe.counter;
-                probe.idResolved = SDL_GetWindowFromID(id) != nullptr;
-                Window b = Window::borrow(raw);
-                probe.borrowNonEmpty = static_cast<bool>(b);
-            });
+    addStep(raw, [&probe, raw, id] {
+        ++probe.counter;
+        probe.idResolved = SDL_GetWindowFromID(id) != nullptr;
+        Window b = Window::borrow(raw);
+        probe.borrowNonEmpty = static_cast<bool>(b);
+    });
 }
 
-int indexOf(std::vector<std::string> const &order, std::string const &name)
-{
-    for (std::size_t i = 0; i < order.size(); ++i)
-    {
-        if (order[i] == name)
-        {
+int indexOf(std::vector<std::string> const &order, std::string const &name) {
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        if (order[i] == name) {
             return static_cast<int>(i);
         }
     }
@@ -584,8 +534,7 @@ int indexOf(std::vector<std::string> const &order, std::string const &name)
 
 } // namespace
 
-TEST_F(WindowLifetime, PreDestroyStepRunsOnDestructor)
-{
+TEST_F(WindowLifetime, PreDestroyStepRunsOnDestructor) {
     StepProbe probe;
     SDL_WindowID id = 0;
     {
@@ -600,8 +549,7 @@ TEST_F(WindowLifetime, PreDestroyStepRunsOnDestructor)
     EXPECT_EQ(SDL_GetWindowFromID(id), nullptr);
 }
 
-TEST_F(WindowLifetime, PreDestroyStepRunsOnReset)
-{
+TEST_F(WindowLifetime, PreDestroyStepRunsOnReset) {
     StepProbe probe;
     Window w = newTopLevel();
     ASSERT_TRUE(w);
@@ -614,8 +562,7 @@ TEST_F(WindowLifetime, PreDestroyStepRunsOnReset)
     EXPECT_EQ(SDL_GetWindowFromID(id), nullptr);
 }
 
-TEST_F(WindowLifetime, PreDestroyStepRunsOnResetToOther)
-{
+TEST_F(WindowLifetime, PreDestroyStepRunsOnResetToOther) {
     StepProbe probe;
     Window w = newTopLevel();
     ASSERT_TRUE(w);
@@ -628,8 +575,7 @@ TEST_F(WindowLifetime, PreDestroyStepRunsOnResetToOther)
     EXPECT_EQ(SDL_GetWindowFromID(id), nullptr);
 }
 
-TEST_F(WindowLifetime, PreDestroyStepRunsOnMoveAssignment)
-{
+TEST_F(WindowLifetime, PreDestroyStepRunsOnMoveAssignment) {
     StepProbe probe;
     Window w = newTopLevel();
     ASSERT_TRUE(w);
@@ -642,8 +588,7 @@ TEST_F(WindowLifetime, PreDestroyStepRunsOnMoveAssignment)
     EXPECT_EQ(SDL_GetWindowFromID(id), nullptr);
 }
 
-TEST_F(WindowLifetime, DescendantStepsRunFirst)
-{
+TEST_F(WindowLifetime, DescendantStepsRunFirst) {
     std::vector<std::string> order;
     Window p = newTopLevel();
     ASSERT_TRUE(p);
@@ -682,8 +627,7 @@ TEST_F(WindowLifetime, DescendantStepsRunFirst)
     EXPECT_EQ(order.size(), 4u);
 }
 
-TEST_F(WindowLifetime, DestroyingAChildRunsItsSubtreeOnly)
-{
+TEST_F(WindowLifetime, DestroyingAChildRunsItsSubtreeOnly) {
     std::vector<std::string> order;
     Window p = newTopLevel();
     ASSERT_TRUE(p);
@@ -702,8 +646,7 @@ TEST_F(WindowLifetime, DestroyingAChildRunsItsSubtreeOnly)
     EXPECT_EQ(order, (std::vector<std::string>{"G", "C", "P"}));
 }
 
-TEST_F(WindowLifetime, ReleaseKeepsStepsUnrun)
-{
+TEST_F(WindowLifetime, ReleaseKeepsStepsUnrun) {
     int counter = 0;
     Window w = newTopLevel();
     ASSERT_TRUE(w);
@@ -715,15 +658,13 @@ TEST_F(WindowLifetime, ReleaseKeepsStepsUnrun)
     EXPECT_EQ(counter, 0);
 }
 
-TEST_F(WindowLifetime, SurfaceIsBorrowed)
-{
+TEST_F(WindowLifetime, SurfaceIsBorrowed) {
     Window w = newTopLevel();
     ASSERT_TRUE(w);
     int rc = 0;
     {
         Sdlx::Surface s = w.getSurface();
-        if (!s)
-        {
+        if (!s) {
             GTEST_SKIP() << SDL_GetError();
         }
         EXPECT_FALSE(s.owns());
@@ -737,13 +678,11 @@ TEST_F(WindowLifetime, SurfaceIsBorrowed)
     EXPECT_EQ(SDL_GetWindowSurface(w.get())->refcount, rc);
 }
 
-TEST_F(WindowLifetime, SurfaceEmptiesWhenReplacedAfterResize)
-{
+TEST_F(WindowLifetime, SurfaceEmptiesWhenReplacedAfterResize) {
     Window w = newTopLevel();
     ASSERT_TRUE(w);
     Sdlx::Surface s = w.getSurface();
-    if (!s)
-    {
+    if (!s) {
         GTEST_SKIP() << SDL_GetError();
     }
     EXPECT_TRUE(w.setSize(80, 60));
@@ -757,41 +696,35 @@ TEST_F(WindowLifetime, SurfaceEmptiesWhenReplacedAfterResize)
     EXPECT_EQ(t.get()->w, pw);
 }
 
-TEST_F(WindowLifetime, SurfaceEmptiesOnDestroySurface)
-{
+TEST_F(WindowLifetime, SurfaceEmptiesOnDestroySurface) {
     Window w = newTopLevel();
     ASSERT_TRUE(w);
     Sdlx::Surface s = w.getSurface();
-    if (!s)
-    {
+    if (!s) {
         GTEST_SKIP() << SDL_GetError();
     }
     EXPECT_TRUE(w.destroySurface());
     EXPECT_FALSE(s);
 }
 
-TEST_F(WindowLifetime, SurfaceEmptiesWithWindow)
-{
+TEST_F(WindowLifetime, SurfaceEmptiesWithWindow) {
     Window w = newTopLevel();
     ASSERT_TRUE(w);
     Sdlx::Surface s = w.getSurface();
-    if (!s)
-    {
+    if (!s) {
         GTEST_SKIP() << SDL_GetError();
     }
     w.reset();
     EXPECT_FALSE(s);
 }
 
-TEST_F(WindowLifetime, ChildSurfaceEmptiesWithParent)
-{
+TEST_F(WindowLifetime, ChildSurfaceEmptiesWithParent) {
     Window p = newTopLevel();
     ASSERT_TRUE(p);
     Window c = newChild(p);
     ASSERT_TRUE(c);
     Sdlx::Surface s = c.getSurface();
-    if (!s)
-    {
+    if (!s) {
         GTEST_SKIP() << SDL_GetError();
     }
     p.reset();
@@ -799,27 +732,22 @@ TEST_F(WindowLifetime, ChildSurfaceEmptiesWithParent)
     EXPECT_FALSE(c);
 }
 
-TEST_F(WindowLifetime, SurfaceEmptiesAfterQuit)
-{
+TEST_F(WindowLifetime, SurfaceEmptiesAfterQuit) {
     Window w = newTopLevel();
     ASSERT_TRUE(w);
     Sdlx::Surface s = w.getSurface();
-    if (!s)
-    {
+    if (!s) {
         GTEST_SKIP() << SDL_GetError();
     }
     SDL_Quit();
     EXPECT_FALSE(s);
 }
 
-namespace
-{
+namespace {
 
-class WindowLifetimeHold : public ::testing::Test
-{
+class WindowLifetimeHold : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     }
@@ -829,11 +757,9 @@ class WindowLifetimeHold : public ::testing::Test
 
 } // namespace
 
-TEST_F(WindowLifetimeHold, CreatingConstructorHoldsVideo)
-{
+TEST_F(WindowLifetimeHold, CreatingConstructorHoldsVideo) {
     Window a("a", 16, 16, SDL_WINDOW_HIDDEN);
-    if (!a)
-    {
+    if (!a) {
         GTEST_SKIP() << SDL_GetError();
     }
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -845,16 +771,14 @@ TEST_F(WindowLifetimeHold, CreatingConstructorHoldsVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(WindowLifetimeHold, PropertiesConstructorHoldsVideo)
-{
+TEST_F(WindowLifetimeHold, PropertiesConstructorHoldsVideo) {
     Sdlx::Properties props = Sdlx::Properties::create();
     props.setString(SDL_PROP_WINDOW_CREATE_TITLE_STRING, "p");
     props.setBoolean(SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
     props.setNumber(SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 16);
     props.setNumber(SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 16);
     Window w(props);
-    if (!w)
-    {
+    if (!w) {
         GTEST_SKIP() << SDL_GetError();
     }
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -862,11 +786,9 @@ TEST_F(WindowLifetimeHold, PropertiesConstructorHoldsVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(WindowLifetimeHold, AdoptingConstructorHoldsVideo)
-{
+TEST_F(WindowLifetimeHold, AdoptingConstructorHoldsVideo) {
     Sdlx::Subsystem video(SDL_INIT_VIDEO);
-    if (!video)
-    {
+    if (!video) {
         GTEST_SKIP() << SDL_GetError();
     }
     Window w(SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN));
@@ -879,8 +801,7 @@ TEST_F(WindowLifetimeHold, AdoptingConstructorHoldsVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(WindowLifetimeHold, RawInitQuitPairKeepsWindow)
-{
+TEST_F(WindowLifetimeHold, RawInitQuitPairKeepsWindow) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_VIDEO));
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -890,11 +811,9 @@ TEST_F(WindowLifetimeHold, RawInitQuitPairKeepsWindow)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(WindowLifetimeHold, BorrowTakesNoHold)
-{
+TEST_F(WindowLifetimeHold, BorrowTakesNoHold) {
     Sdlx::Subsystem video(SDL_INIT_VIDEO);
-    if (!video)
-    {
+    if (!video) {
         GTEST_SKIP() << SDL_GetError();
     }
     SDL_Window *raw = SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN);
@@ -907,8 +826,7 @@ TEST_F(WindowLifetimeHold, BorrowTakesNoHold)
     EXPECT_FALSE(b);
 }
 
-TEST_F(WindowLifetimeHold, FailedHoldCreatesNothing)
-{
+TEST_F(WindowLifetimeHold, FailedHoldCreatesNothing) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     EXPECT_FALSE(w);
@@ -916,19 +834,16 @@ TEST_F(WindowLifetimeHold, FailedHoldCreatesNothing)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(WindowLifetimeHold, FailedCreationKeepsError)
-{
+TEST_F(WindowLifetimeHold, FailedCreationKeepsError) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN | SDL_WINDOW_MODAL);
     EXPECT_FALSE(w);
     EXPECT_NE(std::string(SDL_GetError()).find("Modal"), std::string::npos);
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(WindowLifetimeHold, StaleHoldQuitsNothing)
-{
+TEST_F(WindowLifetimeHold, StaleHoldQuitsNothing) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
-    if (!w)
-    {
+    if (!w) {
         GTEST_SKIP() << SDL_GetError();
     }
     SDL_Quit();
@@ -939,15 +854,13 @@ TEST_F(WindowLifetimeHold, StaleHoldQuitsNothing)
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(WindowLifetimeHold, SessionRunsStepsBeforeQuit)
-{
+TEST_F(WindowLifetimeHold, SessionRunsStepsBeforeQuit) {
     int runs = 0;
     bool aliveInStep = false;
     Window w;
     {
         Sdlx::Session session(SDL_INIT_VIDEO);
-        if (!session)
-        {
+        if (!session) {
             GTEST_SKIP() << SDL_GetError();
         }
         w = Window("w", 16, 16, SDL_WINDOW_HIDDEN);
@@ -967,25 +880,19 @@ TEST_F(WindowLifetimeHold, SessionRunsStepsBeforeQuit)
     EXPECT_EQ(runs, 1);
 }
 
-namespace
-{
-class WindowLookup : public ::testing::Test
-{
+namespace {
+class WindowLookup : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         initialized_ = true;
     }
 
-    void TearDown() override
-    {
-        if (initialized_)
-        {
+    void TearDown() override {
+        if (initialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -995,8 +902,7 @@ class WindowLookup : public ::testing::Test
 };
 } // namespace
 
-TEST(WindowLookupWithoutVideo, FailsWithoutVideo)
-{
+TEST(WindowLookupWithoutVideo, FailsWithoutVideo) {
     // No earlier test in the process may leave video up; this suite runs after the file's other suites when the
     // executable runs as one process.
     SDL_Quit();
@@ -1007,8 +913,7 @@ TEST(WindowLookupWithoutVideo, FailsWithoutVideo)
     EXPECT_FALSE(Window::getGrabbed());
 }
 
-TEST_F(WindowLookup, GetAllReturnsBorrowedWindows)
-{
+TEST_F(WindowLookup, GetAllReturnsBorrowedWindows) {
     Window a("test", 64, 48, SDL_WINDOW_HIDDEN);
     Window b("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(a);
@@ -1016,8 +921,7 @@ TEST_F(WindowLookup, GetAllReturnsBorrowedWindows)
     std::vector<Window> all = Window::getAll();
     EXPECT_TRUE(std::any_of(all.begin(), all.end(), [&](Window const &w) { return w.get() == a.get(); }));
     EXPECT_TRUE(std::any_of(all.begin(), all.end(), [&](Window const &w) { return w.get() == b.get(); }));
-    for (Window const &w : all)
-    {
+    for (Window const &w : all) {
         EXPECT_FALSE(w.owns());
     }
     all.clear();
@@ -1025,8 +929,7 @@ TEST_F(WindowLookup, GetAllReturnsBorrowedWindows)
     EXPECT_TRUE(b);
 }
 
-TEST_F(WindowLookup, FromIDFindsTheWindow)
-{
+TEST_F(WindowLookup, FromIDFindsTheWindow) {
     Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Window f = Window::fromID(w.getID());
@@ -1040,8 +943,7 @@ TEST_F(WindowLookup, FromIDFindsTheWindow)
     EXPECT_STREQ(SDL_GetError(), "Invalid window ID");
 }
 
-TEST_F(WindowLookup, GetGrabbedReturnsTheGrabbingWindow)
-{
+TEST_F(WindowLookup, GetGrabbedReturnsTheGrabbingWindow) {
     EXPECT_FALSE(Window::getGrabbed());
     Window w("test", 64, 48, 0);
     ASSERT_TRUE(w);
@@ -1053,8 +955,7 @@ TEST_F(WindowLookup, GetGrabbedReturnsTheGrabbingWindow)
     EXPECT_FALSE(Window::getGrabbed());
 }
 
-TEST_F(WindowLookup, BorrowedLookupsEmptyWhenTheWindowIsDestroyed)
-{
+TEST_F(WindowLookup, BorrowedLookupsEmptyWhenTheWindowIsDestroyed) {
     Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Window f = Window::fromID(w.getID());

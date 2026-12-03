@@ -9,60 +9,86 @@
 #include <functional>
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-//! A registration of a callable that sees every event added to the event queue, both the events pushed with
-//! Event::push and SDL's own.
+//! A callable that sees every event added to the event queue.
 //!
-//! The callable sees a copy of every event that the filter (if any) lets into the queue. It cannot drop events. It runs
-//! on the thread that adds the event, while SDL holds its event-watch lock.
+//! An EventWatch calls its callable on each event that enters the queue, from its construction until it is reset or
+//! destroyed: the events sent by Event::push and those generated for the application, after the filter (if any) has
+//! let them in. The callable sees a copy of the event and cannot drop it. Use it to react to an event at the moment it
+//! is reported, or to see events without changing the application's event loop. Several EventWatches can exist at
+//! once.
 //!
-//! The callable may end its own EventWatch (by reset or destruction). A callable that throws terminates the program.
-//! The strings in some events belong to SDL (see Event). An EventWatch takes no subsystem hold.
+//! The callable runs on the thread that adds the event, which may be another thread than the one that made the
+//! EventWatch, so what it uses must be safe to use there:
 //!
-//! @note   The callable must not wait for another thread that adds events, as that thread may be blocked on SDL's
-//!         event-watch lock.
-//! @note   SDL drops every watch when the events subsystem quits. The EventWatch then stays true but is never called
-//!         again, even if events are initialized again, and ending it is harmless.
-class EventWatch
-{
+//! @code{.cpp}
+//! std::atomic<int> keyPresses{0};
+//! EventWatch watch([&keyPresses](Event const &event) {
+//!     if (event.type() == SDL_EVENT_KEY_DOWN)
+//!     {
+//!         ++keyPresses; // may run on another thread, so keyPresses is atomic
+//!     }
+//! });
+//! // watch is destroyed first, so the callable never uses keyPresses after it is gone
+//! @endcode
+//!
+//! While the callable runs, other threads that add events wait. The callable may end its own EventWatch (with reset
+//! or by destroying it). A callable that throws terminates the program. The strings in some events are freed soon
+//! after the event (see Event).
+//!
+//! An EventWatch is move-only. A default-constructed or moved-from EventWatch is empty, and so is one whose
+//! constructor failed; call SDL_GetError for the reason. An EventWatch does not keep the events subsystem initialized.
+//! When the events subsystem quits, every watch is removed: the EventWatch still tests true, but its callable is never
+//! called again, even if the events subsystem is initialized again, and ending it is harmless.
+//!
+//! @warning    The callable must not wait for another thread that adds events: that thread may be waiting for the
+//!             callable to return.
+//! @warning    End the EventWatch before anything its callable uses is destroyed.
+//! @see SDL_AddEventWatch, SDL_RemoveEventWatch
+class EventWatch {
   public:
-    //! The type of the callable. It runs on the thread that adds the event.
+    //! The type of the callable.
+    //!
+    //! It receives each event added to the queue, and runs on the thread that adds the event.
     using Function = std::function<void(Event const &event)>;
 
-    //! Creates an empty EventWatch.
     EventWatch() noexcept = default;
 
-    //! Registers a callable to see every event added to the queue. The result is empty on failure (an empty function,
-    //! or out of memory); call SDL_GetError for the reason.
+    //! Registers a callable to see every event added to the queue.
     //!
-    //! @param	function	The callable, which runs on the thread that adds the event
+    //! @see SDL_AddEventWatch
     explicit EventWatch(Function function) noexcept;
 
-    //! An EventWatch cannot be copied.
     EventWatch(EventWatch const &) = delete;
 
-    //! An EventWatch cannot be copied.
+    //! Not allowed: an EventWatch cannot be copied.
     EventWatch &operator=(EventWatch const &) = delete;
 
-    //! Moves the registration from another EventWatch, which becomes empty.
+    //! Moves an EventWatch; the moved-from EventWatch is empty.
     EventWatch(EventWatch &&other) noexcept = default;
 
-    //! Ends this registration, then moves the registration from another EventWatch, which becomes empty.
+    //! Ends this registration and takes the registration of another EventWatch.
     EventWatch &operator=(EventWatch &&other) noexcept;
 
-    //! Ends the registration, if any.
+    //! Destroys the EventWatch.
     ~EventWatch();
 
-    //! Returns true if there is a registration.
+    //! Tests whether the EventWatch holds a registration.
+    //!
+    //! An EventWatch is empty if it was default-constructed, moved from or reset, or if its constructor failed. It
+    //! still tests true after the events subsystem has quit.
+    //!
+    //! @return true if the EventWatch holds a registration.
     explicit operator bool() const noexcept { return static_cast<bool>(registration_); }
 
-    //! Ends the registration, if any. It never waits, and is safe to call from inside the callable.
+    //! Ends the registration.
+    //!
+    //! @see SDL_RemoveEventWatch
     void reset() noexcept;
 
   private:
-    std::shared_ptr<void> registration_; //!< The registered callable's token: get() is its userdata; empty if none.
+    std::shared_ptr<void> registration_; // The registered callable's token: get() is its userdata; empty if none.
 };
 
 } // namespace Sdlx

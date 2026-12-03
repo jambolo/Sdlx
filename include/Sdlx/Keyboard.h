@@ -8,120 +8,178 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-//! The keyboard: devices, focus, key state, modifiers, key and scancode names, and the screen keyboard.
-//
-//! A static-only class that wraps SDL_keyboard.h. Device lists and names are copies. Failures return "", false,
-//! SDLK_UNKNOWN or SDL_SCANCODE_UNKNOWN; call SDL_GetError for the reason.
+//! The keyboard.
 //!
-//! Sdlx checks the scancode and name arguments itself, because SDL checks them only with checks that
-//! SDL_DISABLE_INVALID_PARAMS compiles out, and would then read or write past its tables or pass NULL to a string
-//! function.
+//! Keyboard lists the connected keyboards and reads the keyboard state: which keys are pressed, the modifier state
+//! and the window that has keyboard focus. It converts between scancodes (physical key positions), keycodes (what the
+//! keys mean in the current layout) and their names, and tells whether a screen keyboard is available or shown. Text
+//! entry is started on a window with Window::TextInput.
 //!
-//! @warning    Call these functions on the main thread, as SDL requires.
-
-class Keyboard
-{
+//! All members are static, and Keyboard can't be constructed. Lists and names are returned as copies. Functions
+//! report failure with an empty string, false, SDLK_UNKNOWN or SDL_SCANCODE_UNKNOWN; call SDL_GetError for the
+//! reason. An argument that is out of range, such as a scancode outside the valid range or a null name, makes the
+//! function fail.
+//!
+//! @warning    Call these functions on the main thread.
+//! @see SDL_keyboard.h
+class Keyboard {
   public:
-    //! Not constructible: all members are static.
     Keyboard() = delete;
 
-    //! Returns true if a keyboard is connected.
+    //! Tests whether a keyboard is connected.
+    //!
+    //! The keyboards can be listed with getAll.
+    //!
+    //! @return true if a keyboard is connected.
+    //! @see SDL_HasKeyboard
     static bool isConnected() noexcept { return SDL_HasKeyboard(); }
 
-    //! Returns the IDs of the connected keyboards, or an empty list if none or on failure.
+    //! Returns the IDs of the connected keyboards.
+    //!
+    //! @see SDL_GetKeyboards
     [[nodiscard]] static std::vector<SDL_KeyboardID> getAll() noexcept;
 
-    //! Returns a copy of the name of a keyboard, or "" if the ID is unknown (SDL_GetError has the reason).
+    //! Returns the name of a keyboard.
     //!
-    //! @param	id	The keyboard ID
+    //! @see SDL_GetKeyboardNameForID
     static std::string getName(SDL_KeyboardID id) noexcept;
 
-    //! Returns the window that has keyboard focus, as a borrowed Window; it is empty if no window has focus.
+    //! Returns the window that has keyboard focus.
+    //!
+    //! The Window does not own the window: it never destroys it, and it becomes empty when the window is destroyed.
+    //!
+    //! @return The window; empty if no window has keyboard focus.
+    //! @see SDL_GetKeyboardFocus
     [[nodiscard]] static Window getFocus() noexcept { return Window::borrow(SDL_GetKeyboardFocus()); }
 
-    //! Returns the keyboard state array: one entry per scancode, true while the key is pressed.
+    //! Returns the state of every key.
     //!
-    //! @note	The array belongs to SDL, has SDL_SCANCODE_COUNT entries and stays valid for the whole process.
+    //! The array has one entry per scancode, indexed by SDL_Scancode, which is true while the key is pressed. It is
+    //! updated when events are pumped, so a key pressed and released between two pumps never shows as pressed; use key
+    //! events to see every press. The array has SDL_SCANCODE_COUNT entries and stays valid for the whole process. Do
+    //! not free it.
+    //!
+    //! @return The array.
+    //! @see SDL_GetKeyboardState
     static bool const *getState() noexcept { return SDL_GetKeyboardState(nullptr); }
 
-    //! Returns the keyboard state array and its size.
+    //! Returns the state of every key, and the number of keys.
     //!
-    //! @param	numkeys	Receives the number of entries
-    //! @note	The array belongs to SDL, has SDL_SCANCODE_COUNT entries and stays valid for the whole process.
+    //! The array is the one the other getState returns, with one entry per scancode, true while the key is pressed. It
+    //! has SDL_SCANCODE_COUNT entries and stays valid for the whole process. Do not free it.
+    //!
+    //! @param numkeys Receives the number of entries
+    //! @return The array.
+    //! @see SDL_GetKeyboardState
     static bool const *getState(int &numkeys) noexcept { return SDL_GetKeyboardState(&numkeys); }
 
-    //! Returns true if a key is pressed. An invalid scancode returns false.
+    //! Tests whether a key is pressed.
     //!
-    //! @param	scancode	The scancode of the key
+    //! @see SDL_GetKeyboardState
     static bool isPressed(SDL_Scancode scancode) noexcept;
 
-    //! Releases all pressed keys, sending key-up events.
+    //! Releases every pressed key.
+    //!
+    //! A key-up event is sent for each key that was pressed.
+    //!
+    //! @see SDL_ResetKeyboard
     static void reset() noexcept { SDL_ResetKeyboard(); }
 
-    //! Returns the current modifier state.
+    //! Returns the modifier keys that are down.
+    //!
+    //! The state includes the lock keys (Caps Lock, Num Lock, Scroll Lock) that are on.
+    //!
+    //! @return The modifiers, as SDL_Keymod values combined with |.
+    //! @see SDL_GetModState
     static SDL_Keymod getModState() noexcept { return SDL_GetModState(); }
 
-    //! Sets the modifier state.
+    //! Sets the modifier state that is reported.
     //!
-    //! @param	modstate	The modifiers, combined with |
+    //! Only the modifier state changes; the state of the keys does not.
+    //!
+    //! @param modstate The modifiers, as SDL_Keymod values combined with |
+    //! @see SDL_SetModState
     static void setModState(SDL_Keymod modstate) noexcept { SDL_SetModState(modstate); }
 
-    //! Returns the keycode for a scancode and modifiers.
+    //! Returns the keycode of a scancode in the current keyboard layout.
     //!
-    //! @param	scancode	The scancode
-    //! @param	modstate	The modifiers
-    //! @param	keyEvent	True for the keycode of a key event, which ignores modifiers
-    static SDL_Keycode getKeyFromScancode(SDL_Scancode scancode, SDL_Keymod modstate, bool keyEvent) noexcept { return SDL_GetKeyFromScancode(scancode, modstate, keyEvent); }
+    //! @param scancode The scancode
+    //! @param modstate The modifiers to apply
+    //! @param keyEvent true for the keycode that a key event would report, which ignores the modifiers apart from the
+    //!                 options in SDL_HINT_KEYCODE_OPTIONS
+    //! @return The keycode, or SDLK_UNKNOWN on failure.
+    //! @see SDL_GetKeyFromScancode
+    static SDL_Keycode getKeyFromScancode(SDL_Scancode scancode, SDL_Keymod modstate, bool keyEvent) noexcept {
+        return SDL_GetKeyFromScancode(scancode, modstate, keyEvent);
+    }
 
-    //! Returns the scancode for a keycode.
+    //! Returns the scancode of a keycode in the current keyboard layout.
     //!
-    //! @param	key	The keycode
+    //! If several keys produce the keycode, the first one found is returned.
+    //!
+    //! @param key The keycode
+    //! @return The scancode, or SDL_SCANCODE_UNKNOWN on failure.
+    //! @see SDL_GetScancodeFromKey
     static SDL_Scancode getScancodeFromKey(SDL_Keycode key) noexcept { return SDL_GetScancodeFromKey(key, nullptr); }
 
-    //! Returns the scancode for a keycode, and the modifiers needed to type it.
+    //! Returns the scancode of a keycode, and the modifiers needed to type it.
     //!
-    //! @param	key			The keycode
-    //! @param	modstate	Receives the modifiers needed
-    static SDL_Scancode getScancodeFromKey(SDL_Keycode key, SDL_Keymod &modstate) noexcept { return SDL_GetScancodeFromKey(key, &modstate); }
+    //! The current keyboard layout is used. If several combinations of key and modifiers produce the keycode, the first
+    //! one found is returned.
+    //!
+    //! @param key The keycode
+    //! @param modstate Receives the modifiers needed
+    //! @return The scancode, or SDL_SCANCODE_UNKNOWN on failure.
+    //! @see SDL_GetScancodeFromKey
+    static SDL_Scancode getScancodeFromKey(SDL_Keycode key, SDL_Keymod &modstate) noexcept {
+        return SDL_GetScancodeFromKey(key, &modstate);
+    }
 
-    //! Sets the name of a scancode. Sdlx keeps its own copy of the name for the rest of the process, because SDL
-    //! keeps the pointer, even across SDL_Quit. The names persist across SDL_Quit. A nullptr name is passed to SDL.
+    //! Sets the name of a scancode.
     //!
-    //! @param	scancode	The scancode
-    //! @param	name		The name, in UTF-8
+    //! @see SDL_SetScancodeName
     static bool setScancodeName(SDL_Scancode scancode, char const *name) noexcept;
 
-    //! Returns a copy of the name of a scancode, or "" if it is invalid or has none.
+    //! Returns the name of a scancode.
     //!
-    //! @param	scancode	The scancode
+    //! @see SDL_GetScancodeName
     static std::string getScancodeName(SDL_Scancode scancode) noexcept;
 
-    //! Returns the scancode with a name (case-insensitive), or SDL_SCANCODE_UNKNOWN.
+    //! Returns the scancode that has a name.
     //!
-    //! @param	name	The name
+    //! @see SDL_GetScancodeFromName
     static SDL_Scancode getScancodeFromName(char const *name) noexcept;
 
-    //! Returns a copy of the name of a keycode, or "" if it is invalid.
+    //! Returns the name of a keycode.
     //!
-    //! @param	key	The keycode
+    //! @see SDL_GetKeyName
     static std::string getKeyName(SDL_Keycode key) noexcept;
 
-    //! Returns the keycode with a name, or SDLK_UNKNOWN.
+    //! Returns the keycode that has a name.
     //!
-    //! @param	name	The name
+    //! A name of one character names the key that produces that character. A longer name is compared, ignoring case,
+    //! with the names that getKeyName returns, such as "Return".
+    //!
+    //! @param name The name
+    //! @return The keycode, or SDLK_UNKNOWN if the name is not recognized.
+    //! @see SDL_GetKeyFromName
     static SDL_Keycode getKeyFromName(char const *name) noexcept { return SDL_GetKeyFromName(name); }
 
-    //! Returns true if the platform has screen keyboard support.
+    //! Tests whether the platform has a screen keyboard.
     //!
-    //! @note	It is false on the dummy video driver.
+    //! On such a platform, starting text input on a window (see Window::TextInput) can show the screen keyboard.
+    //!
+    //! @return true if there is a screen keyboard; false on the dummy video driver.
+    //! @see SDL_HasScreenKeyboardSupport
     static bool hasScreenKeyboardSupport() noexcept { return SDL_HasScreenKeyboardSupport(); }
 
-    //! Returns true if the screen keyboard is shown for a window.
+    //! Tests whether the screen keyboard is shown for a window.
     //!
-    //! @param	window	The window
+    //! @param window The window
+    //! @return true if the screen keyboard is shown.
+    //! @see SDL_ScreenKeyboardShown
     static bool isScreenKeyboardShown(Window const &window) noexcept { return SDL_ScreenKeyboardShown(window.get()); }
 };
 

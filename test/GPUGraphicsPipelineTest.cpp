@@ -1,6 +1,6 @@
-// Tests for GPUGraphicsPipeline, the owning SDL_GPUGraphicsPipeline wrapper. These run headless: they create a GPU
-// device without a window, and draw into a texture. A machine without a usable GPU driver (such as a CI runner with
-// no GPU) can't create a device, so the tests that need one are skipped there.
+// Tests for GPUGraphicsPipeline. These run headless: they create a GPU device without a window, and draw into a
+// texture. A machine without a usable GPU driver (such as a CI runner with no GPU) can't create a device, so the tests
+// that need one are skipped there.
 //
 // A pipeline needs shaders in a format the device accepts. These tests use the shared test shaders in GPUTestShaders.h,
 // a full-screen vertex shader and a solid red fragment shader, as DXBC and MSL. A device that accepts neither, such as
@@ -25,12 +25,12 @@
 #include <type_traits>
 #include <utility>
 
+using GPUTestShaders::shaderInfo;
 using Sdlx::GPUDevice;
 using Sdlx::GPUGraphicsPipeline;
 using Sdlx::GPUShader;
 using Sdlx::GPUTexture;
 using Sdlx::GPUTransferBuffer;
-using GPUTestShaders::shaderInfo;
 
 static_assert(!std::is_copy_constructible_v<GPUGraphicsPipeline>, "GPUGraphicsPipeline must not be copyable");
 static_assert(!std::is_copy_assignable_v<GPUGraphicsPipeline>, "GPUGraphicsPipeline must not be copyable");
@@ -38,8 +38,9 @@ static_assert(std::is_nothrow_move_constructible_v<GPUGraphicsPipeline>, "GPUGra
 static_assert(std::is_nothrow_move_assignable_v<GPUGraphicsPipeline>, "GPUGraphicsPipeline must be nothrow movable");
 static_assert(std::is_nothrow_swappable_v<GPUGraphicsPipeline>, "GPUGraphicsPipeline must be nothrow swappable");
 static_assert(!std::is_convertible_v<GPUGraphicsPipeline, bool>, "operator bool must be explicit");
-static_assert(std::is_constructible_v<GPUGraphicsPipeline, GPUDevice const &, SDL_GPUGraphicsPipelineCreateInfo const &>,
-              "GPUGraphicsPipeline must be created from a GPUDevice");
+static_assert(
+    std::is_constructible_v<GPUGraphicsPipeline, GPUDevice const &, SDL_GPUGraphicsPipelineCreateInfo const &>,
+    "GPUGraphicsPipeline must be created from a GPUDevice");
 static_assert(!std::is_constructible_v<GPUGraphicsPipeline, SDL_GPUDevice *, SDL_GPUGraphicsPipelineCreateInfo const &>,
               "GPUGraphicsPipeline must not be created from a raw device");
 static_assert(std::is_constructible_v<GPUGraphicsPipeline, GPUDevice const &, SDL_GPUGraphicsPipeline *>,
@@ -47,8 +48,7 @@ static_assert(std::is_constructible_v<GPUGraphicsPipeline, GPUDevice const &, SD
 static_assert(!std::is_constructible_v<GPUGraphicsPipeline, SDL_GPUDevice *, SDL_GPUGraphicsPipeline *>,
               "GPUGraphicsPipeline must not adopt with a raw device");
 
-namespace
-{
+namespace {
 
 constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
@@ -61,8 +61,7 @@ constexpr Uint32 SIZE = 8;
 
 // These need no device.
 
-TEST(GPUGraphicsPipelineTest, DefaultOwnsNothing)
-{
+TEST(GPUGraphicsPipelineTest, DefaultOwnsNothing) {
     GPUGraphicsPipeline p;
     EXPECT_EQ(p.get(), nullptr);
     EXPECT_FALSE(p.getDevice());
@@ -71,16 +70,14 @@ TEST(GPUGraphicsPipelineTest, DefaultOwnsNothing)
     EXPECT_EQ(p.release(), nullptr);
 }
 
-TEST(GPUGraphicsPipelineTest, CreatingWithoutADeviceFails)
-{
+TEST(GPUGraphicsPipelineTest, CreatingWithoutADeviceFails) {
     GPUDevice none;
     GPUGraphicsPipeline p(none, SDL_GPUGraphicsPipelineCreateInfo{});
     EXPECT_FALSE(p);
     EXPECT_FALSE(p.getDevice());
 }
 
-TEST(GPUGraphicsPipelineTest, TakingNothingOwnsNothing)
-{
+TEST(GPUGraphicsPipelineTest, TakingNothingOwnsNothing) {
     SDL_GPUGraphicsPipelineCreateInfo info{};
     info.target_info.num_color_targets = 1;
     GPUDevice none;
@@ -90,8 +87,7 @@ TEST(GPUGraphicsPipelineTest, TakingNothingOwnsNothing)
     EXPECT_EQ(p.getInfo().target_info.num_color_targets, 0u);
 }
 
-TEST(GPUGraphicsPipelineTest, DestroyingNothingKeepsTheError)
-{
+TEST(GPUGraphicsPipelineTest, DestroyingNothingKeepsTheError) {
     SDL_SetError("unchanged");
     {
         GPUGraphicsPipeline p;
@@ -100,32 +96,26 @@ TEST(GPUGraphicsPipelineTest, DestroyingNothingKeepsTheError)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-namespace
-{
+namespace {
 
 // Creates a device and the test shaders for each test, or skips the test if no driver works on this machine or the
 // device accepts none of the test shaders' formats
-class GPUGraphicsPipelineWithDeviceTest : public ::testing::Test
-{
+class GPUGraphicsPipelineWithDeviceTest : public ::testing::Test {
   protected:
     // A GPU device needs the video subsystem, even without a window. The dummy driver keeps it headless.
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         videoInitialized_ = true;
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
         SDL_GPUShaderFormat const formats = device_.getShaderFormats();
         SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, SDL_GPU_SHADERSTAGE_VERTEX);
-        if (vertexInfo.code == nullptr)
-        {
+        if (vertexInfo.code == nullptr) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shaders' formats";
         }
         vertexShader_ = device_.createShader(vertexInfo);
@@ -145,13 +135,11 @@ class GPUGraphicsPipelineWithDeviceTest : public ::testing::Test
     }
 
     // Everything the device created is released before it, and the device before the video subsystem quits
-    void TearDown() override
-    {
+    void TearDown() override {
         vertexShader_.reset();
         fragmentShader_.reset();
         device_.reset();
-        if (videoInitialized_)
-        {
+        if (videoInitialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -171,8 +159,7 @@ class GPUGraphicsPipelineWithDeviceTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, CreatesAPipeline)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, CreatesAPipeline) {
     SDL_GPUGraphicsPipelineCreateInfo info = info_;
     info.props = SDL_CreateProperties();
     GPUGraphicsPipeline p(device_, info);
@@ -188,16 +175,14 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, CreatesAPipeline)
     EXPECT_EQ(p.getInfo().props, 0u);
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, DeviceCreatesAPipeline)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, DeviceCreatesAPipeline) {
     GPUGraphicsPipeline p = device_.createGraphicsPipeline(info_);
     ASSERT_TRUE(p) << SDL_GetError();
     EXPECT_EQ(p.getDevice().get(), device_.get());
     EXPECT_EQ(p.getInfo().target_info.num_color_targets, 1u);
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, ShadersCanBeReleasedAfterCreation)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, ShadersCanBeReleasedAfterCreation) {
     GPUGraphicsPipeline p = device_.createGraphicsPipeline(info_);
     ASSERT_TRUE(p) << SDL_GetError();
     vertexShader_.reset();
@@ -205,8 +190,7 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, ShadersCanBeReleasedAfterCreation)
     EXPECT_TRUE(p);
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, Draws)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, Draws) {
     GPUGraphicsPipeline pipeline = device_.createGraphicsPipeline(info_);
     ASSERT_TRUE(pipeline) << SDL_GetError();
 
@@ -219,9 +203,8 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, Draws)
     targetInfo.layer_count_or_depth = 1;
     targetInfo.num_levels = 1;
     GPUTexture target = device_.createTexture(targetInfo);
-    GPUTransferBuffer download =
-        device_.createTransferBuffer(SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD,
-                                                                     SIZE * SIZE * 4, 0});
+    GPUTransferBuffer download = device_.createTransferBuffer(
+        SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, SIZE * SIZE * 4, 0});
     ASSERT_TRUE(target) << SDL_GetError();
     ASSERT_TRUE(download) << SDL_GetError();
 
@@ -257,8 +240,7 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, Draws)
     auto map = download.map(false);
     ASSERT_TRUE(map) << SDL_GetError();
     Uint8 const *pixels = static_cast<Uint8 const *>(map.data());
-    for (Uint32 i = 0; i < SIZE * SIZE; ++i)
-    {
+    for (Uint32 i = 0; i < SIZE * SIZE; ++i) {
         EXPECT_EQ(pixels[i * 4 + 0], 255) << "pixel " << i;
         EXPECT_EQ(pixels[i * 4 + 1], 0) << "pixel " << i;
         EXPECT_EQ(pixels[i * 4 + 2], 0) << "pixel " << i;
@@ -266,8 +248,7 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, Draws)
     }
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, TakesOwnership)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, TakesOwnership) {
     SDL_GPUGraphicsPipeline *raw = newPipeline();
     ASSERT_NE(raw, nullptr) << SDL_GetError();
     GPUGraphicsPipeline p(device_, raw, info_);
@@ -282,8 +263,7 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, TakesOwnership)
     EXPECT_EQ(withoutInfo.getInfo().target_info.num_color_targets, 0u);
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, MoveConstructionTransfersOwnership)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, MoveConstructionTransfersOwnership) {
     GPUGraphicsPipeline a = device_.createGraphicsPipeline(info_);
     ASSERT_TRUE(a);
     SDL_GPUGraphicsPipeline *raw = a.get();
@@ -296,8 +276,7 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, MoveConstructionTransfersOwnership)
     EXPECT_EQ(b.getInfo().target_info.num_color_targets, 1u);
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, MoveAssignmentTransfersOwnership)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, MoveAssignmentTransfersOwnership) {
     GPUGraphicsPipeline a = device_.createGraphicsPipeline(info_);
     GPUGraphicsPipeline b = device_.createGraphicsPipeline(info_);
     ASSERT_TRUE(a);
@@ -309,8 +288,7 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, MoveAssignmentTransfersOwnership)
     EXPECT_FALSE(b.getDevice());
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, SelfMoveAssignmentKeepsThePipeline)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, SelfMoveAssignmentKeepsThePipeline) {
     GPUGraphicsPipeline p = device_.createGraphicsPipeline(info_);
     ASSERT_TRUE(p);
     SDL_GPUGraphicsPipeline *raw = p.get();
@@ -321,8 +299,7 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, SelfMoveAssignmentKeepsThePipeline)
     EXPECT_EQ(p.getInfo().target_info.num_color_targets, 1u);
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, ReleaseGivesUpOwnership)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, ReleaseGivesUpOwnership) {
     GPUGraphicsPipeline p = device_.createGraphicsPipeline(info_);
     ASSERT_TRUE(p);
     GPUDevice device = p.getDevice();
@@ -334,8 +311,7 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, ReleaseGivesUpOwnership)
     SDL_ReleaseGPUGraphicsPipeline(device.get(), raw);
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, Reset)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, Reset) {
     GPUGraphicsPipeline p = device_.createGraphicsPipeline(info_);
     ASSERT_TRUE(p);
     SDL_GPUGraphicsPipeline *raw = newPipeline();
@@ -348,8 +324,7 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, Reset)
     EXPECT_EQ(p.getInfo().target_info.num_color_targets, 0u);
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, ResetToTheSamePipelineKeepsIt)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, ResetToTheSamePipelineKeepsIt) {
     GPUGraphicsPipeline p = device_.createGraphicsPipeline(info_);
     ASSERT_TRUE(p);
     SDL_GPUGraphicsPipeline *raw = p.get();
@@ -358,8 +333,7 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, ResetToTheSamePipelineKeepsIt)
     EXPECT_EQ(p.getDevice().get(), device_.get());
 }
 
-TEST_F(GPUGraphicsPipelineWithDeviceTest, SwapExchangesPipelines)
-{
+TEST_F(GPUGraphicsPipelineWithDeviceTest, SwapExchangesPipelines) {
     GPUGraphicsPipeline a = device_.createGraphicsPipeline(info_);
     GPUGraphicsPipeline b;
     ASSERT_TRUE(a);
@@ -374,25 +348,20 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, SwapExchangesPipelines)
     EXPECT_EQ(b.get(), nullptr);
 }
 
-namespace
-{
+namespace {
 
 // Each test makes a pipeline from the device and ends with SDL fully quit
-class GPUResourceLifetime : public ::testing::Test
-{
+class GPUResourceLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
         SDL_GPUShaderFormat const formats = device_.getShaderFormats();
         SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, SDL_GPU_SHADERSTAGE_VERTEX);
-        if (vertexInfo.code == nullptr)
-        {
+        if (vertexInfo.code == nullptr) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shaders' formats";
         }
         vertexShader_ = device_.createShader(vertexInfo);
@@ -413,8 +382,7 @@ class GPUResourceLifetime : public ::testing::Test
 
     // Resources first, the device last. Each test ends with SDL fully quit, so the executable also passes as one
     // process.
-    void TearDown() override
-    {
+    void TearDown() override {
         vertexShader_.reset();
         fragmentShader_.reset();
         device_.reset();
@@ -430,8 +398,7 @@ class GPUResourceLifetime : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUResourceLifetime, GraphicsPipelineKeepsItsDeviceAlive)
-{
+TEST_F(GPUResourceLifetime, GraphicsPipelineKeepsItsDeviceAlive) {
     GPUGraphicsPipeline v(device_, info_);
     vertexShader_.reset();
     fragmentShader_.reset();
@@ -445,8 +412,7 @@ TEST_F(GPUResourceLifetime, GraphicsPipelineKeepsItsDeviceAlive)
     EXPECT_FALSE(observer);
 }
 
-TEST_F(GPUResourceLifetime, GraphicsPipelineIsEmptyAfterQuit)
-{
+TEST_F(GPUResourceLifetime, GraphicsPipelineIsEmptyAfterQuit) {
     GPUGraphicsPipeline v(device_, info_);
     vertexShader_.reset();
     fragmentShader_.reset();
@@ -461,8 +427,7 @@ TEST_F(GPUResourceLifetime, GraphicsPipelineIsEmptyAfterQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GPUResourceLifetime, GraphicsPipelineGetDeviceSharesTheDevice)
-{
+TEST_F(GPUResourceLifetime, GraphicsPipelineGetDeviceSharesTheDevice) {
     GPUGraphicsPipeline v(device_, info_);
     vertexShader_.reset();
     fragmentShader_.reset();

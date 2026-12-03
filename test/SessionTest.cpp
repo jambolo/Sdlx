@@ -24,37 +24,31 @@ static_assert(!std::is_move_constructible_v<Sdlx::Session>);
 static_assert(!std::is_copy_assignable_v<Sdlx::Session>);
 static_assert(!std::is_move_assignable_v<Sdlx::Session>);
 
-class SessionTest : public ::testing::Test
-{
+class SessionTest : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-class SessionLifetime : public ::testing::Test
-{
+class SessionLifetime : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-class SessionMetadata : public ::testing::Test
-{
+class SessionMetadata : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-class SessionMainThread : public ::testing::Test
-{
+class SessionMainThread : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-namespace
-{
+namespace {
 constexpr auto DEADLINE = std::chrono::seconds(5);
 } // namespace
 
-TEST_F(SessionTest, InitsAndQuits)
-{
+TEST_F(SessionTest, InitsAndQuits) {
     {
         Sdlx::Session session(SDL_INIT_EVENTS);
         EXPECT_TRUE(session);
@@ -63,15 +57,13 @@ TEST_F(SessionTest, InitsAndQuits)
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-TEST_F(SessionTest, DefaultInitsNothing)
-{
+TEST_F(SessionTest, DefaultInitsNothing) {
     Sdlx::Session session;
     EXPECT_TRUE(session);
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-TEST_F(SessionTest, FailedInitIsEmpty)
-{
+TEST_F(SessionTest, FailedInitIsEmpty) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
     SDL_ClearError();
     Sdlx::Session session(SDL_INIT_VIDEO);
@@ -80,8 +72,7 @@ TEST_F(SessionTest, FailedInitIsEmpty)
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-TEST_F(SessionTest, FailedSessionQuitsNothing)
-{
+TEST_F(SessionTest, FailedSessionQuitsNothing) {
     Sdlx::Subsystem events(SDL_INIT_EVENTS);
     ASSERT_TRUE(events);
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
@@ -93,8 +84,7 @@ TEST_F(SessionTest, FailedSessionQuitsNothing)
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(SessionTest, KeepsSubsystemUp)
-{
+TEST_F(SessionTest, KeepsSubsystemUp) {
     Sdlx::Session session(SDL_INIT_EVENTS);
     ASSERT_TRUE(session);
     {
@@ -105,8 +95,7 @@ TEST_F(SessionTest, KeepsSubsystemUp)
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(SessionLifetime, EndingQuitsSdl)
-{
+TEST_F(SessionLifetime, EndingQuitsSdl) {
     Sdlx::Subsystem events;
     std::uint64_t number = 0;
     {
@@ -128,8 +117,7 @@ TEST_F(SessionLifetime, EndingQuitsSdl)
     }
 }
 
-TEST_F(SessionLifetime, StaleSessionQuitsNothing)
-{
+TEST_F(SessionLifetime, StaleSessionQuitsNothing) {
     std::optional<Sdlx::Session> session;
     session.emplace(SDL_INIT_EVENTS);
     SDL_Quit();
@@ -140,8 +128,7 @@ TEST_F(SessionLifetime, StaleSessionQuitsNothing)
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(SessionLifetime, NestedInnerEndsOuter)
-{
+TEST_F(SessionLifetime, NestedInnerEndsOuter) {
     std::optional<Sdlx::Session> outer;
     outer.emplace(SDL_INIT_EVENTS);
     {
@@ -155,8 +142,7 @@ TEST_F(SessionLifetime, NestedInnerEndsOuter)
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(SessionLifetime, PendingStepRunsBeforeQuit)
-{
+TEST_F(SessionLifetime, PendingStepRunsBeforeQuit) {
     int runs = 0;
     bool eventsUp = false;
     std::shared_ptr<Sdlx::detail::ObjectState> state;
@@ -175,8 +161,7 @@ TEST_F(SessionLifetime, PendingStepRunsBeforeQuit)
     EXPECT_FALSE(state->alive());
 }
 
-TEST_F(SessionLifetime, StepOnDestroyedPropertiesDoesNotRun)
-{
+TEST_F(SessionLifetime, StepOnDestroyedPropertiesDoesNotRun) {
     int runs = 0;
     {
         Sdlx::Session session(SDL_INIT_EVENTS);
@@ -190,8 +175,7 @@ TEST_F(SessionLifetime, StepOnDestroyedPropertiesDoesNotRun)
     EXPECT_EQ(runs, 0);
 }
 
-TEST_F(SessionLifetime, RemovedStepDoesNotRun)
-{
+TEST_F(SessionLifetime, RemovedStepDoesNotRun) {
     int runs = 0;
     {
         Sdlx::Session session(SDL_INIT_EVENTS);
@@ -204,29 +188,25 @@ TEST_F(SessionLifetime, RemovedStepDoesNotRun)
     EXPECT_EQ(runs, 0);
 }
 
-TEST_F(SessionMetadata, SetAndGetBasics)
-{
+TEST_F(SessionMetadata, SetAndGetBasics) {
     EXPECT_TRUE(Sdlx::Session::setAppMetadata("Sdlx Test", "1.2.3", "org.sdlx.test"));
     EXPECT_EQ(Sdlx::Session::getAppMetadataProperty(SDL_PROP_APP_METADATA_NAME_STRING), "Sdlx Test");
     EXPECT_EQ(Sdlx::Session::getAppMetadataProperty(SDL_PROP_APP_METADATA_VERSION_STRING), "1.2.3");
     EXPECT_EQ(Sdlx::Session::getAppMetadataProperty(SDL_PROP_APP_METADATA_IDENTIFIER_STRING), "org.sdlx.test");
 }
 
-TEST_F(SessionMetadata, SetPropertyAndClear)
-{
+TEST_F(SessionMetadata, SetPropertyAndClear) {
     EXPECT_TRUE(Sdlx::Session::setAppMetadataProperty(SDL_PROP_APP_METADATA_CREATOR_STRING, "Creator"));
     EXPECT_EQ(Sdlx::Session::getAppMetadataProperty(SDL_PROP_APP_METADATA_CREATOR_STRING), "Creator");
     EXPECT_TRUE(Sdlx::Session::setAppMetadataProperty(SDL_PROP_APP_METADATA_CREATOR_STRING, nullptr));
     EXPECT_EQ(Sdlx::Session::getAppMetadataProperty(SDL_PROP_APP_METADATA_CREATOR_STRING), "");
 }
 
-TEST_F(SessionMetadata, TypeDefaultsToApplication)
-{
+TEST_F(SessionMetadata, TypeDefaultsToApplication) {
     EXPECT_EQ(Sdlx::Session::getAppMetadataProperty(SDL_PROP_APP_METADATA_TYPE_STRING), "application");
 }
 
-TEST_F(SessionMetadata, UnknownName)
-{
+TEST_F(SessionMetadata, UnknownName) {
     SDL_ClearError();
     EXPECT_FALSE(Sdlx::Session::setAppMetadataProperty("Sdlx.bogus", "x"));
     EXPECT_STRNE(SDL_GetError(), "");
@@ -235,8 +215,7 @@ TEST_F(SessionMetadata, UnknownName)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST_F(SessionMetadata, NullName)
-{
+TEST_F(SessionMetadata, NullName) {
     SDL_ClearError();
     EXPECT_FALSE(Sdlx::Session::setAppMetadataProperty(nullptr, "x"));
     EXPECT_STRNE(SDL_GetError(), "");
@@ -245,16 +224,14 @@ TEST_F(SessionMetadata, NullName)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST_F(SessionMetadata, QuitErasesMetadata)
-{
+TEST_F(SessionMetadata, QuitErasesMetadata) {
     EXPECT_TRUE(Sdlx::Session::setAppMetadataProperty(SDL_PROP_APP_METADATA_VERSION_STRING, "9.9"));
     EXPECT_EQ(Sdlx::Session::getAppMetadataProperty(SDL_PROP_APP_METADATA_VERSION_STRING), "9.9");
     SDL_Quit();
     EXPECT_EQ(Sdlx::Session::getAppMetadataProperty(SDL_PROP_APP_METADATA_VERSION_STRING), "");
 }
 
-TEST_F(SessionMainThread, IsMainThreadOnlyOnTestThread)
-{
+TEST_F(SessionMainThread, IsMainThreadOnlyOnTestThread) {
     Sdlx::Session session(SDL_INIT_EVENTS);
     ASSERT_TRUE(session);
     EXPECT_TRUE(Sdlx::Session::isMainThread());
@@ -264,20 +241,17 @@ TEST_F(SessionMainThread, IsMainThreadOnlyOnTestThread)
     EXPECT_FALSE(other);
 }
 
-TEST_F(SessionMainThread, RunsSynchronouslyOnMainThread)
-{
+TEST_F(SessionMainThread, RunsSynchronouslyOnMainThread) {
     Sdlx::Session session(SDL_INIT_EVENTS);
     ASSERT_TRUE(session);
-    for (bool wait : {false, true})
-    {
+    for (bool wait : {false, true}) {
         bool ran = false;
         EXPECT_TRUE(Sdlx::Session::runOnMainThread([&]() { ran = true; }, wait));
         EXPECT_TRUE(ran);
     }
 }
 
-TEST_F(SessionMainThread, EmptyCallbackFails)
-{
+TEST_F(SessionMainThread, EmptyCallbackFails) {
     Sdlx::Session session(SDL_INIT_EVENTS);
     ASSERT_TRUE(session);
     SDL_ClearError();
@@ -285,8 +259,7 @@ TEST_F(SessionMainThread, EmptyCallbackFails)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST_F(SessionMainThread, QueuedWithoutWaitRunsOnPump)
-{
+TEST_F(SessionMainThread, QueuedWithoutWaitRunsOnPump) {
     Sdlx::Session session(SDL_INIT_EVENTS);
     ASSERT_TRUE(session);
     std::atomic<bool> ran{false};
@@ -308,8 +281,7 @@ TEST_F(SessionMainThread, QueuedWithoutWaitRunsOnPump)
     EXPECT_EQ(ranOn, std::this_thread::get_id());
 }
 
-TEST_F(SessionMainThread, QueuedWithWaitRunsOnMainThread)
-{
+TEST_F(SessionMainThread, QueuedWithWaitRunsOnMainThread) {
     Sdlx::Session session(SDL_INIT_EVENTS);
     ASSERT_TRUE(session);
     std::atomic<bool> done{false};
@@ -327,10 +299,8 @@ TEST_F(SessionMainThread, QueuedWithWaitRunsOnMainThread)
     });
     auto start = std::chrono::steady_clock::now();
     bool timedOut = false;
-    while (!done.load())
-    {
-        if (std::chrono::steady_clock::now() - start > DEADLINE)
-        {
+    while (!done.load()) {
+        if (std::chrono::steady_clock::now() - start > DEADLINE) {
             timedOut = true;
             SDL_Quit();
             break;
@@ -345,8 +315,7 @@ TEST_F(SessionMainThread, QueuedWithWaitRunsOnMainThread)
     EXPECT_EQ(ranOn, std::this_thread::get_id());
 }
 
-TEST_F(SessionMainThread, UninitializedRunsOnCallingThread)
-{
+TEST_F(SessionMainThread, UninitializedRunsOnCallingThread) {
     bool ran = false;
     bool ranBeforeReturn = false;
     bool result = false;
@@ -368,8 +337,7 @@ TEST_F(SessionMainThread, UninitializedRunsOnCallingThread)
     EXPECT_EQ(ranOn, caller);
 }
 
-TEST_F(SessionMainThread, CallableIsReleasedAfterRun)
-{
+TEST_F(SessionMainThread, CallableIsReleasedAfterRun) {
     Sdlx::Session session(SDL_INIT_EVENTS);
     ASSERT_TRUE(session);
     std::weak_ptr<int> weak;

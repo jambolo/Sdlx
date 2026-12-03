@@ -4,124 +4,136 @@
 
 #include <SDL3/SDL.h>
 
-namespace Sdlx
-{
+#include <cstddef>
+#include <string>
 
-//! An owning wrapper for an SDL_GPUShader.
-//
+namespace Sdlx {
+
+//! Shader code in one format, in memory.
+//!
+//! A blob is missing when code is nullptr or size is 0.
+struct GPUShaderBlob {
+    Uint8 const *code = nullptr; //!< The code; MSL is UTF-8 source text.
+    std::size_t size = 0;        //!< Its size in bytes (for MSL, the source length).
+};
+
+//! The code of one shader in several formats.
+//!
+//! Any subset of the formats may be present. GPUShader::load uses the first one, in the order SPIR-V, DXIL, MSL, DXBC,
+//! that is present and that the device accepts.
+struct GPUShaderBlobs {
+    GPUShaderBlob spirv; //!< SPIR-V, entry point main.
+    GPUShaderBlob dxil;  //!< DXIL, entry point main.
+    GPUShaderBlob msl;   //!< MSL source, entry point main0.
+    GPUShaderBlob dxbc;  //!< DXBC, entry point main.
+};
+
+//! A program that runs on the GPU for one stage of drawing.
+//!
 //! A shader is a vertex or fragment program, compiled ahead of time in a format the device accepts (see
-//! GPUDevice::getShaderFormats). Shaders are combined into a graphics pipeline; once the pipeline is created, the
-//! shaders can be released, as SDL's own GPU tests do.
+//! GPUDevice::getShaderFormats). Create one from a GPUDevice: from a description, with the constructor or
+//! GPUDevice::createShader, or with load, which picks the code in a format the device accepts, from files or from
+//! memory. Shaders are combined into a GPUGraphicsPipeline (see GPUGraphicsPipelineBuilder); once the pipeline is
+//! created, the shaders can be destroyed. getInfo returns the description the shader was created with, without its
+//! code.
 //!
-//! A GPUShader owns at most one SDL_GPUShader, and keeps a copy of the GPUDevice that created it. It releases the
-//! shader with SDL_ReleaseGPUShader when the GPUShader is destroyed or given a different shader. A default-constructed
-//! or moved-from GPUShader owns nothing.
+//! A GPUShader is move-only, and releases its shader when it is destroyed. A GPUShader keeps its device alive: the
+//! device is not destroyed while a shader created from it exists.
 //!
-//! Because the GPUShader keeps a copy of its GPUDevice, the device lives at least as long as the shader. The shader
-//! reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device) and, for a shader of a
-//! borrowed GPUDevice, once SDL destroys that device.
+//! A default-constructed or moved-from GPUShader is empty: get returns nullptr. A GPUShader also becomes empty after
+//! SDL_Quit, and one created from a borrowed GPUDevice becomes empty when that device is destroyed. A shader that still
+//! exists at SDL_Quit is never released.
 //!
-//! An SDL_GPUShader has no reference count, so a GPUShader can be moved but not copied.
+//! On failure, a constructor leaves the GPUShader empty, and load returns an empty GPUShader; call SDL_GetError for
+//! the reason.
 //!
-//! An SDL_GPUShader can't be asked for its description, so a GPUShader keeps a copy of the description it was
-//! created with (see getInfo), without the pointers in it.
+//! get returns the SDL_GPUShader, for the SDL functions and structures that take one.
 //!
-//! The wrapper never converts implicitly to SDL_GPUShader *. Call get to pass the shader to an SDL function, such as
-//! SDL_CreateGPUGraphicsPipeline, or release to give up ownership of it.
-//!
-//! @warning    A shader of a borrowed GPUDevice does not keep the device alive.
+//! @warning    A shader created from a borrowed GPUDevice does not keep the device alive.
+//! @warning    Do not call SDL_ReleaseGPUShader on the pointer that get returns.
+//! @see SDL_GPUShader, SDL_ReleaseGPUShader
 
-class GPUShader
-{
+class GPUShader {
   public:
-    //! Creates a shader. On failure (for example, when the device doesn't accept the code's format), the GPUShader
-    //! owns nothing; call SDL_GetError for the reason.
-    //!
-    //! @param	device	The device that creates the shader (see also GPUDevice::createShader)
-    //! @param	info	The description of the shader: its code, format, stage, entry point, and the numbers of
-    //!					resources it uses, which must match the code. The drivers copy or compile the code while
-    //!					creating the shader, so it can be freed afterward.
+    //! Creates a shader from a description.
     GPUShader(GPUDevice const &device, SDL_GPUShaderCreateInfo const &info);
 
-    //! Takes ownership of a shader.
-    //!
-    //! @param	device	The device that created the shader
-    //! @param	shader	The shader to own. It may be nullptr.
-    //! @param	info	The description the shader was created with, if known, for getInfo
-    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUShader. The device must be the device that
-    //!            created the shader; a non-null shader with an empty device is not kept and leaks.
+    //! Takes ownership of an existing shader.
     GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShaderCreateInfo const &info = {}) noexcept;
 
-    //! Creates a GPUShader that owns nothing.
+    //! Loads a shader from a file, in the first format the device accepts.
+    [[nodiscard]] static GPUShader load(GPUDevice const &device, std::string const &directory, std::string const &name,
+                                        SDL_GPUShaderStage stage, Uint32 numSamplers = 0, Uint32 numStorageTextures = 0,
+                                        Uint32 numStorageBuffers = 0, Uint32 numUniformBuffers = 0);
+
+    //! Creates a shader from code in memory, in the first format the device accepts.
+    [[nodiscard]] static GPUShader load(GPUDevice const &device, GPUShaderBlobs const &blobs, SDL_GPUShaderStage stage,
+                                        Uint32 numSamplers = 0, Uint32 numStorageTextures = 0,
+                                        Uint32 numStorageBuffers = 0, Uint32 numUniformBuffers = 0);
+
+    //! Creates an empty GPUShader.
     GPUShader() noexcept;
 
-    //! Destructor.
+    //! Destroys the GPUShader.
     ~GPUShader();
 
     GPUShader(GPUShader const &) = delete;
+
+    //! Not allowed: a GPUShader can be moved but not copied.
     GPUShader &operator=(GPUShader const &) = delete;
 
-    //! Move constructor.
-    //!
-    //! @param	other	The GPUShader to take the shader from
+    //! Moves a shader from another GPUShader.
     GPUShader(GPUShader &&other) noexcept;
 
-    //! Move-assignment operator.
-    //!
-    //! @param	other	The GPUShader to take the shader from
+    //! Replaces the shader with one moved from another GPUShader.
     GPUShader &operator=(GPUShader &&other) noexcept;
 
-    //! Returns the owned shader, or nullptr if there is none.
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUShader on it.
+    //! Returns the shader.
     SDL_GPUShader *get() const noexcept;
 
-    //! Returns a copy of the GPUDevice that created the owned shader (a share), or an empty GPUDevice if there is
-    //! none.
+    //! Returns the device that created the shader.
     GPUDevice getDevice() const noexcept;
 
-    //! Returns the description the shader was created with, or a description of zeros if it isn't known. Its code,
-    //! entrypoint and props fields are always nullptr or 0, since what they pointed to may no longer exist; code_size
-    //! is kept.
+    //! Returns the description the shader was created with.
+    //!
+    //! Its code, entrypoint and props fields are always nullptr or 0, because what they pointed to may no longer exist;
+    //! code_size is kept. Every field is 0 for a shader that the GPUShader was given without its description, and for
+    //! a default-constructed, reset or moved-from GPUShader.
+    //!
+    //! @return The description.
     SDL_GPUShaderCreateInfo const &getInfo() const noexcept { return info_; }
 
-    //! Releases ownership of the owned SDL_GPUShader and returns it, or nullptr if there is none.
-    //!
-    //! @warning    Ownership is transferred. The caller must call SDL_ReleaseGPUShader on the returned pointer, with
-    //!             the device: call getDevice first and keep that GPUDevice until then, because release drops the
-    //!             shader's share and may destroy the device.
+    //! Gives up ownership of the shader and returns it.
     SDL_GPUShader *release() noexcept;
 
-    //! Releases the owned shader, if any, leaving the GPUShader empty.
+    //! Releases the shader, leaving the GPUShader empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new SDL_GPUShader, releasing the old one if there is one.
-    //!
-    //! @param	device	The device that created the shader
-    //! @param	shader	The shader to own. It may be nullptr.
-    //! @param	info	The description the shader was created with, if known, for getInfo
-    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUShader. The device must be the device that
-    //!            created the shader; a non-null shader with an empty device is not kept and leaks.
+    //! Takes ownership of a different shader.
     void reset(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShaderCreateInfo const &info = {}) noexcept;
 
-    //! Exchanges the SDL_GPUShaders of two GPUShaders.
-    //!
-    //! @param	other	The GPUShader to exchange with
+    //! Exchanges the shaders of two GPUShaders.
     void swap(GPUShader &other) noexcept;
 
-    //! Exchanges the SDL_GPUShaders of two GPUShaders. Found by argument-dependent lookup, so call it unqualified:
-    //! `using std::swap; swap(a, b);`
+    //! Exchanges the shaders of two GPUShaders.
     //!
-    //! @param	a,b		The GPUShaders to exchange
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
+    //!
+    //! @param a,b The GPUShaders to exchange
     friend void swap(GPUShader &a, GPUShader &b) noexcept { a.swap(b); }
 
-    //! Returns true if a shader is owned.
+    //! Tests whether the GPUShader holds a shader.
+    //!
+    //! A GPUShader is empty if it was default-constructed, moved from, reset or released. It is also empty after
+    //! SDL_Quit and, if it was created from a borrowed GPUDevice, after that device is destroyed.
+    //!
+    //! @return true if the GPUShader holds a shader.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
   private:
-    GPUDevice device_;                //!< A copy of the device that created the shader; empty if none
-    SDL_GPUShader *shader_ = nullptr; //!< The owned shader
-    SDL_GPUShaderCreateInfo info_;    //!< Its description, with props 0
+    GPUDevice device_;                // A copy of the device that created the shader; empty if none
+    SDL_GPUShader *shader_ = nullptr; // The owned shader
+    SDL_GPUShaderCreateInfo info_;    // Its description, without its pointers and props
 };
 
 } // namespace Sdlx

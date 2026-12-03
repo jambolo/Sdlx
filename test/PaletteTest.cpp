@@ -1,12 +1,12 @@
-// Tests for Palette, the owning SDL_Palette wrapper. These run headless: they use in-memory palettes and surfaces, and
-// a software renderer that draws to a surface.
+// Tests for Palette. These run headless: they use in-memory palettes and surfaces, and a software renderer that draws
+// to a surface.
 //
-// An SDL_Palette has a reference count. A test holds an extra reference to the palette it wraps, so that it can tell
-// whether the wrapper released its own reference: the count drops back to 1.
+// A palette has a reference count. A test holds an extra reference to the palette its Palette owns, so that it can tell
+// whether the Palette released its own reference: the count drops back to 1.
 
 #include <Sdlx/Palette.h>
-#include <Sdlx/Surface.h>
 #include <Sdlx/Renderer.h>
+#include <Sdlx/Surface.h>
 #include <Sdlx/Texture.h>
 
 #include <gtest/gtest.h>
@@ -27,25 +27,19 @@ static_assert(!std::is_convertible_v<SDL_Palette *, Palette>, "Taking ownership 
 static_assert(!std::is_convertible_v<int, Palette>, "Creating a palette must be explicit");
 static_assert(!std::is_convertible_v<Palette, bool>, "operator bool must be explicit");
 
-namespace
-{
+namespace {
 
 SDL_Color const RED{255, 0, 0, 255};
 SDL_Color const GREEN{0, 255, 0, 255};
 SDL_Color const BLUE{0, 0, 255, 255};
 SDL_Color const WHITE{255, 255, 255, 255};
 
-bool operator==(SDL_Color a, SDL_Color b)
-{
-    return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
-}
+bool operator==(SDL_Color a, SDL_Color b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; }
 
-// Returns a new palette with an extra reference, so that it survives the wrapper that owns it
-SDL_Palette *newTrackedPalette()
-{
+// Returns a new palette with an extra reference, so that it survives the Palette that owns it
+SDL_Palette *newTrackedPalette() {
     SDL_Palette *p = SDL_CreatePalette(4);
-    if (p != nullptr)
-    {
+    if (p != nullptr) {
         ++p->refcount;
     }
     return p;
@@ -53,8 +47,7 @@ SDL_Palette *newTrackedPalette()
 
 } // namespace
 
-TEST(PaletteTest, DefaultOwnsNothing)
-{
+TEST(PaletteTest, DefaultOwnsNothing) {
     Palette p;
     EXPECT_EQ(p.get(), nullptr);
     EXPECT_FALSE(p);
@@ -62,28 +55,24 @@ TEST(PaletteTest, DefaultOwnsNothing)
     EXPECT_EQ(p.colors(), nullptr);
 }
 
-TEST(PaletteTest, CreatesAWhitePalette)
-{
+TEST(PaletteTest, CreatesAWhitePalette) {
     Palette p(3);
     ASSERT_TRUE(p);
     EXPECT_EQ(p.size(), 3);
     EXPECT_EQ(p->ncolors, 3);
     EXPECT_EQ(p->refcount, 1);
     ASSERT_NE(p.colors(), nullptr);
-    for (int i = 0; i < 3; ++i)
-    {
+    for (int i = 0; i < 3; ++i) {
         EXPECT_TRUE(p.colors()[i] == WHITE);
     }
 }
 
-TEST(PaletteTest, CreatingAnEmptyPaletteFails)
-{
+TEST(PaletteTest, CreatingAnEmptyPaletteFails) {
     Palette p(0);
     EXPECT_FALSE(p);
 }
 
-TEST(PaletteTest, CreatesAPaletteFromColors)
-{
+TEST(PaletteTest, CreatesAPaletteFromColors) {
     SDL_Color const colors[] = {RED, GREEN, BLUE};
     Palette p(colors, 3);
     ASSERT_TRUE(p);
@@ -95,14 +84,12 @@ TEST(PaletteTest, CreatesAPaletteFromColors)
     EXPECT_TRUE(color == BLUE);
 }
 
-TEST(PaletteTest, CreatingFromNoColorsFails)
-{
+TEST(PaletteTest, CreatingFromNoColorsFails) {
     Palette p(nullptr, 3);
     EXPECT_FALSE(p);
 }
 
-TEST(PaletteTest, DestructorReleasesThePalette)
-{
+TEST(PaletteTest, DestructorReleasesThePalette) {
     SDL_Palette *raw = newTrackedPalette();
     ASSERT_NE(raw, nullptr);
     {
@@ -113,8 +100,7 @@ TEST(PaletteTest, DestructorReleasesThePalette)
     SDL_DestroyPalette(raw);
 }
 
-TEST(PaletteTest, CopyConstructionSharesThePalette)
-{
+TEST(PaletteTest, CopyConstructionSharesThePalette) {
     SDL_Palette *raw = newTrackedPalette();
     ASSERT_NE(raw, nullptr);
     {
@@ -131,8 +117,7 @@ TEST(PaletteTest, CopyConstructionSharesThePalette)
     SDL_DestroyPalette(raw);
 }
 
-TEST(PaletteTest, CopyAssignmentReleasesTheOldPalette)
-{
+TEST(PaletteTest, CopyAssignmentReleasesTheOldPalette) {
     SDL_Palette *first = newTrackedPalette();
     SDL_Palette *second = newTrackedPalette();
     ASSERT_NE(first, nullptr);
@@ -150,8 +135,7 @@ TEST(PaletteTest, CopyAssignmentReleasesTheOldPalette)
     SDL_DestroyPalette(second);
 }
 
-TEST(PaletteTest, CopyAssignmentBetweenSharersKeepsTheCount)
-{
+TEST(PaletteTest, CopyAssignmentBetweenSharersKeepsTheCount) {
     SDL_Palette *raw = newTrackedPalette();
     ASSERT_NE(raw, nullptr);
     {
@@ -166,8 +150,7 @@ TEST(PaletteTest, CopyAssignmentBetweenSharersKeepsTheCount)
     SDL_DestroyPalette(raw);
 }
 
-TEST(PaletteTest, MoveConstructionTransfersOwnership)
-{
+TEST(PaletteTest, MoveConstructionTransfersOwnership) {
     SDL_Palette *raw = newTrackedPalette();
     ASSERT_NE(raw, nullptr);
     {
@@ -181,8 +164,7 @@ TEST(PaletteTest, MoveConstructionTransfersOwnership)
     SDL_DestroyPalette(raw);
 }
 
-TEST(PaletteTest, MoveAssignmentReleasesTheOldPalette)
-{
+TEST(PaletteTest, MoveAssignmentReleasesTheOldPalette) {
     SDL_Palette *first = newTrackedPalette();
     SDL_Palette *second = newTrackedPalette();
     ASSERT_NE(first, nullptr);
@@ -201,8 +183,7 @@ TEST(PaletteTest, MoveAssignmentReleasesTheOldPalette)
     SDL_DestroyPalette(second);
 }
 
-TEST(PaletteTest, MoveAssignmentBetweenSharersReleasesOneReference)
-{
+TEST(PaletteTest, MoveAssignmentBetweenSharersReleasesOneReference) {
     SDL_Palette *raw = newTrackedPalette();
     ASSERT_NE(raw, nullptr);
     {
@@ -216,8 +197,7 @@ TEST(PaletteTest, MoveAssignmentBetweenSharersReleasesOneReference)
     SDL_DestroyPalette(raw);
 }
 
-TEST(PaletteTest, SelfMoveAssignmentKeepsThePalette)
-{
+TEST(PaletteTest, SelfMoveAssignmentKeepsThePalette) {
     SDL_Palette *raw = newTrackedPalette();
     ASSERT_NE(raw, nullptr);
     {
@@ -231,8 +211,7 @@ TEST(PaletteTest, SelfMoveAssignmentKeepsThePalette)
     SDL_DestroyPalette(raw);
 }
 
-TEST(PaletteTest, ReleaseGivesUpOwnership)
-{
+TEST(PaletteTest, ReleaseGivesUpOwnership) {
     SDL_Palette *raw = SDL_CreatePalette(4);
     ASSERT_NE(raw, nullptr);
     {
@@ -244,8 +223,7 @@ TEST(PaletteTest, ReleaseGivesUpOwnership)
     SDL_DestroyPalette(raw);
 }
 
-TEST(PaletteTest, ResetReleasesTheOldPalette)
-{
+TEST(PaletteTest, ResetReleasesTheOldPalette) {
     SDL_Palette *first = newTrackedPalette();
     SDL_Palette *second = newTrackedPalette();
     ASSERT_NE(first, nullptr);
@@ -263,8 +241,7 @@ TEST(PaletteTest, ResetReleasesTheOldPalette)
     SDL_DestroyPalette(second);
 }
 
-TEST(PaletteTest, ResetToTheSamePaletteKeepsIt)
-{
+TEST(PaletteTest, ResetToTheSamePaletteKeepsIt) {
     SDL_Palette *raw = newTrackedPalette();
     ASSERT_NE(raw, nullptr);
     {
@@ -277,8 +254,7 @@ TEST(PaletteTest, ResetToTheSamePaletteKeepsIt)
     SDL_DestroyPalette(raw);
 }
 
-TEST(PaletteTest, SwapExchangesPalettes)
-{
+TEST(PaletteTest, SwapExchangesPalettes) {
     Palette a(2);
     Palette b(3);
     ASSERT_TRUE(a);
@@ -294,8 +270,7 @@ TEST(PaletteTest, SwapExchangesPalettes)
     EXPECT_EQ(b.get(), second);
 }
 
-TEST(PaletteTest, SetColors)
-{
+TEST(PaletteTest, SetColors) {
     Palette p(4);
     ASSERT_TRUE(p);
     Uint32 const oldVersion = p->version;
@@ -310,8 +285,7 @@ TEST(PaletteTest, SetColors)
     EXPECT_TRUE(p.colors()[3] == BLUE);
 }
 
-TEST(PaletteTest, SetColorsPastTheEndSetsWhatFits)
-{
+TEST(PaletteTest, SetColorsPastTheEndSetsWhatFits) {
     Palette p(3);
     ASSERT_TRUE(p);
     SDL_Color const colors[] = {RED, GREEN};
@@ -320,8 +294,7 @@ TEST(PaletteTest, SetColorsPastTheEndSetsWhatFits)
     EXPECT_TRUE(p.colors()[1] == WHITE);
 }
 
-TEST(PaletteTest, InvalidArgumentsChangeNothing)
-{
+TEST(PaletteTest, InvalidArgumentsChangeNothing) {
     Palette p(3);
     ASSERT_TRUE(p);
     SDL_Color const colors[] = {RED, GREEN};
@@ -331,8 +304,7 @@ TEST(PaletteTest, InvalidArgumentsChangeNothing)
     EXPECT_FALSE(p.setColors(colors, 0, -1));
     EXPECT_FALSE(p.setColor(3, RED));
     EXPECT_FALSE(p.setColor(-1, RED));
-    for (int i = 0; i < 3; ++i)
-    {
+    for (int i = 0; i < 3; ++i) {
         EXPECT_TRUE(p.colors()[i] == WHITE);
     }
     SDL_Color color{};
@@ -340,8 +312,7 @@ TEST(PaletteTest, InvalidArgumentsChangeNothing)
     EXPECT_FALSE(p.getColor(-1, color));
 }
 
-TEST(PaletteTest, AccessorsFailWithoutAPalette)
-{
+TEST(PaletteTest, AccessorsFailWithoutAPalette) {
     Palette p;
     SDL_Color color{};
     EXPECT_FALSE(p.getColor(0, color));
@@ -349,8 +320,7 @@ TEST(PaletteTest, AccessorsFailWithoutAPalette)
     EXPECT_FALSE(p.clone());
 }
 
-TEST(PaletteTest, CloneIsIndependent)
-{
+TEST(PaletteTest, CloneIsIndependent) {
     SDL_Color const colors[] = {RED, GREEN};
     Palette p(colors, 2);
     ASSERT_TRUE(p);
@@ -363,8 +333,7 @@ TEST(PaletteTest, CloneIsIndependent)
     EXPECT_TRUE(p.colors()[1] == GREEN);
 }
 
-TEST(PaletteTest, SurfaceKeepsItsOwnReference)
-{
+TEST(PaletteTest, SurfaceKeepsItsOwnReference) {
     Surface s(2, 2, SDL_PIXELFORMAT_INDEX8);
     ASSERT_TRUE(s);
     SDL_Palette *raw = nullptr;
@@ -390,16 +359,14 @@ TEST(PaletteTest, SurfaceKeepsItsOwnReference)
     EXPECT_FALSE(s.getPalette());
 }
 
-TEST(PaletteTest, TextureKeepsItsOwnReference)
-{
+TEST(PaletteTest, TextureKeepsItsOwnReference) {
     Surface target(2, 2, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(target);
     Sdlx::Renderer renderer(target);
     ASSERT_TRUE(renderer) << SDL_GetError();
     {
         Texture t(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STATIC, 2, 2);
-        if (!t)
-        {
+        if (!t) {
             GTEST_SKIP() << "The software renderer doesn't support indexed textures: " << SDL_GetError();
         }
         Palette p(2);
@@ -410,8 +377,7 @@ TEST(PaletteTest, TextureKeepsItsOwnReference)
     }
 }
 
-TEST(PaletteTest, ShareAddsAReference)
-{
+TEST(PaletteTest, ShareAddsAReference) {
     SDL_Palette *raw = SDL_CreatePalette(4);
     ASSERT_NE(raw, nullptr);
     {
@@ -423,14 +389,12 @@ TEST(PaletteTest, ShareAddsAReference)
     SDL_DestroyPalette(raw);
 }
 
-TEST(PaletteTest, ShareNothingOwnsNothing)
-{
+TEST(PaletteTest, ShareNothingOwnsNothing) {
     Palette p = Palette::share(nullptr);
     EXPECT_FALSE(p);
 }
 
-TEST(PaletteTest, TexturePaletteOutlivesItsTexture)
-{
+TEST(PaletteTest, TexturePaletteOutlivesItsTexture) {
     Surface target(2, 2, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(target);
     Sdlx::Renderer renderer(target);
@@ -447,14 +411,12 @@ TEST(PaletteTest, TexturePaletteOutlivesItsTexture)
     EXPECT_EQ(fromTexture.size(), 3);
 }
 
-class PaletteLifetime : public ::testing::Test
-{
+class PaletteLifetime : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(PaletteLifetime, UsableAfterQuit)
-{
+TEST_F(PaletteLifetime, UsableAfterQuit) {
     SDL_Color const colors[2] = {{10, 20, 30, 255}, {40, 50, 60, 255}};
     Palette p(colors, 2);
     ASSERT_TRUE(p);
@@ -483,8 +445,7 @@ TEST_F(PaletteLifetime, UsableAfterQuit)
     EXPECT_EQ(c.r, 10);
 }
 
-TEST_F(PaletteLifetime, DestroyedAfterQuitDropsItsReference)
-{
+TEST_F(PaletteLifetime, DestroyedAfterQuitDropsItsReference) {
     SDL_Palette *raw = SDL_CreatePalette(4);
     ASSERT_NE(raw, nullptr) << SDL_GetError();
     ++raw->refcount;
@@ -496,8 +457,7 @@ TEST_F(PaletteLifetime, DestroyedAfterQuitDropsItsReference)
     SDL_DestroyPalette(raw);
 }
 
-TEST_F(PaletteLifetime, ShareSurvivesQuit)
-{
+TEST_F(PaletteLifetime, ShareSurvivesQuit) {
     SDL_Palette *raw = SDL_CreatePalette(2);
     ASSERT_NE(raw, nullptr) << SDL_GetError();
     SDL_Color const colors[2] = {{11, 12, 13, 255}, {21, 22, 23, 255}};

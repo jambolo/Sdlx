@@ -28,26 +28,20 @@ static_assert(std::is_nothrow_swappable_v<Sdlx::Properties>);
 static_assert(!std::is_convertible_v<SDL_PropertiesID, Sdlx::Properties>);
 static_assert(!std::is_convertible_v<Sdlx::Properties, bool>);
 
-namespace
-{
+namespace {
 std::atomic<int> g_cleanupCount{0};
 
-void SDLCALL countCleanup(void *, void *)
-{
-    ++g_cleanupCount;
-}
+void SDLCALL countCleanup(void *, void *) { ++g_cleanupCount; }
 } // namespace
 
 // ---- PropertiesTest: ownership ----
 
-class PropertiesTest : public ::testing::Test
-{
+class PropertiesTest : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(PropertiesTest, DefaultIsEmpty)
-{
+TEST_F(PropertiesTest, DefaultIsEmpty) {
     Sdlx::Properties p;
     EXPECT_EQ(p.get(), 0u);
     EXPECT_FALSE(p);
@@ -55,8 +49,7 @@ TEST_F(PropertiesTest, DefaultIsEmpty)
     EXPECT_EQ(p.release(), 0u);
 }
 
-TEST_F(PropertiesTest, CreateOwns)
-{
+TEST_F(PropertiesTest, CreateOwns) {
     Sdlx::Properties a = Sdlx::Properties::create();
     Sdlx::Properties b = Sdlx::Properties::create();
     EXPECT_TRUE(a);
@@ -65,8 +58,7 @@ TEST_F(PropertiesTest, CreateOwns)
     EXPECT_NE(a.get(), b.get());
 }
 
-TEST_F(PropertiesTest, AdoptingConstructorDestroys)
-{
+TEST_F(PropertiesTest, AdoptingConstructorDestroys) {
     SDL_PropertiesID raw = SDL_CreateProperties();
     ASSERT_NE(raw, 0u);
     {
@@ -77,8 +69,7 @@ TEST_F(PropertiesTest, AdoptingConstructorDestroys)
     EXPECT_FALSE(SDL_SetNumberProperty(raw, "n", 1));
 }
 
-TEST_F(PropertiesTest, BorrowDoesNotDestroy)
-{
+TEST_F(PropertiesTest, BorrowDoesNotDestroy) {
     SDL_PropertiesID raw = SDL_CreateProperties();
     ASSERT_NE(raw, 0u);
     {
@@ -90,15 +81,13 @@ TEST_F(PropertiesTest, BorrowDoesNotDestroy)
     SDL_DestroyProperties(raw);
 }
 
-TEST_F(PropertiesTest, BorrowZeroIsEmpty)
-{
+TEST_F(PropertiesTest, BorrowZeroIsEmpty) {
     Sdlx::Properties p = Sdlx::Properties::borrow(0);
     EXPECT_FALSE(p);
     EXPECT_FALSE(p.owns());
 }
 
-TEST_F(PropertiesTest, GlobalIsBorrowed)
-{
+TEST_F(PropertiesTest, GlobalIsBorrowed) {
     {
         Sdlx::Properties g = Sdlx::Properties::global();
         EXPECT_FALSE(g.owns());
@@ -110,8 +99,7 @@ TEST_F(PropertiesTest, GlobalIsBorrowed)
     EXPECT_TRUE(again.clear("Sdlx.test.global"));
 }
 
-TEST_F(PropertiesTest, MoveConstruction)
-{
+TEST_F(PropertiesTest, MoveConstruction) {
     Sdlx::Properties a = Sdlx::Properties::create();
     SDL_PropertiesID id = a.get();
     Sdlx::Properties b(std::move(a));
@@ -121,8 +109,7 @@ TEST_F(PropertiesTest, MoveConstruction)
     EXPECT_FALSE(a.owns());
 }
 
-TEST_F(PropertiesTest, MoveAssignmentTransfersAndDestroysOld)
-{
+TEST_F(PropertiesTest, MoveAssignmentTransfersAndDestroysOld) {
     Sdlx::Properties a = Sdlx::Properties::create();
     Sdlx::Properties b = Sdlx::Properties::create();
     SDL_PropertiesID idA = a.get();
@@ -135,8 +122,7 @@ TEST_F(PropertiesTest, MoveAssignmentTransfersAndDestroysOld)
     EXPECT_FALSE(SDL_SetNumberProperty(idB, "n", 1));
 }
 
-TEST_F(PropertiesTest, SelfMoveKeepsSet)
-{
+TEST_F(PropertiesTest, SelfMoveKeepsSet) {
     Sdlx::Properties p = Sdlx::Properties::create();
     SDL_PropertiesID id = p.get();
     Sdlx::Properties &alias = p;
@@ -146,8 +132,7 @@ TEST_F(PropertiesTest, SelfMoveKeepsSet)
     EXPECT_TRUE(p.setNumber("n", 1));
 }
 
-TEST_F(PropertiesTest, ReleaseGivesUpId)
-{
+TEST_F(PropertiesTest, ReleaseGivesUpId) {
     Sdlx::Properties p = Sdlx::Properties::create();
     SDL_PropertiesID id = p.get();
     EXPECT_EQ(p.release(), id);
@@ -157,8 +142,7 @@ TEST_F(PropertiesTest, ReleaseGivesUpId)
     SDL_DestroyProperties(id);
 }
 
-TEST_F(PropertiesTest, ResetDestroys)
-{
+TEST_F(PropertiesTest, ResetDestroys) {
     Sdlx::Properties p = Sdlx::Properties::create();
     SDL_PropertiesID id = p.get();
     p.reset();
@@ -166,8 +150,23 @@ TEST_F(PropertiesTest, ResetDestroys)
     EXPECT_FALSE(SDL_SetNumberProperty(id, "n", 1));
 }
 
-TEST_F(PropertiesTest, ResetAdoptsAndDestroysPrevious)
-{
+TEST_F(PropertiesTest, ResetToOwnSetKeepsIt) {
+    Sdlx::Properties p = Sdlx::Properties::create();
+    SDL_PropertiesID raw = p.get();
+    ASSERT_NE(raw, 0u);
+    ASSERT_TRUE(SDL_SetNumberProperty(raw, "n", 1));
+
+    p.reset(raw);
+    EXPECT_EQ(p.get(), raw);
+    EXPECT_TRUE(p.owns());
+    EXPECT_EQ(SDL_GetNumberProperty(raw, "n", 0), 1);
+    EXPECT_TRUE(SDL_SetNumberProperty(raw, "n", 2));
+
+    p.reset();
+    EXPECT_FALSE(SDL_SetNumberProperty(raw, "n", 3));
+}
+
+TEST_F(PropertiesTest, ResetAdoptsAndDestroysPrevious) {
     Sdlx::Properties p = Sdlx::Properties::create();
     SDL_PropertiesID old = p.get();
     SDL_PropertiesID raw = SDL_CreateProperties();
@@ -178,8 +177,7 @@ TEST_F(PropertiesTest, ResetAdoptsAndDestroysPrevious)
     EXPECT_FALSE(SDL_SetNumberProperty(old, "n", 1));
 }
 
-TEST_F(PropertiesTest, SwapExchanges)
-{
+TEST_F(PropertiesTest, SwapExchanges) {
     SDL_PropertiesID raw = SDL_CreateProperties();
     ASSERT_NE(raw, 0u);
     Sdlx::Properties owned = Sdlx::Properties::create();
@@ -199,8 +197,7 @@ TEST_F(PropertiesTest, SwapExchanges)
     SDL_DestroyProperties(raw);
 }
 
-TEST_F(PropertiesTest, BorrowedResetLeavesSetAlive)
-{
+TEST_F(PropertiesTest, BorrowedResetLeavesSetAlive) {
     SDL_PropertiesID raw = SDL_CreateProperties();
     ASSERT_NE(raw, 0u);
     Sdlx::Properties p = Sdlx::Properties::borrow(raw);
@@ -212,15 +209,13 @@ TEST_F(PropertiesTest, BorrowedResetLeavesSetAlive)
 
 // ---- PropertiesSdlBehavior: SDL tripwires ----
 
-class PropertiesSdlBehavior : public ::testing::Test
-{
+class PropertiesSdlBehavior : public ::testing::Test {
   protected:
     void SetUp() override { g_cleanupCount = 0; }
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(PropertiesSdlBehavior, IdNotReusedAfterQuit)
-{
+TEST_F(PropertiesSdlBehavior, IdNotReusedAfterQuit) {
     SDL_PropertiesID id1 = SDL_CreateProperties();
     ASSERT_NE(id1, 0u);
     SDL_Quit();
@@ -230,8 +225,7 @@ TEST_F(PropertiesSdlBehavior, IdNotReusedAfterQuit)
     SDL_DestroyProperties(id2);
 }
 
-TEST_F(PropertiesSdlBehavior, WorksWithoutInit)
-{
+TEST_F(PropertiesSdlBehavior, WorksWithoutInit) {
     ASSERT_EQ(SDL_WasInit(0), 0u);
     SDL_PropertiesID id = SDL_CreateProperties();
     ASSERT_NE(id, 0u);
@@ -244,8 +238,7 @@ TEST_F(PropertiesSdlBehavior, WorksWithoutInit)
     SDL_DestroyProperties(id);
 }
 
-TEST_F(PropertiesSdlBehavior, CleanupRunsOnceOnDestroyedId)
-{
+TEST_F(PropertiesSdlBehavior, CleanupRunsOnceOnDestroyedId) {
     SDL_PropertiesID id = SDL_CreateProperties();
     ASSERT_NE(id, 0u);
     SDL_DestroyProperties(id);
@@ -254,8 +247,7 @@ TEST_F(PropertiesSdlBehavior, CleanupRunsOnceOnDestroyedId)
     EXPECT_EQ(g_cleanupCount.load(), 1);
 }
 
-TEST_F(PropertiesSdlBehavior, CleanupRunsAtOnceForNullValue)
-{
+TEST_F(PropertiesSdlBehavior, CleanupRunsAtOnceForNullValue) {
     SDL_PropertiesID id = SDL_CreateProperties();
     ASSERT_NE(id, 0u);
     EXPECT_TRUE(SDL_SetPointerPropertyWithCleanup(id, "p", nullptr, countCleanup, nullptr));
@@ -264,8 +256,7 @@ TEST_F(PropertiesSdlBehavior, CleanupRunsAtOnceForNullValue)
     EXPECT_EQ(g_cleanupCount.load(), 1);
 }
 
-TEST_F(PropertiesSdlBehavior, CopySkipsCleanupProperties)
-{
+TEST_F(PropertiesSdlBehavior, CopySkipsCleanupProperties) {
     SDL_PropertiesID src = SDL_CreateProperties();
     SDL_PropertiesID dst = SDL_CreateProperties();
     ASSERT_NE(src, 0u);
@@ -281,8 +272,7 @@ TEST_F(PropertiesSdlBehavior, CopySkipsCleanupProperties)
     EXPECT_EQ(g_cleanupCount.load(), 1);
 }
 
-TEST_F(PropertiesSdlBehavior, LockIsRecursive)
-{
+TEST_F(PropertiesSdlBehavior, LockIsRecursive) {
     SDL_PropertiesID id = SDL_CreateProperties();
     ASSERT_NE(id, 0u);
     ASSERT_TRUE(SDL_SetNumberProperty(id, "n", 5));
@@ -294,8 +284,7 @@ TEST_F(PropertiesSdlBehavior, LockIsRecursive)
     SDL_DestroyProperties(id);
 }
 
-TEST_F(PropertiesSdlBehavior, DestroyedIdIsRejected)
-{
+TEST_F(PropertiesSdlBehavior, DestroyedIdIsRejected) {
     SDL_PropertiesID id = SDL_CreateProperties();
     ASSERT_NE(id, 0u);
     ASSERT_TRUE(SDL_SetNumberProperty(id, "n", 1));
@@ -306,22 +295,19 @@ TEST_F(PropertiesSdlBehavior, DestroyedIdIsRejected)
 
 // ---- PropertiesValues: typed values, conversions, defaults, names and copies ----
 
-class PropertiesValues : public ::testing::Test
-{
+class PropertiesValues : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(PropertiesValues, PointerRoundTrip)
-{
+TEST_F(PropertiesValues, PointerRoundTrip) {
     Sdlx::Properties p = Sdlx::Properties::create();
     int local = 0;
     EXPECT_TRUE(p.setPointer("ptr", &local));
     EXPECT_EQ(p.getPointer("ptr"), static_cast<void *>(&local));
 }
 
-TEST_F(PropertiesValues, StringRoundTripCopiesString)
-{
+TEST_F(PropertiesValues, StringRoundTripCopiesString) {
     Sdlx::Properties p = Sdlx::Properties::create();
     std::string text = "hello";
     EXPECT_TRUE(p.setString("s", text.c_str()));
@@ -329,8 +315,7 @@ TEST_F(PropertiesValues, StringRoundTripCopiesString)
     EXPECT_EQ(p.getString("s"), "hello");
 }
 
-TEST_F(PropertiesValues, NumberRoundTrip)
-{
+TEST_F(PropertiesValues, NumberRoundTrip) {
     Sdlx::Properties p = Sdlx::Properties::create();
     EXPECT_TRUE(p.setNumber("n", 1234));
     EXPECT_TRUE(p.setNumber("min", SDL_MIN_SINT64));
@@ -340,15 +325,13 @@ TEST_F(PropertiesValues, NumberRoundTrip)
     EXPECT_EQ(p.getNumber("max"), SDL_MAX_SINT64);
 }
 
-TEST_F(PropertiesValues, FloatRoundTrip)
-{
+TEST_F(PropertiesValues, FloatRoundTrip) {
     Sdlx::Properties p = Sdlx::Properties::create();
     EXPECT_TRUE(p.setFloat("f", 3.25f));
     EXPECT_FLOAT_EQ(p.getFloat("f"), 3.25f);
 }
 
-TEST_F(PropertiesValues, BooleanRoundTrip)
-{
+TEST_F(PropertiesValues, BooleanRoundTrip) {
     Sdlx::Properties p = Sdlx::Properties::create();
     EXPECT_TRUE(p.setBoolean("t", true));
     EXPECT_TRUE(p.setBoolean("f", false));
@@ -356,8 +339,7 @@ TEST_F(PropertiesValues, BooleanRoundTrip)
     EXPECT_FALSE(p.getBoolean("f", true));
 }
 
-TEST_F(PropertiesValues, TypesAndHas)
-{
+TEST_F(PropertiesValues, TypesAndHas) {
     Sdlx::Properties p = Sdlx::Properties::create();
     int local = 0;
     p.setPointer("p", &local);
@@ -375,8 +357,7 @@ TEST_F(PropertiesValues, TypesAndHas)
     EXPECT_FALSE(p.has("missing"));
 }
 
-TEST_F(PropertiesValues, DefaultsForMissingNames)
-{
+TEST_F(PropertiesValues, DefaultsForMissingNames) {
     Sdlx::Properties p = Sdlx::Properties::create();
     int local = 0;
     EXPECT_EQ(p.getPointer("m"), nullptr);
@@ -392,8 +373,7 @@ TEST_F(PropertiesValues, DefaultsForMissingNames)
     EXPECT_TRUE(p.getBoolean("m", true));
 }
 
-TEST_F(PropertiesValues, StringToNumberConversions)
-{
+TEST_F(PropertiesValues, StringToNumberConversions) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setString("dec", "42");
     p.setString("hex", "0x10");
@@ -401,8 +381,7 @@ TEST_F(PropertiesValues, StringToNumberConversions)
     EXPECT_EQ(p.getNumber("hex"), static_cast<Sint64>(16));
 }
 
-TEST_F(PropertiesValues, NumberAndFloatToString)
-{
+TEST_F(PropertiesValues, NumberAndFloatToString) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setNumber("n", 42);
     p.setFloat("f", 1.5f);
@@ -410,8 +389,7 @@ TEST_F(PropertiesValues, NumberAndFloatToString)
     EXPECT_EQ(p.getString("f"), "1.500000");
 }
 
-TEST_F(PropertiesValues, FloatToNumberRoundsAwayFromZero)
-{
+TEST_F(PropertiesValues, FloatToNumberRoundsAwayFromZero) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setFloat("pos", 2.5f);
     p.setFloat("neg", -2.5f);
@@ -419,8 +397,7 @@ TEST_F(PropertiesValues, FloatToNumberRoundsAwayFromZero)
     EXPECT_EQ(p.getNumber("neg"), static_cast<Sint64>(-3));
 }
 
-TEST_F(PropertiesValues, BooleanConversions)
-{
+TEST_F(PropertiesValues, BooleanConversions) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setBoolean("t", true);
     p.setBoolean("f", false);
@@ -430,8 +407,7 @@ TEST_F(PropertiesValues, BooleanConversions)
     EXPECT_FLOAT_EQ(p.getFloat("t"), 1.0f);
 }
 
-TEST_F(PropertiesValues, NumberToBoolean)
-{
+TEST_F(PropertiesValues, NumberToBoolean) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setNumber("zero", 0);
     p.setNumber("one", 1);
@@ -439,8 +415,7 @@ TEST_F(PropertiesValues, NumberToBoolean)
     EXPECT_TRUE(p.getBoolean("one"));
 }
 
-TEST_F(PropertiesValues, StringToBoolean)
-{
+TEST_F(PropertiesValues, StringToBoolean) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setString("a", "false");
     p.setString("b", "0");
@@ -450,24 +425,21 @@ TEST_F(PropertiesValues, StringToBoolean)
     EXPECT_TRUE(p.getBoolean("c"));
 }
 
-TEST_F(PropertiesValues, GetPointerOfNonPointerGivesDefault)
-{
+TEST_F(PropertiesValues, GetPointerOfNonPointerGivesDefault) {
     Sdlx::Properties p = Sdlx::Properties::create();
     int local = 0;
     p.setNumber("n", 5);
     EXPECT_EQ(p.getPointer("n", &local), static_cast<void *>(&local));
 }
 
-TEST_F(PropertiesValues, SetReplacesOtherType)
-{
+TEST_F(PropertiesValues, SetReplacesOtherType) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setNumber("x", 1);
     EXPECT_TRUE(p.setString("x", "one"));
     EXPECT_EQ(p.getType("x"), SDL_PROPERTY_TYPE_STRING);
 }
 
-TEST_F(PropertiesValues, NullValueClears)
-{
+TEST_F(PropertiesValues, NullValueClears) {
     Sdlx::Properties p = Sdlx::Properties::create();
     int local = 0;
     p.setString("s", "x");
@@ -478,8 +450,7 @@ TEST_F(PropertiesValues, NullValueClears)
     EXPECT_FALSE(p.has("p"));
 }
 
-TEST_F(PropertiesValues, ClearRemoves)
-{
+TEST_F(PropertiesValues, ClearRemoves) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setNumber("n", 1);
     EXPECT_TRUE(p.clear("n"));
@@ -487,8 +458,7 @@ TEST_F(PropertiesValues, ClearRemoves)
     EXPECT_TRUE(p.clear("missing"));
 }
 
-TEST_F(PropertiesValues, EmptyPropertiesFailAndGiveDefaults)
-{
+TEST_F(PropertiesValues, EmptyPropertiesFailAndGiveDefaults) {
     Sdlx::Properties empty;
     Sdlx::Properties created = Sdlx::Properties::create();
     int local = 0;
@@ -530,13 +500,11 @@ TEST_F(PropertiesValues, EmptyPropertiesFailAndGiveDefaults)
     EXPECT_FALSE(std::string(SDL_GetError()).empty());
 }
 
-TEST_F(PropertiesValues, NullAndEmptyNames)
-{
+TEST_F(PropertiesValues, NullAndEmptyNames) {
     Sdlx::Properties p = Sdlx::Properties::create();
     int local = 0;
     char const *const badNames[] = {nullptr, ""};
-    for (char const *name : badNames)
-    {
+    for (char const *name : badNames) {
         SDL_ClearError();
         EXPECT_FALSE(p.setPointer(name, &local));
         EXPECT_FALSE(std::string(SDL_GetError()).empty());
@@ -566,8 +534,7 @@ TEST_F(PropertiesValues, NullAndEmptyNames)
     }
 }
 
-TEST_F(PropertiesValues, NamesListsProperties)
-{
+TEST_F(PropertiesValues, NamesListsProperties) {
     Sdlx::Properties p = Sdlx::Properties::create();
     EXPECT_TRUE(p.names().empty());
     p.setNumber("a", 1);
@@ -578,8 +545,7 @@ TEST_F(PropertiesValues, NamesListsProperties)
     EXPECT_EQ(names, (std::vector<std::string>{"a", "b", "c"}));
 }
 
-TEST_F(PropertiesValues, CopyToCopiesAndMerges)
-{
+TEST_F(PropertiesValues, CopyToCopiesAndMerges) {
     int cleanupCount = 0;
     int plain = 0;
     int withCleanup = 0;
@@ -610,8 +576,7 @@ TEST_F(PropertiesValues, CopyToCopiesAndMerges)
     EXPECT_EQ(cleanupCount, 1);
 }
 
-TEST_F(PropertiesValues, CopyToItself)
-{
+TEST_F(PropertiesValues, CopyToItself) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setNumber("n", 3);
     p.setString("s", "x");
@@ -620,8 +585,7 @@ TEST_F(PropertiesValues, CopyToItself)
     EXPECT_EQ(p.getString("s"), "x");
 }
 
-TEST_F(PropertiesValues, GetStringThenCopyDoesNotDoubleFree)
-{
+TEST_F(PropertiesValues, GetStringThenCopyDoesNotDoubleFree) {
     Sdlx::Properties src = Sdlx::Properties::create();
     Sdlx::Properties dst = Sdlx::Properties::create();
     src.setNumber("n", 7);
@@ -639,14 +603,12 @@ TEST_F(PropertiesValues, GetStringThenCopyDoesNotDoubleFree)
 
 // ---- PropertiesCleanup: pointer cleanups ----
 
-class PropertiesCleanup : public ::testing::Test
-{
+class PropertiesCleanup : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(PropertiesCleanup, ReplacedByPointer)
-{
+TEST_F(PropertiesCleanup, ReplacedByPointer) {
     int a = 0;
     int b = 0;
     int count1 = 0;
@@ -667,8 +629,7 @@ TEST_F(PropertiesCleanup, ReplacedByPointer)
     EXPECT_EQ(count2, 1);
 }
 
-TEST_F(PropertiesCleanup, ReplacedByOtherType)
-{
+TEST_F(PropertiesCleanup, ReplacedByOtherType) {
     int a = 0;
     int count = 0;
     Sdlx::Properties p = Sdlx::Properties::create();
@@ -680,8 +641,7 @@ TEST_F(PropertiesCleanup, ReplacedByOtherType)
     EXPECT_EQ(count, 1);
 }
 
-TEST_F(PropertiesCleanup, ClearRunsCleanup)
-{
+TEST_F(PropertiesCleanup, ClearRunsCleanup) {
     int a = 0;
     int count = 0;
     void *seen = nullptr;
@@ -697,8 +657,7 @@ TEST_F(PropertiesCleanup, ClearRunsCleanup)
     EXPECT_FALSE(p.has("k"));
 }
 
-TEST_F(PropertiesCleanup, ResetRunsCleanup)
-{
+TEST_F(PropertiesCleanup, ResetRunsCleanup) {
     int a = 0;
     int count = 0;
     Sdlx::Properties p = Sdlx::Properties::create();
@@ -708,8 +667,7 @@ TEST_F(PropertiesCleanup, ResetRunsCleanup)
     EXPECT_EQ(count, 1);
 }
 
-TEST_F(PropertiesCleanup, QuitSweepsGlobalSet)
-{
+TEST_F(PropertiesCleanup, QuitSweepsGlobalSet) {
     int a = 0;
     std::atomic<int> count{0};
     {
@@ -722,8 +680,7 @@ TEST_F(PropertiesCleanup, QuitSweepsGlobalSet)
     EXPECT_EQ(count.load(), 1);
 }
 
-TEST_F(PropertiesCleanup, NullValueRunsAtOnce)
-{
+TEST_F(PropertiesCleanup, NullValueRunsAtOnce) {
     int count = 0;
     void *seen = &count;
     Sdlx::Properties p = Sdlx::Properties::create();
@@ -738,8 +695,7 @@ TEST_F(PropertiesCleanup, NullValueRunsAtOnce)
     EXPECT_EQ(count, 1);
 }
 
-TEST_F(PropertiesCleanup, EmptyPropertiesRunsOnceAndFails)
-{
+TEST_F(PropertiesCleanup, EmptyPropertiesRunsOnceAndFails) {
     int a = 0;
     int count = 0;
     void *seen = nullptr;
@@ -754,8 +710,7 @@ TEST_F(PropertiesCleanup, EmptyPropertiesRunsOnceAndFails)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST_F(PropertiesCleanup, BadNameRunsOnceEach)
-{
+TEST_F(PropertiesCleanup, BadNameRunsOnceEach) {
     int a = 0;
     int count = 0;
     Sdlx::Properties p = Sdlx::Properties::create();
@@ -769,8 +724,7 @@ TEST_F(PropertiesCleanup, BadNameRunsOnceEach)
     EXPECT_EQ(count, 2);
 }
 
-TEST_F(PropertiesCleanup, EmptyFunctionStoresPlainPointer)
-{
+TEST_F(PropertiesCleanup, EmptyFunctionStoresPlainPointer) {
     int a = 0;
     Sdlx::Properties p = Sdlx::Properties::create();
     EXPECT_TRUE(p.setPointer("k", &a, std::function<void(void *)>()));
@@ -778,8 +732,7 @@ TEST_F(PropertiesCleanup, EmptyFunctionStoresPlainPointer)
     EXPECT_EQ(p.getType("k"), SDL_PROPERTY_TYPE_POINTER);
 }
 
-TEST_F(PropertiesCleanup, GetPointerWhileStored)
-{
+TEST_F(PropertiesCleanup, GetPointerWhileStored) {
     int a = 0;
     int b = 0;
     int count = 0;
@@ -791,8 +744,7 @@ TEST_F(PropertiesCleanup, GetPointerWhileStored)
     EXPECT_EQ(count, 0);
 }
 
-TEST_F(PropertiesCleanup, CapturedTokenExpiresAfterCleanup)
-{
+TEST_F(PropertiesCleanup, CapturedTokenExpiresAfterCleanup) {
     int a = 0;
     int count = 0;
     std::weak_ptr<int> weak;
@@ -809,8 +761,7 @@ TEST_F(PropertiesCleanup, CapturedTokenExpiresAfterCleanup)
     EXPECT_TRUE(weak.expired());
 }
 
-TEST_F(PropertiesCleanup, RunsOnDestroyingThread)
-{
+TEST_F(PropertiesCleanup, RunsOnDestroyingThread) {
     int a = 0;
     std::thread::id cleanupThread;
     std::thread::id workerThread;
@@ -834,14 +785,12 @@ static_assert(!std::is_move_constructible_v<Sdlx::Properties::Lock>);
 static_assert(!std::is_constructible_v<Sdlx::Properties::Lock, Sdlx::Properties &&>);
 static_assert(std::is_constructible_v<Sdlx::Properties::Lock, Sdlx::Properties const &>);
 
-class PropertiesLock : public ::testing::Test
-{
+class PropertiesLock : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(PropertiesLock, LocksCreatedSet)
-{
+TEST_F(PropertiesLock, LocksCreatedSet) {
     Sdlx::Properties p = Sdlx::Properties::create();
     Sdlx::Properties::Lock l(p);
     EXPECT_TRUE(l);
@@ -849,8 +798,7 @@ TEST_F(PropertiesLock, LocksCreatedSet)
     EXPECT_TRUE(l2);
 }
 
-TEST_F(PropertiesLock, EmptyPropertiesFails)
-{
+TEST_F(PropertiesLock, EmptyPropertiesFails) {
     Sdlx::Properties p;
     SDL_ClearError();
     Sdlx::Properties::Lock l(p);
@@ -858,8 +806,7 @@ TEST_F(PropertiesLock, EmptyPropertiesFails)
     EXPECT_STRNE(SDL_GetError(), "");
 }
 
-TEST_F(PropertiesLock, NestedAndRecursive)
-{
+TEST_F(PropertiesLock, NestedAndRecursive) {
     Sdlx::Properties p = Sdlx::Properties::create();
     Sdlx::Properties::Lock outer(p);
     ASSERT_TRUE(outer);
@@ -873,8 +820,7 @@ TEST_F(PropertiesLock, NestedAndRecursive)
     EXPECT_EQ(p.getNumber("n"), static_cast<Sint64>(5));
 }
 
-TEST_F(PropertiesLock, OtherThreadWaits)
-{
+TEST_F(PropertiesLock, OtherThreadWaits) {
     using namespace std::chrono_literals;
     Sdlx::Properties p = Sdlx::Properties::create();
     std::optional<Sdlx::Properties::Lock> l;
@@ -889,8 +835,7 @@ TEST_F(PropertiesLock, OtherThreadWaits)
     EXPECT_EQ(p.getNumber("n"), static_cast<Sint64>(9));
 }
 
-TEST_F(PropertiesLock, OwnerResetEndsLock)
-{
+TEST_F(PropertiesLock, OwnerResetEndsLock) {
     Sdlx::Properties p = Sdlx::Properties::create();
     SDL_PropertiesID const id = p.get();
     std::optional<Sdlx::Properties::Lock> l;
@@ -902,8 +847,7 @@ TEST_F(PropertiesLock, OwnerResetEndsLock)
     EXPECT_FALSE(SDL_SetNumberProperty(id, "n", 1));
 }
 
-TEST_F(PropertiesLock, MovedOwnerResetEndsLock)
-{
+TEST_F(PropertiesLock, MovedOwnerResetEndsLock) {
     Sdlx::Properties p = Sdlx::Properties::create();
     SDL_PropertiesID const id = p.get();
     std::optional<Sdlx::Properties::Lock> l;
@@ -917,8 +861,7 @@ TEST_F(PropertiesLock, MovedOwnerResetEndsLock)
     EXPECT_FALSE(SDL_SetNumberProperty(id, "n", 1));
 }
 
-TEST_F(PropertiesLock, BorrowedLockSurvivesReset)
-{
+TEST_F(PropertiesLock, BorrowedLockSurvivesReset) {
     Sdlx::Properties o = Sdlx::Properties::create();
     SDL_PropertiesID const id = o.get();
     Sdlx::Properties b = Sdlx::Properties::borrow(id);
@@ -930,8 +873,7 @@ TEST_F(PropertiesLock, BorrowedLockSurvivesReset)
     l.reset();
     auto f = std::async(std::launch::async, [id] {
         bool const locked = SDL_LockProperties(id);
-        if (locked)
-        {
+        if (locked) {
             SDL_UnlockProperties(id);
         }
         return locked;
@@ -940,8 +882,7 @@ TEST_F(PropertiesLock, BorrowedLockSurvivesReset)
     EXPECT_TRUE(f.get());
 }
 
-TEST_F(PropertiesLock, StaleSetAfterQuitIsFalse)
-{
+TEST_F(PropertiesLock, StaleSetAfterQuitIsFalse) {
     Sdlx::Properties p = Sdlx::Properties::create();
     SDL_Quit();
     Sdlx::Properties::Lock l(p);
@@ -950,19 +891,16 @@ TEST_F(PropertiesLock, StaleSetAfterQuitIsFalse)
 
 // ---- PropertiesLifetime: sets destroyed behind the handle ----
 
-namespace
-{
+namespace {
 Sdlx::Properties g_exitProperties;
 } // namespace
 
-class PropertiesLifetime : public ::testing::Test
-{
+class PropertiesLifetime : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(PropertiesLifetime, StaleAfterQuit)
-{
+TEST_F(PropertiesLifetime, StaleAfterQuit) {
     Sdlx::Properties p = Sdlx::Properties::create();
     SDL_PropertiesID const id = p.get();
     EXPECT_TRUE(p.setNumber("n", 1));
@@ -977,8 +915,7 @@ TEST_F(PropertiesLifetime, StaleAfterQuit)
     EXPECT_FALSE(l);
 }
 
-TEST_F(PropertiesLifetime, CreateAfterQuitGivesNewId)
-{
+TEST_F(PropertiesLifetime, CreateAfterQuitGivesNewId) {
     Sdlx::Properties a = Sdlx::Properties::create();
     SDL_PropertiesID const before = a.get();
     SDL_Quit();
@@ -987,8 +924,7 @@ TEST_F(PropertiesLifetime, CreateAfterQuitGivesNewId)
     EXPECT_NE(b.get(), before);
 }
 
-TEST_F(PropertiesLifetime, GlobalIdChangesAfterQuit)
-{
+TEST_F(PropertiesLifetime, GlobalIdChangesAfterQuit) {
     SDL_PropertiesID const before = Sdlx::Properties::global().get();
     EXPECT_NE(before, 0u);
     SDL_Quit();
@@ -997,8 +933,7 @@ TEST_F(PropertiesLifetime, GlobalIdChangesAfterQuit)
     EXPECT_NE(after, before);
 }
 
-TEST_F(PropertiesLifetime, BorrowedHandleOfDestroyedSet)
-{
+TEST_F(PropertiesLifetime, BorrowedHandleOfDestroyedSet) {
     Sdlx::Properties o = Sdlx::Properties::create();
     Sdlx::Properties b = Sdlx::Properties::borrow(o.get());
     EXPECT_TRUE(b.setNumber("n", 2));
@@ -1011,8 +946,7 @@ TEST_F(PropertiesLifetime, BorrowedHandleOfDestroyedSet)
     EXPECT_TRUE(b.names().empty());
 }
 
-TEST_F(PropertiesLifetime, SurfacePropertiesDieWithSurface)
-{
+TEST_F(PropertiesLifetime, SurfacePropertiesDieWithSurface) {
     SDL_Surface *s = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(s, nullptr);
     Sdlx::Properties b = Sdlx::Properties::borrow(SDL_GetSurfaceProperties(s));
@@ -1022,8 +956,7 @@ TEST_F(PropertiesLifetime, SurfacePropertiesDieWithSurface)
     EXPECT_EQ(b.getNumber("n", 8), static_cast<Sint64>(8));
 }
 
-TEST_F(PropertiesLifetime, StaticPropertiesSurvivesExit)
-{
+TEST_F(PropertiesLifetime, StaticPropertiesSurvivesExit) {
     g_exitProperties = Sdlx::Properties::create();
     EXPECT_TRUE(g_exitProperties);
 }

@@ -1,4 +1,4 @@
-// A copyable share of the lifetime kernel's hold on SDL subsystems.
+// A copyable share of the lifetime kernel's hold on subsystems.
 
 #pragma once
 
@@ -6,87 +6,96 @@
 
 #include <memory>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 struct SubsystemHoldState;
 } // namespace detail
 
-//! A copyable share of Sdlx's hold on a set of SDL subsystems.
-//
-//! Copies share the hold. The subsystems stay up until the last copy (or any other kernel hold on them) goes, or until
-//! SDL_Quit. A Subsystem made before SDL_Quit is from an earlier session: it reads as empty and quits nothing when it
-//! goes. Keep a Subsystem or Session at application scope: wrappers that need a subsystem hold it, and a subsystem
-//! quits with its last hold (for example, video quits with the last window). SDL_INIT_VIDEO and the like also bring up
-//! the subsystems SDL makes them depend on (events).
+//! A hold that keeps a set of subsystems initialized.
 //!
-//! @warning An unbalanced SDL_QuitSubSystem in application code can take a subsystem down under a live Subsystem.
-class Subsystem
-{
+//! A Subsystem initializes the subsystems it is given, if they are not initialized yet, and keeps them initialized
+//! while it exists. Objects that need a subsystem keep it initialized too (a Window keeps video initialized), and a
+//! subsystem quits when the last Subsystem or object that needs it is destroyed. Without a Subsystem, video would quit
+//! with the last window and initialize again with the next one. So keep a Subsystem for each subsystem the program
+//! uses, for as long as it uses it: as a member of an Application, or in main (or keep a Session there instead).
+//!
+//! @code{.cpp}
+//! Subsystem video(SDL_INIT_VIDEO);
+//! {
+//!     Window splash("Loading", 320, 200);
+//! } // splash is destroyed, and video stays initialized.
+//! Window window("Game", 640, 480);
+//! @endcode
+//!
+//! Initializing a subsystem also initializes the subsystems it depends on (events for video, for example).
+//!
+//! Copies of a Subsystem share one hold: the subsystems stay initialized until the last copy is destroyed or reset.
+//! A default-constructed or moved-from Subsystem is empty and keeps nothing initialized.
+//!
+//! When SDL quits (because a Session is destroyed, an Application ends or SDL_Quit is called), every Subsystem becomes
+//! empty: flags returns 0, and it quits nothing when it is destroyed.
+//!
+//! If the constructor fails, the Subsystem is empty; call SDL_GetError for the reason.
+//!
+//! @warning Calling SDL_QuitSubSystem without a matching SDL_InitSubSystem can quit a subsystem while a Subsystem keeps
+//! it initialized.
+//! @see SDL_InitSubSystem, SDL_QuitSubSystem
+class Subsystem {
   public:
-    //! Makes an empty Subsystem. It makes no SDL call.
     Subsystem() noexcept = default;
 
-    //! Takes a share of each subsystem in flags, initializing those not yet initialized.
-    //! If any subsystem fails to initialize the Subsystem is empty and the reason stays in SDL_GetError.
-    //!
-    //! @param	flags	The subsystem flags (AUDIO, VIDEO, JOYSTICK, HAPTIC, GAMEPAD, EVENTS, SENSOR, CAMERA). 0 gives an
-    //!                 empty Subsystem; any other bit gives an empty Subsystem and an invalid-parameter error.
+    //! Initializes a set of subsystems and keeps them initialized.
     explicit Subsystem(SDL_InitFlags flags) noexcept;
 
-    //! Copies a Subsystem; both share the same hold.
-    //!
-    //! @param	other	The Subsystem to copy.
+    //! Copies a Subsystem; the copies keep the same subsystems initialized.
     Subsystem(Subsystem const &other) noexcept = default;
 
-    //! Moves a Subsystem; the source is left empty.
-    //!
-    //! @param	other	The Subsystem to move from.
+    //! Moves a Subsystem; the moved-from Subsystem is empty.
     Subsystem(Subsystem &&other) noexcept = default;
 
-    //! Copy-assigns a Subsystem; both share the same hold.
+    //! Copies a Subsystem into this one.
     //!
-    //! @param	other	The Subsystem to copy.
+    //! Both then share the hold of other. The subsystems this Subsystem kept before quit if nothing else keeps them
+    //! initialized.
+    //!
+    //! @param other The Subsystem to copy
     //! @return *this.
     Subsystem &operator=(Subsystem const &other) noexcept = default;
 
-    //! Move-assigns a Subsystem; the source is left empty.
+    //! Moves a Subsystem into this one.
     //!
-    //! @param	other	The Subsystem to move from.
+    //! The hold of other moves here, and other becomes empty. The subsystems this Subsystem kept before quit if nothing
+    //! else keeps them initialized.
+    //!
+    //! @param other The Subsystem to move from
     //! @return *this.
     Subsystem &operator=(Subsystem &&other) noexcept = default;
 
-    //! Lets go of this share of the hold.
+    //! Destroys the Subsystem.
+    //!
+    //! Each of its subsystems quits if no other Subsystem or object keeps it initialized.
+    //!
+    //! @see SDL_QuitSubSystem
     ~Subsystem() = default;
 
-    //! Returns the subsystem flags this Subsystem keeps up.
-    //!
-    //! @return The flags, or 0 if it is empty or from an earlier session.
+    //! Returns the subsystems that the Subsystem keeps initialized.
     SDL_InitFlags flags() const noexcept;
 
-    //! Tells whether this Subsystem keeps any subsystem up.
-    //!
-    //! @return true if flags() is not 0.
+    //! Tests whether the Subsystem keeps any subsystem initialized.
     explicit operator bool() const noexcept;
 
-    //! Lets go of the share and leaves the Subsystem empty.
+    //! Releases the subsystems and makes the Subsystem empty.
     void reset() noexcept;
 
-    //! Exchanges two Subsystems.
-    //!
-    //! @param	other	The Subsystem to exchange with.
+    //! Swaps two Subsystems.
     void swap(Subsystem &other) noexcept;
 
-    //! Tells which of the given subsystems are initialized (SDL_WasInit).
-    //!
-    //! @param	flags	The subsystem flags to test; 0 tests all.
-    //! @return The subset of flags that is initialized.
+    //! Returns which of a set of subsystems are initialized.
     static SDL_InitFlags wasInit(SDL_InitFlags flags) noexcept;
 
   private:
-    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< The share of the kernel's hold.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; // The share of the kernel's hold.
 };
 
 } // namespace Sdlx

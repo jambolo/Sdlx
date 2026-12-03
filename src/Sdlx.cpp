@@ -2,66 +2,35 @@
 
 #include <SDL3_image/SDL_image.h>
 
-namespace
-{
+namespace {
 
-bool defaultEventLoopEventHandler(Sdlx::Event const &event)
-{
-    return (event.type() != SDL_EVENT_QUIT);
-}
+bool defaultEventLoopEventHandler(Sdlx::Event const &event) { return (event.type() != SDL_EVENT_QUIT); }
 
 } // anonymous namespace
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-//! This function loads an image file. All image formats supported by SDL3_image
-//! can be loaded. Currently, they are:
-//!		- BMP
-//!		- JPEG
-//!		- PNG
-//!		- GIF
-//!		- TGA
-//!		- and more
+//! @details Any image format that SDL3_image supports can be loaded (BMP, JPEG, PNG, GIF, TGA and more). The surface
+//! keeps the pixel format of the image.
 //!
-//! SDL3 has no "display format", so the image is returned in the format in
-//! which it was loaded.
-//!
-//! @param	filename	name of the file to load
-//!
-//! @return		the loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError)
+//! @param filename The name of the file to load
+//! @return The surface, or an empty Surface on failure; call SDL_GetError for the reason.
+//! @see IMG_Load
+Surface loadSurface(char const *filename) { return Surface(IMG_Load(filename)); }
 
-Surface loadSurface(char const *filename)
-{
-    return Surface(IMG_Load(filename));
-}
-
-//! This function loads an image file. In addition, a color key is specified.
+//! @details Any image format that loadSurface can load can be used. The surface gets the key as its color key, so
+//! pixels of the key color are skipped when it is blitted; the alpha of key is ignored. A paletted image is converted
+//! to a 32-bit RGBA surface, so that only pixels of exactly the key color are transparent; other images keep their
+//! pixel format.
 //!
-//! All image formats supported by SDL3_image can be loaded. Currently, they
-//! are:
-//!		- BMP
-//!		- JPEG
-//!		- PNG
-//!		- GIF
-//!		- TGA
-//!		- and more
-//!
-//! A paletted image is converted to a 32-bit RGBA surface, so that only pixels
-//! of exactly the key color are transparent. Other images are returned in the
-//! format in which they were loaded.
-//!
-//! @param	filename	name of the file to load
-//! @param	key			color that is treated as transparent
-//!
-//! @return		the loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError)
-
-Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
-{
+//! @param filename The name of the file to load
+//! @param key The color that is treated as transparent
+//! @return The surface, or an empty Surface on failure; call SDL_GetError for the reason.
+//! @see IMG_Load, SDL_ConvertSurface, SDL_SetSurfaceColorKey
+Surface loadColorKeyedSurface(char const *filename, SDL_Color key) {
     Surface image = loadSurface(filename);
 
-    if (!image)
-    {
+    if (!image) {
         return image;
     }
 
@@ -69,12 +38,10 @@ Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
     // to one entry), so the wrong color could become transparent. Converting to
     // true color makes the match exact.
 
-    if (SDL_ISPIXELFORMAT_INDEXED(image->format))
-    {
+    if (SDL_ISPIXELFORMAT_INDEXED(image->format)) {
         image = image.converted(SDL_PIXELFORMAT_RGBA32);
 
-        if (!image)
-        {
+        if (!image) {
             return image;
         }
     }
@@ -88,29 +55,81 @@ Surface loadColorKeyedSurface(char const *filename, SDL_Color key)
     return image;
 }
 
-//! This function handles SDL events until the event handler returns @c false.
-//! The default handler does that when a SDL_EVENT_QUIT event is received.
-//! If an idle processing callback is specified, it is called whenever there are
-//! no events to process. If the callback returns @c false, then it will not be
-//! called again until after the next event occurs.
-//!
-//!	@param	handler		Event handler, or an empty function for the default
-//!	@param	idle		Idle processing callback, or an empty function for none
-//!
-//! @return		@c true if the event handler ended the loop, or @c false if the loop ended because the SDL events
-//!             subsystem is not initialized, so that no event can arrive.
+//! @details Any image format that loadSurface can load can be used. The texture belongs to the renderer, and becomes
+//! empty when the renderer is destroyed. An empty renderer fails with an invalid-parameter error before the file is
+//! loaded.
+//! @param renderer The renderer that will draw the texture
+//! @param filename The name of the file to load
+//! @return The texture, or an empty Texture on failure; call SDL_GetError for the reason.
+//! @see IMG_Load, SDL_CreateTextureFromSurface
+Texture loadTexture(Renderer const &renderer, char const *filename) {
+    if (!renderer.get()) {
+        SDL_InvalidParamError("renderer");
+        return Texture{};
+    }
 
-bool eventLoop(EventLoopEventHandler handler /* = {} */, EventLoopIdleCallback idle /* = {} */)
-{
+    Surface image = loadSurface(filename);
+
+    if (!image) {
+        return Texture{};
+    }
+
+    return Texture(renderer, image);
+}
+
+//! @details The image is keyed as by loadColorKeyedSurface: in the texture, pixels of the key color have alpha 0, and
+//! the blend mode is SDL_BLENDMODE_BLEND. The texture belongs to the renderer, and becomes empty when the renderer is
+//! destroyed. An empty renderer fails with an invalid-parameter error before the file is loaded.
+//! @param renderer The renderer that will draw the texture
+//! @param filename The name of the file to load
+//! @param key The color that is treated as transparent
+//! @return The texture, or an empty Texture on failure; call SDL_GetError for the reason.
+//! @see IMG_Load, SDL_ConvertSurface, SDL_SetSurfaceColorKey, SDL_CreateTextureFromSurface
+Texture loadColorKeyedTexture(Renderer const &renderer, char const *filename, SDL_Color key) {
+    if (!renderer.get()) {
+        SDL_InvalidParamError("renderer");
+        return Texture{};
+    }
+
+    Surface image = loadColorKeyedSurface(filename, key);
+
+    if (!image) {
+        return Texture{};
+    }
+
+    return Texture(renderer, image);
+}
+
+//! @details It is the blocking main loop of a program that runs its own loop; an Application is the non-blocking
+//! alternative. Call it on the main thread. It takes events from the queue and passes each one to the handler, on the
+//! calling thread. The default handler ends the loop when an SDL_EVENT_QUIT event arrives.
+//!
+//! While no event is waiting, the loop calls the idle callback, again and again. When the idle callback returns false,
+//! the loop waits for the next event, and calls the idle callback again after handling it. Without an idle callback,
+//! the loop waits for each event.
+//!
+//! @code{.cpp}
+//! eventLoop(
+//!     [](Event const &event) { return event.type() != SDL_EVENT_QUIT; },
+//!     [&] {
+//!         drawFrame(renderer); // Called while no event is waiting.
+//!         return true;         // Keep being called.
+//!     });
+//! @endcode
+//!
+//! @param handler The event handler, or an empty function for the default
+//! @param idle The idle callback, or an empty function for none
+//! @return true if the event handler ended the loop, or false if the loop ended because the events subsystem is not
+//!         initialized, so that no event can arrive.
+//! @see SDL_WaitEvent, SDL_PollEvent
+bool eventLoop(EventLoopEventHandler handler /* = {} */, EventLoopIdleCallback idle /* = {} */) {
     bool skipIdle = false;
 
-    if (!handler)
-    {
+    if (!handler) {
         handler = defaultEventLoopEventHandler;
     }
 
-    for (;;)
-    {
+    for (;;) {
         Event event;
 
         // Get an event. If there is no idle function to call (or it no longer needs
@@ -120,35 +139,27 @@ bool eventLoop(EventLoopEventHandler handler /* = {} */, EventLoopIdleCallback i
         bool const waiting = (skipIdle || !idle);
         bool const haveEvent = waiting ? event.wait() : event.poll();
 
-        if (haveEvent)
-        {
+        if (haveEvent) {
             // Call the event handler. If it returns false, then we should exit.
 
-            if (!handler(event))
-            {
+            if (!handler(event)) {
                 return true;
             }
 
             skipIdle = false; // Now that we have processed a message, start calling
                               // the callback function again.
-        }
-        else if (SDL_WasInit(SDL_INIT_EVENTS) == 0)
-        {
+        } else if (SDL_WasInit(SDL_INIT_EVENTS) == 0) {
             // Without the events subsystem, no event can ever arrive (and waiting
             // for one fails), so the loop would never end.
 
             return false;
-        }
-        else if (waiting)
-        {
+        } else if (waiting) {
             // Waiting can return without an event while events are still working (a
             // window system's wait may give up, for example). Try again, but don't
             // spin.
 
             SDL_Delay(1);
-        }
-        else
-        {
+        } else {
             // Call the idle function. If it returns false, it no longer needs to be
             // called -- set 'skipIdle' so it won't be called again until after
             // another message is processed.

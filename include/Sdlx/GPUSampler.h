@@ -4,114 +4,105 @@
 
 #include "GPUDevice.h"
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-//! An owning wrapper for an SDL_GPUSampler.
-//
-//! A sampler says how shaders read a texture: the filtering, the handling of coordinates outside the texture, and
-//! the mipmap levels used. It is bound with a texture in an SDL_GPUTextureSamplerBinding.
+//! The rules by which shaders read a texture.
 //!
-//! A GPUSampler owns at most one SDL_GPUSampler, together with a copy of the GPUDevice that created it, and releases
-//! it with SDL_ReleaseGPUSampler when the GPUSampler is destroyed or given a different sampler. SDL frees the sampler
-//! once the GPU has finished with it. A default-constructed or moved-from GPUSampler owns nothing.
+//! A sampler sets the filtering, the handling of coordinates outside the texture, and the mip levels used when a shader
+//! reads a texture. Create one from a GPUDevice, with the constructor or GPUDevice::createSampler, and bind it together
+//! with a texture in a GPURenderPass (see GPURenderPass::bindFragmentSampler and GPURenderPass::bindVertexSampler).
+//! getInfo returns the description the sampler was created with.
 //!
-//! An SDL_GPUSampler has no reference count, so a GPUSampler can be moved but not copied.
+//! A GPUSampler is move-only, and releases its sampler when it is destroyed. The sampler is freed once the GPU has
+//! finished with it. A GPUSampler keeps its device alive: the device is not destroyed while a sampler created from it
+//! exists.
 //!
-//! An SDL_GPUSampler can't be asked for its settings, so a GPUSampler keeps a copy of the description it was created
-//! with (see getInfo).
+//! A default-constructed or moved-from GPUSampler is empty: get returns nullptr. A GPUSampler also becomes empty after
+//! SDL_Quit, and one created from a borrowed GPUDevice becomes empty when that device is destroyed. A sampler that
+//! still exists at SDL_Quit is never released.
 //!
-//! The wrapper never converts implicitly to SDL_GPUSampler *. Call get to pass the sampler to an SDL function, or
-//! release to give up ownership of it.
+//! On failure, a constructor leaves the GPUSampler empty; call SDL_GetError for the reason.
 //!
-//! The GPUSampler keeps a copy of its GPUDevice, so the device lives at least as long as the sampler. A GPUSampler
-//! reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device) and, for a sampler
-//! of a borrowed GPUDevice, once SDL destroys that device.
+//! get returns the SDL_GPUSampler, for the SDL functions and structures that take one, such as
+//! SDL_GPUTextureSamplerBinding.
 //!
-//! @warning    A sampler of a borrowed GPUDevice does not keep the device alive.
+//! @warning    A sampler created from a borrowed GPUDevice does not keep the device alive.
+//! @warning    Do not call SDL_ReleaseGPUSampler on the pointer that get returns.
+//! @see SDL_GPUSampler, SDL_ReleaseGPUSampler
 
-class GPUSampler
-{
+class GPUSampler {
   public:
-    //! Creates a sampler. On failure, the GPUSampler owns nothing; call SDL_GetError for the reason.
-    //!
-    //! @param	device	The device that creates the sampler (see also GPUDevice::createSampler)
-    //! @param	info	The description of the sampler
+    //! Creates a sampler from a description.
     GPUSampler(GPUDevice const &device, SDL_GPUSamplerCreateInfo const &info);
 
-    //! Takes ownership of a sampler.
-    //!
-    //! @param	device	The device that created the sampler
-    //! @param	sampler	The sampler to own. It may be nullptr.
-    //! @param	info	The description the sampler was created with, if known, for getInfo
-    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUSampler. The device must be the device that
-    //!            created the sampler. A non-null sampler with an empty device is not kept and leaks.
+    //! Takes ownership of an existing sampler.
     GPUSampler(GPUDevice const &device, SDL_GPUSampler *sampler, SDL_GPUSamplerCreateInfo const &info = {}) noexcept;
 
-    //! Creates a GPUSampler that owns nothing.
+    //! Creates an empty GPUSampler.
+    //!
+    //! get returns nullptr, and every field of getInfo is 0.
     GPUSampler() noexcept : info_{} {}
 
-    //! Destructor. Releases the owned sampler, if any.
+    //! Destroys the GPUSampler.
     ~GPUSampler();
 
     GPUSampler(GPUSampler const &) = delete;
+
+    //! Not allowed: a GPUSampler can be moved but not copied.
     GPUSampler &operator=(GPUSampler const &) = delete;
 
-    //! Move constructor.
+    //! Moves a sampler from another GPUSampler.
     GPUSampler(GPUSampler &&other) noexcept;
 
-    //! Move-assignment operator.
+    //! Replaces the sampler with one moved from another GPUSampler.
     GPUSampler &operator=(GPUSampler &&other) noexcept;
 
-    //! Returns the owned sampler, or nullptr if there is none (or the device is gone).
-    //!
-    //! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUSampler on it.
+    //! Returns the sampler.
     SDL_GPUSampler *get() const noexcept;
 
-    //! Returns a copy of the GPUDevice that created the sampler (a share), or an empty GPUDevice if none.
+    //! Returns the device that created the sampler.
     GPUDevice getDevice() const noexcept;
 
-    //! Returns the description the sampler was created with, or a description of zeros if it isn't known. Its props
-    //! field is always 0, since the properties may no longer exist.
+    //! Returns the description the sampler was created with.
+    //!
+    //! Its props field is always 0, because the properties may no longer exist. Every field is 0 for a sampler that
+    //! the GPUSampler was given without its description, and for a default-constructed, reset or moved-from
+    //! GPUSampler.
+    //!
+    //! @return The description.
     SDL_GPUSamplerCreateInfo const &getInfo() const noexcept { return info_; }
 
-    //! Releases ownership of the owned SDL_GPUSampler and returns it, or nullptr if there is none.
-    //!
-    //! @warning    Ownership is transferred. The caller must call SDL_ReleaseGPUSampler on the returned pointer with
-    //!             the device: call getDevice first and keep that GPUDevice until then, because release drops the
-    //!             sampler's share and may destroy the device.
+    //! Gives up ownership of the sampler and returns it.
     SDL_GPUSampler *release() noexcept;
 
-    //! Releases the owned sampler, if any.
+    //! Releases the sampler, leaving the GPUSampler empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new SDL_GPUSampler, releasing the old one if there is one.
-    //!
-    //! @param	device	The device that created the sampler
-    //! @param	sampler	The sampler to own. It may be nullptr.
-    //! @param	info	The description the sampler was created with, if known, for getInfo
-    //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUSampler. The device must be the device that
-    //!            created the sampler. A non-null sampler with an empty device is not kept and leaks.
+    //! Takes ownership of a different sampler.
     void reset(GPUDevice const &device, SDL_GPUSampler *sampler, SDL_GPUSamplerCreateInfo const &info = {}) noexcept;
 
-    //! Exchanges the SDL_GPUSamplers of two GPUSamplers.
-    //!
-    //! @param	other	The GPUSampler to exchange with
+    //! Exchanges the samplers of two GPUSamplers.
     void swap(GPUSampler &other) noexcept;
 
-    //! Exchanges the SDL_GPUSamplers of two GPUSamplers. Found by argument-dependent lookup, so call it unqualified:
-    //! `using std::swap; swap(a, b);`
+    //! Exchanges the samplers of two GPUSamplers.
     //!
-    //! @param	a,b		The GPUSamplers to exchange
+    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
+    //!
+    //! @param a,b The GPUSamplers to exchange
     friend void swap(GPUSampler &a, GPUSampler &b) noexcept { a.swap(b); }
 
-    //! Returns true if a sampler is owned.
+    //! Tests whether the GPUSampler holds a sampler.
+    //!
+    //! A GPUSampler is empty if it was default-constructed, moved from, reset or released. It is also empty after
+    //! SDL_Quit and, if it was created from a borrowed GPUDevice, after that device is destroyed.
+    //!
+    //! @return true if the GPUSampler holds a sampler.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
   private:
-    GPUDevice device_;                  //!< A copy of the device that created the sampler; empty if none
-    SDL_GPUSampler *sampler_ = nullptr; //!< The owned sampler
-    SDL_GPUSamplerCreateInfo info_;     //!< Its description, with props 0
+    GPUDevice device_;                  // A copy of the device that created the sampler; empty if none
+    SDL_GPUSampler *sampler_ = nullptr; // The owned sampler
+    SDL_GPUSamplerCreateInfo info_;     // Its description, with props 0
 };
 
 } // namespace Sdlx

@@ -1,10 +1,8 @@
-// Tests AudioStream; runs headless with no SDL subsystem initialized.
+// Tests AudioStream; runs headless with no subsystem initialized.
 
 #include <Sdlx/AudioStream.h>
-#include <Sdlx/IOStream.h>
 #include <Sdlx/Properties.h>
 
-#include "IOStreamTestInterface.h"
 #include "Lifetime.h"
 
 #include <gtest/gtest.h>
@@ -13,7 +11,9 @@
 #include <chrono>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -31,28 +31,22 @@ static_assert(!std::is_move_constructible_v<Sdlx::AudioStream::Lock>);
 static_assert(std::is_constructible_v<Sdlx::AudioStream::Lock, Sdlx::AudioStream &>);
 static_assert(!std::is_constructible_v<Sdlx::AudioStream::Lock, Sdlx::AudioStream &&>);
 
-namespace
-{
+namespace {
 
 constexpr SDL_AudioSpec MONO_S16{SDL_AUDIO_S16LE, 1, 8000};
 constexpr SDL_AudioSpec MONO_F32{SDL_AUDIO_F32LE, 1, 8000};
 constexpr SDL_AudioSpec STEREO_S16{SDL_AUDIO_S16LE, 2, 8000};
 constexpr SDL_AudioSpec MONO_S16_16K{SDL_AUDIO_S16LE, 1, 16000};
 
-bool sameSpec(SDL_AudioSpec const &a, SDL_AudioSpec const &b)
-{
+bool sameSpec(SDL_AudioSpec const &a, SDL_AudioSpec const &b) {
     return a.format == b.format && a.channels == b.channels && a.freq == b.freq;
 }
 
-std::string error()
-{
-    return SDL_GetError();
-}
+std::string error() { return SDL_GetError(); }
 
 } // namespace
 
-TEST(AudioStreamTest, DefaultIsEmpty)
-{
+TEST(AudioStreamTest, DefaultIsEmpty) {
     Sdlx::AudioStream s;
     EXPECT_FALSE(s);
     EXPECT_EQ(s.get(), nullptr);
@@ -61,8 +55,7 @@ TEST(AudioStreamTest, DefaultIsEmpty)
     EXPECT_FALSE(Sdlx::AudioStream::borrow(nullptr));
 }
 
-TEST(AudioStreamTest, EmptyStreamFails)
-{
+TEST(AudioStreamTest, EmptyStreamFails) {
     Sdlx::AudioStream s;
     Sint16 buf[2] = {0, 0};
     void const *bufs[1] = {buf};
@@ -131,8 +124,7 @@ TEST(AudioStreamTest, EmptyStreamFails)
     EXPECT_TRUE(s.getOutputChannelMap().empty());
 }
 
-TEST(AudioStreamTest, CreatesWithoutAudio)
-{
+TEST(AudioStreamTest, CreatesWithoutAudio) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_AUDIO), 0u);
     Sdlx::AudioStream s(&MONO_S16, &MONO_F32);
     EXPECT_TRUE(s);
@@ -145,8 +137,7 @@ TEST(AudioStreamTest, CreatesWithoutAudio)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_AUDIO), 0u);
 }
 
-TEST(AudioStreamTest, InvalidSpecFails)
-{
+TEST(AudioStreamTest, InvalidSpecFails) {
     SDL_AudioSpec const badFormat{SDL_AUDIO_UNKNOWN, 1, 8000};
     SDL_AudioSpec const zeroChannels{SDL_AUDIO_S16LE, 0, 8000};
     SDL_AudioSpec const nineChannels{SDL_AUDIO_S16LE, 9, 8000};
@@ -190,8 +181,7 @@ TEST(AudioStreamTest, InvalidSpecFails)
     }
 }
 
-TEST(AudioStreamTest, CreatesWithoutFormats)
-{
+TEST(AudioStreamTest, CreatesWithoutFormats) {
     Sdlx::AudioStream s(nullptr, nullptr);
     ASSERT_TRUE(s);
     Sint16 samples[4] = {1, 2, 3, 4};
@@ -208,8 +198,7 @@ TEST(AudioStreamTest, CreatesWithoutFormats)
     EXPECT_EQ(s.getAvailable(), 8);
 }
 
-TEST(AudioStreamTest, PutAndGetConvert)
-{
+TEST(AudioStreamTest, PutAndGetConvert) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_F32);
     ASSERT_TRUE(s);
     Sint16 in[4] = {0, 16384, -16384, 32767};
@@ -226,8 +215,7 @@ TEST(AudioStreamTest, PutAndGetConvert)
     EXPECT_EQ(s.getQueued(), 0);
 }
 
-TEST(AudioStreamTest, GetDataChopsPartialFrames)
-{
+TEST(AudioStreamTest, GetDataChopsPartialFrames) {
     Sdlx::AudioStream s(&STEREO_S16, &STEREO_S16);
     ASSERT_TRUE(s);
     Sint16 in[4] = {1, 2, 3, 4};
@@ -239,8 +227,7 @@ TEST(AudioStreamTest, GetDataChopsPartialFrames)
     EXPECT_EQ(s.getAvailable(), 4);
 }
 
-TEST(AudioStreamTest, PutRefusesPartialFrames)
-{
+TEST(AudioStreamTest, PutRefusesPartialFrames) {
     Sdlx::AudioStream s(&STEREO_S16, &STEREO_S16);
     ASSERT_TRUE(s);
     Sint16 buf[2] = {1, 2};
@@ -250,8 +237,7 @@ TEST(AudioStreamTest, PutRefusesPartialFrames)
     EXPECT_EQ(s.getQueued(), 0);
 }
 
-TEST(AudioStreamTest, BadBuffersFail)
-{
+TEST(AudioStreamTest, BadBuffersFail) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 buf[2] = {1, 2};
@@ -271,8 +257,7 @@ TEST(AudioStreamTest, BadBuffersFail)
     EXPECT_EQ(error(), "Parameter 'len' is invalid");
 }
 
-TEST(AudioStreamTest, ClearEmptiesTheStream)
-{
+TEST(AudioStreamTest, ClearEmptiesTheStream) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 buf[4] = {1, 2, 3, 4};
@@ -282,8 +267,7 @@ TEST(AudioStreamTest, ClearEmptiesTheStream)
     EXPECT_EQ(s.getAvailable(), 0);
 }
 
-TEST(AudioStreamTest, GainScalesOutput)
-{
+TEST(AudioStreamTest, GainScalesOutput) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_F32);
     ASSERT_TRUE(s);
     EXPECT_FLOAT_EQ(s.getGain(), 1.0f);
@@ -300,8 +284,7 @@ TEST(AudioStreamTest, GainScalesOutput)
     EXPECT_FLOAT_EQ(s.getGain(), 0.5f);
 }
 
-TEST(AudioStreamTest, FrequencyRatio)
-{
+TEST(AudioStreamTest, FrequencyRatio) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     EXPECT_FLOAT_EQ(s.getFrequencyRatio(), 1.0f);
@@ -316,8 +299,7 @@ TEST(AudioStreamTest, FrequencyRatio)
     EXPECT_FLOAT_EQ(s.getFrequencyRatio(), 2.0f);
 }
 
-TEST(AudioStreamTest, SetFormatChangesOneSide)
-{
+TEST(AudioStreamTest, SetFormatChangesOneSide) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.setFormat(nullptr, &MONO_F32));
@@ -339,8 +321,7 @@ TEST(AudioStreamTest, SetFormatChangesOneSide)
     EXPECT_TRUE(sameSpec(dst, MONO_F32));
 }
 
-TEST(AudioStreamTest, PutPlanarInterleaves)
-{
+TEST(AudioStreamTest, PutPlanarInterleaves) {
     Sdlx::AudioStream s(&STEREO_S16, &STEREO_S16);
     ASSERT_TRUE(s);
     Sint16 left[2] = {1, 2}, right[2] = {3, 4};
@@ -380,8 +361,7 @@ TEST(AudioStreamTest, PutPlanarInterleaves)
     EXPECT_EQ(s.getQueued(), 0);
 }
 
-TEST(AudioStreamTest, PutPlanarMonoNeedsItsChannel)
-{
+TEST(AudioStreamTest, PutPlanarMonoNeedsItsChannel) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 left[2] = {1, 2};
@@ -410,8 +390,7 @@ TEST(AudioStreamTest, PutPlanarMonoNeedsItsChannel)
     EXPECT_EQ(s.getQueued(), 0);
 }
 
-TEST(AudioStreamTest, MoveTransfersOwnership)
-{
+TEST(AudioStreamTest, MoveTransfersOwnership) {
     Sdlx::AudioStream a(&MONO_S16, &MONO_S16);
     SDL_AudioStream *raw = a.get();
     ASSERT_NE(raw, nullptr);
@@ -432,8 +411,7 @@ TEST(AudioStreamTest, MoveTransfersOwnership)
     EXPECT_EQ(c.get(), raw);
 }
 
-TEST(AudioStreamTest, ReleaseAndReset)
-{
+TEST(AudioStreamTest, ReleaseAndReset) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     SDL_AudioStream *raw = s.release();
     ASSERT_NE(raw, nullptr);
@@ -449,8 +427,23 @@ TEST(AudioStreamTest, ReleaseAndReset)
     EXPECT_FALSE(s);
 }
 
-TEST(AudioStreamTest, BorrowNeverDestroys)
-{
+TEST(AudioStreamTest, ResetToOwnStreamKeepsIt) {
+    Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
+    ASSERT_TRUE(s);
+    Sint16 sample = 1234;
+    ASSERT_TRUE(s.putData(&sample, 2));
+    SDL_AudioStream *raw = s.get();
+
+    s.reset(raw);
+    EXPECT_EQ(s.get(), raw);
+    EXPECT_TRUE(s.owns());
+    EXPECT_EQ(s.getAvailable(), 2);
+    Sint16 out = 0;
+    EXPECT_EQ(s.getData(&out, 2), 2);
+    EXPECT_EQ(out, sample);
+}
+
+TEST(AudioStreamTest, BorrowNeverDestroys) {
     Sdlx::AudioStream o(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(o);
     Sdlx::AudioStream b = Sdlx::AudioStream::borrow(o.get());
@@ -463,8 +456,7 @@ TEST(AudioStreamTest, BorrowNeverDestroys)
     EXPECT_EQ(o.getQueued(), 2);
 }
 
-TEST(AudioStreamTest, SwapExchanges)
-{
+TEST(AudioStreamTest, SwapExchanges) {
     Sdlx::AudioStream a(&MONO_S16, &MONO_S16);
     Sdlx::AudioStream b(&MONO_S16, &MONO_F32);
     SDL_AudioStream *rawA = a.get();
@@ -480,8 +472,7 @@ TEST(AudioStreamTest, SwapExchanges)
     EXPECT_EQ(b.get(), rawB);
 }
 
-TEST(AudioStreamTest, PropertiesAreBorrowed)
-{
+TEST(AudioStreamTest, PropertiesAreBorrowed) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sdlx::Properties p = s.getProperties();
@@ -491,8 +482,7 @@ TEST(AudioStreamTest, PropertiesAreBorrowed)
     EXPECT_EQ(s.getProperties().getNumber("Sdlx.test", 0), 7);
 }
 
-TEST(AudioStreamTest, FlushReleasesTheResamplerPadding)
-{
+TEST(AudioStreamTest, FlushReleasesTheResamplerPadding) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16_16K);
     ASSERT_TRUE(s);
     std::vector<Sint16> zeros(1000);
@@ -504,8 +494,7 @@ TEST(AudioStreamTest, FlushReleasesTheResamplerPadding)
     EXPECT_GT(after, 0);
 }
 
-TEST(AudioStreamTest, InputChannelMapReorders)
-{
+TEST(AudioStreamTest, InputChannelMapReorders) {
     Sdlx::AudioStream s(&STEREO_S16, &STEREO_S16);
     ASSERT_TRUE(s);
     EXPECT_TRUE(s.getInputChannelMap().empty());
@@ -522,8 +511,7 @@ TEST(AudioStreamTest, InputChannelMapReorders)
     EXPECT_TRUE(s.getInputChannelMap().empty());
 }
 
-TEST(AudioStreamTest, OutputChannelMapReorders)
-{
+TEST(AudioStreamTest, OutputChannelMapReorders) {
     Sdlx::AudioStream s(&STEREO_S16, &STEREO_S16);
     ASSERT_TRUE(s);
     int swap[2] = {1, 0};
@@ -543,8 +531,7 @@ TEST(AudioStreamTest, OutputChannelMapReorders)
     EXPECT_EQ(out2[1], 200);
 }
 
-TEST(AudioStreamTest, ChannelMapErrors)
-{
+TEST(AudioStreamTest, ChannelMapErrors) {
     Sdlx::AudioStream s(&STEREO_S16, &STEREO_S16);
     ASSERT_TRUE(s);
     int one[1] = {0};
@@ -563,8 +550,7 @@ TEST(AudioStreamTest, ChannelMapErrors)
     EXPECT_TRUE(s.getInputChannelMap().empty());
 }
 
-TEST(AudioStreamLifetime, StreamSurvivesQuit)
-{
+TEST(AudioStreamLifetime, StreamSurvivesQuit) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_F32);
     ASSERT_TRUE(s);
     (void)s.getProperties();
@@ -581,8 +567,7 @@ TEST(AudioStreamLifetime, StreamSurvivesQuit)
     EXPECT_FALSE(s);
 }
 
-TEST(AudioStreamCallbackTest, PutCallbackSeesNewData)
-{
+TEST(AudioStreamCallbackTest, PutCallbackSeesNewData) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_F32);
     ASSERT_TRUE(s);
     std::vector<std::pair<int, int>> calls;
@@ -602,8 +587,7 @@ TEST(AudioStreamCallbackTest, PutCallbackSeesNewData)
     EXPECT_FALSE(owned);
 }
 
-TEST(AudioStreamCallbackTest, GetCallbackCanSupplyData)
-{
+TEST(AudioStreamCallbackTest, GetCallbackCanSupplyData) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     std::vector<std::pair<int, int>> calls;
@@ -620,8 +604,7 @@ TEST(AudioStreamCallbackTest, GetCallbackCanSupplyData)
     EXPECT_EQ(std::memcmp(out, pattern, 8), 0);
 }
 
-TEST(AudioStreamCallbackTest, ClearingStopsCallsAndReleasesTheCallable)
-{
+TEST(AudioStreamCallbackTest, ClearingStopsCallsAndReleasesTheCallable) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     auto token = std::make_shared<int>(0);
@@ -638,8 +621,7 @@ TEST(AudioStreamCallbackTest, ClearingStopsCallsAndReleasesTheCallable)
     EXPECT_EQ(count, 1);
 }
 
-TEST(AudioStreamCallbackTest, ReplacingReleasesThePreviousCallable)
-{
+TEST(AudioStreamCallbackTest, ReplacingReleasesThePreviousCallable) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     auto token1 = std::make_shared<int>(0);
@@ -656,8 +638,7 @@ TEST(AudioStreamCallbackTest, ReplacingReleasesThePreviousCallable)
     EXPECT_EQ(second, 1);
 }
 
-TEST(AudioStreamCallbackTest, EmptyStreamFails)
-{
+TEST(AudioStreamCallbackTest, EmptyStreamFails) {
     Sdlx::AudioStream s;
     Sdlx::AudioStream::Callback fn = [](Sdlx::AudioStream &, int, int) {};
     char const *expected = "Parameter 'stream' is invalid";
@@ -673,8 +654,7 @@ TEST(AudioStreamCallbackTest, EmptyStreamFails)
     EXPECT_EQ(error(), expected);
 }
 
-TEST(AudioStreamCallbackTest, CallbackSurvivesMoveAndRelease)
-{
+TEST(AudioStreamCallbackTest, CallbackSurvivesMoveAndRelease) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     auto token = std::make_shared<int>(0);
@@ -695,8 +675,7 @@ TEST(AudioStreamCallbackTest, CallbackSurvivesMoveAndRelease)
     EXPECT_TRUE(watch.expired());
 }
 
-TEST(AudioStreamCallbackTest, RunsOnThePuttingThread)
-{
+TEST(AudioStreamCallbackTest, RunsOnThePuttingThread) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     std::thread::id callbackId;
@@ -714,8 +693,7 @@ TEST(AudioStreamCallbackTest, RunsOnThePuttingThread)
     EXPECT_NE(callbackId, std::this_thread::get_id());
 }
 
-TEST(AudioStreamLockTest, BlocksOtherThreads)
-{
+TEST(AudioStreamLockTest, BlocksOtherThreads) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 buf[1] = {0};
@@ -738,8 +716,7 @@ TEST(AudioStreamLockTest, BlocksOtherThreads)
     EXPECT_EQ(s.getQueued(), 2);
 }
 
-TEST(AudioStreamLockTest, IsRecursive)
-{
+TEST(AudioStreamLockTest, IsRecursive) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 buf[1] = {0};
@@ -750,8 +727,7 @@ TEST(AudioStreamLockTest, IsRecursive)
     EXPECT_TRUE(s.putData(buf, 2));
 }
 
-TEST(AudioStreamLockTest, EmptyStreamFails)
-{
+TEST(AudioStreamLockTest, EmptyStreamFails) {
     Sdlx::AudioStream empty;
     SDL_SetError("unchanged");
     Sdlx::AudioStream::Lock lock(empty);
@@ -759,8 +735,7 @@ TEST(AudioStreamLockTest, EmptyStreamFails)
     EXPECT_EQ(error(), "Parameter 'stream' is invalid");
 }
 
-TEST(AudioStreamLockTest, OwnerEndsItsLocksBeforeDestroying)
-{
+TEST(AudioStreamLockTest, OwnerEndsItsLocksBeforeDestroying) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sdlx::AudioStream::Lock a(s);
@@ -780,8 +755,7 @@ TEST(AudioStreamLockTest, OwnerEndsItsLocksBeforeDestroying)
     EXPECT_FALSE(c);
 }
 
-TEST(AudioStreamLockTest, BorrowedLockEndsByItself)
-{
+TEST(AudioStreamLockTest, BorrowedLockEndsByItself) {
     Sdlx::AudioStream o(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(o);
     Sint16 buf[1] = {0};
@@ -798,8 +772,7 @@ TEST(AudioStreamLockTest, BorrowedLockEndsByItself)
     EXPECT_EQ(o.getQueued(), 2);
 }
 
-TEST(AudioStreamLifetime, CallablesReleasedOnDestroy)
-{
+TEST(AudioStreamLifetime, CallablesReleasedOnDestroy) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     auto getToken = std::make_shared<int>(0);
@@ -815,12 +788,10 @@ TEST(AudioStreamLifetime, CallablesReleasedOnDestroy)
     EXPECT_TRUE(putWatch.expired());
 }
 
-namespace
-{
+namespace {
 
 // A canonical mono 8000 Hz 16-bit PCM WAV file holding the samples
-std::vector<Uint8> makeWav(std::vector<Sint16> const &samples)
-{
+std::vector<Uint8> makeWav(std::vector<Sint16> const &samples) {
     std::vector<Uint8> wav;
     auto u16 = [&wav](Uint32 v) {
         wav.push_back(static_cast<Uint8>(v & 0xFF));
@@ -845,26 +816,22 @@ std::vector<Uint8> makeWav(std::vector<Sint16> const &samples)
     u16(16);
     tag("data");
     u32(n);
-    for (Sint16 sample : samples)
-    {
+    for (Sint16 sample : samples) {
         u16(static_cast<Uint16>(sample));
     }
     return wav;
 }
 
 // A path in the temporary directory that is deleted, if the file exists, when the TempFile is created and destroyed
-class TempFile
-{
+class TempFile {
   public:
     explicit TempFile(char const *name)
         : path_(std::filesystem::temp_directory_path() / (std::string("SdlxAudioStreamTest_") + name + ".wav")),
-          string_(path_.string())
-    {
+          string_(path_.string()) {
         std::error_code ignored;
         std::filesystem::remove(path_, ignored);
     }
-    ~TempFile()
-    {
+    ~TempFile() {
         std::error_code ignored;
         std::filesystem::remove(path_, ignored);
     }
@@ -880,8 +847,7 @@ class TempFile
 
 } // namespace
 
-TEST(AudioStreamNoCopyTest, CompletesOnClear)
-{
+TEST(AudioStreamNoCopyTest, CompletesOnClear) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 data[4] = {1, 2, 3, 4};
@@ -901,8 +867,7 @@ TEST(AudioStreamNoCopyTest, CompletesOnClear)
     EXPECT_EQ(len, 8);
 }
 
-TEST(AudioStreamNoCopyTest, CompletesOnDestroy)
-{
+TEST(AudioStreamNoCopyTest, CompletesOnDestroy) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 data[4] = {1, 2, 3, 4};
@@ -921,8 +886,7 @@ TEST(AudioStreamNoCopyTest, CompletesOnDestroy)
     EXPECT_EQ(len, 8);
 }
 
-TEST(AudioStreamNoCopyTest, ZeroLengthCompletesAtOnce)
-{
+TEST(AudioStreamNoCopyTest, ZeroLengthCompletesAtOnce) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 data[4] = {1, 2, 3, 4};
@@ -943,8 +907,7 @@ TEST(AudioStreamNoCopyTest, ZeroLengthCompletesAtOnce)
     EXPECT_EQ(id, std::this_thread::get_id());
 }
 
-TEST(AudioStreamNoCopyTest, FailureDestroysTheCallableUncalled)
-{
+TEST(AudioStreamNoCopyTest, FailureDestroysTheCallableUncalled) {
     Sdlx::AudioStream s(&STEREO_S16, &STEREO_S16);
     ASSERT_TRUE(s);
     Sint16 data[4] = {1, 2, 3, 4};
@@ -969,8 +932,7 @@ TEST(AudioStreamNoCopyTest, FailureDestroysTheCallableUncalled)
     EXPECT_EQ(calls2, 0);
 }
 
-TEST(AudioStreamNoCopyTest, WithoutACallable)
-{
+TEST(AudioStreamNoCopyTest, WithoutACallable) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 data[4] = {1, 2, 3, 4};
@@ -980,8 +942,7 @@ TEST(AudioStreamNoCopyTest, WithoutACallable)
     EXPECT_EQ(std::memcmp(out, data, 8), 0);
 }
 
-TEST(AudioStreamNoCopyTest, OwnedVectorIsQueued)
-{
+TEST(AudioStreamNoCopyTest, OwnedVectorIsQueued) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 const samples[4] = {1, 2, 3, 4};
@@ -996,8 +957,7 @@ TEST(AudioStreamNoCopyTest, OwnedVectorIsQueued)
     EXPECT_EQ(s.getQueued(), 0);
 }
 
-TEST(AudioStreamNoCopyTest, EmptyStreamFails)
-{
+TEST(AudioStreamNoCopyTest, EmptyStreamFails) {
     Sdlx::AudioStream s;
     Sint16 data[4] = {1, 2, 3, 4};
     int calls = 0;
@@ -1014,67 +974,56 @@ TEST(AudioStreamNoCopyTest, EmptyStreamFails)
     EXPECT_EQ(error(), "Parameter 'stream' is invalid");
 }
 
-TEST(AudioStreamStaticsTest, LoadWAVFromAStream)
-{
+TEST(AudioStreamStaticsTest, LoadWAVFromAStream) {
     auto wav = makeWav({1, -2, 300, -400});
-    auto io = Sdlx::IOStream::fromConstMemory(wav.data(), wav.size());
+    std::istringstream stream(std::string(wav.begin(), wav.end()), std::ios::binary);
     SDL_AudioSpec spec{};
     Uint32 length = 0;
-    auto data = Sdlx::AudioStream::loadWAV(io, spec, length);
+    auto data = Sdlx::AudioStream::loadWAV(stream, spec, length);
     ASSERT_TRUE(data);
     EXPECT_TRUE(sameSpec(spec, MONO_S16));
     EXPECT_EQ(length, 8u);
     Sint16 const expected[4] = {1, -2, 300, -400};
     EXPECT_EQ(std::memcmp(data.get(), expected, 8), 0);
-    EXPECT_TRUE(io);
+    EXPECT_FALSE(stream.bad());
 }
 
-TEST(AudioStreamStaticsTest, LoadWAVLeavesAReferencedStreamOpen)
-{
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    log->data = makeWav({1, 2});
-    auto io = Sdlx::IOStream::open(std::make_unique<IOStreamTestSupport::RecordingInterface>(log));
-    ASSERT_TRUE(io);
+TEST(AudioStreamStaticsTest, LoadWAVReadsFromTheStreamPosition) {
+    auto wav = makeWav({1, 2});
+    std::string text = "junk";
+    text.append(wav.begin(), wav.end());
+    std::istringstream stream(text, std::ios::binary);
+    stream.seekg(4);
     SDL_AudioSpec spec{};
     Uint32 length = 0;
-    EXPECT_TRUE(Sdlx::AudioStream::loadWAV(io, spec, length));
-    EXPECT_EQ(log->closes, 0);
-    EXPECT_TRUE(io);
-    EXPECT_TRUE(io.close());
-    EXPECT_EQ(log->closes, 1);
+    auto data = Sdlx::AudioStream::loadWAV(stream, spec, length);
+    ASSERT_TRUE(data);
+    EXPECT_EQ(length, 4u);
+
+    // The stream can be loaded again after it is rewound.
+    stream.clear();
+    stream.seekg(4);
+    EXPECT_TRUE(Sdlx::AudioStream::loadWAV(stream, spec, length));
 }
 
-TEST(AudioStreamStaticsTest, LoadWAVClosesAMovedStream)
-{
-    auto log = std::make_shared<IOStreamTestSupport::StreamLog>();
-    log->data = makeWav({1, 2});
-    auto io = Sdlx::IOStream::open(std::make_unique<IOStreamTestSupport::RecordingInterface>(log));
-    ASSERT_TRUE(io);
-    SDL_AudioSpec spec{};
-    Uint32 length = 0;
-    EXPECT_TRUE(Sdlx::AudioStream::loadWAV(std::move(io), spec, length));
-    EXPECT_EQ(log->closes, 1);
-
-    auto log2 = std::make_shared<IOStreamTestSupport::StreamLog>();
-    log2->data = {'N', 'O', 'P', 'E', 0, 0, 0, 0, 'W', 'A', 'V', 'E'};
-    auto io2 = Sdlx::IOStream::open(std::make_unique<IOStreamTestSupport::RecordingInterface>(log2));
-    ASSERT_TRUE(io2);
-    EXPECT_FALSE(Sdlx::AudioStream::loadWAV(std::move(io2), spec, length));
-    EXPECT_EQ(length, 0u);
-    EXPECT_EQ(spec.format, SDL_AUDIO_UNKNOWN);
-    EXPECT_EQ(log2->closes, 1);
-}
-
-TEST(AudioStreamStaticsTest, LoadWAVFromAFile)
-{
+TEST(AudioStreamStaticsTest, LoadWAVFromAFile) {
     auto wav = makeWav({1, -2, 300, -400});
     TempFile file("Load");
-    ASSERT_TRUE(Sdlx::IOStream::saveFile(file.c_str(), wav.data(), wav.size()));
+    {
+        std::ofstream out(file.c_str(), std::ios::binary);
+        ASSERT_TRUE(out);
+        out.write(reinterpret_cast<char const *>(wav.data()), static_cast<std::streamsize>(wav.size()));
+    }
     SDL_AudioSpec spec{};
     Uint32 length = 0;
     auto data = Sdlx::AudioStream::loadWAV(file.c_str(), spec, length);
     ASSERT_TRUE(data);
     EXPECT_TRUE(sameSpec(spec, MONO_S16));
+    EXPECT_EQ(length, 8u);
+
+    std::ifstream in(file.c_str(), std::ios::binary);
+    ASSERT_TRUE(in);
+    EXPECT_TRUE(Sdlx::AudioStream::loadWAV(in, spec, length));
     EXPECT_EQ(length, 8u);
 
     TempFile missing("Missing");
@@ -1084,32 +1033,22 @@ TEST(AudioStreamStaticsTest, LoadWAVFromAFile)
     EXPECT_FALSE(error().empty());
 }
 
-TEST(AudioStreamStaticsTest, LoadWAVRejectsNonWaveData)
-{
-    std::string text = "This is not a WAVE file at all.";
-    auto io = Sdlx::IOStream::fromConstMemory(text.data(), text.size());
+TEST(AudioStreamStaticsTest, LoadWAVRejectsNonWaveData) {
+    std::istringstream stream("This is not a WAVE file at all.");
     SDL_AudioSpec spec{};
     Uint32 length = 5;
     SDL_SetError("unchanged");
-    EXPECT_FALSE(Sdlx::AudioStream::loadWAV(io, spec, length));
+    EXPECT_FALSE(Sdlx::AudioStream::loadWAV(stream, spec, length));
     EXPECT_EQ(length, 0u);
+    EXPECT_EQ(spec.format, SDL_AUDIO_UNKNOWN);
     EXPECT_NE(error().find("not a Waveform file"), std::string::npos);
 }
 
-TEST(AudioStreamStaticsTest, LoadWAVRefusesAnEmptyStreamAndPath)
-{
+TEST(AudioStreamStaticsTest, LoadWAVRefusesAnEmptyStreamAndPath) {
     SDL_AudioSpec spec{};
     Uint32 length = 5;
-    Sdlx::IOStream empty;
-    SDL_SetError("unchanged");
+    std::istringstream empty;
     EXPECT_FALSE(Sdlx::AudioStream::loadWAV(empty, spec, length));
-    EXPECT_EQ(error(), "Parameter 'src' is invalid");
-    EXPECT_EQ(length, 0u);
-
-    length = 5;
-    SDL_SetError("unchanged");
-    EXPECT_FALSE(Sdlx::AudioStream::loadWAV(Sdlx::IOStream(), spec, length));
-    EXPECT_EQ(error(), "Parameter 'src' is invalid");
     EXPECT_EQ(length, 0u);
 
     length = 5;
@@ -1125,8 +1064,7 @@ TEST(AudioStreamStaticsTest, LoadWAVRefusesAnEmptyStreamAndPath)
     EXPECT_EQ(length, 0u);
 }
 
-TEST(AudioStreamStaticsTest, MixAddsAndClamps)
-{
+TEST(AudioStreamStaticsTest, MixAddsAndClamps) {
     Sint16 dst[4] = {1000, -1000, 30000, -30000};
     Sint16 src[4] = {1000, -1000, 10000, -10000};
     EXPECT_TRUE(Sdlx::AudioStream::mix(reinterpret_cast<Uint8 *>(dst), reinterpret_cast<Uint8 const *>(src),
@@ -1143,8 +1081,7 @@ TEST(AudioStreamStaticsTest, MixAddsAndClamps)
     EXPECT_EQ(dst[3], -32768);
 }
 
-TEST(AudioStreamStaticsTest, MixErrors)
-{
+TEST(AudioStreamStaticsTest, MixErrors) {
     Sint16 dstData[4] = {1, 2, 3, 4};
     Sint16 srcData[4] = {1, 2, 3, 4};
     Uint8 *dst = reinterpret_cast<Uint8 *>(dstData);
@@ -1161,8 +1098,7 @@ TEST(AudioStreamStaticsTest, MixErrors)
     EXPECT_TRUE(Sdlx::AudioStream::mix(nullptr, nullptr, SDL_AUDIO_S16LE, 0, 1.0f));
 }
 
-TEST(AudioStreamStaticsTest, ConvertSamples)
-{
+TEST(AudioStreamStaticsTest, ConvertSamples) {
     Sint16 in[4] = {0, 16384, -16384, 32767};
     int length = -1;
     auto out = Sdlx::AudioStream::convertSamples(MONO_S16, reinterpret_cast<Uint8 const *>(in), 8, MONO_F32, length);
@@ -1176,8 +1112,7 @@ TEST(AudioStreamStaticsTest, ConvertSamples)
     EXPECT_FLOAT_EQ(values[3], 32767.0f / 32768.0f);
 }
 
-TEST(AudioStreamStaticsTest, ConvertSamplesErrors)
-{
+TEST(AudioStreamStaticsTest, ConvertSamplesErrors) {
     Sint16 in[4] = {0, 1, 2, 3};
     Uint8 const *bytes = reinterpret_cast<Uint8 const *>(in);
     int length = 5;
@@ -1213,8 +1148,7 @@ TEST(AudioStreamStaticsTest, ConvertSamplesErrors)
     EXPECT_EQ(length, 0);
 }
 
-TEST(AudioStreamStaticsTest, FormatNameAndSilence)
-{
+TEST(AudioStreamStaticsTest, FormatNameAndSilence) {
     EXPECT_EQ(std::string(Sdlx::AudioStream::getFormatName(SDL_AUDIO_S16LE)), "SDL_AUDIO_S16LE");
     EXPECT_EQ(std::string(Sdlx::AudioStream::getFormatName(SDL_AUDIO_F32LE)), "SDL_AUDIO_F32LE");
     EXPECT_EQ(std::string(Sdlx::AudioStream::getFormatName(SDL_AUDIO_UNKNOWN)), "SDL_AUDIO_UNKNOWN");
@@ -1223,8 +1157,7 @@ TEST(AudioStreamStaticsTest, FormatNameAndSilence)
     EXPECT_EQ(Sdlx::AudioStream::getSilenceValue(SDL_AUDIO_F32LE), 0);
 }
 
-TEST(AudioStreamNoCopyTest, CompletesOnceConsumed)
-{
+TEST(AudioStreamNoCopyTest, CompletesOnceConsumed) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 data[4] = {1, 2, 3, 4};
@@ -1251,8 +1184,7 @@ TEST(AudioStreamNoCopyTest, CompletesOnceConsumed)
     EXPECT_EQ(calls, 1);
 }
 
-TEST(AudioStreamLifetime, CallbacksEndAtQuit)
-{
+TEST(AudioStreamLifetime, CallbacksEndAtQuit) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     auto token = std::make_shared<int>(0);
@@ -1273,8 +1205,7 @@ TEST(AudioStreamLifetime, CallbacksEndAtQuit)
     EXPECT_FALSE(s);
 }
 
-TEST(AudioStreamLifetime, CompletionRunsWhenDestroyedAfterQuit)
-{
+TEST(AudioStreamLifetime, CompletionRunsWhenDestroyedAfterQuit) {
     Sdlx::AudioStream s(&MONO_S16, &MONO_S16);
     ASSERT_TRUE(s);
     Sint16 data[4] = {1, 2, 3, 4};

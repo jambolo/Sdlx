@@ -24,6 +24,14 @@
   - every milestone is gated on a Windows build and test run and on a Linux build and test run in WSL;
   - CI is confirmed by a person once, at project end.
 
+## Scope change (2026-12-02)
+
+Sdlx covers rendering, user interface (including input and output devices) and audio; camera capture counts as
+rendering. After this plan was carried out, the following were removed from the library as out of scope: GPU compute,
+timers, logging, the OpenGL context, filesystem paths, storage and async I/O, with their tests and examples. The
+milestones below record the work as it was done. Their deliverables and Definitions of Done for the removed features
+no longer apply, and the design reference (section 1, Scope) governs new work.
+
 ## Architecture
 
 ### Repository layout

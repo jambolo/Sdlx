@@ -1,0 +1,213 @@
+/*
+ * This example code looks for the current gamepad state once per frame, and draws a visual representation of it. See
+ * 01-joystick-polling for the equivalent example code for the lower-level joystick API.
+ *
+ * This code is public domain. Feel free to use it for any purpose!
+ */
+
+/* Joysticks are low-level interfaces: there's something with a bunch of buttons, axes and hats, in no understood order
+   or position. This is a flexible interface, but you'll need to build some sort of configuration UI to let people tell
+   you what button, etc, does what. On top of this interface, the Gamepad class works with lots of devices, and knows
+   how to map arbitrary buttons and such to look like an Xbox/PlayStation/etc gamepad. This is easier, and better, for
+   many games, but isn't necessarily a good fit for complex apps and hardware. A flight simulator, a realistic racing
+   game, etc, might want the joystick interface instead of gamepads. */
+
+/* A program can handle multiple gamepads, but for simplicity, this one only deals with the first gamepad it sees. */
+
+#include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
+#include <Sdlx/Gamepad.h>
+#include <Sdlx/Renderer.h>
+#include <Sdlx/Sdlx.h>
+#include <Sdlx/Session.h>
+#include <Sdlx/Subsystem.h>
+#include <Sdlx/Texture.h>
+#include <Sdlx/Window.h>
+
+#include <array>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+constexpr int WINDOW_WIDTH = 640;
+constexpr int WINDOW_HEIGHT = 480;
+
+/* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
+   members are declared in the order they must be created: they are destroyed in reverse, so the gamepad closes first,
+   then the texture, renderer and window. */
+class GamepadPollingApp : public Sdlx::Application {
+  public:
+    /* This function runs once at startup. */
+    Result init(std::vector<std::string> const &) override {
+        Sdlx::Session::setAppMetadata("Example Input Gamepad Polling", "1.0", "com.example.input-gamepad-polling");
+
+        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
+        if (!subsystems_) {
+            SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        if (!Sdlx::Renderer::createWithWindow("examples/input/gamepad-polling", WINDOW_WIDTH, WINDOW_HEIGHT,
+                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+            SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+        if (!renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_STRETCH)) {
+            return Result::FAILURE;
+        }
+
+        /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D engines refer to
+           these as "sprites." We'll do a static texture (upload once, draw many times) with data from a bitmap file. */
+        std::string const pngPath = std::string(SDL_GetBasePath() ? SDL_GetBasePath() : "") + "gamepad_front.png";
+        texture_ = Sdlx::loadTexture(renderer_, pngPath.c_str());
+        if (!texture_) {
+            SDL_Log("Couldn't load bitmap: %s", SDL_GetError());
+            return Result::FAILURE;
+        }
+
+        return Result::CONTINUE; /* carry on with the program! */
+    }
+
+    /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
+    Result event(Sdlx::Event const &event) override {
+        if (event.type() == SDL_EVENT_QUIT) {
+            return Result::SUCCESS; /* end the program, reporting success to the OS. */
+        } else if (event.type() == SDL_EVENT_GAMEPAD_ADDED) {
+            /* this event is sent for each hotplugged gamepad, but also each already-connected gamepad when the gamepad
+               subsystem starts. */
+            if (!gamepad_) { /* we don't have a stick yet and one was added, open it! */
+                gamepad_ = Sdlx::Gamepad::open(event->gdevice.which);
+                if (!gamepad_) {
+                    SDL_Log("Failed to open gamepad ID %u: %s", static_cast<unsigned int>(event->gdevice.which),
+                            SDL_GetError());
+                }
+            }
+        } else if (event.type() == SDL_EVENT_GAMEPAD_REMOVED) {
+            if (gamepad_ && (gamepad_.getID() == event->gdevice.which)) {
+                gamepad_.reset(); /* our controller was unplugged. */
+            }
+        }
+        return Result::CONTINUE; /* carry on with the program! */
+    }
+
+    /* This function runs once per frame, and is the heart of the program. */
+    Result iterate() override {
+        auto &renderer = renderer_;
+        auto &gamepad = gamepad_;
+        std::string text = "Plug in a gamepad, please.";
+        const Uint64 now = SDL_GetTicks();
+
+        if (gamepad) { /* we have a stick opened? */
+            text = gamepad.getName();
+        }
+
+        renderer.setDrawColor(0xFF, 0xFF, 0xFF, 0xFF); /* white */
+        renderer.clear();
+
+        /* note that you can get input as events, instead of polling, which is
+           better since it won't miss button presses if the system is lagging,
+           but often times checking the current state per-frame is good enough,
+           and maybe better if you'd rather _drop_ inputs due to lag. */
+
+        if (gamepad) { /* we have a stick opened? */
+            /* where to draw the buttons */
+            const std::array<SDL_FRect, 16> buttons = {{
+                {497, 266, 38, 38}, /* SDL_GAMEPAD_BUTTON_SOUTH */
+                {550, 217, 38, 38}, /* SDL_GAMEPAD_BUTTON_EAST */
+                {445, 221, 38, 38}, /* SDL_GAMEPAD_BUTTON_WEST */
+                {499, 173, 38, 38}, /* SDL_GAMEPAD_BUTTON_NORTH */
+                {235, 228, 32, 29}, /* SDL_GAMEPAD_BUTTON_BACK */
+                {287, 195, 69, 69}, /* SDL_GAMEPAD_BUTTON_GUIDE */
+                {377, 228, 32, 29}, /* SDL_GAMEPAD_BUTTON_START */
+                {91, 234, 63, 63},  /* SDL_GAMEPAD_BUTTON_LEFT_STICK */
+                {381, 354, 63, 63}, /* SDL_GAMEPAD_BUTTON_RIGHT_STICK */
+                {74, 73, 102, 29},  /* SDL_GAMEPAD_BUTTON_LEFT_SHOULDER */
+                {468, 73, 102, 29}, /* SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER */
+                {207, 316, 32, 32}, /* SDL_GAMEPAD_BUTTON_DPAD_UP */
+                {207, 384, 32, 32}, /* SDL_GAMEPAD_BUTTON_DPAD_DOWN */
+                {173, 351, 32, 32}, /* SDL_GAMEPAD_BUTTON_DPAD_LEFT */
+                {242, 351, 32, 32}, /* SDL_GAMEPAD_BUTTON_DPAD_RIGHT */
+                {310, 286, 23, 27}, /* SDL_GAMEPAD_BUTTON_MISC1 */
+                /* there are other buttons: paddles on the back of the gamepad, touchpads, etc, but this is good
+                   enough for now. */
+            }};
+
+            renderer.drawTexture(texture_, nullptr, nullptr); /* draw the gamepad picture to the whole window. */
+
+            /* draw green boxes over buttons that are currently pressed. */
+            renderer.setDrawColor(0x00, 0xFF, 0x00, 0xFF); /* green */
+            for (size_t i = 0; i < buttons.size(); i++) {
+                if (gamepad.getButton(static_cast<SDL_GamepadButton>(i))) {
+                    renderer.fillRect(&buttons[i]);
+                }
+            }
+
+            /* draw axes in blue. */
+            renderer.setDrawColor(0x00, 0x00, 0xFF, 0xFF); /* blue */
+
+            /* left thumb axis. */
+            Sint16 axisX = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFTX);
+            Sint16 axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFTY);
+            if ((std::abs(axisX) > 1000) ||
+                (std::abs(axisY) > 1000)) { /* zero means centered, but it might be a little off zero... */
+                leftThumbLast_ = now;       /* keep drawing, we're still moving. */
+            }
+            if ((now - leftThumbLast_) < 500) { /* draw if there was movement in the last half-second. */
+                const SDL_FRect box = {107 + ((axisX / 32767.0f) * 30.0f), 252 + ((axisY / 32767.0f) * 30.0f), 30, 30};
+                renderer.fillRect(&box);
+            }
+
+            /* right thumb axis. */
+            axisX = gamepad.getAxis(SDL_GAMEPAD_AXIS_RIGHTX);
+            axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_RIGHTY);
+            if ((std::abs(axisX) > 1000) ||
+                (std::abs(axisY) > 1000)) { /* zero means centered, but it might be a little off zero... */
+                rightThumbLast_ = now;      /* keep drawing, we're still moving. */
+            }
+            if ((now - rightThumbLast_) < 500) { /* draw if there was movement in the last half-second. */
+                const SDL_FRect box = {397 + ((axisX / 32767.0f) * 30.0f), 370 + ((axisY / 32767.0f) * 30.0f), 30, 30};
+                renderer.fillRect(&box);
+            }
+
+            /* left trigger. */
+            axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+            if (axisY > 1000) { /* zero means unpressed, but it might be a little off zero... */
+                const float height = ((axisY / 32767.0f) * 65.0f);
+                const SDL_FRect box = {127, 1 + (65.0f - height), 37, height};
+                renderer.fillRect(&box);
+            }
+
+            /* right trigger. */
+            axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+            if (axisY > 1000) { /* zero means unpressed, but it might be a little off zero... */
+                const float height = ((axisY / 32767.0f) * 65.0f);
+                const SDL_FRect box = {481, 1 + (65.0f - height), 37, height};
+                renderer.fillRect(&box);
+            }
+        }
+
+        const float x = (static_cast<float>(WINDOW_WIDTH) - (text.size() * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE)) / 2.0f;
+        float y;
+        if (gamepad) {
+            y = static_cast<float>(WINDOW_HEIGHT - (SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE + 2));
+        } else {
+            y = (static_cast<float>(WINDOW_HEIGHT) - SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE) / 2.0f;
+        }
+        renderer.setDrawColor(0x00, 0x00, 0xFF, 0xFF); /* blue */
+        renderer.drawDebugText(x, y, text.c_str());
+        renderer.present();
+
+        return Result::CONTINUE; /* carry on with the program! */
+    }
+
+  private:
+    Sdlx::Subsystem subsystems_;
+    Sdlx::Window window_;
+    Sdlx::Renderer renderer_;
+    Sdlx::Texture texture_;
+    Sdlx::Gamepad gamepad_;
+    Uint64 leftThumbLast_ = 0xFFFFFFFF;
+    Uint64 rightThumbLast_ = 0xFFFFFFFF;
+};
+
+SDLX_APPLICATION_MAIN(GamepadPollingApp)

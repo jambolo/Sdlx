@@ -1,6 +1,6 @@
-// Tests for Cursor, the owning SDL_Cursor wrapper. These run headless: the tests that need the mouse use SDL's dummy
-// video driver, which has no display. It has no cursors of its own, so SDL makes generic ones, and it has no system
-// cursors. If the driver isn't available, those tests are skipped.
+// Tests for Cursor. These run headless: the tests that need the mouse use SDL's dummy video driver, which has no
+// display. It has no cursors of its own, so SDL makes generic ones, and it has no system cursors. If the driver isn't
+// available, those tests are skipped.
 //
 // A test can tell whether a cursor was destroyed by trying to set it: SDL checks the pointer against its live cursors
 // without dereferencing it, and fails for a destroyed one.
@@ -31,8 +31,7 @@ static_assert(std::is_same_v<decltype(Cursor::getDefault()), Cursor>);
 
 // These need no video subsystem.
 
-TEST(CursorTest, DefaultOwnsNothing)
-{
+TEST(CursorTest, DefaultOwnsNothing) {
     Cursor c;
     EXPECT_EQ(c.get(), nullptr);
     EXPECT_FALSE(c);
@@ -40,14 +39,12 @@ TEST(CursorTest, DefaultOwnsNothing)
     EXPECT_FALSE(c.isCurrent());
 }
 
-TEST(CursorTest, SetFailsWithoutACursor)
-{
+TEST(CursorTest, SetFailsWithoutACursor) {
     Cursor c;
     EXPECT_FALSE(c.set());
 }
 
-TEST(CursorTest, MissingBitmapsFail)
-{
+TEST(CursorTest, MissingBitmapsFail) {
     Uint8 const bits[8] = {};
     Cursor noData(nullptr, bits, 8, 8, 0, 0);
     EXPECT_FALSE(noData);
@@ -55,8 +52,7 @@ TEST(CursorTest, MissingBitmapsFail)
     EXPECT_FALSE(noMask);
 }
 
-TEST(CursorTest, DestroyingNothingKeepsTheError)
-{
+TEST(CursorTest, DestroyingNothingKeepsTheError) {
     SDL_SetError("unchanged");
     {
         Cursor c;
@@ -65,41 +61,33 @@ TEST(CursorTest, DestroyingNothingKeepsTheError)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-namespace
-{
+namespace {
 
 // Initializes the video subsystem with the dummy driver for each test
-class CursorWithVideoTest : public ::testing::Test
-{
+class CursorWithVideoTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         initialized_ = true;
     }
 
-    void TearDown() override
-    {
-        if (initialized_)
-        {
+    void TearDown() override {
+        if (initialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
 
     // Returns a new 8x8 cursor
-    static SDL_Cursor *newCursor()
-    {
+    static SDL_Cursor *newCursor() {
         Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
         return SDL_CreateColorCursor(image.get(), 0, 0);
     }
 
     // Returns true if the cursor exists. This makes it the current cursor, so it restores the default afterward.
-    static bool exists(SDL_Cursor *cursor)
-    {
+    static bool exists(SDL_Cursor *cursor) {
         bool const result = SDL_SetCursor(cursor);
         SDL_SetCursor(SDL_GetDefaultCursor());
         return result;
@@ -111,8 +99,7 @@ class CursorWithVideoTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(CursorWithVideoTest, CreatesAColorCursor)
-{
+TEST_F(CursorWithVideoTest, CreatesAColorCursor) {
     Surface image(16, 16, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
     Cursor c(image, 3, 4);
@@ -120,22 +107,19 @@ TEST_F(CursorWithVideoTest, CreatesAColorCursor)
     EXPECT_TRUE(exists(c.get()));
 }
 
-TEST_F(CursorWithVideoTest, ColorCursorRejectsAHotSpotOutside)
-{
+TEST_F(CursorWithVideoTest, ColorCursorRejectsAHotSpotOutside) {
     Surface image(16, 16, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
     Cursor c(image, 16, 0);
     EXPECT_FALSE(c);
 }
 
-TEST_F(CursorWithVideoTest, CreatingFromAnEmptySurfaceFails)
-{
+TEST_F(CursorWithVideoTest, CreatingFromAnEmptySurfaceFails) {
     Cursor c(Surface(), 0, 0);
     EXPECT_FALSE(c);
 }
 
-TEST_F(CursorWithVideoTest, CreatesABlackAndWhiteCursor)
-{
+TEST_F(CursorWithVideoTest, CreatesABlackAndWhiteCursor) {
     Uint8 const data[8] = {0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF};
     Uint8 const mask[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     Cursor c(data, mask, 8, 8, 4, 4);
@@ -143,8 +127,7 @@ TEST_F(CursorWithVideoTest, CreatesABlackAndWhiteCursor)
     EXPECT_TRUE(exists(c.get()));
 }
 
-TEST_F(CursorWithVideoTest, CreatesAnAnimatedCursor)
-{
+TEST_F(CursorWithVideoTest, CreatesAnAnimatedCursor) {
     Surface first(8, 8, SDL_PIXELFORMAT_RGBA32);
     Surface second(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(first);
@@ -156,8 +139,7 @@ TEST_F(CursorWithVideoTest, CreatesAnAnimatedCursor)
     EXPECT_TRUE(c.isCurrent());
 }
 
-TEST_F(CursorWithVideoTest, AnimatedCursorRejectsNoFrames)
-{
+TEST_F(CursorWithVideoTest, AnimatedCursorRejectsNoFrames) {
     Surface frame(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(frame);
     SDL_CursorFrameInfo const frames[] = {{frame.get(), 100}};
@@ -165,8 +147,7 @@ TEST_F(CursorWithVideoTest, AnimatedCursorRejectsNoFrames)
     EXPECT_FALSE(Cursor::createAnimated(frames, 0, 0, 0));
 }
 
-TEST_F(CursorWithVideoTest, SetMakesItCurrent)
-{
+TEST_F(CursorWithVideoTest, SetMakesItCurrent) {
     Cursor c(newCursor());
     ASSERT_TRUE(c);
     EXPECT_FALSE(c.isCurrent());
@@ -178,8 +159,7 @@ TEST_F(CursorWithVideoTest, SetMakesItCurrent)
     EXPECT_EQ(Cursor::getCurrent().get(), Cursor::getDefault().get());
 }
 
-TEST_F(CursorWithVideoTest, DestroyingTheCurrentCursorRestoresTheDefault)
-{
+TEST_F(CursorWithVideoTest, DestroyingTheCurrentCursorRestoresTheDefault) {
     {
         Cursor c(newCursor());
         ASSERT_TRUE(c);
@@ -188,8 +168,7 @@ TEST_F(CursorWithVideoTest, DestroyingTheCurrentCursorRestoresTheDefault)
     EXPECT_EQ(Cursor::getCurrent().get(), Cursor::getDefault().get());
 }
 
-TEST_F(CursorWithVideoTest, DestructorDestroysTheCursor)
-{
+TEST_F(CursorWithVideoTest, DestructorDestroysTheCursor) {
     SDL_Cursor *raw = newCursor();
     ASSERT_NE(raw, nullptr);
     {
@@ -199,8 +178,7 @@ TEST_F(CursorWithVideoTest, DestructorDestroysTheCursor)
     EXPECT_FALSE(exists(raw));
 }
 
-TEST_F(CursorWithVideoTest, MoveConstructionTransfersOwnership)
-{
+TEST_F(CursorWithVideoTest, MoveConstructionTransfersOwnership) {
     SDL_Cursor *raw = newCursor();
     ASSERT_NE(raw, nullptr);
     {
@@ -213,8 +191,7 @@ TEST_F(CursorWithVideoTest, MoveConstructionTransfersOwnership)
     EXPECT_FALSE(exists(raw));
 }
 
-TEST_F(CursorWithVideoTest, MoveAssignmentDestroysTheOldCursor)
-{
+TEST_F(CursorWithVideoTest, MoveAssignmentDestroysTheOldCursor) {
     SDL_Cursor *first = newCursor();
     SDL_Cursor *second = newCursor();
     ASSERT_NE(first, nullptr);
@@ -231,8 +208,7 @@ TEST_F(CursorWithVideoTest, MoveAssignmentDestroysTheOldCursor)
     EXPECT_FALSE(exists(second));
 }
 
-TEST_F(CursorWithVideoTest, SelfMoveAssignmentKeepsTheCursor)
-{
+TEST_F(CursorWithVideoTest, SelfMoveAssignmentKeepsTheCursor) {
     SDL_Cursor *raw = newCursor();
     ASSERT_NE(raw, nullptr);
     Cursor c(raw);
@@ -242,8 +218,7 @@ TEST_F(CursorWithVideoTest, SelfMoveAssignmentKeepsTheCursor)
     EXPECT_TRUE(exists(raw));
 }
 
-TEST_F(CursorWithVideoTest, ReleaseGivesUpOwnership)
-{
+TEST_F(CursorWithVideoTest, ReleaseGivesUpOwnership) {
     SDL_Cursor *raw = newCursor();
     ASSERT_NE(raw, nullptr);
     {
@@ -255,8 +230,7 @@ TEST_F(CursorWithVideoTest, ReleaseGivesUpOwnership)
     SDL_DestroyCursor(raw);
 }
 
-TEST_F(CursorWithVideoTest, ResetDestroysTheOldCursor)
-{
+TEST_F(CursorWithVideoTest, ResetDestroysTheOldCursor) {
     SDL_Cursor *first = newCursor();
     SDL_Cursor *second = newCursor();
     ASSERT_NE(first, nullptr);
@@ -270,8 +244,7 @@ TEST_F(CursorWithVideoTest, ResetDestroysTheOldCursor)
     EXPECT_EQ(c.get(), nullptr);
 }
 
-TEST_F(CursorWithVideoTest, ResetToTheSameCursorKeepsIt)
-{
+TEST_F(CursorWithVideoTest, ResetToTheSameCursorKeepsIt) {
     SDL_Cursor *raw = newCursor();
     ASSERT_NE(raw, nullptr);
     Cursor c(raw);
@@ -280,8 +253,7 @@ TEST_F(CursorWithVideoTest, ResetToTheSameCursorKeepsIt)
     EXPECT_TRUE(exists(raw));
 }
 
-TEST_F(CursorWithVideoTest, SwapExchangesCursors)
-{
+TEST_F(CursorWithVideoTest, SwapExchangesCursors) {
     SDL_Cursor *first = newCursor();
     SDL_Cursor *second = newCursor();
     ASSERT_NE(first, nullptr);
@@ -297,47 +269,39 @@ TEST_F(CursorWithVideoTest, SwapExchangesCursors)
     EXPECT_EQ(b.get(), second);
 }
 
-TEST_F(CursorWithVideoTest, ShowAndHide)
-{
+TEST_F(CursorWithVideoTest, ShowAndHide) {
     EXPECT_TRUE(Cursor::hide());
     EXPECT_FALSE(Cursor::isVisible());
     EXPECT_TRUE(Cursor::show());
     EXPECT_TRUE(Cursor::isVisible());
 }
 
-TEST_F(CursorWithVideoTest, SystemCursorsAreUnsupportedByTheDummyDriver)
-{
+TEST_F(CursorWithVideoTest, SystemCursorsAreUnsupportedByTheDummyDriver) {
     Cursor c(SDL_SYSTEM_CURSOR_POINTER);
     EXPECT_FALSE(c);
 }
 
-namespace
-{
+namespace {
 
 // Returns true while SDL still lists the cursor. This makes it current, so it restores the default afterward.
-bool isListed(SDL_Cursor *cursor)
-{
+bool isListed(SDL_Cursor *cursor) {
     bool const result = SDL_SetCursor(cursor);
     SDL_SetCursor(SDL_GetDefaultCursor());
     return result;
 }
 
 // Holds the video subsystem for each test
-class CursorLifetime : public ::testing::Test
-{
+class CursorLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
-        if (!video_)
-        {
+        if (!video_) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         video_.reset();
         SDL_Quit();
     }
@@ -347,8 +311,7 @@ class CursorLifetime : public ::testing::Test
 
 } // namespace
 
-TEST_F(CursorLifetime, EmptyAfterQuit)
-{
+TEST_F(CursorLifetime, EmptyAfterQuit) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     Cursor c(image, 0, 0);
     ASSERT_TRUE(c) << SDL_GetError();
@@ -364,8 +327,7 @@ TEST_F(CursorLifetime, EmptyAfterQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(CursorLifetime, OldSessionLeavesTheNewSessionAlone)
-{
+TEST_F(CursorLifetime, OldSessionLeavesTheNewSessionAlone) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     Cursor old(image, 0, 0);
     ASSERT_TRUE(old) << SDL_GetError();
@@ -382,8 +344,7 @@ TEST_F(CursorLifetime, OldSessionLeavesTheNewSessionAlone)
     fresh.reset();
 }
 
-TEST_F(CursorLifetime, BorrowDoesNotOwn)
-{
+TEST_F(CursorLifetime, BorrowDoesNotOwn) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     Cursor c(image, 0, 0);
     ASSERT_TRUE(c) << SDL_GetError();
@@ -415,8 +376,7 @@ TEST_F(CursorLifetime, BorrowDoesNotOwn)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(CursorLifetime, BorrowedHandleSetsTheCursor)
-{
+TEST_F(CursorLifetime, BorrowedHandleSetsTheCursor) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     Cursor c(image, 0, 0);
     ASSERT_TRUE(c) << SDL_GetError();
@@ -426,8 +386,7 @@ TEST_F(CursorLifetime, BorrowedHandleSetsTheCursor)
     EXPECT_TRUE(b.isCurrent());
 }
 
-TEST_F(CursorLifetime, BorrowedHandleEmptiesAfterQuit)
-{
+TEST_F(CursorLifetime, BorrowedHandleEmptiesAfterQuit) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     Cursor c(image, 0, 0);
     ASSERT_TRUE(c) << SDL_GetError();
@@ -440,8 +399,7 @@ TEST_F(CursorLifetime, BorrowedHandleEmptiesAfterQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(CursorLifetime, BorrowedHandleAfterOwnerDestroys)
-{
+TEST_F(CursorLifetime, BorrowedHandleAfterOwnerDestroys) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     Cursor c(image, 0, 0);
     ASSERT_TRUE(c) << SDL_GetError();
@@ -452,8 +410,7 @@ TEST_F(CursorLifetime, BorrowedHandleAfterOwnerDestroys)
     EXPECT_FALSE(b.isCurrent());
 }
 
-TEST_F(CursorLifetime, GetDefaultAndGetCurrentAreBorrowed)
-{
+TEST_F(CursorLifetime, GetDefaultAndGetCurrentAreBorrowed) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     Cursor c(image, 0, 0);
     ASSERT_TRUE(c) << SDL_GetError();
@@ -473,20 +430,16 @@ TEST_F(CursorLifetime, GetDefaultAndGetCurrentAreBorrowed)
     EXPECT_TRUE(Cursor::getDefault());
 }
 
-namespace
-{
+namespace {
 
-void expectRejected(SDL_Cursor *cursor)
-{
+void expectRejected(SDL_Cursor *cursor) {
     EXPECT_FALSE(SDL_SetCursor(cursor));
     EXPECT_STREQ(SDL_GetError(), "Cursor not associated with the current mouse");
 }
 
-class CursorLifetimeHold : public ::testing::Test
-{
+class CursorLifetimeHold : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     }
@@ -496,8 +449,7 @@ class CursorLifetimeHold : public ::testing::Test
 
 } // namespace
 
-TEST_F(CursorLifetimeHold, CreatingHoldsVideo)
-{
+TEST_F(CursorLifetimeHold, CreatingHoldsVideo) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -510,8 +462,7 @@ TEST_F(CursorLifetimeHold, CreatingHoldsVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(CursorLifetimeHold, EveryCreatorHoldsVideo)
-{
+TEST_F(CursorLifetimeHold, EveryCreatorHoldsVideo) {
     Uint8 const data[8] = {0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF};
     Uint8 const mask[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     Cursor b(data, mask, 8, 8, 0, 0);
@@ -530,8 +481,7 @@ TEST_F(CursorLifetimeHold, EveryCreatorHoldsVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(CursorLifetimeHold, FailedCreationKeepsTheError)
-{
+TEST_F(CursorLifetimeHold, FailedCreationKeepsTheError) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
 
@@ -556,8 +506,7 @@ TEST_F(CursorLifetimeHold, FailedCreationKeepsTheError)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(CursorLifetimeHold, MissingBitmapsTakeNoHold)
-{
+TEST_F(CursorLifetimeHold, MissingBitmapsTakeNoHold) {
     Uint8 const bits[8] = {};
     Cursor noData(nullptr, bits, 8, 8, 0, 0);
     EXPECT_FALSE(noData);
@@ -570,8 +519,7 @@ TEST_F(CursorLifetimeHold, MissingBitmapsTakeNoHold)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(CursorLifetimeHold, CursorKeepsVideoAfterItsWindow)
-{
+TEST_F(CursorLifetimeHold, CursorKeepsVideoAfterItsWindow) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
     Sdlx::Window w("w", 8, 8, SDL_WINDOW_HIDDEN);
@@ -586,8 +534,7 @@ TEST_F(CursorLifetimeHold, CursorKeepsVideoAfterItsWindow)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(CursorLifetimeHold, AdoptedCursorHoldsVideo)
-{
+TEST_F(CursorLifetimeHold, AdoptedCursorHoldsVideo) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
     Sdlx::Subsystem video(SDL_INIT_VIDEO);
@@ -603,8 +550,7 @@ TEST_F(CursorLifetimeHold, AdoptedCursorHoldsVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(CursorLifetimeHold, BorrowTakesNoHold)
-{
+TEST_F(CursorLifetimeHold, BorrowTakesNoHold) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
     Sdlx::Subsystem video(SDL_INIT_VIDEO);
@@ -620,8 +566,7 @@ TEST_F(CursorLifetimeHold, BorrowTakesNoHold)
     EXPECT_STREQ(SDL_GetError(), "Cursor not associated with the current mouse");
 }
 
-TEST_F(CursorLifetimeHold, StaleHoldQuitsNothing)
-{
+TEST_F(CursorLifetimeHold, StaleHoldQuitsNothing) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
     Cursor c(image, 0, 0);
@@ -636,8 +581,7 @@ TEST_F(CursorLifetimeHold, StaleHoldQuitsNothing)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(CursorLifetimeHold, ReleaseLetsGoOfTheHold)
-{
+TEST_F(CursorLifetimeHold, ReleaseLetsGoOfTheHold) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
     Cursor c(image, 0, 0);
@@ -649,8 +593,7 @@ TEST_F(CursorLifetimeHold, ReleaseLetsGoOfTheHold)
     expectRejected(raw);
 }
 
-TEST_F(CursorLifetimeHold, NothingIsCurrentWithoutVideo)
-{
+TEST_F(CursorLifetimeHold, NothingIsCurrentWithoutVideo) {
     {
         Cursor cur = Cursor::getCurrent();
         EXPECT_FALSE(cur);

@@ -1,7 +1,7 @@
-// Tests for GPUFence, the owning SDL_GPUFence wrapper, and the GPUCommandBuffer functions that make one. These run
-// headless: they create a GPU device without a window, and get fences by submitting command buffers. They need no
-// shaders, so they run on any GPU driver. A machine without a usable GPU driver (such as a CI runner with no GPU) can't
-// create a device, so the tests that need one are skipped there.
+// Tests for GPUFence and the GPUCommandBuffer functions that make one. These run headless: they create a GPU device
+// without a window, and get fences by submitting command buffers. They need no shaders, so they run on any GPU driver.
+// A machine without a usable GPU driver (such as a CI runner with no GPU) can't create a device, so the tests that need
+// one are skipped there.
 //
 // SDL can't tell whether a fence has been released, so the ownership tests check only which pointers each GPUFence
 // holds.
@@ -28,8 +28,7 @@ static_assert(!std::is_convertible_v<GPUFence, bool>, "operator bool must be exp
 static_assert(std::is_constructible_v<GPUFence, GPUDevice const &, SDL_GPUFence *>, "Adopting takes a GPUDevice");
 static_assert(!std::is_constructible_v<GPUFence, SDL_GPUDevice *, SDL_GPUFence *>, "A raw device is not accepted");
 
-namespace
-{
+namespace {
 
 constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
@@ -39,8 +38,7 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
 
 // These need no device.
 
-TEST(GPUFenceTest, DefaultOwnsNothing)
-{
+TEST(GPUFenceTest, DefaultOwnsNothing) {
     GPUFence f;
     EXPECT_EQ(f.get(), nullptr);
     EXPECT_FALSE(f.getDevice());
@@ -50,16 +48,14 @@ TEST(GPUFenceTest, DefaultOwnsNothing)
     EXPECT_FALSE(f.wait());
 }
 
-TEST(GPUFenceTest, TakingNothingOwnsNothing)
-{
+TEST(GPUFenceTest, TakingNothingOwnsNothing) {
     GPUDevice none;
     GPUFence f(none, nullptr);
     EXPECT_FALSE(f);
     EXPECT_FALSE(f.getDevice());
 }
 
-TEST(GPUFenceTest, DestroyingNothingKeepsTheError)
-{
+TEST(GPUFenceTest, DestroyingNothingKeepsTheError) {
     SDL_SetError("unchanged");
     {
         GPUFence f;
@@ -68,57 +64,47 @@ TEST(GPUFenceTest, DestroyingNothingKeepsTheError)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST(GPUFenceTest, SubmittingNothingGivesNoFence)
-{
+TEST(GPUFenceTest, SubmittingNothingGivesNoFence) {
     GPUCommandBuffer commands;
     GPUFence f = commands.submitAndAcquireFence();
     EXPECT_FALSE(f);
 }
 
-namespace
-{
+namespace {
 
 // Creates a device for each test, or skips the test if no driver works on this machine
-class GPUFenceWithDeviceTest : public ::testing::Test
-{
+class GPUFenceWithDeviceTest : public ::testing::Test {
   protected:
     // A GPU device needs the video subsystem, even without a window. The dummy driver keeps it headless.
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         videoInitialized_ = true;
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
     }
 
     // The device is destroyed before the video subsystem quits
-    void TearDown() override
-    {
+    void TearDown() override {
         device_.reset();
-        if (videoInitialized_)
-        {
+        if (videoInitialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
 
     // Submits an empty command buffer and returns its fence
-    GPUFence newFence()
-    {
+    GPUFence newFence() {
         GPUCommandBuffer commands = device_.acquireCommandBuffer();
         EXPECT_TRUE(commands) << SDL_GetError();
         return commands.submitAndAcquireFence();
     }
 
     // Submits an empty command buffer and returns its raw fence, which the caller must release
-    SDL_GPUFence *newRawFence()
-    {
+    SDL_GPUFence *newRawFence() {
         SDL_GPUCommandBuffer *commands = SDL_AcquireGPUCommandBuffer(device_.get());
         return commands != nullptr ? SDL_SubmitGPUCommandBufferAndAcquireFence(commands) : nullptr;
     }
@@ -131,8 +117,7 @@ class GPUFenceWithDeviceTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUFenceWithDeviceTest, CommandBufferKnowsItsDevice)
-{
+TEST_F(GPUFenceWithDeviceTest, CommandBufferKnowsItsDevice) {
     GPUCommandBuffer commands = device_.acquireCommandBuffer();
     ASSERT_TRUE(commands) << SDL_GetError();
     EXPECT_EQ(commands.getDevice().get(), device_.get());
@@ -143,8 +128,7 @@ TEST_F(GPUFenceWithDeviceTest, CommandBufferKnowsItsDevice)
     EXPECT_EQ(f.getDevice().get(), device_.get());
 }
 
-TEST_F(GPUFenceWithDeviceTest, WaitsAndQueries)
-{
+TEST_F(GPUFenceWithDeviceTest, WaitsAndQueries) {
     GPUFence f = newFence();
     ASSERT_TRUE(f) << SDL_GetError();
     EXPECT_TRUE(f.wait()) << SDL_GetError();
@@ -152,8 +136,7 @@ TEST_F(GPUFenceWithDeviceTest, WaitsAndQueries)
     EXPECT_TRUE(f.wait()); // already signaled
 }
 
-TEST_F(GPUFenceWithDeviceTest, TakesOwnership)
-{
+TEST_F(GPUFenceWithDeviceTest, TakesOwnership) {
     SDL_GPUFence *raw = newRawFence();
     ASSERT_NE(raw, nullptr) << SDL_GetError();
     GPUFence f(device_, raw);
@@ -162,8 +145,7 @@ TEST_F(GPUFenceWithDeviceTest, TakesOwnership)
     EXPECT_TRUE(f.wait());
 }
 
-TEST_F(GPUFenceWithDeviceTest, MoveConstructionTransfersOwnership)
-{
+TEST_F(GPUFenceWithDeviceTest, MoveConstructionTransfersOwnership) {
     GPUFence a = newFence();
     ASSERT_TRUE(a);
     SDL_GPUFence *raw = a.get();
@@ -175,8 +157,7 @@ TEST_F(GPUFenceWithDeviceTest, MoveConstructionTransfersOwnership)
     EXPECT_TRUE(b.wait());
 }
 
-TEST_F(GPUFenceWithDeviceTest, MoveAssignmentTransfersOwnership)
-{
+TEST_F(GPUFenceWithDeviceTest, MoveAssignmentTransfersOwnership) {
     GPUFence a = newFence();
     GPUFence b = newFence();
     ASSERT_TRUE(a && b);
@@ -188,8 +169,7 @@ TEST_F(GPUFenceWithDeviceTest, MoveAssignmentTransfersOwnership)
     EXPECT_TRUE(a.wait());
 }
 
-TEST_F(GPUFenceWithDeviceTest, SelfMoveAssignmentKeepsTheFence)
-{
+TEST_F(GPUFenceWithDeviceTest, SelfMoveAssignmentKeepsTheFence) {
     GPUFence f = newFence();
     ASSERT_TRUE(f);
     SDL_GPUFence *raw = f.get();
@@ -199,8 +179,7 @@ TEST_F(GPUFenceWithDeviceTest, SelfMoveAssignmentKeepsTheFence)
     EXPECT_EQ(f.getDevice().get(), device_.get());
 }
 
-TEST_F(GPUFenceWithDeviceTest, ReleaseGivesUpOwnership)
-{
+TEST_F(GPUFenceWithDeviceTest, ReleaseGivesUpOwnership) {
     GPUFence f = newFence();
     ASSERT_TRUE(f);
     GPUDevice device = f.getDevice();
@@ -211,8 +190,7 @@ TEST_F(GPUFenceWithDeviceTest, ReleaseGivesUpOwnership)
     SDL_ReleaseGPUFence(device.get(), raw);
 }
 
-TEST_F(GPUFenceWithDeviceTest, Reset)
-{
+TEST_F(GPUFenceWithDeviceTest, Reset) {
     GPUFence f = newFence();
     ASSERT_TRUE(f);
     SDL_GPUFence *raw = newRawFence();
@@ -226,8 +204,7 @@ TEST_F(GPUFenceWithDeviceTest, Reset)
     EXPECT_FALSE(f.getDevice());
 }
 
-TEST_F(GPUFenceWithDeviceTest, SwapExchangesFences)
-{
+TEST_F(GPUFenceWithDeviceTest, SwapExchangesFences) {
     GPUFence a = newFence();
     GPUFence b;
     ASSERT_TRUE(a);
@@ -242,35 +219,29 @@ TEST_F(GPUFenceWithDeviceTest, SwapExchangesFences)
     EXPECT_EQ(b.get(), nullptr);
 }
 
-namespace
-{
+namespace {
 
 // Lifetime tests. The device takes the video subsystem itself, and each test ends with SDL fully quit (so the
 // executable also passes as one process).
-class GPUResourceLifetime : public ::testing::Test
-{
+class GPUResourceLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         device_ = GPUDevice(ALL_FORMATS, false);
-        if (!device_)
-        {
+        if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
     }
 
     // Each test ends with SDL fully quit, so the executable also passes as one process
-    void TearDown() override
-    {
+    void TearDown() override {
         fence_.reset();
         device_.reset();
         SDL_Quit();
     }
 
     // Submits an empty command buffer and keeps its fence
-    void makeFence()
-    {
+    void makeFence() {
         {
             GPUCommandBuffer commands = device_.acquireCommandBuffer();
             ASSERT_TRUE(commands) << SDL_GetError();
@@ -285,8 +256,7 @@ class GPUResourceLifetime : public ::testing::Test
 
 } // namespace
 
-TEST_F(GPUResourceLifetime, FenceKeepsItsDeviceAlive)
-{
+TEST_F(GPUResourceLifetime, FenceKeepsItsDeviceAlive) {
     makeFence();
     GPUDevice observer = GPUDevice::borrow(device_.get());
     device_.reset();
@@ -298,8 +268,7 @@ TEST_F(GPUResourceLifetime, FenceKeepsItsDeviceAlive)
     EXPECT_FALSE(observer);
 }
 
-TEST_F(GPUResourceLifetime, FenceIsEmptyAfterQuit)
-{
+TEST_F(GPUResourceLifetime, FenceIsEmptyAfterQuit) {
     makeFence();
     EXPECT_TRUE(fence_.wait());
     SDL_Quit();
@@ -312,8 +281,7 @@ TEST_F(GPUResourceLifetime, FenceIsEmptyAfterQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(GPUResourceLifetime, FenceGetDeviceSharesTheDevice)
-{
+TEST_F(GPUResourceLifetime, FenceGetDeviceSharesTheDevice) {
     makeFence();
     GPUDevice d = fence_.getDevice();
     EXPECT_EQ(d.get(), device_.get());

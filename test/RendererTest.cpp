@@ -1,6 +1,6 @@
-// Tests for Renderer, the owning SDL_Renderer wrapper. These run headless: most use a software renderer that draws to
-// an in-memory surface, and the tests of window renderers use SDL's dummy video driver, which creates windows without
-// a display. If the driver isn't available, those tests are skipped.
+// Tests for Renderer. These run headless: most use a software renderer that draws to an in-memory surface, and the
+// tests of window renderers use SDL's dummy video driver, which creates windows without a display. If the driver isn't
+// available, those tests are skipped.
 //
 // A test can tell whether a renderer was destroyed by asking for its name: SDL checks the pointer against its live
 // renderers without dereferencing it, and returns nullptr for a destroyed one.
@@ -34,16 +34,14 @@ static_assert(noexcept(Renderer::borrow(nullptr)));
 
 // These need no renderer.
 
-TEST(RendererTest, DefaultOwnsNothing)
-{
+TEST(RendererTest, DefaultOwnsNothing) {
     Renderer r;
     EXPECT_EQ(r.get(), nullptr);
     EXPECT_FALSE(r);
     EXPECT_EQ(r.release(), nullptr);
 }
 
-TEST(RendererTest, AccessorsFailWithoutARenderer)
-{
+TEST(RendererTest, AccessorsFailWithoutARenderer) {
     Renderer r;
     int width = 0;
     int height = 0;
@@ -67,8 +65,7 @@ TEST(RendererTest, AccessorsFailWithoutARenderer)
     EXPECT_FALSE(r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 1, 1));
 }
 
-TEST(RendererTest, DestroyingNothingKeepsTheError)
-{
+TEST(RendererTest, DestroyingNothingKeepsTheError) {
     SDL_SetError("unchanged");
     {
         Renderer r;
@@ -77,35 +74,23 @@ TEST(RendererTest, DestroyingNothingKeepsTheError)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-namespace
-{
+namespace {
 
 constexpr int SIZE = 8;
 
 // Returns true if the renderer exists
-bool exists(SDL_Renderer *renderer)
-{
-    return SDL_GetRendererName(renderer) != nullptr;
-}
+bool exists(SDL_Renderer *renderer) { return SDL_GetRendererName(renderer) != nullptr; }
 
 // Provides an in-memory RGBA32 surface to draw to
-class RendererWithSurfaceTest : public ::testing::Test
-{
+class RendererWithSurfaceTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
-        ASSERT_TRUE(target_) << SDL_GetError();
-    }
+    void SetUp() override { ASSERT_TRUE(target_) << SDL_GetError(); }
 
     // Returns a new software renderer that draws to the surface
-    SDL_Renderer *newRenderer() const
-    {
-        return SDL_CreateSoftwareRenderer(target_.get());
-    }
+    SDL_Renderer *newRenderer() const { return SDL_CreateSoftwareRenderer(target_.get()); }
 
     // Returns the color of a pixel of the surface
-    SDL_Color pixel(int x, int y) const
-    {
+    SDL_Color pixel(int x, int y) const {
         SDL_Color color{0, 0, 0, 0};
         EXPECT_TRUE(target_.readPixel(x, y, color.r, color.g, color.b, color.a));
         return color;
@@ -114,8 +99,7 @@ class RendererWithSurfaceTest : public ::testing::Test
     Surface target_{SIZE, SIZE, SDL_PIXELFORMAT_RGBA32};
 };
 
-void expectColor(SDL_Color actual, Uint8 r, Uint8 g, Uint8 b)
-{
+void expectColor(SDL_Color actual, Uint8 r, Uint8 g, Uint8 b) {
     EXPECT_EQ(actual.r, r);
     EXPECT_EQ(actual.g, g);
     EXPECT_EQ(actual.b, b);
@@ -123,8 +107,7 @@ void expectColor(SDL_Color actual, Uint8 r, Uint8 g, Uint8 b)
 
 } // namespace
 
-TEST_F(RendererWithSurfaceTest, CreatesASoftwareRenderer)
-{
+TEST_F(RendererWithSurfaceTest, CreatesASoftwareRenderer) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     EXPECT_STREQ(r.getName(), SDL_SOFTWARE_RENDERER);
@@ -139,8 +122,7 @@ TEST_F(RendererWithSurfaceTest, CreatesASoftwareRenderer)
     EXPECT_EQ(height, SIZE);
 }
 
-TEST_F(RendererWithSurfaceTest, PropertiesOutliveABorrowedHandle)
-{
+TEST_F(RendererWithSurfaceTest, PropertiesOutliveABorrowedHandle) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     {
@@ -152,14 +134,12 @@ TEST_F(RendererWithSurfaceTest, PropertiesOutliveABorrowedHandle)
     EXPECT_FALSE(b.owns());
 }
 
-TEST_F(RendererWithSurfaceTest, CreatingFromAnEmptySurfaceFails)
-{
+TEST_F(RendererWithSurfaceTest, CreatingFromAnEmptySurfaceFails) {
     Renderer r{Surface()};
     EXPECT_FALSE(r);
 }
 
-TEST_F(RendererWithSurfaceTest, DestructorDestroysTheRenderer)
-{
+TEST_F(RendererWithSurfaceTest, DestructorDestroysTheRenderer) {
     SDL_Renderer *raw = newRenderer();
     ASSERT_NE(raw, nullptr);
     {
@@ -169,8 +149,7 @@ TEST_F(RendererWithSurfaceTest, DestructorDestroysTheRenderer)
     EXPECT_FALSE(exists(raw));
 }
 
-TEST_F(RendererWithSurfaceTest, MoveConstructionTransfersOwnership)
-{
+TEST_F(RendererWithSurfaceTest, MoveConstructionTransfersOwnership) {
     SDL_Renderer *raw = newRenderer();
     ASSERT_NE(raw, nullptr);
     {
@@ -183,8 +162,7 @@ TEST_F(RendererWithSurfaceTest, MoveConstructionTransfersOwnership)
     EXPECT_FALSE(exists(raw));
 }
 
-TEST_F(RendererWithSurfaceTest, MoveAssignmentDestroysTheOldRenderer)
-{
+TEST_F(RendererWithSurfaceTest, MoveAssignmentDestroysTheOldRenderer) {
     SDL_Renderer *first = newRenderer();
     SDL_Renderer *second = newRenderer();
     ASSERT_NE(first, nullptr);
@@ -201,8 +179,7 @@ TEST_F(RendererWithSurfaceTest, MoveAssignmentDestroysTheOldRenderer)
     EXPECT_FALSE(exists(second));
 }
 
-TEST_F(RendererWithSurfaceTest, SelfMoveAssignmentKeepsTheRenderer)
-{
+TEST_F(RendererWithSurfaceTest, SelfMoveAssignmentKeepsTheRenderer) {
     SDL_Renderer *raw = newRenderer();
     ASSERT_NE(raw, nullptr);
     Renderer r(raw);
@@ -212,8 +189,7 @@ TEST_F(RendererWithSurfaceTest, SelfMoveAssignmentKeepsTheRenderer)
     EXPECT_TRUE(exists(raw));
 }
 
-TEST_F(RendererWithSurfaceTest, ReleaseGivesUpOwnership)
-{
+TEST_F(RendererWithSurfaceTest, ReleaseGivesUpOwnership) {
     SDL_Renderer *raw = newRenderer();
     ASSERT_NE(raw, nullptr);
     {
@@ -225,8 +201,7 @@ TEST_F(RendererWithSurfaceTest, ReleaseGivesUpOwnership)
     SDL_DestroyRenderer(raw);
 }
 
-TEST_F(RendererWithSurfaceTest, ResetDestroysTheOldRenderer)
-{
+TEST_F(RendererWithSurfaceTest, ResetDestroysTheOldRenderer) {
     SDL_Renderer *first = newRenderer();
     SDL_Renderer *second = newRenderer();
     ASSERT_NE(first, nullptr);
@@ -240,8 +215,7 @@ TEST_F(RendererWithSurfaceTest, ResetDestroysTheOldRenderer)
     EXPECT_EQ(r.get(), nullptr);
 }
 
-TEST_F(RendererWithSurfaceTest, ResetToTheSameRendererKeepsIt)
-{
+TEST_F(RendererWithSurfaceTest, ResetToTheSameRendererKeepsIt) {
     SDL_Renderer *raw = newRenderer();
     ASSERT_NE(raw, nullptr);
     Renderer r(raw);
@@ -250,8 +224,7 @@ TEST_F(RendererWithSurfaceTest, ResetToTheSameRendererKeepsIt)
     EXPECT_TRUE(exists(raw));
 }
 
-TEST_F(RendererWithSurfaceTest, SwapExchangesRenderers)
-{
+TEST_F(RendererWithSurfaceTest, SwapExchangesRenderers) {
     SDL_Renderer *first = newRenderer();
     SDL_Renderer *second = newRenderer();
     ASSERT_NE(first, nullptr);
@@ -267,8 +240,7 @@ TEST_F(RendererWithSurfaceTest, SwapExchangesRenderers)
     EXPECT_EQ(b.get(), second);
 }
 
-TEST_F(RendererWithSurfaceTest, DrawColor)
-{
+TEST_F(RendererWithSurfaceTest, DrawColor) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     Uint8 red = 0;
@@ -293,8 +265,7 @@ TEST_F(RendererWithSurfaceTest, DrawColor)
     EXPECT_FLOAT_EQ(alphaf, 1.0f);
 }
 
-TEST_F(RendererWithSurfaceTest, DrawBlendModeAndColorScale)
-{
+TEST_F(RendererWithSurfaceTest, DrawBlendModeAndColorScale) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     SDL_BlendMode blendMode = SDL_BLENDMODE_NONE;
@@ -307,8 +278,7 @@ TEST_F(RendererWithSurfaceTest, DrawBlendModeAndColorScale)
     EXPECT_FLOAT_EQ(scale, 2.0f);
 }
 
-TEST_F(RendererWithSurfaceTest, ViewportClipAndScale)
-{
+TEST_F(RendererWithSurfaceTest, ViewportClipAndScale) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     SDL_Rect rect{0, 0, 0, 0};
@@ -342,8 +312,7 @@ TEST_F(RendererWithSurfaceTest, ViewportClipAndScale)
     EXPECT_FLOAT_EQ(scaleY, 3.0f);
 }
 
-TEST_F(RendererWithSurfaceTest, LogicalPresentation)
-{
+TEST_F(RendererWithSurfaceTest, LogicalPresentation) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     EXPECT_TRUE(r.setLogicalPresentation(4, 4, SDL_LOGICAL_PRESENTATION_STRETCH));
@@ -360,8 +329,7 @@ TEST_F(RendererWithSurfaceTest, LogicalPresentation)
     EXPECT_FLOAT_EQ(rect.h, float(SIZE));
 }
 
-TEST_F(RendererWithSurfaceTest, ClearAndFillRect)
-{
+TEST_F(RendererWithSurfaceTest, ClearAndFillRect) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     EXPECT_TRUE(r.setDrawColor(255, 0, 0, 255));
@@ -375,8 +343,7 @@ TEST_F(RendererWithSurfaceTest, ClearAndFillRect)
     expectColor(pixel(3, 3), 255, 0, 0);
 }
 
-TEST_F(RendererWithSurfaceTest, PointsAndLines)
-{
+TEST_F(RendererWithSurfaceTest, PointsAndLines) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     EXPECT_TRUE(r.setDrawColor(0, 0, 0, 255));
@@ -391,8 +358,7 @@ TEST_F(RendererWithSurfaceTest, PointsAndLines)
     expectColor(pixel(0, 0), 0, 0, 0);
 }
 
-TEST_F(RendererWithSurfaceTest, DrawGeometry)
-{
+TEST_F(RendererWithSurfaceTest, DrawGeometry) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     EXPECT_TRUE(r.setDrawColor(0, 0, 0, 255));
@@ -409,16 +375,14 @@ TEST_F(RendererWithSurfaceTest, DrawGeometry)
     expectColor(pixel(SIZE - 1, SIZE - 1), 0, 0, 0);
 }
 
-TEST_F(RendererWithSurfaceTest, DrawDebugText)
-{
+TEST_F(RendererWithSurfaceTest, DrawDebugText) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     EXPECT_TRUE(r.drawDebugText(0.0f, 0.0f, "A"));
     EXPECT_TRUE(r.flush());
 }
 
-TEST_F(RendererWithSurfaceTest, CreatesAndDrawsTextures)
-{
+TEST_F(RendererWithSurfaceTest, CreatesAndDrawsTextures) {
     Renderer r(target_);
     ASSERT_TRUE(r);
 
@@ -445,8 +409,7 @@ TEST_F(RendererWithSurfaceTest, CreatesAndDrawsTextures)
     EXPECT_EQ(withProps->w, 5);
 }
 
-TEST_F(RendererWithSurfaceTest, DrawTextureRotatedAndTiled)
-{
+TEST_F(RendererWithSurfaceTest, DrawTextureRotatedAndTiled) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     Surface source(2, 2, SDL_PIXELFORMAT_RGBA32);
@@ -459,8 +422,7 @@ TEST_F(RendererWithSurfaceTest, DrawTextureRotatedAndTiled)
     expectColor(pixel(7, 7), 0, 255, 255);
 }
 
-TEST_F(RendererWithSurfaceTest, RenderTarget)
-{
+TEST_F(RendererWithSurfaceTest, RenderTarget) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     Texture target = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 2, 2);
@@ -485,8 +447,7 @@ TEST_F(RendererWithSurfaceTest, RenderTarget)
     expectColor(pixel(0, 0), 255, 255, 0);
 }
 
-TEST_F(RendererWithSurfaceTest, ReadPixels)
-{
+TEST_F(RendererWithSurfaceTest, ReadPixels) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     EXPECT_TRUE(r.setDrawColor(0, 128, 255, 255));
@@ -501,8 +462,7 @@ TEST_F(RendererWithSurfaceTest, ReadPixels)
     expectColor(color, 0, 128, 255);
 }
 
-TEST_F(RendererWithSurfaceTest, TextureSettings)
-{
+TEST_F(RendererWithSurfaceTest, TextureSettings) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     SDL_TextureAddressMode uMode = SDL_TEXTURE_ADDRESS_INVALID;
@@ -517,27 +477,21 @@ TEST_F(RendererWithSurfaceTest, TextureSettings)
     EXPECT_EQ(scaleMode, SDL_SCALEMODE_NEAREST);
 }
 
-namespace
-{
+namespace {
 
 // Initializes the video subsystem with the dummy driver for each test
-class RendererWithWindowTest : public ::testing::Test
-{
+class RendererWithWindowTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << "The dummy video driver is not available: " << SDL_GetError();
         }
         initialized_ = true;
     }
 
-    void TearDown() override
-    {
-        if (initialized_)
-        {
+    void TearDown() override {
+        if (initialized_) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
     }
@@ -548,8 +502,7 @@ class RendererWithWindowTest : public ::testing::Test
 
 } // namespace
 
-TEST_F(RendererWithWindowTest, CreatesARendererForAWindow)
-{
+TEST_F(RendererWithWindowTest, CreatesARendererForAWindow) {
     Window window("test", 16, 12, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(window);
     Renderer r(window);
@@ -564,8 +517,7 @@ TEST_F(RendererWithWindowTest, CreatesARendererForAWindow)
     EXPECT_TRUE(r.present());
 }
 
-TEST_F(RendererWithWindowTest, CreatesAWindowAndRenderer)
-{
+TEST_F(RendererWithWindowTest, CreatesAWindowAndRenderer) {
     Window window;
     Renderer r;
     ASSERT_TRUE(Renderer::createWithWindow("test", 16, 12, SDL_WINDOW_HIDDEN, window, r)) << SDL_GetError();
@@ -574,8 +526,7 @@ TEST_F(RendererWithWindowTest, CreatesAWindowAndRenderer)
     EXPECT_EQ(r.getWindow().get(), window.get());
 }
 
-TEST_F(RendererWithWindowTest, CreateWithWindowReplacesTheOldOnes)
-{
+TEST_F(RendererWithWindowTest, CreateWithWindowReplacesTheOldOnes) {
     Window window;
     Renderer r;
     ASSERT_TRUE(Renderer::createWithWindow("first", 16, 12, SDL_WINDOW_HIDDEN, window, r)) << SDL_GetError();
@@ -586,8 +537,7 @@ TEST_F(RendererWithWindowTest, CreateWithWindowReplacesTheOldOnes)
     EXPECT_EQ(r.getWindow().get(), window.get());
 }
 
-TEST_F(RendererWithWindowTest, WindowCanBeDestroyedFirst)
-{
+TEST_F(RendererWithWindowTest, WindowCanBeDestroyedFirst) {
     Window window("test", 16, 12, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(window);
     Renderer r(window);
@@ -597,43 +547,35 @@ TEST_F(RendererWithWindowTest, WindowCanBeDestroyedFirst)
     EXPECT_EQ(r.get(), nullptr);
 }
 
-namespace
-{
+namespace {
 
 // Initializes the video subsystem with the dummy driver for each test, and shuts SDL down after it
-class RendererLifetime : public ::testing::Test
-{
+class RendererLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
-        if (!video_)
-        {
+        if (!video_) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         video_.reset();
         SDL_Quit();
     }
 
-    void expectFreed(SDL_Renderer *raw)
-    {
+    void expectFreed(SDL_Renderer *raw) {
         EXPECT_EQ(SDL_GetRendererName(raw), nullptr);
         EXPECT_STREQ(SDL_GetError(), "Parameter 'renderer' is invalid");
     }
 
-    void expectHalfDestroyed(SDL_Renderer *raw)
-    {
+    void expectHalfDestroyed(SDL_Renderer *raw) {
         EXPECT_EQ(SDL_GetRendererName(raw), nullptr);
         EXPECT_STREQ(SDL_GetError(), "Renderer's window has been destroyed, can't use further");
     }
 
-    static Window makeChild(Window const &parent)
-    {
+    static Window makeChild(Window const &parent) {
         Sdlx::Properties p = Sdlx::Properties::create();
         p.setPointer(SDL_PROP_WINDOW_CREATE_PARENT_POINTER, parent.get());
         p.setBoolean(SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
@@ -647,8 +589,7 @@ class RendererLifetime : public ::testing::Test
 
 } // namespace
 
-TEST_F(RendererLifetime, WindowDestroyedFirst)
-{
+TEST_F(RendererLifetime, WindowDestroyedFirst) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -664,8 +605,7 @@ TEST_F(RendererLifetime, WindowDestroyedFirst)
     expectFreed(raw);
 }
 
-TEST_F(RendererLifetime, ReleaseFreesTheLeftover)
-{
+TEST_F(RendererLifetime, ReleaseFreesTheLeftover) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -677,8 +617,7 @@ TEST_F(RendererLifetime, ReleaseFreesTheLeftover)
     EXPECT_FALSE(r);
 }
 
-TEST_F(RendererLifetime, MoveAssignmentFreesTheLeftover)
-{
+TEST_F(RendererLifetime, MoveAssignmentFreesTheLeftover) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -689,8 +628,7 @@ TEST_F(RendererLifetime, MoveAssignmentFreesTheLeftover)
     expectFreed(raw);
 }
 
-TEST_F(RendererLifetime, DestructorFreesTheLeftover)
-{
+TEST_F(RendererLifetime, DestructorFreesTheLeftover) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     SDL_Renderer *raw = nullptr;
@@ -703,8 +641,7 @@ TEST_F(RendererLifetime, DestructorFreesTheLeftover)
     expectFreed(raw);
 }
 
-TEST_F(RendererLifetime, ChildCascade)
-{
+TEST_F(RendererLifetime, ChildCascade) {
     Window parent("p", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(parent);
     Window child = makeChild(parent);
@@ -719,8 +656,7 @@ TEST_F(RendererLifetime, ChildCascade)
     expectFreed(raw);
 }
 
-TEST_F(RendererLifetime, RendererDestroyedFirst)
-{
+TEST_F(RendererLifetime, RendererDestroyedFirst) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -732,8 +668,7 @@ TEST_F(RendererLifetime, RendererDestroyedFirst)
     EXPECT_TRUE(again) << SDL_GetError();
 }
 
-TEST_F(RendererLifetime, DeadRendererFailsLikeEmpty)
-{
+TEST_F(RendererLifetime, DeadRendererFailsLikeEmpty) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -749,8 +684,7 @@ TEST_F(RendererLifetime, DeadRendererFailsLikeEmpty)
     EXPECT_FALSE(r.getWindow());
 }
 
-TEST_F(RendererLifetime, BorrowObservesWithoutOwning)
-{
+TEST_F(RendererLifetime, BorrowObservesWithoutOwning) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -788,8 +722,7 @@ TEST_F(RendererLifetime, BorrowObservesWithoutOwning)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(RendererLifetime, BorrowedHandleEmptiesWhenOwnerDestroys)
-{
+TEST_F(RendererLifetime, BorrowedHandleEmptiesWhenOwnerDestroys) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -804,8 +737,7 @@ TEST_F(RendererLifetime, BorrowedHandleEmptiesWhenOwnerDestroys)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(RendererLifetime, BorrowedHandleEmptiesWithWindow)
-{
+TEST_F(RendererLifetime, BorrowedHandleEmptiesWithWindow) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -819,8 +751,7 @@ TEST_F(RendererLifetime, BorrowedHandleEmptiesWithWindow)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(RendererLifetime, BorrowOfHalfDestroyedIsEmpty)
-{
+TEST_F(RendererLifetime, BorrowOfHalfDestroyedIsEmpty) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -832,8 +763,7 @@ TEST_F(RendererLifetime, BorrowOfHalfDestroyedIsEmpty)
     EXPECT_FALSE(b.owns());
 }
 
-TEST_F(RendererLifetime, GetWindowIsBorrowed)
-{
+TEST_F(RendererLifetime, GetWindowIsBorrowed) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -851,8 +781,7 @@ TEST_F(RendererLifetime, GetWindowIsBorrowed)
     EXPECT_FALSE(sr.getWindow());
 }
 
-TEST_F(RendererLifetime, AdoptingHalfDestroyedFreesIt)
-{
+TEST_F(RendererLifetime, AdoptingHalfDestroyedFreesIt) {
     SDL_Window *rawWindow = SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_NE(rawWindow, nullptr) << SDL_GetError();
     SDL_Renderer *rawRenderer = SDL_CreateRenderer(rawWindow, "software");
@@ -863,8 +792,7 @@ TEST_F(RendererLifetime, AdoptingHalfDestroyedFreesIt)
     expectFreed(rawRenderer);
 }
 
-TEST_F(RendererLifetime, SoftwareRendererDiesWithVideo)
-{
+TEST_F(RendererLifetime, SoftwareRendererDiesWithVideo) {
     Sdlx::Surface s(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(s);
     Renderer r(s);
@@ -877,8 +805,7 @@ TEST_F(RendererLifetime, SoftwareRendererDiesWithVideo)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(RendererLifetime, EmptyAfterQuit)
-{
+TEST_F(RendererLifetime, EmptyAfterQuit) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(w);
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -902,8 +829,7 @@ TEST_F(RendererLifetime, EmptyAfterQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(RendererLifetime, SoftwareRendererHoldsItsSurface)
-{
+TEST_F(RendererLifetime, SoftwareRendererHoldsItsSurface) {
     SDL_Surface *raw = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(raw, nullptr) << SDL_GetError();
     Sdlx::Surface s(raw);
@@ -926,8 +852,7 @@ TEST_F(RendererLifetime, SoftwareRendererHoldsItsSurface)
     SDL_DestroySurface(raw);
 }
 
-TEST_F(RendererLifetime, SurfaceShareFollowsTheSurfaceKind)
-{
+TEST_F(RendererLifetime, SurfaceShareFollowsTheSurfaceKind) {
     SDL_Surface *raw = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(raw, nullptr) << SDL_GetError();
     {
@@ -946,29 +871,21 @@ TEST_F(RendererLifetime, SurfaceShareFollowsTheSurfaceKind)
     SDL_DestroySurface(raw);
 }
 
-namespace
-{
-class RendererLifetimeHold : public ::testing::Test
-{
+namespace {
+class RendererLifetimeHold : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     }
 
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 };
 } // namespace
 
-TEST_F(RendererLifetimeHold, WindowRendererHoldsVideo)
-{
+TEST_F(RendererLifetimeHold, WindowRendererHoldsVideo) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
-    if (!w)
-    {
+    if (!w) {
         GTEST_SKIP() << SDL_GetError();
     }
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -979,8 +896,7 @@ TEST_F(RendererLifetimeHold, WindowRendererHoldsVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(RendererLifetimeHold, SoftwareRendererTakesNoHold)
-{
+TEST_F(RendererLifetimeHold, SoftwareRendererTakesNoHold) {
     Sdlx::Surface s(8, 8, SDL_PIXELFORMAT_RGBA32);
     Renderer r(s);
     ASSERT_TRUE(r) << SDL_GetError();
@@ -992,12 +908,10 @@ TEST_F(RendererLifetimeHold, SoftwareRendererTakesNoHold)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(RendererLifetimeHold, CreateWithWindowIsBalanced)
-{
+TEST_F(RendererLifetimeHold, CreateWithWindowIsBalanced) {
     Window window;
     Renderer r;
-    if (!Renderer::createWithWindow("t", 16, 12, SDL_WINDOW_HIDDEN, window, r))
-    {
+    if (!Renderer::createWithWindow("t", 16, 12, SDL_WINDOW_HIDDEN, window, r)) {
         GTEST_SKIP() << SDL_GetError();
     }
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -1008,8 +922,7 @@ TEST_F(RendererLifetimeHold, CreateWithWindowIsBalanced)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(RendererLifetimeHold, CreateWithWindowFailsWithoutVideo)
-{
+TEST_F(RendererLifetimeHold, CreateWithWindowFailsWithoutVideo) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
     Window window;
     Renderer r;
@@ -1020,8 +933,7 @@ TEST_F(RendererLifetimeHold, CreateWithWindowFailsWithoutVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(RendererLifetimeHold, CreateWithWindowFailureKeepsTheError)
-{
+TEST_F(RendererLifetimeHold, CreateWithWindowFailureKeepsTheError) {
     Window window;
     Renderer r;
     EXPECT_FALSE(Renderer::createWithWindow("t", 16, 12, SDL_WINDOW_HIDDEN | SDL_WINDOW_MODAL, window, r));
@@ -1031,8 +943,7 @@ TEST_F(RendererLifetimeHold, CreateWithWindowFailureKeepsTheError)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(RendererLifetimeHold, AdoptedWindowRendererHoldsVideo)
-{
+TEST_F(RendererLifetimeHold, AdoptedWindowRendererHoldsVideo) {
     Sdlx::Subsystem video(SDL_INIT_VIDEO);
     ASSERT_TRUE(video) << SDL_GetError();
     SDL_Window *rawWindow = SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN);
@@ -1048,11 +959,9 @@ TEST_F(RendererLifetimeHold, AdoptedWindowRendererHoldsVideo)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
-TEST_F(RendererLifetimeHold, StaleHoldQuitsNothing)
-{
+TEST_F(RendererLifetimeHold, StaleHoldQuitsNothing) {
     Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
-    if (!w)
-    {
+    if (!w) {
         GTEST_SKIP() << SDL_GetError();
     }
     Renderer r(w, SDL_SOFTWARE_RENDERER);
@@ -1069,8 +978,7 @@ TEST_F(RendererLifetimeHold, StaleHoldQuitsNothing)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(RendererLifetimeHold, BorrowTakesNoHold)
-{
+TEST_F(RendererLifetimeHold, BorrowTakesNoHold) {
     Sdlx::Subsystem video(SDL_INIT_VIDEO);
     ASSERT_TRUE(video) << SDL_GetError();
     SDL_Window *rawWindow = SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN);
@@ -1084,17 +992,14 @@ TEST_F(RendererLifetimeHold, BorrowTakesNoHold)
     EXPECT_FALSE(b);
 }
 
-TEST(RendererDriverTest, ListsTheBuiltInDrivers)
-{
+TEST(RendererDriverTest, ListsTheBuiltInDrivers) {
     int const n = Renderer::getNumDrivers();
     ASSERT_GT(n, 0);
     bool foundSoftware = false;
-    for (int i = 0; i < n; ++i)
-    {
+    for (int i = 0; i < n; ++i) {
         char const *name = Renderer::getDriverName(i);
         ASSERT_NE(name, nullptr);
-        if (std::strcmp(name, "software") == 0)
-        {
+        if (std::strcmp(name, "software") == 0) {
             foundSoftware = true;
         }
     }
@@ -1105,16 +1010,14 @@ TEST(RendererDriverTest, ListsTheBuiltInDrivers)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'index' is invalid");
 }
 
-TEST_F(RendererWithSurfaceTest, DrawsFormattedDebugText)
-{
+TEST_F(RendererWithSurfaceTest, DrawsFormattedDebugText) {
     Surface a(SIZE, SIZE, SDL_PIXELFORMAT_RGBA32);
     Surface b(SIZE, SIZE, SDL_PIXELFORMAT_RGBA32);
     Renderer ra(a);
     ASSERT_TRUE(ra);
     Renderer rb(b);
     ASSERT_TRUE(rb);
-    for (Renderer *r : {&ra, &rb})
-    {
+    for (Renderer *r : {&ra, &rb}) {
         EXPECT_TRUE(r->setDrawColor(0, 0, 0, 255));
         EXPECT_TRUE(r->clear());
         EXPECT_TRUE(r->setDrawColor(255, 255, 255, 255));
@@ -1124,10 +1027,8 @@ TEST_F(RendererWithSurfaceTest, DrawsFormattedDebugText)
     EXPECT_TRUE(ra.flush());
     EXPECT_TRUE(rb.flush());
     bool anyLit = false;
-    for (int y = 0; y < SIZE; ++y)
-    {
-        for (int x = 0; x < SIZE; ++x)
-        {
+    for (int y = 0; y < SIZE; ++y) {
+        for (int x = 0; x < SIZE; ++x) {
             Uint8 ar = 0, ag = 0, ab = 0, aa = 0, br = 0, bg = 0, bb = 0, ba = 0;
             ASSERT_TRUE(a.readPixel(x, y, ar, ag, ab, aa));
             ASSERT_TRUE(b.readPixel(x, y, br, bg, bb, ba));
@@ -1135,8 +1036,7 @@ TEST_F(RendererWithSurfaceTest, DrawsFormattedDebugText)
             EXPECT_EQ(ag, bg);
             EXPECT_EQ(ab, bb);
             EXPECT_EQ(aa, ba);
-            if (ar != 0 || ag != 0 || ab != 0)
-            {
+            if (ar != 0 || ag != 0 || ab != 0) {
                 anyLit = true;
             }
         }
@@ -1144,8 +1044,7 @@ TEST_F(RendererWithSurfaceTest, DrawsFormattedDebugText)
     EXPECT_TRUE(anyLit);
 }
 
-TEST_F(RendererWithSurfaceTest, FormattedDebugTextRefusesANullFormat)
-{
+TEST_F(RendererWithSurfaceTest, FormattedDebugTextRefusesANullFormat) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     EXPECT_FALSE(r.drawDebugTextFormat(0.0f, 0.0f, nullptr));
@@ -1154,8 +1053,7 @@ TEST_F(RendererWithSurfaceTest, FormattedDebugTextRefusesANullFormat)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'renderer' is invalid");
 }
 
-TEST_F(RendererWithSurfaceTest, MetalAndVulkanPassThroughsFailOnSoftware)
-{
+TEST_F(RendererWithSurfaceTest, MetalAndVulkanPassThroughsFailOnSoftware) {
     Renderer r(target_);
     ASSERT_TRUE(r);
     SDL_SetError("unchanged");
@@ -1170,8 +1068,7 @@ TEST_F(RendererWithSurfaceTest, MetalAndVulkanPassThroughsFailOnSoftware)
     EXPECT_FALSE(empty.addVulkanSemaphores(0, 0, 0));
 }
 
-TEST_F(RendererWithWindowTest, FromWindowFindsTheRenderer)
-{
+TEST_F(RendererWithWindowTest, FromWindowFindsTheRenderer) {
     Window window("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(window);
     Renderer r(window);
@@ -1184,8 +1081,7 @@ TEST_F(RendererWithWindowTest, FromWindowFindsTheRenderer)
     EXPECT_FALSE(Renderer::fromWindow(window));
 }
 
-TEST_F(RendererWithWindowTest, FromWindowIsEmptyWithoutARenderer)
-{
+TEST_F(RendererWithWindowTest, FromWindowIsEmptyWithoutARenderer) {
     Window window("test", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_TRUE(window);
     EXPECT_FALSE(Renderer::fromWindow(window));

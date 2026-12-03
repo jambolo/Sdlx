@@ -18,48 +18,39 @@ static_assert(std::is_nothrow_default_constructible_v<EventFilter>, "EventFilter
 static_assert(!std::is_convertible_v<EventFilter, bool>, "EventFilter must convert to bool only explicitly");
 static_assert(!std::is_convertible_v<EventFilter::Function, EventFilter>, "Creating a filter must be explicit");
 
-namespace
-{
+namespace {
 
 // Counts the events it sees, and drops SDL_EVENT_USER events
-bool SDLCALL countAndDropUser(void *userdata, SDL_Event *event)
-{
+bool SDLCALL countAndDropUser(void *userdata, SDL_Event *event) {
     ++*static_cast<int *>(userdata);
     return event->type != SDL_EVENT_USER;
 }
 
 // Initializes the events subsystem for each test, so each starts with an empty queue and no filter
-class EventFilterWithEventsTest : public ::testing::Test
-{
+class EventFilterWithEventsTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
         Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         Event::setFilter(nullptr, nullptr);
         SDL_QuitSubSystem(SDL_INIT_EVENTS);
     }
 };
 
 // Like the above, but a test may quit the events subsystem itself
-class EventFilterLifetime : public ::testing::Test
-{
+class EventFilterLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
         Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         Event::setFilter(nullptr, nullptr);
-        if (SDL_WasInit(SDL_INIT_EVENTS) != 0)
-        {
+        if (SDL_WasInit(SDL_INIT_EVENTS) != 0) {
             SDL_QuitSubSystem(SDL_INIT_EVENTS);
         }
     }
@@ -67,8 +58,7 @@ class EventFilterLifetime : public ::testing::Test
 
 } // namespace
 
-TEST(EventFilterTest, DefaultIsEmpty)
-{
+TEST(EventFilterTest, DefaultIsEmpty) {
     EventFilter f;
     EXPECT_FALSE(f);
     SDL_SetError("unchanged");
@@ -76,8 +66,7 @@ TEST(EventFilterTest, DefaultIsEmpty)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST(EventFilterTest, RefusesAnEmptyFunction)
-{
+TEST(EventFilterTest, RefusesAnEmptyFunction) {
     SDL_EventFilter filter = nullptr;
     void *userdata = nullptr;
     EventFilter f{EventFilter::Function()};
@@ -86,8 +75,7 @@ TEST(EventFilterTest, RefusesAnEmptyFunction)
     EXPECT_FALSE(Event::getFilter(filter, userdata));
 }
 
-TEST_F(EventFilterWithEventsTest, DropsRejectedEvents)
-{
+TEST_F(EventFilterWithEventsTest, DropsRejectedEvents) {
     EventFilter f([](Event const &e) { return e.type() != SDL_EVENT_USER; });
     EXPECT_TRUE(f);
     EXPECT_FALSE(Event(SDL_EVENT_USER).push());
@@ -98,8 +86,7 @@ TEST_F(EventFilterWithEventsTest, DropsRejectedEvents)
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
-TEST_F(EventFilterWithEventsTest, FiltersTheQueueWhenInstalled)
-{
+TEST_F(EventFilterWithEventsTest, FiltersTheQueueWhenInstalled) {
     EXPECT_TRUE(Event(SDL_EVENT_USER).push());
     EXPECT_TRUE(Event(SDL_EVENT_QUIT).push());
     EventFilter f([](Event const &e) { return e.type() != SDL_EVENT_USER; });
@@ -108,8 +95,7 @@ TEST_F(EventFilterWithEventsTest, FiltersTheQueueWhenInstalled)
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
-TEST_F(EventFilterWithEventsTest, RemovedWhenDestroyed)
-{
+TEST_F(EventFilterWithEventsTest, RemovedWhenDestroyed) {
     SDL_EventFilter filter = nullptr;
     void *userdata = nullptr;
     {
@@ -121,8 +107,7 @@ TEST_F(EventFilterWithEventsTest, RemovedWhenDestroyed)
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
-TEST_F(EventFilterWithEventsTest, RestoresThePreviousFilter)
-{
+TEST_F(EventFilterWithEventsTest, RestoresThePreviousFilter) {
     SDL_EventFilter filter = nullptr;
     void *userdata = nullptr;
     int count = 0;
@@ -138,8 +123,7 @@ TEST_F(EventFilterWithEventsTest, RestoresThePreviousFilter)
     EXPECT_EQ(userdata, &count);
 }
 
-TEST_F(EventFilterWithEventsTest, NestedFiltersRestoreInReverseOrder)
-{
+TEST_F(EventFilterWithEventsTest, NestedFiltersRestoreInReverseOrder) {
     int countA = 0;
     int countB = 0;
     EventFilter a([&countA](Event const &) {
@@ -162,8 +146,7 @@ TEST_F(EventFilterWithEventsTest, NestedFiltersRestoreInReverseOrder)
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
-TEST_F(EventFilterWithEventsTest, LeavesAFilterThatReplacedIt)
-{
+TEST_F(EventFilterWithEventsTest, LeavesAFilterThatReplacedIt) {
     SDL_EventFilter filter = nullptr;
     void *userdata = nullptr;
     EventFilter f([](Event const &) { return true; });
@@ -175,8 +158,7 @@ TEST_F(EventFilterWithEventsTest, LeavesAFilterThatReplacedIt)
     EXPECT_EQ(userdata, &count);
 }
 
-TEST_F(EventFilterWithEventsTest, OutOfOrderEndRemovesAnEndedPrevious)
-{
+TEST_F(EventFilterWithEventsTest, OutOfOrderEndRemovesAnEndedPrevious) {
     SDL_EventFilter filter = nullptr;
     void *userdata = nullptr;
     EventFilter a([](Event const &) { return true; });
@@ -188,8 +170,7 @@ TEST_F(EventFilterWithEventsTest, OutOfOrderEndRemovesAnEndedPrevious)
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
-TEST_F(EventFilterWithEventsTest, MoveKeepsTheFilter)
-{
+TEST_F(EventFilterWithEventsTest, MoveKeepsTheFilter) {
     SDL_EventFilter filter = nullptr;
     void *userdata = nullptr;
     EventFilter a([](Event const &e) { return e.type() != SDL_EVENT_USER; });
@@ -204,8 +185,7 @@ TEST_F(EventFilterWithEventsTest, MoveKeepsTheFilter)
     Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
-TEST_F(EventFilterLifetime, ClearedWhenEventsQuit)
-{
+TEST_F(EventFilterLifetime, ClearedWhenEventsQuit) {
     SDL_EventFilter filter = nullptr;
     void *userdata = nullptr;
     EventFilter f([](Event const &e) { return e.type() != SDL_EVENT_USER; });
@@ -218,8 +198,7 @@ TEST_F(EventFilterLifetime, ClearedWhenEventsQuit)
     EXPECT_FALSE(Event::getFilter(filter, userdata));
 }
 
-TEST_F(EventFilterLifetime, CallableIsReleasedOnDestruction)
-{
+TEST_F(EventFilterLifetime, CallableIsReleasedOnDestruction) {
     auto token = std::make_shared<int>(1);
     std::weak_ptr<int> weak = token;
     {

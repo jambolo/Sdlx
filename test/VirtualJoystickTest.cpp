@@ -20,15 +20,13 @@ static_assert(std::is_nothrow_move_constructible_v<Sdlx::VirtualJoystick>);
 static_assert(std::is_nothrow_move_assignable_v<Sdlx::VirtualJoystick>);
 static_assert(!std::is_convertible_v<Sdlx::VirtualJoystick, bool>);
 
-namespace
-{
+namespace {
 
 char const *const g_invalidJoystick = "Parameter 'joystick' is invalid";
 char const *const g_unsupported = "That operation is not supported";
 
 // A plain joystick description with a few of each input.
-SDL_VirtualJoystickDesc makeDesc(char const *name = "Sdlx Test Pad")
-{
+SDL_VirtualJoystickDesc makeDesc(char const *name = "Sdlx Test Pad") {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_UNKNOWN;
@@ -42,14 +40,12 @@ SDL_VirtualJoystickDesc makeDesc(char const *name = "Sdlx Test Pad")
     return desc;
 }
 
-bool contains(std::vector<SDL_JoystickID> const &ids, SDL_JoystickID id)
-{
+bool contains(std::vector<SDL_JoystickID> const &ids, SDL_JoystickID id) {
     return std::find(ids.begin(), ids.end(), id) != ids.end();
 }
 
 // Records what the callbacks of a virtual joystick received.
-struct Record
-{
+struct Record {
     int updates = 0;
     std::vector<int> playerIndexes;
     std::vector<std::pair<Uint16, Uint16>> rumbles;
@@ -59,8 +55,7 @@ struct Record
     std::vector<bool> sensors;
 };
 
-Sdlx::VirtualJoystick::Callbacks recordingCallbacks(Record &record)
-{
+Sdlx::VirtualJoystick::Callbacks recordingCallbacks(Record &record) {
     Sdlx::VirtualJoystick::Callbacks callbacks;
     callbacks.update = [&record] { ++record.updates; };
     callbacks.setPlayerIndex = [&record](int index) { record.playerIndexes.push_back(index); };
@@ -90,13 +85,10 @@ Sdlx::VirtualJoystick::Callbacks recordingCallbacks(Record &record)
 
 } // namespace
 
-class VirtualJoystickTest : public ::testing::Test
-{
+class VirtualJoystickTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
-        if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK))
-        {
+    void SetUp() override {
+        if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
@@ -104,13 +96,10 @@ class VirtualJoystickTest : public ::testing::Test
     void TearDown() override { SDL_Quit(); }
 };
 
-class VirtualJoystickLifetime : public ::testing::Test
-{
+class VirtualJoystickLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
-        if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK))
-        {
+    void SetUp() override {
+        if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
@@ -118,8 +107,7 @@ class VirtualJoystickLifetime : public ::testing::Test
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(VirtualJoystickTest, AttachMakesAnOpenVirtualDevice)
-{
+TEST_F(VirtualJoystickTest, AttachMakesAnOpenVirtualDevice) {
     SDL_VirtualJoystickDesc desc = makeDesc();
     desc.type = SDL_JOYSTICK_TYPE_WHEEL;
     Sdlx::VirtualJoystick vj(desc);
@@ -146,8 +134,7 @@ TEST_F(VirtualJoystickTest, AttachMakesAnOpenVirtualDevice)
     EXPECT_TRUE(joystick.isConnected());
 }
 
-TEST_F(VirtualJoystickTest, NullNameGetsTheDefaultName)
-{
+TEST_F(VirtualJoystickTest, NullNameGetsTheDefaultName) {
     SDL_VirtualJoystickDesc desc = makeDesc(nullptr);
     desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
     Sdlx::VirtualJoystick vj(desc);
@@ -155,8 +142,7 @@ TEST_F(VirtualJoystickTest, NullNameGetsTheDefaultName)
     EXPECT_EQ(Sdlx::Joystick::getNameForID(vj.getID()), "Virtual Controller");
 }
 
-TEST_F(VirtualJoystickTest, EmptyObject)
-{
+TEST_F(VirtualJoystickTest, EmptyObject) {
     Sdlx::VirtualJoystick vj;
     EXPECT_FALSE(vj);
     EXPECT_EQ(vj.getID(), 0u);
@@ -166,8 +152,7 @@ TEST_F(VirtualJoystickTest, EmptyObject)
     EXPECT_FALSE(vj);
 }
 
-TEST_F(VirtualJoystickTest, MoveConstructionTransfersTheDevice)
-{
+TEST_F(VirtualJoystickTest, MoveConstructionTransfersTheDevice) {
     Sdlx::VirtualJoystick a(makeDesc());
     ASSERT_TRUE(a);
     SDL_JoystickID id = a.getID();
@@ -179,8 +164,7 @@ TEST_F(VirtualJoystickTest, MoveConstructionTransfersTheDevice)
     EXPECT_TRUE(contains(Sdlx::Joystick::getAll(), id));
 }
 
-TEST_F(VirtualJoystickTest, MoveAssignmentDetachesTheOldDevice)
-{
+TEST_F(VirtualJoystickTest, MoveAssignmentDetachesTheOldDevice) {
     Sdlx::VirtualJoystick a(makeDesc("A"));
     Sdlx::VirtualJoystick b(makeDesc("B"));
     ASSERT_TRUE(a);
@@ -195,8 +179,7 @@ TEST_F(VirtualJoystickTest, MoveAssignmentDetachesTheOldDevice)
     EXPECT_FALSE(contains(all, idB));
 }
 
-TEST_F(VirtualJoystickTest, SwapExchangesTheDevices)
-{
+TEST_F(VirtualJoystickTest, SwapExchangesTheDevices) {
     Sdlx::VirtualJoystick a(makeDesc("A"));
     Sdlx::VirtualJoystick b;
     SDL_JoystickID idA = a.getID();
@@ -208,8 +191,7 @@ TEST_F(VirtualJoystickTest, SwapExchangesTheDevices)
     EXPECT_FALSE(b);
 }
 
-TEST_F(VirtualJoystickTest, ReleaseKeepsTheDeviceAttached)
-{
+TEST_F(VirtualJoystickTest, ReleaseKeepsTheDeviceAttached) {
     Sdlx::VirtualJoystick vj(makeDesc());
     ASSERT_TRUE(vj);
     SDL_JoystickID id = vj.getID();
@@ -221,8 +203,7 @@ TEST_F(VirtualJoystickTest, ReleaseKeepsTheDeviceAttached)
     EXPECT_FALSE(contains(Sdlx::Joystick::getAll(), id));
 }
 
-TEST_F(VirtualJoystickTest, ResetDetachesTheDevice)
-{
+TEST_F(VirtualJoystickTest, ResetDetachesTheDevice) {
     Sdlx::VirtualJoystick vj(makeDesc());
     ASSERT_TRUE(vj);
     SDL_JoystickID id = vj.getID();
@@ -232,8 +213,7 @@ TEST_F(VirtualJoystickTest, ResetDetachesTheDevice)
     EXPECT_FALSE(contains(Sdlx::Joystick::getAll(), id));
 }
 
-TEST_F(VirtualJoystickTest, SettersReachTheJoystickAtUpdate)
-{
+TEST_F(VirtualJoystickTest, SettersReachTheJoystickAtUpdate) {
     Sdlx::VirtualJoystick vj(makeDesc());
     ASSERT_TRUE(vj);
     Sdlx::Joystick joystick = vj.getJoystick();
@@ -257,8 +237,7 @@ TEST_F(VirtualJoystickTest, SettersReachTheJoystickAtUpdate)
     EXPECT_EQ(joystick.getHat(0), SDL_HAT_LEFTDOWN);
 }
 
-TEST_F(VirtualJoystickTest, TouchpadAndSensorDataSucceed)
-{
+TEST_F(VirtualJoystickTest, TouchpadAndSensorDataSucceed) {
     SDL_VirtualJoystickTouchpadDesc touchpad = {};
     touchpad.nfingers = 2;
     SDL_VirtualJoystickSensorDesc sensor = {};
@@ -284,8 +263,7 @@ TEST_F(VirtualJoystickTest, TouchpadAndSensorDataSucceed)
     EXPECT_FALSE(vj.setTouchpad(-1, 0, true, 0.0f, 0.0f, 0.0f));
 }
 
-TEST_F(VirtualJoystickTest, SettersReportIndexErrors)
-{
+TEST_F(VirtualJoystickTest, SettersReportIndexErrors) {
     Sdlx::VirtualJoystick vj(makeDesc());
     ASSERT_TRUE(vj);
     EXPECT_FALSE(vj.setAxis(4, 1));
@@ -300,8 +278,7 @@ TEST_F(VirtualJoystickTest, SettersReportIndexErrors)
     EXPECT_STREQ(SDL_GetError(), "Invalid hat index");
 }
 
-TEST_F(VirtualJoystickTest, EmptyObjectSettersFail)
-{
+TEST_F(VirtualJoystickTest, EmptyObjectSettersFail) {
     Sdlx::VirtualJoystick vj;
     float values[1] = {0.0f};
     EXPECT_FALSE(vj.setAxis(0, 1));
@@ -323,8 +300,7 @@ TEST_F(VirtualJoystickTest, EmptyObjectSettersFail)
     EXPECT_STREQ(SDL_GetError(), g_invalidJoystick);
 }
 
-TEST_F(VirtualJoystickTest, SendSensorDataChecksArguments)
-{
+TEST_F(VirtualJoystickTest, SendSensorDataChecksArguments) {
     SDL_VirtualJoystickSensorDesc sensor = {};
     sensor.type = SDL_SENSOR_ACCEL;
     SDL_VirtualJoystickDesc desc = makeDesc();
@@ -340,8 +316,7 @@ TEST_F(VirtualJoystickTest, SendSensorDataChecksArguments)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'data' is invalid");
 }
 
-TEST_F(VirtualJoystickTest, CallbacksReceiveSdlArguments)
-{
+TEST_F(VirtualJoystickTest, CallbacksReceiveSdlArguments) {
     Record record;
     SDL_VirtualJoystickDesc desc = makeDesc();
     Sdlx::VirtualJoystick vj(desc, recordingCallbacks(record));
@@ -386,8 +361,7 @@ TEST_F(VirtualJoystickTest, CallbacksReceiveSdlArguments)
     EXPECT_EQ(record.effects[1], (std::vector<Uint8>{6, 5}));
 }
 
-TEST_F(VirtualJoystickTest, SetSensorsEnabledCallbackRuns)
-{
+TEST_F(VirtualJoystickTest, SetSensorsEnabledCallbackRuns) {
     Record record;
     SDL_VirtualJoystickSensorDesc sensor = {};
     sensor.type = SDL_SENSOR_ACCEL;
@@ -412,8 +386,7 @@ TEST_F(VirtualJoystickTest, SetSensorsEnabledCallbackRuns)
     EXPECT_FALSE(record.sensors[1]);
 }
 
-TEST_F(VirtualJoystickTest, AbsentCallablesAreNotSupported)
-{
+TEST_F(VirtualJoystickTest, AbsentCallablesAreNotSupported) {
     Sdlx::VirtualJoystick vj(makeDesc());
     ASSERT_TRUE(vj);
     Sdlx::Joystick joystick = vj.getJoystick();
@@ -432,8 +405,7 @@ TEST_F(VirtualJoystickTest, AbsentCallablesAreNotSupported)
     EXPECT_STREQ(SDL_GetError(), g_unsupported);
 }
 
-TEST_F(VirtualJoystickTest, CapabilitiesFollowThePresentCallables)
-{
+TEST_F(VirtualJoystickTest, CapabilitiesFollowThePresentCallables) {
     {
         Sdlx::VirtualJoystick none(makeDesc());
         ASSERT_TRUE(none);
@@ -465,8 +437,7 @@ TEST_F(VirtualJoystickTest, CapabilitiesFollowThePresentCallables)
     }
 }
 
-TEST_F(VirtualJoystickLifetime, DestructorDetachesAndFreesTheCallables)
-{
+TEST_F(VirtualJoystickLifetime, DestructorDetachesAndFreesTheCallables) {
     auto tracker = std::make_shared<int>(0);
     SDL_JoystickID id = 0;
     Sdlx::Joystick owner;
@@ -487,8 +458,7 @@ TEST_F(VirtualJoystickLifetime, DestructorDetachesAndFreesTheCallables)
     EXPECT_EQ(tracker.use_count(), 1);
 }
 
-TEST_F(VirtualJoystickLifetime, SdlQuitEmptiesTheObjectAndFreesTheCallables)
-{
+TEST_F(VirtualJoystickLifetime, SdlQuitEmptiesTheObjectAndFreesTheCallables) {
     auto tracker = std::make_shared<int>(0);
     Sdlx::VirtualJoystick::Callbacks callbacks;
     callbacks.update = [tracker] { ++*tracker; };
@@ -503,8 +473,7 @@ TEST_F(VirtualJoystickLifetime, SdlQuitEmptiesTheObjectAndFreesTheCallables)
     EXPECT_FALSE(vj);
 }
 
-TEST_F(VirtualJoystickLifetime, ReleasedDeviceFreesTheCallablesWhenDetachedRaw)
-{
+TEST_F(VirtualJoystickLifetime, ReleasedDeviceFreesTheCallablesWhenDetachedRaw) {
     auto tracker = std::make_shared<int>(0);
     SDL_JoystickID id = 0;
     {
@@ -520,8 +489,7 @@ TEST_F(VirtualJoystickLifetime, ReleasedDeviceFreesTheCallablesWhenDetachedRaw)
     EXPECT_EQ(tracker.use_count(), 1);
 }
 
-TEST_F(VirtualJoystickLifetime, AttachFailureAfterTheCopyFreesTheCallables)
-{
+TEST_F(VirtualJoystickLifetime, AttachFailureAfterTheCopyFreesTheCallables) {
     auto tracker = std::make_shared<int>(0);
     SDL_VirtualJoystickDesc desc = makeDesc();
     desc.ntouchpads = 1;

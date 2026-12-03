@@ -1,4 +1,4 @@
-// Tests for EventWatch. These run headless: they use the SDL event queue and never create a window.
+// Tests for EventWatch. These run headless: they use the event queue and never create a window.
 
 #include <Sdlx/Event.h>
 #include <Sdlx/EventWatch.h>
@@ -21,41 +21,33 @@ static_assert(std::is_nothrow_default_constructible_v<EventWatch>);
 static_assert(!std::is_convertible_v<EventWatch, bool>);
 static_assert(!std::is_convertible_v<EventWatch::Function, EventWatch>);
 
-namespace
-{
+namespace {
 
 // Initializes the events subsystem for each test, so each starts with an empty queue and no filter
-class EventWatchWithEventsTest : public ::testing::Test
-{
+class EventWatchWithEventsTest : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
         Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         Event::setFilter(nullptr, nullptr);
         SDL_QuitSubSystem(SDL_INIT_EVENTS);
     }
 };
 
 // Like EventWatchWithEventsTest, but a test may quit the events subsystem itself
-class EventWatchLifetime : public ::testing::Test
-{
+class EventWatchLifetime : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
         Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     }
 
-    void TearDown() override
-    {
+    void TearDown() override {
         Event::setFilter(nullptr, nullptr);
-        if (SDL_WasInit(SDL_INIT_EVENTS) != 0)
-        {
+        if (SDL_WasInit(SDL_INIT_EVENTS) != 0) {
             SDL_QuitSubSystem(SDL_INIT_EVENTS);
         }
     }
@@ -63,8 +55,7 @@ class EventWatchLifetime : public ::testing::Test
 
 } // namespace
 
-TEST(EventWatchTest, DefaultIsEmpty)
-{
+TEST(EventWatchTest, DefaultIsEmpty) {
     EventWatch w;
     EXPECT_FALSE(w);
 
@@ -75,8 +66,7 @@ TEST(EventWatchTest, DefaultIsEmpty)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST(EventWatchTest, RefusesAnEmptyFunction)
-{
+TEST(EventWatchTest, RefusesAnEmptyFunction) {
     SDL_ClearError();
     EventWatch w{EventWatch::Function()};
 
@@ -84,14 +74,12 @@ TEST(EventWatchTest, RefusesAnEmptyFunction)
     EXPECT_STREQ(SDL_GetError(), "Parameter 'function' is invalid");
 }
 
-TEST_F(EventWatchWithEventsTest, SeesPushedEvents)
-{
+TEST_F(EventWatchWithEventsTest, SeesPushedEvents) {
     std::vector<Uint32> types;
     std::vector<Sint32> codes;
     EventWatch w([&](Event const &e) {
         types.push_back(e.type());
-        if (e.type() == SDL_EVENT_USER)
-        {
+        if (e.type() == SDL_EVENT_USER) {
             codes.push_back(e->user.code);
         }
     });
@@ -108,8 +96,7 @@ TEST_F(EventWatchWithEventsTest, SeesPushedEvents)
     EXPECT_TRUE(Event::has(SDL_EVENT_USER));
 }
 
-TEST_F(EventWatchWithEventsTest, StopsWhenDestroyed)
-{
+TEST_F(EventWatchWithEventsTest, StopsWhenDestroyed) {
     int count = 0;
     {
         EventWatch w([&count](Event const &) { ++count; });
@@ -122,8 +109,7 @@ TEST_F(EventWatchWithEventsTest, StopsWhenDestroyed)
     EXPECT_EQ(count, 1);
 }
 
-TEST_F(EventWatchWithEventsTest, ResetStops)
-{
+TEST_F(EventWatchWithEventsTest, ResetStops) {
     int count = 0;
     EventWatch w([&count](Event const &) { ++count; });
     ASSERT_TRUE(w);
@@ -135,8 +121,7 @@ TEST_F(EventWatchWithEventsTest, ResetStops)
     EXPECT_EQ(count, 0);
 }
 
-TEST_F(EventWatchWithEventsTest, MoveKeepsTheWatch)
-{
+TEST_F(EventWatchWithEventsTest, MoveKeepsTheWatch) {
     int countA = 0;
     int countC = 0;
     EventWatch a([&countA](Event const &) { ++countA; });
@@ -155,8 +140,7 @@ TEST_F(EventWatchWithEventsTest, MoveKeepsTheWatch)
     EXPECT_EQ(countC, 1);
 }
 
-TEST_F(EventWatchWithEventsTest, SeveralWatchesAllSeeTheEvent)
-{
+TEST_F(EventWatchWithEventsTest, SeveralWatchesAllSeeTheEvent) {
     int count1 = 0;
     int count2 = 0;
     EventWatch w1([&count1](Event const &) { ++count1; });
@@ -168,8 +152,7 @@ TEST_F(EventWatchWithEventsTest, SeveralWatchesAllSeeTheEvent)
     EXPECT_EQ(count2, 1);
 }
 
-TEST_F(EventWatchWithEventsTest, WatchCanEndItselfDuringACall)
-{
+TEST_F(EventWatchWithEventsTest, WatchCanEndItselfDuringACall) {
     std::optional<EventWatch> w;
     int calls = 0;
     w.emplace([&](Event const &) {
@@ -185,8 +168,7 @@ TEST_F(EventWatchWithEventsTest, WatchCanEndItselfDuringACall)
     EXPECT_EQ(calls, 1);
 }
 
-TEST_F(EventWatchWithEventsTest, RunsOnThePushingThread)
-{
+TEST_F(EventWatchWithEventsTest, RunsOnThePushingThread) {
     std::thread::id watchId;
     EventWatch w([&watchId](Event const &) { watchId = std::this_thread::get_id(); });
     ASSERT_TRUE(w);
@@ -202,8 +184,7 @@ TEST_F(EventWatchWithEventsTest, RunsOnThePushingThread)
     EXPECT_NE(watchId, std::this_thread::get_id());
 }
 
-TEST_F(EventWatchLifetime, DroppedWhenEventsQuit)
-{
+TEST_F(EventWatchLifetime, DroppedWhenEventsQuit) {
     int count = 0;
     EventWatch w([&count](Event const &) { ++count; });
     ASSERT_TRUE(w);
@@ -220,8 +201,7 @@ TEST_F(EventWatchLifetime, DroppedWhenEventsQuit)
     EXPECT_STREQ(SDL_GetError(), "unchanged");
 }
 
-TEST_F(EventWatchLifetime, HarmlessAfterQuit)
-{
+TEST_F(EventWatchLifetime, HarmlessAfterQuit) {
     auto token = std::make_shared<int>(1);
     std::weak_ptr<int> weak = token;
     EventWatch w([token](Event const &) {});
@@ -234,8 +214,7 @@ TEST_F(EventWatchLifetime, HarmlessAfterQuit)
     EXPECT_TRUE(weak.expired());
 }
 
-TEST_F(EventWatchLifetime, CallableIsReleasedOnDestruction)
-{
+TEST_F(EventWatchLifetime, CallableIsReleasedOnDestruction) {
     std::weak_ptr<int> weak;
     {
         auto token = std::make_shared<int>(1);

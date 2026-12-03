@@ -17,11 +17,9 @@
 #include <thread>
 #include <vector>
 
-namespace
-{
+namespace {
 // What a cleanup observed: how often it ran, on which thread, and (if order is set) its name appended to *order.
-struct CleanupRecord
-{
+struct CleanupRecord {
     std::string name;
     std::vector<std::string> *order = nullptr;
     int count = 0;
@@ -29,51 +27,39 @@ struct CleanupRecord
 };
 
 // Cleanup callback; userdata is a CleanupRecord *.
-void SDLCALL recordCleanup(void *userdata, void *)
-{
+void SDLCALL recordCleanup(void *userdata, void *) {
     auto *record = static_cast<CleanupRecord *>(userdata);
     ++record->count;
     record->thread = std::this_thread::get_id();
-    if (record->order != nullptr)
-    {
+    if (record->order != nullptr) {
         record->order->push_back(record->name);
     }
 }
 
 // Installs pointer property `name` (value = record, cleanup = recordCleanup, userdata = record) on props; returns SDL's
 // result.
-bool observe(SDL_PropertiesID props, CleanupRecord *record, char const *name = "test.observed")
-{
+bool observe(SDL_PropertiesID props, CleanupRecord *record, char const *name = "test.observed") {
     return SDL_SetPointerPropertyWithCleanup(props, name, record, recordCleanup, record);
 }
 } // namespace
 
-class LifetimeSdlBehaviorProperties : public ::testing::Test
-{
+class LifetimeSdlBehaviorProperties : public ::testing::Test {
   protected:
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 
     CleanupRecord a;
     CleanupRecord b;
 };
 
-class LifetimeSdlBehaviorQuit : public ::testing::Test
-{
+class LifetimeSdlBehaviorQuit : public ::testing::Test {
   protected:
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 
     std::vector<std::string> order;
     CleanupRecord globalRecord;
     CleanupRecord appRecord;
 
-    void observeBoth()
-    {
+    void observeBoth() {
         globalRecord.name = "global";
         globalRecord.order = &order;
         appRecord.name = "app";
@@ -85,17 +71,12 @@ class LifetimeSdlBehaviorQuit : public ::testing::Test
     }
 };
 
-class LifetimeSdlBehaviorSubsystem : public ::testing::Test
-{
+class LifetimeSdlBehaviorSubsystem : public ::testing::Test {
   protected:
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(LifetimeSdlBehaviorProperties, CleanupRunsOnceOnDestroy)
-{
+TEST_F(LifetimeSdlBehaviorProperties, CleanupRunsOnceOnDestroy) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     ASSERT_TRUE(observe(props, &a));
@@ -104,8 +85,7 @@ TEST_F(LifetimeSdlBehaviorProperties, CleanupRunsOnceOnDestroy)
     EXPECT_EQ(a.count, 1);
 }
 
-TEST_F(LifetimeSdlBehaviorProperties, ReplaceRunsOldCleanup)
-{
+TEST_F(LifetimeSdlBehaviorProperties, ReplaceRunsOldCleanup) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     ASSERT_TRUE(observe(props, &a));
@@ -119,14 +99,12 @@ TEST_F(LifetimeSdlBehaviorProperties, ReplaceRunsOldCleanup)
     EXPECT_EQ(b.count, 1);
 }
 
-TEST_F(LifetimeSdlBehaviorProperties, FailedSetOnZeroPropsRunsCleanupImmediately)
-{
+TEST_F(LifetimeSdlBehaviorProperties, FailedSetOnZeroPropsRunsCleanupImmediately) {
     EXPECT_FALSE(observe(0, &a));
     EXPECT_EQ(a.count, 1);
 }
 
-TEST_F(LifetimeSdlBehaviorProperties, FailedSetOnDestroyedPropsRunsCleanupImmediately)
-{
+TEST_F(LifetimeSdlBehaviorProperties, FailedSetOnDestroyedPropsRunsCleanupImmediately) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     SDL_DestroyProperties(props);
@@ -134,8 +112,7 @@ TEST_F(LifetimeSdlBehaviorProperties, FailedSetOnDestroyedPropsRunsCleanupImmedi
     EXPECT_EQ(a.count, 1);
 }
 
-TEST_F(LifetimeSdlBehaviorProperties, CleanupRunsOnDestroyingThread)
-{
+TEST_F(LifetimeSdlBehaviorProperties, CleanupRunsOnDestroyingThread) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     ASSERT_TRUE(observe(props, &a));
@@ -150,8 +127,7 @@ TEST_F(LifetimeSdlBehaviorProperties, CleanupRunsOnDestroyingThread)
     EXPECT_NE(a.thread, std::this_thread::get_id());
 }
 
-TEST_F(LifetimeSdlBehaviorProperties, LockIsRecursiveOnLockingThread)
-{
+TEST_F(LifetimeSdlBehaviorProperties, LockIsRecursiveOnLockingThread) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     int value = 0;
@@ -165,8 +141,7 @@ TEST_F(LifetimeSdlBehaviorProperties, LockIsRecursiveOnLockingThread)
     SDL_DestroyProperties(props);
 }
 
-TEST_F(LifetimeSdlBehaviorProperties, LockBlocksOtherThreads)
-{
+TEST_F(LifetimeSdlBehaviorProperties, LockBlocksOtherThreads) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     int value = 0;
@@ -185,8 +160,7 @@ TEST_F(LifetimeSdlBehaviorProperties, LockBlocksOtherThreads)
     SDL_DestroyProperties(props);
 }
 
-TEST_F(LifetimeSdlBehaviorProperties, DestroyedIdIsRejectedAndIdsNeverReset)
-{
+TEST_F(LifetimeSdlBehaviorProperties, DestroyedIdIsRejectedAndIdsNeverReset) {
     SDL_PropertiesID first = SDL_CreateProperties();
     ASSERT_NE(first, 0u);
     SDL_DestroyProperties(first);
@@ -202,8 +176,7 @@ TEST_F(LifetimeSdlBehaviorProperties, DestroyedIdIsRejectedAndIdsNeverReset)
     SDL_DestroyProperties(third);
 }
 
-TEST_F(LifetimeSdlBehaviorProperties, GlobalPropertiesAreReplacedByQuit)
-{
+TEST_F(LifetimeSdlBehaviorProperties, GlobalPropertiesAreReplacedByQuit) {
     SDL_PropertiesID global = SDL_GetGlobalProperties();
     ASSERT_NE(global, 0u);
     EXPECT_EQ(SDL_GetGlobalProperties(), global);
@@ -217,8 +190,7 @@ TEST_F(LifetimeSdlBehaviorProperties, GlobalPropertiesAreReplacedByQuit)
     EXPECT_EQ(SDL_GetPointerProperty(after, "test.pointer", nullptr), nullptr);
 }
 
-TEST_F(LifetimeSdlBehaviorQuit, DestroysGlobalThenAppPropertiesWithoutInit)
-{
+TEST_F(LifetimeSdlBehaviorQuit, DestroysGlobalThenAppPropertiesWithoutInit) {
     observeBoth();
     SDL_Quit();
     EXPECT_EQ(order, (std::vector<std::string>{"global", "app"}));
@@ -226,8 +198,7 @@ TEST_F(LifetimeSdlBehaviorQuit, DestroysGlobalThenAppPropertiesWithoutInit)
     EXPECT_EQ(appRecord.count, 1);
 }
 
-TEST_F(LifetimeSdlBehaviorQuit, DestroysGlobalThenAppPropertiesWithEventsInit)
-{
+TEST_F(LifetimeSdlBehaviorQuit, DestroysGlobalThenAppPropertiesWithEventsInit) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
     observeBoth();
     SDL_Quit();
@@ -236,8 +207,7 @@ TEST_F(LifetimeSdlBehaviorQuit, DestroysGlobalThenAppPropertiesWithEventsInit)
     EXPECT_EQ(appRecord.count, 1);
 }
 
-TEST_F(LifetimeSdlBehaviorQuit, QuitSubSystemDoesNotDestroyProperties)
-{
+TEST_F(LifetimeSdlBehaviorQuit, QuitSubSystemDoesNotDestroyProperties) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
     observeBoth();
     SDL_QuitSubSystem(SDL_INIT_EVENTS);
@@ -248,10 +218,8 @@ TEST_F(LifetimeSdlBehaviorQuit, QuitSubSystemDoesNotDestroyProperties)
     EXPECT_EQ(appRecord.count, 1);
 }
 
-TEST_F(LifetimeSdlBehaviorQuit, QuitZeroesAllSubsystemCounts)
-{
-    for (int i = 0; i < 3; ++i)
-    {
+TEST_F(LifetimeSdlBehaviorQuit, QuitZeroesAllSubsystemCounts) {
+    for (int i = 0; i < 3; ++i) {
         ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
     }
     SDL_Quit();
@@ -261,8 +229,7 @@ TEST_F(LifetimeSdlBehaviorQuit, QuitZeroesAllSubsystemCounts)
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-TEST_F(LifetimeSdlBehaviorSubsystem, TwoInitsNeedTwoQuits)
-{
+TEST_F(LifetimeSdlBehaviorSubsystem, TwoInitsNeedTwoQuits) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
     SDL_QuitSubSystem(SDL_INIT_EVENTS);
@@ -271,8 +238,7 @@ TEST_F(LifetimeSdlBehaviorSubsystem, TwoInitsNeedTwoQuits)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(LifetimeSdlBehaviorSubsystem, QuitAtZeroChangesNothing)
-{
+TEST_F(LifetimeSdlBehaviorSubsystem, QuitAtZeroChangesNothing) {
     SDL_QuitSubSystem(SDL_INIT_EVENTS);
     EXPECT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
@@ -281,11 +247,9 @@ TEST_F(LifetimeSdlBehaviorSubsystem, QuitAtZeroChangesNothing)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(LifetimeSdlBehaviorSubsystem, VideoAlsoCountsEvents)
-{
+TEST_F(LifetimeSdlBehaviorSubsystem, VideoAlsoCountsEvents) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-    if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-    {
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         GTEST_SKIP() << SDL_GetError();
     }
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
@@ -293,60 +257,46 @@ TEST_F(LifetimeSdlBehaviorSubsystem, VideoAlsoCountsEvents)
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-TEST_F(LifetimeSdlBehaviorSubsystem, FailedVideoInitLeavesNothingInitialized)
-{
+TEST_F(LifetimeSdlBehaviorSubsystem, FailedVideoInitLeavesNothingInitialized) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
     EXPECT_FALSE(SDL_InitSubSystem(SDL_INIT_VIDEO));
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-namespace
-{
+namespace {
 // Records what SDL_GetWindowFromID returns while the window's properties are being destroyed.
-struct WindowLookupRecord
-{
+struct WindowLookupRecord {
     SDL_WindowID id = 0;
     SDL_Window *found = nullptr;
     int count = 0;
 };
 
-void SDLCALL lookupWindowCleanup(void *userdata, void *)
-{
+void SDLCALL lookupWindowCleanup(void *userdata, void *) {
     auto *record = static_cast<WindowLookupRecord *>(userdata);
     ++record->count;
     record->found = SDL_GetWindowFromID(record->id);
 }
 } // namespace
 
-class LifetimeSdlBehaviorRender : public ::testing::Test
-{
+class LifetimeSdlBehaviorRender : public ::testing::Test {
   protected:
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 
     std::vector<std::string> order;
     CleanupRecord textureRecord;
     CleanupRecord rendererRecord;
 };
 
-class LifetimeSdlBehaviorWindow : public ::testing::Test
-{
+class LifetimeSdlBehaviorWindow : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 
     std::vector<std::string> order;
     CleanupRecord textureRecord;
@@ -357,8 +307,7 @@ class LifetimeSdlBehaviorWindow : public ::testing::Test
     WindowLookupRecord lookup;
 };
 
-TEST_F(LifetimeSdlBehaviorRender, TextureCleanupOnlyOnLastReference)
-{
+TEST_F(LifetimeSdlBehaviorRender, TextureCleanupOnlyOnLastReference) {
     SDL_Surface *surface = SDL_CreateSurface(16, 16, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(surface, nullptr) << SDL_GetError();
     SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(surface);
@@ -375,8 +324,7 @@ TEST_F(LifetimeSdlBehaviorRender, TextureCleanupOnlyOnLastReference)
     SDL_DestroySurface(surface);
 }
 
-TEST_F(LifetimeSdlBehaviorRender, RendererDestroysTextureWithExtraReference)
-{
+TEST_F(LifetimeSdlBehaviorRender, RendererDestroysTextureWithExtraReference) {
     textureRecord.name = "texture";
     textureRecord.order = &order;
     rendererRecord.name = "renderer";
@@ -398,8 +346,7 @@ TEST_F(LifetimeSdlBehaviorRender, RendererDestroysTextureWithExtraReference)
     SDL_DestroySurface(surface);
 }
 
-TEST_F(LifetimeSdlBehaviorWindow, WindowCleanupSeesTheWindow)
-{
+TEST_F(LifetimeSdlBehaviorWindow, WindowCleanupSeesTheWindow) {
     SDL_Window *window = SDL_CreateWindow("w", 32, 32, SDL_WINDOW_HIDDEN);
     ASSERT_NE(window, nullptr) << SDL_GetError();
     lookup.id = SDL_GetWindowID(window);
@@ -411,8 +358,7 @@ TEST_F(LifetimeSdlBehaviorWindow, WindowCleanupSeesTheWindow)
     EXPECT_EQ(lookup.found, window);
 }
 
-TEST_F(LifetimeSdlBehaviorWindow, DestroyingWindowHalfDestroysItsRenderer)
-{
+TEST_F(LifetimeSdlBehaviorWindow, DestroyingWindowHalfDestroysItsRenderer) {
     SDL_Window *window = SDL_CreateWindow("w", 32, 32, SDL_WINDOW_HIDDEN);
     ASSERT_NE(window, nullptr) << SDL_GetError();
     SDL_Renderer *renderer = SDL_CreateRenderer(window, "software");
@@ -430,8 +376,7 @@ TEST_F(LifetimeSdlBehaviorWindow, DestroyingWindowHalfDestroysItsRenderer)
     SDL_DestroyRenderer(renderer);
 }
 
-TEST_F(LifetimeSdlBehaviorWindow, VideoQuitDestroysRenderersThenWindows)
-{
+TEST_F(LifetimeSdlBehaviorWindow, VideoQuitDestroysRenderersThenWindows) {
     rendererRecord.name = "renderer";
     rendererRecord.order = &order;
     windowRecord.name = "window";
@@ -449,8 +394,7 @@ TEST_F(LifetimeSdlBehaviorWindow, VideoQuitDestroysRenderersThenWindows)
     EXPECT_EQ(order, (std::vector<std::string>{"renderer", "window"}));
 }
 
-TEST_F(LifetimeSdlBehaviorWindow, QuitRunsWindowCleanupBeforeGlobalPropertiesCleanup)
-{
+TEST_F(LifetimeSdlBehaviorWindow, QuitRunsWindowCleanupBeforeGlobalPropertiesCleanup) {
     windowRecord.name = "window";
     windowRecord.order = &order;
     globalRecord.name = "global";
@@ -465,8 +409,7 @@ TEST_F(LifetimeSdlBehaviorWindow, QuitRunsWindowCleanupBeforeGlobalPropertiesCle
 
 // Answer: the dummy driver accepts SDL_PROP_WINDOW_CREATE_PARENT_POINTER at creation (the child is linked and destroyed
 // with its parent) but SDL_SetWindowParent fails.
-TEST_F(LifetimeSdlBehaviorWindow, DummyDriverParentAtCreation)
-{
+TEST_F(LifetimeSdlBehaviorWindow, DummyDriverParentAtCreation) {
     childRecord.name = "child";
     childRecord.order = &order;
     windowRecord.name = "parent";
@@ -498,51 +441,43 @@ TEST_F(LifetimeSdlBehaviorWindow, DummyDriverParentAtCreation)
 // ---------------------------------------------------------------------------------------------------------------------
 // The lifetime kernel: session number, deferred releases and object state blocks.
 
-namespace
-{
+namespace {
 namespace kernel = Sdlx::detail;
 
 // A value whose destructor counts itself in *counter.
-struct Tracker
-{
+struct Tracker {
     explicit Tracker(int *counter) : counter(counter) {}
     ~Tracker() { ++*counter; }
     int *counter;
 };
 
 // Starts threads that wait for a start flag, then run `work(index)`.
-template <class Work> void runConcurrently(int count, Work work)
-{
+template <class Work> void runConcurrently(int count, Work work) {
     std::atomic<bool> start{false};
     std::vector<std::thread> threads;
-    for (int i = 0; i < count; ++i)
-    {
+    for (int i = 0; i < count; ++i) {
         threads.emplace_back([&start, &work, i] {
-            while (!start.load())
-            {
+            while (!start.load()) {
                 std::this_thread::yield();
             }
             work(i);
         });
     }
     start.store(true);
-    for (auto &thread : threads)
-    {
+    for (auto &thread : threads) {
         thread.join();
     }
 }
 } // namespace
 
-class LifetimeSession : public ::testing::Test
-{
+class LifetimeSession : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 
     std::vector<std::uint64_t> slots;
 };
 
-TEST_F(LifetimeSession, IsNonzeroAndStable)
-{
+TEST_F(LifetimeSession, IsNonzeroAndStable) {
     std::uint64_t first = kernel::currentSession();
     ASSERT_NE(first, 0u);
     EXPECT_EQ(kernel::currentSession(), first);
@@ -551,8 +486,7 @@ TEST_F(LifetimeSession, IsNonzeroAndStable)
     EXPECT_TRUE(kernel::isCurrentSession(first));
 }
 
-TEST_F(LifetimeSession, ChangesAfterQuit)
-{
+TEST_F(LifetimeSession, ChangesAfterQuit) {
     std::uint64_t first = kernel::currentSession();
     ASSERT_NE(first, 0u);
     SDL_Quit();
@@ -563,8 +497,7 @@ TEST_F(LifetimeSession, ChangesAfterQuit)
     EXPECT_TRUE(kernel::isCurrentSession(second));
 }
 
-TEST_F(LifetimeSession, SurvivesSubsystemCycleAndPropertiesDestroy)
-{
+TEST_F(LifetimeSession, SurvivesSubsystemCycleAndPropertiesDestroy) {
     std::uint64_t first = kernel::currentSession();
     ASSERT_NE(first, 0u);
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
@@ -577,26 +510,22 @@ TEST_F(LifetimeSession, SurvivesSubsystemCycleAndPropertiesDestroy)
     EXPECT_EQ(kernel::currentSession(), first);
 }
 
-TEST_F(LifetimeSession, WorksWithoutInit)
-{
+TEST_F(LifetimeSession, WorksWithoutInit) {
     std::uint64_t session = kernel::currentSession();
     EXPECT_NE(session, 0u);
     EXPECT_TRUE(kernel::isCurrentSession(session));
 }
 
-TEST_F(LifetimeSession, WorksWithInit)
-{
+TEST_F(LifetimeSession, WorksWithInit) {
     ASSERT_TRUE(SDL_Init(SDL_INIT_EVENTS)) << SDL_GetError();
     std::uint64_t session = kernel::currentSession();
     EXPECT_NE(session, 0u);
     EXPECT_TRUE(kernel::isCurrentSession(session));
 }
 
-TEST_F(LifetimeSession, QuitCyclesGiveDistinctNumbers)
-{
+TEST_F(LifetimeSession, QuitCyclesGiveDistinctNumbers) {
     std::set<std::uint64_t> seen;
-    for (int i = 0; i < 3; ++i)
-    {
+    for (int i = 0; i < 3; ++i) {
         seen.insert(kernel::currentSession());
         SDL_Quit();
     }
@@ -605,21 +534,18 @@ TEST_F(LifetimeSession, QuitCyclesGiveDistinctNumbers)
     EXPECT_EQ(seen.count(0u), 0u);
 }
 
-TEST_F(LifetimeSession, ConcurrentFirstCallsAgree)
-{
+TEST_F(LifetimeSession, ConcurrentFirstCallsAgree) {
     SDL_Quit();
     slots.assign(8, 0);
     runConcurrently(8, [this](int i) { slots[static_cast<std::size_t>(i)] = kernel::currentSession(); });
     EXPECT_NE(slots[0], 0u);
-    for (std::uint64_t slot : slots)
-    {
+    for (std::uint64_t slot : slots) {
         EXPECT_EQ(slot, slots[0]);
     }
     EXPECT_TRUE(kernel::isCurrentSession(slots[0]));
 }
 
-class LifetimeObjectState : public ::testing::Test
-{
+class LifetimeObjectState : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 
@@ -629,8 +555,7 @@ class LifetimeObjectState : public ::testing::Test
     std::vector<std::shared_ptr<kernel::ObjectState>> blocks;
 };
 
-TEST_F(LifetimeObjectState, WasDestroyedDistinguishesTheQuitSweep)
-{
+TEST_F(LifetimeObjectState, WasDestroyedDistinguishesTheQuitSweep) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     auto block = kernel::getObjectState(props);
@@ -649,8 +574,7 @@ TEST_F(LifetimeObjectState, WasDestroyedDistinguishesTheQuitSweep)
     EXPECT_FALSE(otherBlock->wasDestroyed());
 }
 
-TEST_F(LifetimeObjectState, FailsForInvalidProperties)
-{
+TEST_F(LifetimeObjectState, FailsForInvalidProperties) {
     SDL_ClearError();
     EXPECT_EQ(kernel::getObjectState(0), nullptr);
     EXPECT_NE(std::string(SDL_GetError()), "");
@@ -662,8 +586,7 @@ TEST_F(LifetimeObjectState, FailsForInvalidProperties)
     EXPECT_NE(std::string(SDL_GetError()), "");
 }
 
-TEST_F(LifetimeObjectState, PropertyKeepsTheBlock)
-{
+TEST_F(LifetimeObjectState, PropertyKeepsTheBlock) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     static int key;
@@ -683,21 +606,18 @@ TEST_F(LifetimeObjectState, PropertyKeepsTheBlock)
     EXPECT_EQ(*value, 7);
 }
 
-TEST_F(LifetimeObjectState, ConcurrentCallsAgree)
-{
+TEST_F(LifetimeObjectState, ConcurrentCallsAgree) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     blocks.assign(8, nullptr);
     runConcurrently(8, [this, props](int i) { blocks[static_cast<std::size_t>(i)] = kernel::getObjectState(props); });
     ASSERT_NE(blocks[0], nullptr);
-    for (auto const &block : blocks)
-    {
+    for (auto const &block : blocks) {
         EXPECT_EQ(block, blocks[0]);
     }
 }
 
-TEST_F(LifetimeObjectState, DiesWithItsProperties)
-{
+TEST_F(LifetimeObjectState, DiesWithItsProperties) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     auto block = kernel::getObjectState(props);
@@ -708,8 +628,7 @@ TEST_F(LifetimeObjectState, DiesWithItsProperties)
     EXPECT_FALSE(block->alive());
 }
 
-TEST_F(LifetimeObjectState, RendererDestructionKillsTextureBlock)
-{
+TEST_F(LifetimeObjectState, RendererDestructionKillsTextureBlock) {
     SDL_Surface *surface = SDL_CreateSurface(16, 16, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(surface, nullptr) << SDL_GetError();
     SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(surface);
@@ -728,8 +647,7 @@ TEST_F(LifetimeObjectState, RendererDestructionKillsTextureBlock)
     EXPECT_FALSE(textureBlock->alive());
 }
 
-TEST_F(LifetimeObjectState, QuitKillsPlainPropertiesBlock)
-{
+TEST_F(LifetimeObjectState, QuitKillsPlainPropertiesBlock) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     auto block = kernel::getObjectState(props);
@@ -742,8 +660,7 @@ TEST_F(LifetimeObjectState, QuitKillsPlainPropertiesBlock)
     EXPECT_EQ(count, 0);
 }
 
-TEST_F(LifetimeObjectState, AttachAttachedDetach)
-{
+TEST_F(LifetimeObjectState, AttachAttachedDetach) {
     static int keyA;
     static int keyB;
     SDL_PropertiesID props = SDL_CreateProperties();
@@ -764,8 +681,7 @@ TEST_F(LifetimeObjectState, AttachAttachedDetach)
     EXPECT_EQ(block->attached(&keyB), other);
 }
 
-TEST_F(LifetimeObjectState, DeferredReleaseWaitsForRun)
-{
+TEST_F(LifetimeObjectState, DeferredReleaseWaitsForRun) {
     static int key;
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
@@ -782,8 +698,7 @@ TEST_F(LifetimeObjectState, DeferredReleaseWaitsForRun)
     EXPECT_EQ(destroyed, 1);
 }
 
-TEST_F(LifetimeObjectState, PreDestroyStepsRunNewestFirst)
-{
+TEST_F(LifetimeObjectState, PreDestroyStepsRunNewestFirst) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     auto block = kernel::getObjectState(props);
@@ -806,8 +721,7 @@ TEST_F(LifetimeObjectState, PreDestroyStepsRunNewestFirst)
     EXPECT_EQ(block->addPreDestroyStep({}), 0u);
 }
 
-TEST_F(LifetimeObjectState, PreDestroyStepsOfDeadBlockDoNotRun)
-{
+TEST_F(LifetimeObjectState, PreDestroyStepsOfDeadBlockDoNotRun) {
     SDL_PropertiesID props = SDL_CreateProperties();
     ASSERT_NE(props, 0u);
     auto block = kernel::getObjectState(props);
@@ -818,22 +732,18 @@ TEST_F(LifetimeObjectState, PreDestroyStepsOfDeadBlockDoNotRun)
     EXPECT_EQ(count, 0);
 }
 
-class LifetimeObjectStateVideo : public ::testing::Test
-{
+class LifetimeObjectStateVideo : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(LifetimeObjectStateVideo, WindowBlockDiesOnDestroyWindow)
-{
+TEST_F(LifetimeObjectStateVideo, WindowBlockDiesOnDestroyWindow) {
     SDL_Window *window = SDL_CreateWindow("w", 32, 32, SDL_WINDOW_HIDDEN);
     ASSERT_NE(window, nullptr) << SDL_GetError();
     auto block = kernel::getObjectState(SDL_GetWindowProperties(window));
@@ -843,8 +753,7 @@ TEST_F(LifetimeObjectStateVideo, WindowBlockDiesOnDestroyWindow)
     EXPECT_FALSE(block->alive());
 }
 
-TEST_F(LifetimeObjectStateVideo, VideoQuitKillsWindowBlock)
-{
+TEST_F(LifetimeObjectStateVideo, VideoQuitKillsWindowBlock) {
     SDL_Window *window = SDL_CreateWindow("w", 32, 32, SDL_WINDOW_HIDDEN);
     ASSERT_NE(window, nullptr) << SDL_GetError();
     auto block = kernel::getObjectState(SDL_GetWindowProperties(window));
@@ -854,22 +763,19 @@ TEST_F(LifetimeObjectStateVideo, VideoQuitKillsWindowBlock)
     EXPECT_FALSE(block->alive());
 }
 
-namespace
-{
+namespace {
 using kernel::SubsystemHold;
 
 // A static hold: made stale by the fixture's SDL_Quit, then destroyed at process exit without crashing.
 SubsystemHold g_exitHold;
 } // namespace
 
-class LifetimeSubsystemHold : public ::testing::Test
-{
+class LifetimeSubsystemHold : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(LifetimeSubsystemHold, EmptyHolds)
-{
+TEST_F(LifetimeSubsystemHold, EmptyHolds) {
     SubsystemHold none;
     EXPECT_FALSE(none);
     EXPECT_EQ(none.flags(), 0u);
@@ -881,8 +787,7 @@ TEST_F(LifetimeSubsystemHold, EmptyHolds)
     EXPECT_STREQ(SDL_GetError(), "");
 }
 
-TEST_F(LifetimeSubsystemHold, NonSubsystemFlagIsRejected)
-{
+TEST_F(LifetimeSubsystemHold, NonSubsystemFlagIsRejected) {
     SDL_ClearError();
     SubsystemHold hold(0x1);
     EXPECT_FALSE(hold);
@@ -890,16 +795,14 @@ TEST_F(LifetimeSubsystemHold, NonSubsystemFlagIsRejected)
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-TEST_F(LifetimeSubsystemHold, EventsHold)
-{
+TEST_F(LifetimeSubsystemHold, EventsHold) {
     SubsystemHold hold(SDL_INIT_EVENTS);
     EXPECT_TRUE(hold);
     EXPECT_EQ(hold.flags(), SDL_INIT_EVENTS);
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(LifetimeSubsystemHold, OneInitPerFlag)
-{
+TEST_F(LifetimeSubsystemHold, OneInitPerFlag) {
     SubsystemHold a(SDL_INIT_EVENTS);
     SubsystemHold b(SDL_INIT_EVENTS);
     SubsystemHold c(a);
@@ -910,8 +813,7 @@ TEST_F(LifetimeSubsystemHold, OneInitPerFlag)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(LifetimeSubsystemHold, LastHoldQuits)
-{
+TEST_F(LifetimeSubsystemHold, LastHoldQuits) {
     SubsystemHold a(SDL_INIT_EVENTS);
     SubsystemHold b(SDL_INIT_EVENTS);
     {
@@ -924,8 +826,7 @@ TEST_F(LifetimeSubsystemHold, LastHoldQuits)
     EXPECT_EQ(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(LifetimeSubsystemHold, MoveAndSwap)
-{
+TEST_F(LifetimeSubsystemHold, MoveAndSwap) {
     SubsystemHold a(SDL_INIT_EVENTS);
     SubsystemHold moved(std::move(a));
     EXPECT_FALSE(a);
@@ -936,8 +837,7 @@ TEST_F(LifetimeSubsystemHold, MoveAndSwap)
     EXPECT_EQ(other.flags(), SDL_INIT_EVENTS);
 }
 
-TEST_F(LifetimeSubsystemHold, StaleHoldQuitsNothing)
-{
+TEST_F(LifetimeSubsystemHold, StaleHoldQuitsNothing) {
     SubsystemHold hold(SDL_INIT_EVENTS);
     SDL_Quit();
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS));
@@ -947,8 +847,7 @@ TEST_F(LifetimeSubsystemHold, StaleHoldQuitsNothing)
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
-TEST_F(LifetimeSubsystemHold, NewSessionMakesNewShare)
-{
+TEST_F(LifetimeSubsystemHold, NewSessionMakesNewShare) {
     SubsystemHold a(SDL_INIT_EVENTS);
     SDL_Quit();
     SubsystemHold b(SDL_INIT_EVENTS);
@@ -960,18 +859,15 @@ TEST_F(LifetimeSubsystemHold, NewSessionMakesNewShare)
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-class LifetimeSubsystemHoldVideo : public ::testing::Test
-{
+class LifetimeSubsystemHoldVideo : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(LifetimeSubsystemHoldVideo, DummyVideo)
-{
+TEST_F(LifetimeSubsystemHoldVideo, DummyVideo) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     SubsystemHold hold(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
-    if (!hold)
-    {
+    if (!hold) {
         GTEST_SKIP() << SDL_GetError();
     }
     EXPECT_EQ(hold.flags(), SDL_INIT_VIDEO | SDL_INIT_EVENTS);
@@ -980,8 +876,7 @@ TEST_F(LifetimeSubsystemHoldVideo, DummyVideo)
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-TEST_F(LifetimeSubsystemHoldVideo, FailedInitLeavesNothing)
-{
+TEST_F(LifetimeSubsystemHoldVideo, FailedInitLeavesNothing) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
     SubsystemHold hold(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
     EXPECT_FALSE(hold);
@@ -989,24 +884,20 @@ TEST_F(LifetimeSubsystemHoldVideo, FailedInitLeavesNothing)
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-class LifetimeSubsystemHoldExit : public ::testing::Test
-{
+class LifetimeSubsystemHoldExit : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
 // g_exitHold is stale after TearDown and is destroyed at process exit; that must not crash.
-TEST_F(LifetimeSubsystemHoldExit, StaticHoldSurvivesExit)
-{
+TEST_F(LifetimeSubsystemHoldExit, StaticHoldSurvivesExit) {
     g_exitHold = SubsystemHold(SDL_INIT_EVENTS);
     EXPECT_TRUE(g_exitHold);
 }
 
-namespace
-{
+namespace {
 // A thing the Shared tests own.
-struct Thing
-{
+struct Thing {
     int id;
 };
 
@@ -1014,26 +905,22 @@ struct Thing
 int g_thingsDestroyed = 0;
 
 // Destroys a Thing and counts it.
-void SDLCALL destroyThing(Thing *thing)
-{
+void SDLCALL destroyThing(Thing *thing) {
     ++g_thingsDestroyed;
     delete thing;
 }
 } // namespace
 
-class LifetimeShare : public ::testing::Test
-{
+class LifetimeShare : public ::testing::Test {
   protected:
     void SetUp() override { g_thingsDestroyed = 0; }
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(LifetimeShare, EmptyHandles)
-{
+TEST_F(LifetimeShare, EmptyHandles) {
     Sdlx::detail::Shared<Thing> a;
     Sdlx::detail::Shared<Thing> b(nullptr, destroyThing);
-    for (auto *share : {&a, &b})
-    {
+    for (auto *share : {&a, &b}) {
         EXPECT_EQ(share->get(), nullptr);
         EXPECT_FALSE(*share);
         EXPECT_EQ(share->useCount(), 0L);
@@ -1041,8 +928,7 @@ TEST_F(LifetimeShare, EmptyHandles)
     EXPECT_EQ(g_thingsDestroyed, 0);
 }
 
-TEST_F(LifetimeShare, OneOwner)
-{
+TEST_F(LifetimeShare, OneOwner) {
     Thing *thing = new Thing{1};
     Sdlx::detail::Shared<Thing> share(thing, destroyThing);
     EXPECT_EQ(share.get(), thing);
@@ -1053,8 +939,7 @@ TEST_F(LifetimeShare, OneOwner)
     EXPECT_EQ(share.useCount(), 0L);
 }
 
-TEST_F(LifetimeShare, Copies)
-{
+TEST_F(LifetimeShare, Copies) {
     Thing *thing = new Thing{1};
     Sdlx::detail::Shared<Thing> a(thing, destroyThing);
     Sdlx::detail::Shared<Thing> b(a);
@@ -1071,8 +956,7 @@ TEST_F(LifetimeShare, Copies)
     EXPECT_EQ(g_thingsDestroyed, 1);
 }
 
-TEST_F(LifetimeShare, Moves)
-{
+TEST_F(LifetimeShare, Moves) {
     Thing *thing = new Thing{1};
     Sdlx::detail::Shared<Thing> a(thing, destroyThing);
     Sdlx::detail::Shared<Thing> b(std::move(a));
@@ -1093,8 +977,7 @@ TEST_F(LifetimeShare, Moves)
     EXPECT_EQ(c.get(), nullptr);
 }
 
-TEST_F(LifetimeShare, SelfAssignment)
-{
+TEST_F(LifetimeShare, SelfAssignment) {
     Thing *thing = new Thing{1};
     Sdlx::detail::Shared<Thing> a(thing, destroyThing);
     Sdlx::detail::Shared<Thing> &alias = a;
@@ -1104,8 +987,7 @@ TEST_F(LifetimeShare, SelfAssignment)
     EXPECT_EQ(g_thingsDestroyed, 0);
 }
 
-TEST_F(LifetimeShare, Swap)
-{
+TEST_F(LifetimeShare, Swap) {
     Thing *x = new Thing{1};
     Thing *y = new Thing{2};
     Sdlx::detail::Shared<Thing> a(x, destroyThing);
@@ -1116,8 +998,7 @@ TEST_F(LifetimeShare, Swap)
     EXPECT_EQ(g_thingsDestroyed, 0);
 }
 
-TEST_F(LifetimeShare, Release)
-{
+TEST_F(LifetimeShare, Release) {
     Thing *thing = new Thing{1};
     Sdlx::detail::Shared<Thing> a(thing, destroyThing);
     Sdlx::detail::Shared<Thing> b(a);
@@ -1129,8 +1010,7 @@ TEST_F(LifetimeShare, Release)
     delete thing;
 }
 
-TEST_F(LifetimeShare, AfterQuit)
-{
+TEST_F(LifetimeShare, AfterQuit) {
     Thing *thing = new Thing{1};
     Sdlx::detail::Shared<Thing> a(thing, destroyThing);
     Sdlx::detail::Shared<Thing> b(a);
@@ -1143,8 +1023,7 @@ TEST_F(LifetimeShare, AfterQuit)
     delete thing;
 }
 
-TEST_F(LifetimeShare, AdoptWithoutInit)
-{
+TEST_F(LifetimeShare, AdoptWithoutInit) {
     SDL_Quit();
     Sdlx::detail::Shared<Thing> share(new Thing{7}, destroyThing);
     ASSERT_NE(share.get(), nullptr);
@@ -1154,8 +1033,7 @@ TEST_F(LifetimeShare, AdoptWithoutInit)
 }
 
 // The pending pre-destroy registry: runPendingPreDestroySteps.
-class LifetimePendingPreDestroy : public ::testing::Test
-{
+class LifetimePendingPreDestroy : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 
@@ -1163,8 +1041,7 @@ class LifetimePendingPreDestroy : public ::testing::Test
     int count = 0;          //!< A general counter.
 };
 
-TEST_F(LifetimePendingPreDestroy, RunsLiveBlocksNewestRegisteredFirst)
-{
+TEST_F(LifetimePendingPreDestroy, RunsLiveBlocksNewestRegisteredFirst) {
     auto a = kernel::getObjectState(SDL_CreateProperties());
     auto b = kernel::getObjectState(SDL_CreateProperties());
     ASSERT_NE(a, nullptr);
@@ -1179,8 +1056,7 @@ TEST_F(LifetimePendingPreDestroy, RunsLiveBlocksNewestRegisteredFirst)
     EXPECT_EQ(order.size(), 4u);
 }
 
-TEST_F(LifetimePendingPreDestroy, RemovedStepDoesNotRun)
-{
+TEST_F(LifetimePendingPreDestroy, RemovedStepDoesNotRun) {
     auto block = kernel::getObjectState(SDL_CreateProperties());
     ASSERT_NE(block, nullptr);
     std::uint64_t first = block->addPreDestroyStep([this] { order.push_back(1); });
@@ -1190,8 +1066,7 @@ TEST_F(LifetimePendingPreDestroy, RemovedStepDoesNotRun)
     EXPECT_EQ(order, (std::vector<int>{2}));
 }
 
-TEST_F(LifetimePendingPreDestroy, DestroyedPropertiesDiscardSteps)
-{
+TEST_F(LifetimePendingPreDestroy, DestroyedPropertiesDiscardSteps) {
     SDL_PropertiesID props = SDL_CreateProperties();
     auto block = kernel::getObjectState(props);
     ASSERT_NE(block, nullptr);
@@ -1201,8 +1076,7 @@ TEST_F(LifetimePendingPreDestroy, DestroyedPropertiesDiscardSteps)
     EXPECT_EQ(count, 0);
 }
 
-TEST_F(LifetimePendingPreDestroy, StaleSessionDiscardsSteps)
-{
+TEST_F(LifetimePendingPreDestroy, StaleSessionDiscardsSteps) {
     auto block = kernel::getObjectState(SDL_CreateProperties());
     ASSERT_NE(block, nullptr);
     EXPECT_NE(block->addPreDestroyStep([this] { ++count; }), 0u);
@@ -1211,8 +1085,7 @@ TEST_F(LifetimePendingPreDestroy, StaleSessionDiscardsSteps)
     EXPECT_EQ(count, 0);
 }
 
-TEST_F(LifetimePendingPreDestroy, TakenStepsDoNotRunAgain)
-{
+TEST_F(LifetimePendingPreDestroy, TakenStepsDoNotRunAgain) {
     auto block = kernel::getObjectState(SDL_CreateProperties());
     ASSERT_NE(block, nullptr);
     EXPECT_NE(block->addPreDestroyStep([this] { ++count; }), 0u);
@@ -1225,8 +1098,7 @@ TEST_F(LifetimePendingPreDestroy, TakenStepsDoNotRunAgain)
     EXPECT_EQ(count, 2);
 }
 
-TEST_F(LifetimePendingPreDestroy, RegistryHoldsNoStrongReference)
-{
+TEST_F(LifetimePendingPreDestroy, RegistryHoldsNoStrongReference) {
     SDL_PropertiesID props = SDL_CreateProperties();
     auto block = kernel::getObjectState(props);
     ASSERT_NE(block, nullptr);
@@ -1240,8 +1112,7 @@ TEST_F(LifetimePendingPreDestroy, RegistryHoldsNoStrongReference)
     EXPECT_EQ(count, 0);
 }
 
-TEST_F(LifetimePendingPreDestroy, WorksWithoutInit)
-{
+TEST_F(LifetimePendingPreDestroy, WorksWithoutInit) {
     EXPECT_EQ(SDL_WasInit(0), 0u);
     auto block = kernel::getObjectState(SDL_CreateProperties());
     ASSERT_NE(block, nullptr);
@@ -1251,38 +1122,32 @@ TEST_F(LifetimePendingPreDestroy, WorksWithoutInit)
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
-TEST_F(LifetimePendingPreDestroy, StepAddingToAnotherBlockDoesNotDeadlock)
-{
+TEST_F(LifetimePendingPreDestroy, StepAddingToAnotherBlockDoesNotDeadlock) {
     auto a = kernel::getObjectState(SDL_CreateProperties());
     auto b = kernel::getObjectState(SDL_CreateProperties());
     ASSERT_NE(a, nullptr);
     ASSERT_NE(b, nullptr);
     int aRan = 0;
     int bRan = 0;
-    EXPECT_NE(a->addPreDestroyStep(
-                  [&]
-                  {
-                      ++aRan;
-                      b->addPreDestroyStep([&] { ++bRan; });
-                  }),
+    EXPECT_NE(a->addPreDestroyStep([&] {
+        ++aRan;
+        b->addPreDestroyStep([&] { ++bRan; });
+    }),
               0u);
     kernel::runPendingPreDestroySteps();
     EXPECT_EQ(aRan, 1);
-    if (bRan == 0)
-    {
+    if (bRan == 0) {
         kernel::runPendingPreDestroySteps();
     }
     EXPECT_EQ(bRan, 1);
 }
 
-class LifetimeSdlBehaviorSurface : public ::testing::Test
-{
+class LifetimeSdlBehaviorSurface : public ::testing::Test {
   protected:
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(LifetimeSdlBehaviorSurface, StateBlockSurvivesDecrementAndDiesWithLastReference)
-{
+TEST_F(LifetimeSdlBehaviorSurface, StateBlockSurvivesDecrementAndDiesWithLastReference) {
     SDL_Surface *s = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(s, nullptr);
     ++s->refcount;
@@ -1296,8 +1161,7 @@ TEST_F(LifetimeSdlBehaviorSurface, StateBlockSurvivesDecrementAndDiesWithLastRef
     EXPECT_FALSE(block->alive());
 }
 
-TEST_F(LifetimeSdlBehaviorSurface, QuitKillsStateBlockButLeavesSurfaceAllocated)
-{
+TEST_F(LifetimeSdlBehaviorSurface, QuitKillsStateBlockButLeavesSurfaceAllocated) {
     SDL_Surface *s = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(s, nullptr);
     auto block = kernel::getObjectState(SDL_GetSurfaceProperties(s));
@@ -1310,8 +1174,7 @@ TEST_F(LifetimeSdlBehaviorSurface, QuitKillsStateBlockButLeavesSurfaceAllocated)
     SDL_DestroySurface(s);
 }
 
-TEST_F(LifetimeSdlBehaviorSurface, PropertiesIdIsStaleAfterQuit)
-{
+TEST_F(LifetimeSdlBehaviorSurface, PropertiesIdIsStaleAfterQuit) {
     SDL_Surface *s = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(s, nullptr);
     SDL_PropertiesID id = SDL_GetSurfaceProperties(s);
@@ -1322,8 +1185,7 @@ TEST_F(LifetimeSdlBehaviorSurface, PropertiesIdIsStaleAfterQuit)
     SDL_DestroySurface(s);
 }
 
-TEST_F(LifetimeSdlBehaviorSurface, RleSurfaceDestroyedAfterQuit)
-{
+TEST_F(LifetimeSdlBehaviorSurface, RleSurfaceDestroyedAfterQuit) {
     SDL_Surface *s = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(s, nullptr);
     SDL_Surface *other = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
@@ -1331,8 +1193,7 @@ TEST_F(LifetimeSdlBehaviorSurface, RleSurfaceDestroyedAfterQuit)
     SDL_SetSurfaceRLE(s, true);
     SDL_BlitSurface(s, nullptr, other, nullptr);
     SDL_DestroySurface(other);
-    if (!SDL_MUSTLOCK(s))
-    {
+    if (!SDL_MUSTLOCK(s)) {
         SDL_DestroySurface(s);
         GTEST_SKIP();
     }
@@ -1341,8 +1202,7 @@ TEST_F(LifetimeSdlBehaviorSurface, RleSurfaceDestroyedAfterQuit)
     SUCCEED();
 }
 
-TEST_F(LifetimeSdlBehaviorSurface, AlternateImageAddsReference)
-{
+TEST_F(LifetimeSdlBehaviorSurface, AlternateImageAddsReference) {
     SDL_Surface *surface = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(surface, nullptr);
     SDL_Surface *image = SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32);
@@ -1354,27 +1214,22 @@ TEST_F(LifetimeSdlBehaviorSurface, AlternateImageAddsReference)
     SDL_DestroySurface(image);
 }
 
-class LifetimeSdlBehaviorSurfaceWindow : public ::testing::Test
-{
+class LifetimeSdlBehaviorSurfaceWindow : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << SDL_GetError();
         }
     }
     void TearDown() override { SDL_Quit(); }
 };
 
-TEST_F(LifetimeSdlBehaviorSurfaceWindow, DestroySurfaceDoesNotDecrementWindowSurface)
-{
+TEST_F(LifetimeSdlBehaviorSurfaceWindow, DestroySurfaceDoesNotDecrementWindowSurface) {
     SDL_Window *w = SDL_CreateWindow("", 8, 8, 0);
     ASSERT_NE(w, nullptr) << SDL_GetError();
     SDL_Surface *raw = SDL_GetWindowSurface(w);
-    if (raw == nullptr)
-    {
+    if (raw == nullptr) {
         GTEST_SKIP() << SDL_GetError();
     }
     int before = raw->refcount;
@@ -1383,13 +1238,11 @@ TEST_F(LifetimeSdlBehaviorSurfaceWindow, DestroySurfaceDoesNotDecrementWindowSur
     SDL_DestroyWindow(w);
 }
 
-TEST_F(LifetimeSdlBehaviorSurfaceWindow, AddedReferenceIsNeverDropped)
-{
+TEST_F(LifetimeSdlBehaviorSurfaceWindow, AddedReferenceIsNeverDropped) {
     SDL_Window *w = SDL_CreateWindow("", 8, 8, 0);
     ASSERT_NE(w, nullptr) << SDL_GetError();
     SDL_Surface *raw = SDL_GetWindowSurface(w);
-    if (raw == nullptr)
-    {
+    if (raw == nullptr) {
         GTEST_SKIP() << SDL_GetError();
     }
     int before = raw->refcount;
@@ -1400,13 +1253,11 @@ TEST_F(LifetimeSdlBehaviorSurfaceWindow, AddedReferenceIsNeverDropped)
     SDL_DestroyWindow(w);
 }
 
-TEST_F(LifetimeSdlBehaviorSurfaceWindow, WindowSurfaceStateDiesWithWindow)
-{
+TEST_F(LifetimeSdlBehaviorSurfaceWindow, WindowSurfaceStateDiesWithWindow) {
     SDL_Window *w = SDL_CreateWindow("", 8, 8, 0);
     ASSERT_NE(w, nullptr) << SDL_GetError();
     SDL_Surface *raw = SDL_GetWindowSurface(w);
-    if (raw == nullptr)
-    {
+    if (raw == nullptr) {
         GTEST_SKIP() << SDL_GetError();
     }
     auto block = kernel::getObjectState(SDL_GetSurfaceProperties(raw));
@@ -1421,13 +1272,11 @@ TEST_F(LifetimeSdlBehaviorSurfaceWindow, WindowSurfaceStateDiesWithWindow)
 
 // Answer: a resize only invalidates the window surface; the next SDL_GetWindowSurface destroys the old surface and
 // creates a new one at the new pixel size.
-TEST_F(LifetimeSdlBehaviorWindow, WindowSurfaceReplacedAtNextGetAfterResize)
-{
+TEST_F(LifetimeSdlBehaviorWindow, WindowSurfaceReplacedAtNextGetAfterResize) {
     SDL_Window *w = SDL_CreateWindow("w", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_NE(w, nullptr) << SDL_GetError();
     SDL_Surface *s1 = SDL_GetWindowSurface(w);
-    if (s1 == nullptr)
-    {
+    if (s1 == nullptr) {
         std::string error = SDL_GetError();
         SDL_DestroyWindow(w);
         GTEST_SKIP() << error;
@@ -1450,13 +1299,11 @@ TEST_F(LifetimeSdlBehaviorWindow, WindowSurfaceReplacedAtNextGetAfterResize)
 }
 
 // Answer: SDL_DestroyWindowSurface frees the window surface and its properties die.
-TEST_F(LifetimeSdlBehaviorWindow, DestroyWindowSurfaceKillsSurfaceBlock)
-{
+TEST_F(LifetimeSdlBehaviorWindow, DestroyWindowSurfaceKillsSurfaceBlock) {
     SDL_Window *w = SDL_CreateWindow("w", 64, 48, SDL_WINDOW_HIDDEN);
     ASSERT_NE(w, nullptr) << SDL_GetError();
     SDL_Surface *s = SDL_GetWindowSurface(w);
-    if (s == nullptr)
-    {
+    if (s == nullptr) {
         std::string error = SDL_GetError();
         SDL_DestroyWindow(w);
         GTEST_SKIP() << error;
@@ -1472,8 +1319,7 @@ TEST_F(LifetimeSdlBehaviorWindow, DestroyWindowSurfaceKillsSurfaceBlock)
 
 // Answer: grandchildren work on the dummy driver, every window is in SDL_GetWindows, and SDL_DestroyWindow destroys
 // descendants deepest first.
-TEST_F(LifetimeSdlBehaviorWindow, GrandchildrenDestroyedDeepestFirst)
-{
+TEST_F(LifetimeSdlBehaviorWindow, GrandchildrenDestroyedDeepestFirst) {
     SDL_Window *p = SDL_CreateWindow("p", 32, 32, SDL_WINDOW_HIDDEN);
     ASSERT_NE(p, nullptr) << SDL_GetError();
     SDL_PropertiesID props = SDL_CreateProperties();
@@ -1497,8 +1343,7 @@ TEST_F(LifetimeSdlBehaviorWindow, GrandchildrenDestroyedDeepestFirst)
     bool foundP = false;
     bool foundC = false;
     bool foundG = false;
-    for (int i = 0; i < count; ++i)
-    {
+    for (int i = 0; i < count; ++i) {
         foundP = foundP || all[i] == p;
         foundC = foundC || all[i] == c;
         foundG = foundG || all[i] == g;
@@ -1528,8 +1373,7 @@ TEST_F(LifetimeSdlBehaviorWindow, GrandchildrenDestroyedDeepestFirst)
 
 // Answer: SDL_GetWindowFromEvent reads the window id by event category and yields nullptr for events without a window
 // and for a destroyed window.
-TEST_F(LifetimeSdlBehaviorWindow, GetWindowFromEvent)
-{
+TEST_F(LifetimeSdlBehaviorWindow, GetWindowFromEvent) {
     SDL_Window *w = SDL_CreateWindow("w", 32, 32, SDL_WINDOW_HIDDEN);
     ASSERT_NE(w, nullptr) << SDL_GetError();
     SDL_Event e{};
@@ -1547,27 +1391,20 @@ TEST_F(LifetimeSdlBehaviorWindow, GetWindowFromEvent)
     EXPECT_EQ(SDL_GetWindowFromEvent(&e), nullptr);
 }
 
-class LifetimeSdlBehaviorWindowInit : public ::testing::Test
-{
+class LifetimeSdlBehaviorWindowInit : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     }
 
-    void TearDown() override
-    {
-        SDL_Quit();
-    }
+    void TearDown() override { SDL_Quit(); }
 };
 
 // Answer: SDL_CreateWindow with video uninitialized initializes it itself, a count nothing balances.
-TEST_F(LifetimeSdlBehaviorWindowInit, CreateWindowInitializesVideoUnbalanced)
-{
+TEST_F(LifetimeSdlBehaviorWindowInit, CreateWindowInitializesVideoUnbalanced) {
     SDL_Window *w = SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN);
-    if (w == nullptr)
-    {
+    if (w == nullptr) {
         GTEST_SKIP() << SDL_GetError();
     }
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -1577,8 +1414,7 @@ TEST_F(LifetimeSdlBehaviorWindowInit, CreateWindowInitializesVideoUnbalanced)
 
 // Answer: SDL_CreateSoftwareRenderer adds no reference to its surface, records it in the renderer properties, and needs
 // no video.
-TEST_F(LifetimeSdlBehaviorRender, SoftwareRendererAddsNoSurfaceReference)
-{
+TEST_F(LifetimeSdlBehaviorRender, SoftwareRendererAddsNoSurfaceReference) {
     SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(surface, nullptr) << SDL_GetError();
     SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(surface);
@@ -1594,8 +1430,7 @@ TEST_F(LifetimeSdlBehaviorRender, SoftwareRendererAddsNoSurfaceReference)
 }
 
 // Answer: SDL_GetRenderTarget and SDL_GetRendererFromTexture add no reference to the texture.
-TEST_F(LifetimeSdlBehaviorRender, RenderTargetAndTextureRendererAddNoReference)
-{
+TEST_F(LifetimeSdlBehaviorRender, RenderTargetAndTextureRendererAddNoReference) {
     SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(surface, nullptr) << SDL_GetError();
     SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(surface);
@@ -1616,8 +1451,7 @@ TEST_F(LifetimeSdlBehaviorRender, RenderTargetAndTextureRendererAddNoReference)
 
 // Answer: a renderer whose window was destroyed fails every function with a fixed error, SDL_DestroyRenderer still
 // frees it, and a freed renderer pointer is rejected by the object-table lookup.
-TEST_F(LifetimeSdlBehaviorWindow, HalfDestroyedRendererFailsUntilDestroyFreesIt)
-{
+TEST_F(LifetimeSdlBehaviorWindow, HalfDestroyedRendererFailsUntilDestroyFreesIt) {
     SDL_Window *window = SDL_CreateWindow("w", 16, 16, SDL_WINDOW_HIDDEN);
     ASSERT_NE(window, nullptr) << SDL_GetError();
     SDL_Renderer *renderer = SDL_CreateRenderer(window, "software");
@@ -1634,8 +1468,7 @@ TEST_F(LifetimeSdlBehaviorWindow, HalfDestroyedRendererFailsUntilDestroyFreesIt)
 }
 
 // Answer: when the last video count goes, SDL_QuitRender destroys every renderer, software ones included.
-TEST_F(LifetimeSdlBehaviorWindow, VideoQuitDestroysSoftwareRenderer)
-{
+TEST_F(LifetimeSdlBehaviorWindow, VideoQuitDestroysSoftwareRenderer) {
     SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(surface, nullptr) << SDL_GetError();
     SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(surface);
@@ -1655,12 +1488,10 @@ TEST_F(LifetimeSdlBehaviorWindow, VideoQuitDestroysSoftwareRenderer)
 }
 
 // Answer: SDL_CreateWindowAndRenderer with video uninitialized initializes it itself, a count nothing balances.
-TEST_F(LifetimeSdlBehaviorWindowInit, CreateWindowAndRendererInitializesVideoUnbalanced)
-{
+TEST_F(LifetimeSdlBehaviorWindowInit, CreateWindowAndRendererInitializesVideoUnbalanced) {
     SDL_Window *window = nullptr;
     SDL_Renderer *renderer = nullptr;
-    if (!SDL_CreateWindowAndRenderer("w", 16, 16, SDL_WINDOW_HIDDEN, &window, &renderer))
-    {
+    if (!SDL_CreateWindowAndRenderer("w", 16, 16, SDL_WINDOW_HIDDEN, &window, &renderer)) {
         GTEST_SKIP() << SDL_GetError();
     }
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -1670,8 +1501,7 @@ TEST_F(LifetimeSdlBehaviorWindowInit, CreateWindowAndRendererInitializesVideoUnb
 }
 
 // Answer: a software renderer can be created, cleared and flushed without video ever being initialized.
-TEST_F(LifetimeSdlBehaviorWindowInit, SoftwareRendererNeedsNoVideo)
-{
+TEST_F(LifetimeSdlBehaviorWindowInit, SoftwareRendererNeedsNoVideo) {
     SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(surface, nullptr) << SDL_GetError();
     SDL_Renderer *renderer = SDL_CreateSoftwareRenderer(surface);
@@ -1686,8 +1516,7 @@ TEST_F(LifetimeSdlBehaviorWindowInit, SoftwareRendererNeedsNoVideo)
 
 // Answer: when video quits, SDL frees every cursor and the default one; afterwards SDL_SetCursor rejects an old
 // cursor even with video down.
-TEST_F(LifetimeSdlBehaviorWindow, VideoQuitFreesCursors)
-{
+TEST_F(LifetimeSdlBehaviorWindow, VideoQuitFreesCursors) {
     SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(surface, nullptr) << SDL_GetError();
     SDL_Cursor *c = SDL_CreateColorCursor(surface, 0, 0);
@@ -1708,8 +1537,7 @@ TEST_F(LifetimeSdlBehaviorWindow, VideoQuitFreesCursors)
 
 // Answer: a cursor created with video down is dropped from SDL's list when video initializes; it can then be
 // neither set nor freed.
-TEST_F(LifetimeSdlBehaviorWindowInit, CursorCreatedWithoutVideoIsOrphanedByVideoInit)
-{
+TEST_F(LifetimeSdlBehaviorWindowInit, CursorCreatedWithoutVideoIsOrphanedByVideoInit) {
     SDL_Surface *surface = SDL_CreateSurface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_NE(surface, nullptr) << SDL_GetError();
     SDL_Cursor *c = SDL_CreateColorCursor(surface, 0, 0);
@@ -1723,50 +1551,24 @@ TEST_F(LifetimeSdlBehaviorWindowInit, CursorCreatedWithoutVideoIsOrphanedByVideo
     SDL_DestroySurface(surface);
 }
 
-// Answer: without video, SDL's GL current-state functions fail, and SDL_GL_DestroyContext fails before it looks
-// at the context.
-TEST_F(LifetimeSdlBehaviorWindowInit, GLFunctionsNeedVideo)
-{
-    EXPECT_EQ(SDL_GL_GetCurrentContext(), nullptr);
-    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
-    EXPECT_EQ(SDL_GL_GetCurrentWindow(), nullptr);
-    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
-    EXPECT_FALSE(SDL_GL_MakeCurrent(nullptr, nullptr));
-    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
-
-    // SDL checks for video before it looks at the context, so fake is never touched; this is why a context
-    // can't be destroyed once video has quit.
-    int marker = 0;
-    SDL_GLContext fake = reinterpret_cast<SDL_GLContext>(&marker);
-    EXPECT_FALSE(SDL_GL_DestroyContext(fake));
-    EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
-    EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
-}
-
-class LifetimeSdlBehaviorGPU : public ::testing::Test
-{
+class LifetimeSdlBehaviorGPU : public ::testing::Test {
   protected:
-    void SetUp() override
-    {
+    void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
-        {
+        if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
             GTEST_SKIP() << SDL_GetError();
         }
         device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
                                           SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
                                           SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB,
                                       false, nullptr);
-        if (device_ == nullptr)
-        {
+        if (device_ == nullptr) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
     }
 
-    void TearDown() override
-    {
-        if (device_ != nullptr)
-        {
+    void TearDown() override {
+        if (device_ != nullptr) {
             SDL_DestroyGPUDevice(device_);
             device_ = nullptr;
         }
@@ -1777,8 +1579,7 @@ class LifetimeSdlBehaviorGPU : public ::testing::Test
 };
 
 // Answer: The properties of a GPU device are destroyed inside SDL_DestroyGPUDevice, so a cleanup on them runs then.
-TEST_F(LifetimeSdlBehaviorGPU, GPUDevicePropertiesDieWithTheDevice)
-{
+TEST_F(LifetimeSdlBehaviorGPU, GPUDevicePropertiesDieWithTheDevice) {
     CleanupRecord r;
     ASSERT_TRUE(observe(SDL_GetGPUDeviceProperties(device_), &r));
     EXPECT_EQ(r.count, 0);
@@ -1788,8 +1589,7 @@ TEST_F(LifetimeSdlBehaviorGPU, GPUDevicePropertiesDieWithTheDevice)
 }
 
 // Answer: SDL_CreateGPURenderer with a null device makes its own device and destroys it with the renderer.
-TEST_F(LifetimeSdlBehaviorGPU, GPURendererDestroysTheDeviceItMade)
-{
+TEST_F(LifetimeSdlBehaviorGPU, GPURendererDestroysTheDeviceItMade) {
     SDL_Renderer *renderer = SDL_CreateGPURenderer(nullptr, nullptr);
     ASSERT_NE(renderer, nullptr) << SDL_GetError();
     SDL_GPUDevice *own = SDL_GetGPURendererDevice(renderer);
@@ -1802,8 +1602,7 @@ TEST_F(LifetimeSdlBehaviorGPU, GPURendererDestroysTheDeviceItMade)
 }
 
 // Answer: SDL_CreateGPURenderer with a given device never destroys that device, even when the renderer goes away.
-TEST_F(LifetimeSdlBehaviorGPU, GPURendererLeavesAGivenDevice)
-{
+TEST_F(LifetimeSdlBehaviorGPU, GPURendererLeavesAGivenDevice) {
     SDL_Renderer *renderer = SDL_CreateGPURenderer(device_, nullptr);
     ASSERT_NE(renderer, nullptr) << SDL_GetError();
     EXPECT_EQ(SDL_GetGPURendererDevice(renderer), device_);
@@ -1818,8 +1617,7 @@ TEST_F(LifetimeSdlBehaviorGPU, GPURendererLeavesAGivenDevice)
 }
 
 // Answer: SDL_ReleaseWindowFromGPUDevice on a window the device never claimed returns silently and sets no error.
-TEST_F(LifetimeSdlBehaviorGPU, ReleasingAnUnclaimedWindowIsSilent)
-{
+TEST_F(LifetimeSdlBehaviorGPU, ReleasingAnUnclaimedWindowIsSilent) {
     SDL_Window *w = SDL_CreateWindow("test", 8, 8, SDL_WINDOW_HIDDEN);
     ASSERT_NE(w, nullptr) << SDL_GetError();
     SDL_ClearError();
@@ -1829,17 +1627,16 @@ TEST_F(LifetimeSdlBehaviorGPU, ReleasingAnUnclaimedWindowIsSilent)
 }
 
 // Answer: SDL_Quit with a live GPU device returns normally; the device must never be destroyed afterwards.
-TEST_F(LifetimeSdlBehaviorGPU, QuitWithALiveDeviceReturns)
-{
+TEST_F(LifetimeSdlBehaviorGPU, QuitWithALiveDeviceReturns) {
     SDL_Quit();
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     // The device is leaked on purpose: it must never be destroyed after SDL_Quit.
     device_ = nullptr;
 }
 
-// Answer: every pass of one kind on one command buffer has the same pointer (it is embedded in the buffer), so a pass's identity needs a token.
-TEST_F(LifetimeSdlBehaviorGPU, EachPassOfAKindHasOnePointer)
-{
+// Answer: every pass of one kind on one command buffer has the same pointer (it is embedded in the buffer), so a pass's
+// identity needs a token.
+TEST_F(LifetimeSdlBehaviorGPU, EachPassOfAKindHasOnePointer) {
     SDL_GPUCommandBuffer *cb = SDL_AcquireGPUCommandBuffer(device_);
     ASSERT_NE(cb, nullptr) << SDL_GetError();
     SDL_GPUCopyPass *a = SDL_BeginGPUCopyPass(cb);
@@ -1849,24 +1646,15 @@ TEST_F(LifetimeSdlBehaviorGPU, EachPassOfAKindHasOnePointer)
     ASSERT_NE(b, nullptr) << SDL_GetError();
     EXPECT_EQ(a, b);
     SDL_EndGPUCopyPass(b);
-    SDL_GPUComputePass *c = SDL_BeginGPUComputePass(cb, nullptr, 0, nullptr, 0);
-    ASSERT_NE(c, nullptr) << SDL_GetError();
-    SDL_EndGPUComputePass(c);
-    SDL_GPUComputePass *d = SDL_BeginGPUComputePass(cb, nullptr, 0, nullptr, 0);
-    ASSERT_NE(d, nullptr) << SDL_GetError();
-    EXPECT_EQ(c, d);
-    SDL_EndGPUComputePass(d);
     EXPECT_TRUE(SDL_SubmitGPUCommandBuffer(cb));
 }
 
-class LifetimeSdlBehaviorAudio : public ::testing::Test
-{
+class LifetimeSdlBehaviorAudio : public ::testing::Test {
   protected:
     void SetUp() override { SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"); }
     void TearDown() override { SDL_Quit(); }
 
-    static SDL_AudioStream *makeStream()
-    {
+    static SDL_AudioStream *makeStream() {
         SDL_AudioSpec s{};
         s.format = SDL_AUDIO_S16;
         s.channels = 1;
@@ -1878,8 +1666,7 @@ class LifetimeSdlBehaviorAudio : public ::testing::Test
 };
 
 // Answer: SDL_QuitAudio destroys a stream that was created while audio was initialized.
-TEST_F(LifetimeSdlBehaviorAudio, AudioQuitDestroysStreamsCreatedWithAudio)
-{
+TEST_F(LifetimeSdlBehaviorAudio, AudioQuitDestroysStreamsCreatedWithAudio) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
     SDL_AudioStream *stream = makeStream();
     ASSERT_NE(stream, nullptr) << SDL_GetError();
@@ -1890,8 +1677,7 @@ TEST_F(LifetimeSdlBehaviorAudio, AudioQuitDestroysStreamsCreatedWithAudio)
 }
 
 // Answer: A stream created while audio is down is never destroyed by SDL.
-TEST_F(LifetimeSdlBehaviorAudio, StreamCreatedWithoutAudioSurvivesAudioQuit)
-{
+TEST_F(LifetimeSdlBehaviorAudio, StreamCreatedWithoutAudioSurvivesAudioQuit) {
     SDL_AudioStream *stream = makeStream();
     ASSERT_NE(stream, nullptr) << SDL_GetError();
     ASSERT_TRUE(observe(SDL_GetAudioStreamProperties(stream), &record));
@@ -1904,8 +1690,7 @@ TEST_F(LifetimeSdlBehaviorAudio, StreamCreatedWithoutAudioSurvivesAudioQuit)
 }
 
 // Answer: With auto cleanup off, a stream survives SDL_Quit.
-TEST_F(LifetimeSdlBehaviorAudio, AutoCleanupFalseKeepsStreamThroughQuit)
-{
+TEST_F(LifetimeSdlBehaviorAudio, AutoCleanupFalseKeepsStreamThroughQuit) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
     SDL_AudioStream *stream = makeStream();
     ASSERT_NE(stream, nullptr) << SDL_GetError();
@@ -1919,8 +1704,7 @@ TEST_F(LifetimeSdlBehaviorAudio, AutoCleanupFalseKeepsStreamThroughQuit)
 }
 
 // Answer: At SDL_Quit the stream's properties are destroyed before the global properties.
-TEST_F(LifetimeSdlBehaviorAudio, StreamPropertiesDestroyedBeforeGlobalAtQuit)
-{
+TEST_F(LifetimeSdlBehaviorAudio, StreamPropertiesDestroyedBeforeGlobalAtQuit) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
     SDL_AudioStream *stream = makeStream();
     ASSERT_NE(stream, nullptr) << SDL_GetError();
@@ -1938,8 +1722,7 @@ TEST_F(LifetimeSdlBehaviorAudio, StreamPropertiesDestroyedBeforeGlobalAtQuit)
 }
 
 // Answer: Device instance IDs are never reused, even across audio restarts.
-TEST_F(LifetimeSdlBehaviorAudio, DeviceIdsAreNeverReused)
-{
+TEST_F(LifetimeSdlBehaviorAudio, DeviceIdsAreNeverReused) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
     SDL_AudioDeviceID id1 = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
     ASSERT_NE(id1, 0u) << SDL_GetError();
@@ -1955,8 +1738,7 @@ TEST_F(LifetimeSdlBehaviorAudio, DeviceIdsAreNeverReused)
 }
 
 // Answer: Closing a device unbinds its streams without destroying them.
-TEST_F(LifetimeSdlBehaviorAudio, ClosingDeviceUnbindsStreams)
-{
+TEST_F(LifetimeSdlBehaviorAudio, ClosingDeviceUnbindsStreams) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
     SDL_AudioDeviceID dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
     ASSERT_NE(dev, 0u) << SDL_GetError();
@@ -1971,8 +1753,7 @@ TEST_F(LifetimeSdlBehaviorAudio, ClosingDeviceUnbindsStreams)
 }
 
 // Answer: Destroying a stream made by SDL_OpenAudioDeviceStream closes its device.
-TEST_F(LifetimeSdlBehaviorAudio, DestroyingDeviceStreamClosesDevice)
-{
+TEST_F(LifetimeSdlBehaviorAudio, DestroyingDeviceStreamClosesDevice) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_AUDIO)) << SDL_GetError();
     SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr, nullptr, nullptr);
     ASSERT_NE(stream, nullptr) << SDL_GetError();

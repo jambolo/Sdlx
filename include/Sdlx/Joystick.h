@@ -10,414 +10,391 @@
 #include <string>
 #include <vector>
 
-namespace Sdlx
-{
+namespace Sdlx {
 
-namespace detail
-{
+namespace detail {
 class ObjectState;
 class SubsystemHold;
 struct SubsystemHoldState;
 } // namespace detail
 
-//! A move-only owner of one SDL open reference to a joystick, or a borrowed handle to a joystick someone else keeps
-//! open. The owner holds the joystick subsystem for as long as it owns the reference. A Joystick reads as empty once
-//! SDL really closes the joystick (the last reference closed, joystick quit or SDL_Quit); a dead owner makes no close
-//! call.
+//! An open joystick, for reading its axes, trackballs, hats and buttons.
 //!
-//! Sdlx makes the checks SDL makes only with CHECK_PARAM itself, with SDL messages. Failures return 0, false, an
-//! empty string or the other SDL failure value, with the reason in SDL_GetError.
+//! A joystick is an input device with numbered controls: axes, trackballs, hats and buttons. Get the instance IDs of
+//! the attached joysticks with getAll, open one with open, and read its controls with getAxis, getButton and the like.
+//! A joystick can also rumble, set its LED and report its battery state. The ForID functions describe a joystick
+//! without opening it. Gamepad gives a joystick a standard layout of named controls, and Haptic::openFromJoystick opens
+//! its force feedback.
 //!
-//! @warning A raw pointer from get() or release() is not tracked.
-class Joystick
-{
+//! A Joystick is move-only. An owning Joystick (from open or the adopting constructor) holds one reference to the
+//! joystick and closes it when it is destroyed. Opening a joystick that is already open gives another reference to the
+//! same joystick, which is closed with its last reference. An owning Joystick keeps the joystick subsystem initialized
+//! while it exists. A borrowed Joystick (from borrow, fromID, fromPlayerIndex, Gamepad::getJoystick or
+//! VirtualJoystick::getJoystick) refers to a joystick that something else keeps open, and never closes it.
+//!
+//! When the joystick is closed, for example with its last reference or at SDL_Quit, every Joystick that refers to it
+//! becomes empty: get returns nullptr and its functions fail. A default-constructed or moved-from Joystick is empty
+//! too. A joystick that is unplugged stays open until it is closed; isConnected then returns false.
+//!
+//! Functions report failure with false, 0, -1, an empty string or another value named in their description; call
+//! SDL_GetError for the reason.
+//!
+//! get returns the SDL_Joystick, for SDL functions that Joystick doesn't provide.
+//!
+//! @warning    The pointer that get or release returns does not become nullptr when the joystick is closed. Do not use
+//!             it after that.
+//! @see SDL_Joystick
+class Joystick {
   public:
-    //! A scoped, recursive lock on the joystick list. Virtual-joystick callbacks and other threads' joystick calls
-    //! wait while a Lock is held. A Lock nests on one thread and works with the subsystem down.
+    //! A scoped lock on the joysticks.
     //!
-    //! @warning End a Lock on the thread that made it.
-    class Lock
-    {
+    //! The joystick functions can be called from any thread. A Lock lets a sequence of calls see one consistent state:
+    //! while it exists, the list of joysticks doesn't change, joystick and gamepad events are not delivered, and
+    //! joystick calls on other threads, including virtual joystick callbacks, wait.
+    //!
+    //! @code{.cpp}
+    //! {
+    //!     Joystick::Lock lock;
+    //!     Sint16 x = stick.getAxis(0);
+    //!     Sint16 y = stick.getAxis(1); // from the same state as x
+    //! } // other threads can use the joysticks again
+    //! @endcode
+    //!
+    //! Locks nest on one thread. A Lock works whether or not the joystick subsystem is initialized.
+    //! A Lock can't be copied or moved.
+    //!
+    //! @warning    End a Lock on the thread that made it.
+    //! @note       Keep the Lock in a named variable. A temporary Lock ends at the end of its statement.
+    //! @see SDL_LockJoysticks, SDL_UnlockJoysticks
+    class Lock {
       public:
         //! Locks the joysticks.
+        //!
+        //! @see SDL_LockJoysticks
         Lock() noexcept;
 
-        //! Not allowed: a Lock is not copied.
         Lock(Lock const &) = delete;
 
         //! Not allowed: a Lock is not copied.
         Lock &operator=(Lock const &) = delete;
 
-        //! Not allowed: a Lock is not moved.
         Lock(Lock &&) = delete;
 
         //! Not allowed: a Lock is not moved.
         Lock &operator=(Lock &&) = delete;
 
         //! Unlocks the joysticks.
+        //!
+        //! @see SDL_UnlockJoysticks
         ~Lock();
     };
 
-    //! Makes an empty Joystick.
     Joystick() noexcept = default;
 
-    //! Adopts one open reference to a joystick: this object closes it. It takes the joystick subsystem hold and
-    //! observes the joystick; if either fails the reference is closed and the Joystick is empty.
-    //!
-    //! @param	joystick	The joystick, or nullptr for an empty Joystick.
+    //! Takes ownership of an open joystick.
     explicit Joystick(SDL_Joystick *joystick) noexcept;
 
-    //! Opens a joystick. If the ID is already open SDL returns the same joystick and counts another reference. If
-    //! the subsystem cannot be initialized, the device is not connected or SDL fails, the result is empty and the
-    //! reason is in SDL_GetError.
+    //! Opens a joystick.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return The joystick, or an empty Joystick on failure.
+    //! @see SDL_OpenJoystick
     [[nodiscard]] static Joystick open(SDL_JoystickID id) noexcept;
 
-    //! Wraps a joystick without owning it. The handle observes the joystick and reads as empty once SDL closes it.
-    //!
-    //! @param	joystick	The joystick, or nullptr for an empty handle.
-    //! @return A borrowed handle; empty if the observation cannot be set up.
+    //! Makes a Joystick that refers to a joystick without owning it.
     [[nodiscard]] static Joystick borrow(SDL_Joystick *joystick) noexcept;
 
-    //! Gets a borrowed handle to an open joystick by instance ID.
+    //! Finds an open joystick by its instance ID.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return A borrowed handle; empty if the joystick is not open.
+    //! @see SDL_GetJoystickFromID
     [[nodiscard]] static Joystick fromID(SDL_JoystickID id) noexcept;
 
-    //! Gets a borrowed handle to an open joystick by player index.
+    //! Finds an open joystick by its player index.
     //!
-    //! @param	playerIndex	The player index.
-    //! @return A borrowed handle; empty if no open joystick has that index.
+    //! @see SDL_GetJoystickFromPlayerIndex
     [[nodiscard]] static Joystick fromPlayerIndex(int playerIndex) noexcept;
 
-    //! Closes the joystick reference if this object owns it and SDL has not closed it.
+    //! Destroys the Joystick.
+    //!
+    //! @see SDL_CloseJoystick
     ~Joystick();
 
-    //! Not allowed: the reference has one owner.
     Joystick(Joystick const &) = delete;
 
-    //! Not allowed: the reference has one owner.
+    //! Not allowed: a Joystick is move-only.
     Joystick &operator=(Joystick const &) = delete;
 
-    //! Takes the joystick of another Joystick, which is left empty.
-    //!
-    //! @param	other	The Joystick to take from.
+    //! Moves a Joystick.
     Joystick(Joystick &&other) noexcept;
 
-    //! Closes the owned reference, then takes the joystick of another Joystick, which is left empty.
-    //!
-    //! @param	other	The Joystick to take from.
-    //! @return This object.
+    //! Move-assigns a Joystick.
     Joystick &operator=(Joystick &&other) noexcept;
 
-    //! Gets the joystick.
-    //!
-    //! @return The joystick, or nullptr if empty or if SDL closed it.
+    //! Returns the joystick.
     SDL_Joystick *get() const noexcept;
 
-    //! Tells whether this object owns an open reference.
+    //! Tests whether the Joystick owns a reference to its joystick.
     //!
-    //! @return true for an owner of a live joystick.
+    //! An owning Joystick closes its reference when it is destroyed. A borrowed Joystick never closes the joystick.
+    //!
+    //! @return true if the Joystick owns a reference to an open joystick, false if it is empty or borrowed.
     bool owns() const noexcept { return owns_ && get() != nullptr; }
 
-    //! Gives up the joystick without closing it, and drops the observation and the subsystem hold.
-    //!
-    //! @warning Releasing the last joystick hold quits the subsystem, which force-closes the released joystick.
-    //!
-    //! @return The joystick, or nullptr if empty.
+    //! Gives up the joystick without closing it, and returns it.
     SDL_Joystick *release() noexcept;
 
-    //! Closes the owned reference and adopts another, like the constructor.
+    //! Replaces the joystick with another, or with none.
     //!
-    //! @param	joystick	The new joystick, or nullptr to become empty.
+    //! @see SDL_CloseJoystick
     void reset(SDL_Joystick *joystick = nullptr) noexcept;
 
-    //! Exchanges the joysticks and ownership with another Joystick.
-    //!
-    //! @param	other	The Joystick to exchange with.
+    //! Exchanges the contents of two Joysticks.
     void swap(Joystick &other) noexcept;
 
-    //! Exchanges two Joysticks.
+    //! Exchanges the contents of two Joysticks.
     //!
-    //! @param	a	The first Joystick.
-    //! @param	b	The second Joystick.
+    //! Each Joystick takes over the joystick of the other, owned or borrowed as it was. No joystick is closed.
+    //!
+    //! @param a,b The Joysticks to exchange
     friend void swap(Joystick &a, Joystick &b) noexcept { a.swap(b); }
 
-    //! Tells whether there is a joystick.
+    //! Tests whether the Joystick refers to a joystick.
     //!
-    //! @return true if get() is not nullptr.
+    //! A Joystick is empty if it was default-constructed, moved from, reset or released, or if its joystick has been
+    //! closed.
+    //!
+    //! @return true if get returns a joystick.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
-    //! Tells whether any joystick is attached. Needs the subsystem initialized.
+    //! Tests whether any joystick is attached.
     //!
-    //! @return true if a joystick is attached.
+    //! @see SDL_HasJoystick
     static bool hasAny() noexcept;
 
-    //! Gets the IDs of the attached joysticks. Needs the subsystem initialized.
+    //! Returns the instance IDs of the attached joysticks.
     //!
-    //! @return The IDs; empty on failure.
+    //! @see SDL_GetJoysticks
     static std::vector<SDL_JoystickID> getAll() noexcept;
 
-    //! Gets the name of a joystick by ID. Needs the subsystem initialized.
+    //! Returns the name of a joystick, by instance ID.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return The name; empty on failure.
+    //! @see SDL_GetJoystickNameForID
     static std::string getNameForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the path of a joystick by ID. Needs the subsystem initialized.
+    //! Returns the path of a joystick, by instance ID.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return The path; empty on failure.
+    //! @see SDL_GetJoystickPathForID
     static std::string getPathForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the player index of a joystick by ID. Needs the subsystem initialized.
+    //! Returns the player index of a joystick, by instance ID.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return The player index, or -1 if unset.
+    //! @see SDL_GetJoystickPlayerIndexForID
     static int getPlayerIndexForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the GUID of a joystick by ID. Needs the subsystem initialized.
+    //! Returns the GUID of a joystick, by instance ID.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return The GUID; zeroed on failure.
+    //! @see SDL_GetJoystickGUIDForID
     static SDL_GUID getGUIDForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the USB vendor ID of a joystick by ID. Needs the subsystem initialized.
+    //! Returns the USB vendor ID of a joystick, by instance ID.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return The vendor ID, or 0 if unavailable.
+    //! @see SDL_GetJoystickVendorForID
     static Uint16 getVendorForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the USB product ID of a joystick by ID. Needs the subsystem initialized.
+    //! Returns the USB product ID of a joystick, by instance ID.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return The product ID, or 0 if unavailable.
+    //! @see SDL_GetJoystickProductForID
     static Uint16 getProductForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the product version of a joystick by ID. Needs the subsystem initialized.
+    //! Returns the product version of a joystick, by instance ID.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return The product version, or 0 if unavailable.
+    //! @see SDL_GetJoystickProductVersionForID
     static Uint16 getProductVersionForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the type of a joystick by ID. Needs the subsystem initialized.
+    //! Returns the type of a joystick, by instance ID.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return The type; SDL_JOYSTICK_TYPE_UNKNOWN on failure.
+    //! @see SDL_GetJoystickTypeForID
     static SDL_JoystickType getTypeForID(SDL_JoystickID id) noexcept;
 
-    //! Tells whether a joystick is virtual. Needs the subsystem initialized.
+    //! Tests whether a joystick is virtual.
     //!
-    //! @param	id	The joystick instance ID.
-    //! @return true if virtual.
+    //! @see SDL_IsJoystickVirtual
     static bool isVirtual(SDL_JoystickID id) noexcept;
 
-    //! Decodes a GUID into its vendor, product, version and CRC16 fields.
+    //! Decodes the vendor, product, version and CRC16 of a joystick from its GUID.
     //!
-    //! @param	guid	The GUID.
-    //! @param	vendor	Receives the vendor ID, or nullptr.
-    //! @param	product	Receives the product ID, or nullptr.
-    //! @param	version	Receives the version, or nullptr.
-    //! @param	crc16	Receives the CRC16, or nullptr.
+    //! @see SDL_GetJoystickGUIDInfo
     static void getGUIDInfo(SDL_GUID guid, Uint16 *vendor, Uint16 *product, Uint16 *version, Uint16 *crc16) noexcept;
 
-    //! Enables or disables joystick events.
+    //! Turns joystick events on or off.
     //!
-    //! @param	enabled	true to enable.
+    //! @see SDL_SetJoystickEventsEnabled
     static void setEventsEnabled(bool enabled) noexcept;
 
-    //! Tells whether joystick events are enabled.
+    //! Tests whether joystick events are on.
     //!
-    //! @return true if enabled.
+    //! @see SDL_JoystickEventsEnabled
     static bool eventsEnabled() noexcept;
 
-    //! Updates the joystick state when events are disabled.
+    //! Updates the state of the open joysticks.
+    //!
+    //! @see SDL_UpdateJoysticks
     static void update() noexcept;
 
-    //! Gets the property set of the joystick. SDL owns it.
+    //! Returns the properties of the joystick.
     //!
-    //! @return A borrowed Properties; empty if this Joystick is empty.
+    //! @see SDL_GetJoystickProperties
     Properties getProperties() const noexcept;
 
-    //! Gets the name.
+    //! Returns the name of the joystick.
     //!
-    //! @return The name; empty on failure.
+    //! @see SDL_GetJoystickName
     std::string getName() const noexcept;
 
-    //! Gets the path.
+    //! Returns the path of the joystick.
     //!
-    //! @return The path; empty on failure.
+    //! @see SDL_GetJoystickPath
     std::string getPath() const noexcept;
 
-    //! Gets the serial number.
+    //! Returns the serial number of the joystick.
     //!
-    //! @return The serial; empty if none or on failure.
+    //! @see SDL_GetJoystickSerial
     std::string getSerial() const noexcept;
 
-    //! Gets the player index.
+    //! Returns the player index of the joystick.
     //!
-    //! @return The player index, or -1 if unset or on failure.
+    //! @see SDL_GetJoystickPlayerIndex
     int getPlayerIndex() const noexcept;
 
-    //! Sets the player index.
+    //! Sets the player index of the joystick.
     //!
-    //! @param	playerIndex	The player index, or -1 to clear.
-    //! @return true on success.
+    //! @see SDL_SetJoystickPlayerIndex
     bool setPlayerIndex(int playerIndex) noexcept;
 
-    //! Gets the GUID.
+    //! Returns the GUID of the joystick.
     //!
-    //! @return The GUID; zeroed on failure.
+    //! @see SDL_GetJoystickGUID
     SDL_GUID getGUID() const noexcept;
 
-    //! Gets the USB vendor ID.
+    //! Returns the USB vendor ID of the joystick.
     //!
-    //! @return The vendor ID, or 0 if unavailable.
+    //! @see SDL_GetJoystickVendor
     Uint16 getVendor() const noexcept;
 
-    //! Gets the USB product ID.
+    //! Returns the USB product ID of the joystick.
     //!
-    //! @return The product ID, or 0 if unavailable.
+    //! @see SDL_GetJoystickProduct
     Uint16 getProduct() const noexcept;
 
-    //! Gets the product version.
+    //! Returns the product version of the joystick.
     //!
-    //! @return The product version, or 0 if unavailable.
+    //! @see SDL_GetJoystickProductVersion
     Uint16 getProductVersion() const noexcept;
 
-    //! Gets the firmware version.
+    //! Returns the firmware version of the joystick.
     //!
-    //! @return The firmware version, or 0 if unavailable.
+    //! @see SDL_GetJoystickFirmwareVersion
     Uint16 getFirmwareVersion() const noexcept;
 
-    //! Gets the type.
+    //! Returns the type of the joystick.
     //!
-    //! @return The type; SDL_JOYSTICK_TYPE_UNKNOWN on failure.
+    //! @see SDL_GetJoystickType
     SDL_JoystickType getType() const noexcept;
 
-    //! Tells whether the joystick is still connected.
+    //! Tests whether the joystick is still connected.
     //!
-    //! @return true if connected.
+    //! @see SDL_JoystickConnected
     bool isConnected() const noexcept;
 
-    //! Gets the instance ID.
+    //! Returns the instance ID of the joystick.
     //!
-    //! @return The ID, or 0 on failure.
+    //! @see SDL_GetJoystickID
     SDL_JoystickID getID() const noexcept;
 
-    //! Gets the number of axes.
+    //! Returns the number of axes.
     //!
-    //! @return The count, or 0 on failure.
+    //! @see SDL_GetNumJoystickAxes
     int getNumAxes() const noexcept;
 
-    //! Gets the number of trackballs.
+    //! Returns the number of trackballs.
     //!
-    //! @return The count, or 0 on failure.
+    //! @see SDL_GetNumJoystickBalls
     int getNumBalls() const noexcept;
 
-    //! Gets the number of hats.
+    //! Returns the number of hats.
     //!
-    //! @return The count, or 0 on failure.
+    //! @see SDL_GetNumJoystickHats
     int getNumHats() const noexcept;
 
-    //! Gets the number of buttons.
+    //! Returns the number of buttons.
     //!
-    //! @return The count, or 0 on failure.
+    //! @see SDL_GetNumJoystickButtons
     int getNumButtons() const noexcept;
 
-    //! Gets the current position of an axis.
+    //! Returns the current position of an axis.
     //!
-    //! @param	axis	The axis index.
-    //! @return The position, or 0 on failure.
+    //! @see SDL_GetJoystickAxis
     Sint16 getAxis(int axis) const noexcept;
 
-    //! Gets the initial position of an axis.
+    //! Gets the position an axis had when the joystick was opened.
     //!
-    //! @param	axis	The axis index.
-    //! @param	state	Receives the initial position, or nullptr.
-    //! @return true if the axis has an initial position.
+    //! @see SDL_GetJoystickAxisInitialState
     bool getAxisInitialState(int axis, Sint16 *state) const noexcept;
 
-    //! Gets the change of a trackball since the last call (SDL resets the deltas).
+    //! Gets the motion of a trackball since the last call.
     //!
-    //! @param	ball	The ball index.
-    //! @param	dx	Receives the x change, or nullptr.
-    //! @param	dy	Receives the y change, or nullptr.
-    //! @return true on success.
+    //! @see SDL_GetJoystickBall
     bool getBall(int ball, int *dx, int *dy) noexcept;
 
-    //! Gets the state of a hat.
+    //! Returns the position of a hat.
     //!
-    //! @param	hat	The hat index.
-    //! @return The SDL_HAT_* bits, or 0 on failure.
+    //! @see SDL_GetJoystickHat
     Uint8 getHat(int hat) const noexcept;
 
-    //! Gets the state of a button.
+    //! Tests whether a button is pressed.
     //!
-    //! @param	button	The button index.
-    //! @return true if pressed.
+    //! @see SDL_GetJoystickButton
     bool getButton(int button) const noexcept;
 
-    //! Rumbles the joystick.
+    //! Starts a rumble effect.
     //!
-    //! @param	lowFrequency	The intensity of the low frequency motor.
-    //! @param	highFrequency	The intensity of the high frequency motor.
-    //! @param	durationMs	The duration in milliseconds.
-    //! @return true on success.
+    //! @see SDL_RumbleJoystick
     bool rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 durationMs) noexcept;
 
-    //! Rumbles the triggers.
+    //! Starts a rumble effect in the triggers.
     //!
-    //! @param	left	The intensity of the left trigger motor.
-    //! @param	right	The intensity of the right trigger motor.
-    //! @param	durationMs	The duration in milliseconds.
-    //! @return true on success.
+    //! @see SDL_RumbleJoystickTriggers
     bool rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noexcept;
 
-    //! Sets the LED color.
+    //! Sets the color of the LED.
     //!
-    //! @param	red	The red value.
-    //! @param	green	The green value.
-    //! @param	blue	The blue value.
-    //! @return true on success.
+    //! @see SDL_SetJoystickLED
     bool setLED(Uint8 red, Uint8 green, Uint8 blue) noexcept;
 
     //! Sends a device-specific effect packet.
     //!
-    //! @param	data	The data; may be nullptr only when size is 0.
-    //! @param	size	The size in bytes.
-    //! @return true on success.
+    //! @see SDL_SendJoystickEffect
     bool sendEffect(void const *data, int size) noexcept;
 
-    //! Gets the connection state.
+    //! Returns how the joystick is connected.
     //!
-    //! @return The state; SDL_JOYSTICK_CONNECTION_INVALID on failure.
+    //! @see SDL_GetJoystickConnectionState
     SDL_JoystickConnectionState getConnectionState() const noexcept;
 
-    //! Gets the battery state.
+    //! Returns the battery state of the joystick.
     //!
-    //! @param	percent	Receives the percentage (-1 if unknown or on failure), or nullptr.
-    //! @return The power state; SDL_POWERSTATE_ERROR on failure.
+    //! @see SDL_GetJoystickPowerInfo
     SDL_PowerState getPowerInfo(int *percent = nullptr) const noexcept;
 
   private:
-    //! Closes the reference if owned and alive, then drops the observation and the hold.
+    // Closes the reference if owned and alive, then drops the observation and the hold.
     void destroy() noexcept;
 
-    //! Takes a joystick and observes it; becomes empty if the observation fails (an owner then closes the reference).
-    //!
-    //! @param	joystick	The joystick, or nullptr.
-    //! @param	owns	Whether this object closes the reference.
-    //! @param	hold	The subsystem hold of an owner, or an empty hold.
+    // Takes a joystick and observes it; becomes empty if the observation fails (an owner then closes the reference).
     void take(SDL_Joystick *joystick, bool owns, detail::SubsystemHold hold) noexcept;
 
-    SDL_Joystick *joystick_ = nullptr;           //!< The joystick, or nullptr.
-    bool owns_ = false;                          //!< Whether this object closes the reference.
-    std::shared_ptr<detail::ObjectState> state_; //!< Observes the joystick.
-    std::shared_ptr<detail::SubsystemHoldState> hold_; //!< Keeps the joystick subsystem up for an owner.
+    SDL_Joystick *joystick_ = nullptr;                 // The joystick, or nullptr.
+    bool owns_ = false;                                // Whether this object closes the reference.
+    std::shared_ptr<detail::ObjectState> state_;       // Observes the joystick.
+    std::shared_ptr<detail::SubsystemHoldState> hold_; // Keeps the joystick subsystem up for an owner.
 };
 
 } // namespace Sdlx

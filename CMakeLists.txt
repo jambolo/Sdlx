@@ -2,8 +2,8 @@
 
 cmake_minimum_required(VERSION 3.24...4.5)
 project(Sdlx
-    VERSION 0.0.1
-    DESCRIPTION "SDL C++ extension library"
+    VERSION 0.0.2
+    DESCRIPTION "An adaptation of SDL3 to C++"
     LANGUAGES CXX
 )
 
@@ -34,6 +34,9 @@ cmake_dependent_option(${PROJECT_NAME}_BUILD_TESTS
 # Install and export rules are generated only when asked for. They require SDL3 and SDL3_image to be installable
 # too, which a project that uses Sdlx may not want.
 option(${PROJECT_NAME}_INSTALL "Generate the install and export rules for ${PROJECT_NAME}" ${PROJECT_IS_TOP_LEVEL})
+
+# The SDL3 examples, rewritten to use Sdlx. They are off by default because they are only for reading and running.
+option(${PROJECT_NAME}_BUILD_EXAMPLES "Build the ${PROJECT_NAME} examples" OFF)
 
 # Treat compiler warnings in Sdlx and its tests as errors. This is not done with CMAKE_COMPILE_WARNING_AS_ERROR, which
 # would also apply to the dependencies that are built from source.
@@ -138,91 +141,108 @@ add_library(${PROJECT_NAME})
 add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
 set(PUBLIC_HEADERS
+    include/Sdlx/Application.h
+    include/Sdlx/ApplicationMain.h
     include/Sdlx/AudioDevice.h
     include/Sdlx/AudioStream.h
+    include/Sdlx/Camera.h
+    include/Sdlx/Clipboard.h
     include/Sdlx/Cursor.h
     include/Sdlx/Display.h
     include/Sdlx/Gamepad.h
-    include/Sdlx/GLContext.h
+    include/Sdlx/ErrorSaver.h
     include/Sdlx/Event.h
     include/Sdlx/EventFilter.h
     include/Sdlx/EventWatch.h
+    include/Sdlx/FileDialog.h
     include/Sdlx/GPUBuffer.h
     include/Sdlx/GPUCommandBuffer.h
-    include/Sdlx/GPUComputePass.h
-    include/Sdlx/GPUComputePipeline.h
     include/Sdlx/GPUCopyPass.h
     include/Sdlx/GPUDevice.h
     include/Sdlx/GPUFence.h
     include/Sdlx/GPUGraphicsPipeline.h
+    include/Sdlx/GPUGraphicsPipelineBuilder.h
     include/Sdlx/GPURenderPass.h
     include/Sdlx/GPURenderState.h
     include/Sdlx/GPUSampler.h
     include/Sdlx/GPUShader.h
     include/Sdlx/GPUTexture.h
     include/Sdlx/GPUTransferBuffer.h
-    include/Sdlx/IOStream.h
+    include/Sdlx/GPUUploader.h
+    include/Sdlx/Haptic.h
+    include/Sdlx/Hints.h
     include/Sdlx/Joystick.h
     include/Sdlx/Keyboard.h
     include/Sdlx/Memory.h
+    include/Sdlx/MessageDialog.h
     include/Sdlx/Mouse.h
     include/Sdlx/Palette.h
     include/Sdlx/PixelFormat.h
     include/Sdlx/Properties.h
     include/Sdlx/Renderer.h
     include/Sdlx/Sdlx.h
+    include/Sdlx/Sensor.h
     include/Sdlx/Session.h
     include/Sdlx/Sprite.h
     include/Sdlx/Subsystem.h
     include/Sdlx/Surface.h
     include/Sdlx/Texture.h
-    include/Sdlx/Timer.h
+    include/Sdlx/TextureAtlas.h
     include/Sdlx/Video.h
     include/Sdlx/VirtualJoystick.h
     include/Sdlx/Window.h
 )
 
 set(SOURCES
+    src/Application.cpp
     src/AudioDevice.cpp
     src/AudioStream.cpp
+    src/Camera.cpp
+    src/Clipboard.cpp
     src/Cursor.cpp
     src/Display.cpp
     src/Gamepad.cpp
-    src/GLContext.cpp
+    src/ErrorSaver.cpp
     src/Event.cpp
     src/EventFilter.cpp
     src/EventWatch.cpp
+    src/FileDialog.cpp
     src/GPUBuffer.cpp
     src/GPUCommandBuffer.cpp
-    src/GPUComputePass.cpp
-    src/GPUComputePipeline.cpp
     src/GPUCopyPass.cpp
     src/GPUDevice.cpp
     src/GPUFence.cpp
     src/GPUGraphicsPipeline.cpp
+    src/GPUGraphicsPipelineBuilder.cpp
     src/GPURenderPass.cpp
     src/GPURenderState.cpp
     src/GPUSampler.cpp
     src/GPUShader.cpp
     src/GPUTexture.cpp
     src/GPUTransferBuffer.cpp
-    src/IOStream.cpp
+    src/GPUUploader.cpp
+    src/Haptic.cpp
+    src/HapticEffect.cpp
+    src/Hints.cpp
     src/Joystick.cpp
     src/Keyboard.cpp
     src/Lifetime.cpp
     src/Memory.cpp
+    src/MessageDialog.cpp
     src/Mouse.cpp
     src/Palette.cpp
     src/PixelFormat.cpp
     src/Properties.cpp
     src/Renderer.cpp
     src/Sdlx.cpp
+    src/Sensor.cpp
     src/Session.cpp
     src/Sprite.cpp
+    src/StdStreamIO.cpp
     src/Subsystem.cpp
     src/Surface.cpp
     src/Texture.cpp
-    src/Timer.cpp
+    src/TextureAtlas.cpp
     src/Video.cpp
     src/VirtualJoystick.cpp
     src/Window.cpp
@@ -234,7 +254,10 @@ set(PRIVATE_HEADERS
     src/Callbacks.h
     src/GPUCommandBufferState.h
     src/GPURenderStateRegistry.h
+    src/GPUShaderLoad.h
+    src/HapticState.h
     src/Lifetime.h
+    src/StdStreamIO.h
     src/Take.h
 )
 
@@ -372,6 +395,15 @@ else()
     if(PROJECT_IS_TOP_LEVEL)
         message(STATUS "${PROJECT_NAME}: Testing is disabled. Set ${PROJECT_NAME}_BUILD_TESTS to ON to enable.")
     endif()
+endif()
+
+#########################################################################
+# Examples                                                              #
+#########################################################################
+
+if(${PROJECT_NAME}_BUILD_EXAMPLES)
+    message(STATUS "${PROJECT_NAME}: Building examples")
+    add_subdirectory(examples)
 endif()
 
 #########################################################################

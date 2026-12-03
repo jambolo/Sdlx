@@ -2,7 +2,7 @@
 
 cmake_minimum_required(VERSION 3.24...4.5)
 project(Sdlx
-    VERSION 0.0.1
+    VERSION 0.0.2
     DESCRIPTION "An adaptation of SDL3 to C++"
     LANGUAGES CXX
 )

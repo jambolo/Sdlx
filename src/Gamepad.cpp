@@ -41,9 +41,16 @@ void releaseKeepingError(detail::SubsystemHold &hold) {
 
 } // namespace
 
-//! @details The gamepad subsystem is held while the reference is owned. If that fails, the reference is closed and the
-//! Gamepad is empty.
-//! @param gamepad The gamepad, or nullptr for an empty Gamepad.
+//! @details The Gamepad takes over one reference to the gamepad, as SDL_OpenGamepad returns it, and closes that
+//! reference when it is destroyed. It keeps the gamepad subsystem initialized while it owns the reference. With
+//! nullptr, the Gamepad is empty.
+//!
+//! On failure, for example when the gamepad subsystem cannot be initialized, the reference is closed and the Gamepad
+//! is empty; call SDL_GetError for the reason.
+//!
+//! @param gamepad The gamepad, or nullptr for an empty Gamepad
+//! @warning   Never give a reference that another Gamepad already owns; it would be closed twice. Copy that Gamepad
+//!            instead.
 Gamepad::Gamepad(SDL_Gamepad *gamepad) noexcept {
     if (gamepad == nullptr) {
         return;
@@ -60,9 +67,10 @@ Gamepad::Gamepad(SDL_Gamepad *gamepad) noexcept {
     hold_ = std::move(hold);
 }
 
-//! @details A copy of an owner opens its own reference to the same gamepad; if that fails the copy is empty. A copy of
-//! a borrowed handle is a borrowed handle.
-//! @param other The Gamepad to copy.
+//! @details A copy of an owning Gamepad opens a reference of its own to the same gamepad. If that fails, the copy is
+//! empty; call SDL_GetError for the reason. A copy of a borrowed Gamepad is borrowed too.
+//!
+//! @param other The Gamepad to copy
 Gamepad::Gamepad(Gamepad const &other) noexcept {
     SDL_Gamepad *raw = other.get();
     if (raw == nullptr) {
@@ -83,28 +91,37 @@ Gamepad::Gamepad(Gamepad const &other) noexcept {
     hold_ = other.hold_;
 }
 
-//! @param other The Gamepad to copy.
-//! @return This object.
+//! @details This Gamepad closes the reference it owned, if any, and becomes a copy of other, as the copy constructor
+//! makes it.
+//!
+//! @param other The Gamepad to copy
+//! @return This Gamepad.
 Gamepad &Gamepad::operator=(Gamepad const &other) noexcept {
     Gamepad copy(other);
     swap(copy);
     return *this;
 }
 
-//! @param other The Gamepad to take from.
+//! @details The new Gamepad takes over the gamepad of other, owned or borrowed as it was, and other is left empty.
+//!
+//! @param other The Gamepad to move from
 Gamepad::Gamepad(Gamepad &&other) noexcept
     : gamepad_(std::exchange(other.gamepad_, nullptr)), session_(std::exchange(other.session_, 0)),
       owns_(std::exchange(other.owns_, false)), hold_(std::move(other.hold_)) {}
 
-//! @param other The Gamepad to take from.
-//! @return This object.
+//! @details This Gamepad closes the reference it owned, if any, then takes over the gamepad of other, owned or
+//! borrowed as it was. other is left empty.
+//!
+//! @param other The Gamepad to move from
+//! @return This Gamepad.
 Gamepad &Gamepad::operator=(Gamepad &&other) noexcept {
     Gamepad moved(std::move(other));
     swap(moved);
     return *this;
 }
 
-//! @see SDL_CloseGamepad
+//! @details An owning Gamepad closes its reference; the gamepad itself is closed with its last reference. A borrowed
+//! Gamepad closes nothing.
 Gamepad::~Gamepad() {
     if (owns_ && get() != nullptr) {
         SDL_CloseGamepad(gamepad_);
@@ -112,11 +129,12 @@ Gamepad::~Gamepad() {
     // The hold is dropped after the close
 }
 
-//! @details If the ID is already open the same gamepad is returned and another reference is counted. If the subsystem
-//! cannot be initialized, the device is not a connected gamepad or the open fails, the result is empty and the reason
-//! is in SDL_GetError.
-//! @param id The joystick instance ID.
-//! @return The gamepad, or an empty Gamepad on failure.
+//! @details The gamepad subsystem is initialized if it isn't already, and stays initialized while the result exists.
+//! If the gamepad is already open, the result refers to the same gamepad with another reference of its own.
+//!
+//! @param id The instance ID of the gamepad, as getAll returns it
+//! @return The open gamepad, or an empty Gamepad on failure, for example when the device is not a connected gamepad;
+//!         call SDL_GetError for the reason.
 Gamepad Gamepad::open(SDL_JoystickID id) noexcept {
     detail::SubsystemHold hold(SDL_INIT_GAMEPAD);
     if (!hold) {
@@ -139,8 +157,11 @@ Gamepad Gamepad::open(SDL_JoystickID id) noexcept {
     return result;
 }
 
-//! @param gamepad The gamepad, or nullptr for an empty Gamepad.
-//! @return An owner; empty on failure.
+//! @details The result opens a reference of its own to the gamepad, as open does, so it can outlive whatever has the
+//! gamepad open now: an SDL_Gamepad from SDL code, or the gamepad of a borrowed Gamepad.
+//!
+//! @param gamepad The open gamepad, or nullptr for an empty Gamepad
+//! @return The owning Gamepad, or an empty Gamepad on failure; call SDL_GetError for the reason.
 Gamepad Gamepad::share(SDL_Gamepad *gamepad) noexcept {
     if (gamepad == nullptr) {
         return Gamepad();
@@ -148,10 +169,13 @@ Gamepad Gamepad::share(SDL_Gamepad *gamepad) noexcept {
     return open(SDL_GetGamepadID(gamepad));
 }
 
-//! @details The handle never closes the gamepad and holds no subsystem. It is not told when the owners close the
-//! gamepad, so a stale handle is rejected unless a new gamepad reuses the address. It reads as empty after SDL_Quit.
-//! @param gamepad The gamepad, or nullptr for an empty handle.
-//! @return A borrowed handle; empty if there is no session.
+//! @details Use it to call Gamepad functions on a gamepad that something else keeps open. The result never closes the
+//! gamepad and does not keep the gamepad subsystem initialized. It becomes empty after SDL_Quit.
+//!
+//! @param gamepad The gamepad, or nullptr for an empty Gamepad
+//! @return The borrowed Gamepad, or an empty Gamepad on failure.
+//! @warning   The result does not become empty when the gamepad is closed. Its functions then fail, unless a new
+//!            gamepad has been opened at the same address, in which case they act on that one.
 Gamepad Gamepad::borrow(SDL_Gamepad *gamepad) noexcept {
     Gamepad result;
     if (gamepad == nullptr) {
@@ -166,24 +190,37 @@ Gamepad Gamepad::borrow(SDL_Gamepad *gamepad) noexcept {
     return result;
 }
 
-//! @param id The joystick instance ID.
-//! @return A borrowed handle; empty if the gamepad is not open.
+//! @details The result is borrowed, as from borrow: it never closes the gamepad, and does not become empty when the
+//! gamepad is closed.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The borrowed Gamepad, or an empty Gamepad if no open gamepad has that ID.
 Gamepad Gamepad::fromID(SDL_JoystickID id) noexcept { return borrow(SDL_GetGamepadFromID(id)); }
 
-//! @param playerIndex The player index.
-//! @return A borrowed handle; empty if no open gamepad has that index.
+//! @details The result is borrowed, as from borrow: it never closes the gamepad, and does not become empty when the
+//! gamepad is closed.
+//!
+//! @param playerIndex The player index
+//! @return The borrowed Gamepad, or an empty Gamepad if no open gamepad has that player index.
 Gamepad Gamepad::fromPlayerIndex(int playerIndex) noexcept {
     return borrow(SDL_GetGamepadFromPlayerIndex(playerIndex));
 }
 
-//! @return The gamepad, or nullptr if empty or if SDL has quit since it was taken.
+//! @details Use the pointer with SDL functions that Gamepad doesn't provide. It is nullptr for an empty Gamepad (see
+//! operator bool).
+//!
+//! @return The gamepad, or nullptr if the Gamepad is empty.
+//! @note   Do not call SDL_CloseGamepad on the returned pointer.
 SDL_Gamepad *Gamepad::get() const noexcept {
     return gamepad_ != nullptr && detail::isCurrentSession(session_) ? gamepad_ : nullptr;
 }
 
-//! @warning If this was the last gamepad subsystem hold, the subsystem quits and force-closes the released
-//!        gamepad. The caller must SDL_CloseGamepad the returned pointer.
-//! @return The gamepad, or nullptr if empty.
+//! @details The Gamepad is left empty. If it owned a reference, the caller becomes responsible for closing it with
+//! SDL_CloseGamepad.
+//!
+//! @return The gamepad, or nullptr if the Gamepad is empty.
+//! @warning   The Gamepad no longer keeps the gamepad subsystem initialized. If nothing else does, the subsystem quits
+//!            at once and closes the gamepad, so keep a Subsystem or another owning Gamepad.
 SDL_Gamepad *Gamepad::release() noexcept {
     SDL_Gamepad *raw = get();
     gamepad_ = nullptr;
@@ -193,11 +230,13 @@ SDL_Gamepad *Gamepad::release() noexcept {
     return raw;
 }
 
-//! @details Does nothing if this is an owner of the gamepad already.
-//! @param gamepad The new gamepad, or nullptr to become empty.
-//! @warning   Don't pass the gamepad this Gamepad owns with a reference of its own (from SDL_OpenGamepad); that
+//! @details The Gamepad closes the reference it owned, if any, and then takes over the new one, as the constructor
+//! that takes an SDL_Gamepad does. If the Gamepad already owns the given gamepad, nothing changes. With nullptr, the
+//! Gamepad is left empty.
+//!
+//! @param gamepad The new gamepad, as SDL_OpenGamepad returns it, or nullptr to become empty
+//! @warning   Don't give the gamepad this Gamepad owns with a new reference of its own (from SDL_OpenGamepad); that
 //!            reference is never closed.
-//! @see SDL_CloseGamepad
 void Gamepad::reset(SDL_Gamepad *gamepad) noexcept {
     // Adopting first and closing the old reference would release this Gamepad's only reference to the same pointer.
     if (gamepad != nullptr && owns() && gamepad == get()) {
@@ -207,7 +246,9 @@ void Gamepad::reset(SDL_Gamepad *gamepad) noexcept {
     adopted.swap(*this);
 }
 
-//! @param other The Gamepad to exchange with.
+//! @details Each Gamepad takes over the gamepad of the other, owned or borrowed as it was. No gamepad is closed.
+//!
+//! @param other The Gamepad to exchange with
 void Gamepad::swap(Gamepad &other) noexcept {
     std::swap(gamepad_, other.gamepad_);
     std::swap(session_, other.session_);
@@ -215,8 +256,19 @@ void Gamepad::swap(Gamepad &other) noexcept {
     hold_.swap(other.hold_);
 }
 
-//! @details The gamepad owns it.
-//! @return A borrowed Joystick; empty if this Gamepad is empty.
+//! @details The result is a borrowed Joystick: it reads the raw controls of the device, by number, and never closes
+//! it. The joystick stays open while the gamepad is open, so the result becomes empty when the last reference to the
+//! gamepad is closed, unless the joystick is also open through a Joystick of its own.
+//!
+//! @code{.cpp}
+//! Gamepad pad = Gamepad::open(id);
+//! Joystick stick = pad.getJoystick();
+//! SDL_Log("%d hats", stick.getNumHats());
+//! pad.reset(); // closes the last reference to the gamepad, and with it the joystick
+//! SDL_Log("%s", stick ? "open" : "empty"); // empty
+//! @endcode
+//!
+//! @return The joystick, or an empty Joystick if the Gamepad is empty.
 Joystick Gamepad::getJoystick() const noexcept {
     SDL_Gamepad *g = get();
     if (!valid(g)) {
@@ -225,8 +277,11 @@ Joystick Gamepad::getJoystick() const noexcept {
     return Joystick::borrow(SDL_GetGamepadJoystick(g));
 }
 
-//! @details The gamepad owns it.
-//! @return A borrowed Properties; empty if this Gamepad is empty.
+//! @details The properties are those of the gamepad's joystick, and tell its capabilities (the
+//! SDL_PROP_GAMEPAD_CAP_* names). The result is borrowed: it doesn't destroy them, and they are destroyed when the
+//! joystick is closed.
+//!
+//! @return The properties, or an empty Properties if the Gamepad is empty.
 Properties Gamepad::getProperties() const noexcept {
     SDL_Gamepad *g = get();
     if (!valid(g)) {
@@ -235,93 +290,125 @@ Properties Gamepad::getProperties() const noexcept {
     return Properties::borrow(SDL_GetGamepadProperties(g));
 }
 
-//! @return The ID, or 0 on failure.
+//! @details This is the instance ID of the gamepad's joystick. It names the device while it stays connected, in
+//! getAll, open, fromID and the gamepad events.
+//!
+//! @return The instance ID, or 0 on failure.
 SDL_JoystickID Gamepad::getID() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadID(g) : 0;
 }
 
-//! @return The name; empty on failure.
+//! @details The name comes from the mapping of the gamepad, or else from the device.
+//!
+//! @return The name, or an empty string on failure.
 std::string Gamepad::getName() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? toString(SDL_GetGamepadName(g)) : std::string();
 }
 
-//! @return The path; empty on failure.
+//! @details The path depends on the system.
+//!
+//! @return The path, or an empty string on failure.
 std::string Gamepad::getPath() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? toString(SDL_GetGamepadPath(g)) : std::string();
 }
 
-//! @return The serial; empty if none or on failure.
+//! @details Many devices report no serial number.
+//!
+//! @return The serial number, or an empty string if there is none or on failure.
 std::string Gamepad::getSerial() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? toString(SDL_GetGamepadSerial(g)) : std::string();
 }
 
-//! @return The type; SDL_GAMEPAD_TYPE_UNKNOWN on failure.
+//! @details The type tells which family of controllers the gamepad belongs to, such as Xbox or PlayStation. A mapping
+//! can set it; getRealType ignores that.
+//!
+//! @return The type, or SDL_GAMEPAD_TYPE_UNKNOWN if it is not available or on failure.
 SDL_GamepadType Gamepad::getType() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadType(g) : SDL_GAMEPAD_TYPE_UNKNOWN;
 }
 
-//! @return The type; SDL_GAMEPAD_TYPE_UNKNOWN on failure.
+//! @details This is the type the device itself reports, even if the mapping of the gamepad sets another (see getType).
+//!
+//! @return The type, or SDL_GAMEPAD_TYPE_UNKNOWN if it is not available or on failure.
 SDL_GamepadType Gamepad::getRealType() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetRealGamepadType(g) : SDL_GAMEPAD_TYPE_UNKNOWN;
 }
 
-//! @return The player index, or -1 if unset or on failure.
+//! @details For an XInput controller, this is its XInput user index. Many gamepads can't supply one.
+//!
+//! @return The player index, or -1 if it is not set or on failure.
 int Gamepad::getPlayerIndex() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadPlayerIndex(g) : -1;
 }
 
-//! @param playerIndex The player index, or -1 to clear.
-//! @return true on success.
+//! @details A gamepad with player LEDs shows the index on them.
+//!
+//! @param playerIndex The player index, or -1 to clear it and turn off the player LEDs
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Gamepad::setPlayerIndex(int playerIndex) noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_SetGamepadPlayerIndex(g, playerIndex);
 }
 
-//! @return The vendor ID, or 0 if unavailable.
+//! @details Not every device reports one.
+//!
+//! @return The vendor ID, or 0 if it is not available.
 Uint16 Gamepad::getVendor() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadVendor(g) : Uint16(0);
 }
 
-//! @return The product ID, or 0 if unavailable.
+//! @details Not every device reports one.
+//!
+//! @return The product ID, or 0 if it is not available.
 Uint16 Gamepad::getProduct() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadProduct(g) : Uint16(0);
 }
 
-//! @return The product version, or 0 if unavailable.
+//! @details Not every device reports one.
+//!
+//! @return The product version, or 0 if it is not available.
 Uint16 Gamepad::getProductVersion() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadProductVersion(g) : Uint16(0);
 }
 
-//! @return The firmware version, or 0 if unavailable.
+//! @details Not every device reports one.
+//!
+//! @return The firmware version, or 0 if it is not available.
 Uint16 Gamepad::getFirmwareVersion() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadFirmwareVersion(g) : Uint16(0);
 }
 
-//! @return The handle, or 0 if unavailable.
+//! @details The handle is an InputHandle_t for the Steam Input API, for a gamepad that Steam Input manages.
+//!
+//! @return The handle, or 0 if it is not available.
 Uint64 Gamepad::getSteamHandle() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadSteamHandle(g) : Uint64(0);
 }
 
-//! @return The state; SDL_JOYSTICK_CONNECTION_INVALID on failure.
+//! @details The state tells whether the gamepad is wired or wireless, if that is known.
+//!
+//! @return The connection state, or SDL_JOYSTICK_CONNECTION_INVALID on failure.
 SDL_JoystickConnectionState Gamepad::getConnectionState() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadConnectionState(g) : SDL_JOYSTICK_CONNECTION_INVALID;
 }
 
-//! @param percent Receives the percentage (-1 if unknown or on failure), or nullptr.
-//! @return The power state; SDL_POWERSTATE_ERROR on failure.
+//! @details The values are the device's own estimates; a failing battery can run out sooner than they say.
+//!
+//! @param percent Receives the charge left, from 0 to 100, or -1 if it is unknown or on failure; or nullptr
+//! @return The battery state, or SDL_POWERSTATE_ERROR on failure.
 SDL_PowerState Gamepad::getPowerInfo(int *percent) const noexcept {
     SDL_Gamepad *g = get();
     if (!valid(g)) {
@@ -333,19 +420,25 @@ SDL_PowerState Gamepad::getPowerInfo(int *percent) const noexcept {
     return SDL_GetGamepadPowerInfo(g, percent);
 }
 
-//! @return true if connected.
+//! @details An unplugged gamepad stays open, and the Gamepad stays usable, but this returns false.
+//!
+//! @return true if the gamepad is connected, false if it is not or on failure.
 bool Gamepad::isConnected() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_GamepadConnected(g);
 }
 
-//! @return The mapping; empty if none or on failure.
+//! @details The mapping is in the format that addMapping takes.
+//!
+//! @return The mapping, or an empty string if there is none or on failure.
 std::string Gamepad::getMapping() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? detail::takeString(SDL_GetGamepadMapping(g)) : std::string();
 }
 
-//! @return The bindings; empty on failure.
+//! @details Each binding ties a control of the gamepad to a button, axis or hat of its joystick, as the mapping says.
+//!
+//! @return The bindings, or an empty vector on failure.
 std::vector<SDL_GamepadBinding> Gamepad::getBindings() const noexcept {
     SDL_Gamepad *g = get();
     if (!valid(g)) {
@@ -356,114 +449,147 @@ std::vector<SDL_GamepadBinding> Gamepad::getBindings() const noexcept {
                              [](SDL_GamepadBinding *binding) { return *binding; });
 }
 
-//! @param axis The axis.
-//! @return true if present.
+//! @details This tells only whether the mapping of the gamepad defines the axis; nothing more is known about the
+//! device.
+//!
+//! @param axis The axis
+//! @return true if the gamepad has the axis.
 bool Gamepad::hasAxis(SDL_GamepadAxis axis) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_GamepadHasAxis(g, axis);
 }
 
-//! @param axis The axis.
-//! @return The position, or 0 on failure.
+//! @details A stick ranges from -32768 (up or left) to 32767 (down or right). A trigger ranges from 0 (released) to
+//! 32767 (fully pressed).
+//!
+//! @param axis The axis
+//! @return The position, or 0 on failure. 0 is also a normal position, such as a centered stick.
 Sint16 Gamepad::getAxis(SDL_GamepadAxis axis) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadAxis(g, axis) : Sint16(0);
 }
 
-//! @param button The button.
-//! @return true if present.
+//! @details This tells only whether the mapping of the gamepad defines the button; nothing more is known about the
+//! device.
+//!
+//! @param button The button
+//! @return true if the gamepad has the button.
 bool Gamepad::hasButton(SDL_GamepadButton button) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_GamepadHasButton(g, button);
 }
 
-//! @param button The button.
-//! @return true if pressed.
+//! @details The state is that of the last gamepad update.
+//!
+//! @param button The button
+//! @return true if the button is pressed, false if it is not or on failure.
 bool Gamepad::getButton(SDL_GamepadButton button) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_GetGamepadButton(g, button);
 }
 
-//! @param button The button.
-//! @return The label; SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN on failure.
+//! @details The label tells what is printed on the button, such as A or Cross, which depends on the type of gamepad.
+//!
+//! @param button The button
+//! @return The label, or SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN on failure.
 SDL_GamepadButtonLabel Gamepad::getButtonLabel(SDL_GamepadButton button) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadButtonLabel(g, button) : SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
 }
 
-//! @param button The button.
-//! @return The name; empty if none or on failure.
+//! @details The name is that of the SF Symbols image for the button, on Apple platforms.
+//!
+//! @param button The button
+//! @return The name, or an empty string if there is none or on failure.
 std::string Gamepad::getAppleSFSymbolsNameForButton(SDL_GamepadButton button) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? toString(SDL_GetGamepadAppleSFSymbolsNameForButton(g, button)) : std::string();
 }
 
-//! @param axis The axis.
-//! @return The name; empty if none or on failure.
+//! @details The name is that of the SF Symbols image for the axis, on Apple platforms.
+//!
+//! @param axis The axis
+//! @return The name, or an empty string if there is none or on failure.
 std::string Gamepad::getAppleSFSymbolsNameForAxis(SDL_GamepadAxis axis) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? toString(SDL_GetGamepadAppleSFSymbolsNameForAxis(g, axis)) : std::string();
 }
 
-//! @return The count, or 0 on failure.
+//! @details Touchpads are numbered from 0 to this count minus 1.
+//!
+//! @return The number of touchpads, or 0 on failure.
 int Gamepad::getNumTouchpads() const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetNumGamepadTouchpads(g) : 0;
 }
 
-//! @param touchpad The touchpad index.
-//! @return The count, or 0 on failure.
+//! @details Fingers are numbered from 0 to this count minus 1.
+//!
+//! @param touchpad The index of the touchpad
+//! @return The number of fingers, or 0 on failure.
 int Gamepad::getNumTouchpadFingers(int touchpad) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetNumGamepadTouchpadFingers(g, touchpad) : 0;
 }
 
-//! @param touchpad The touchpad index.
-//! @param finger The finger index.
-//! @param down Receives whether the finger is down, or nullptr.
-//! @param x Receives the x position, or nullptr.
-//! @param y Receives the y position, or nullptr.
-//! @param pressure Receives the pressure, or nullptr.
-//! @return true on success.
+//! @details Positions are normalized from 0 to 1, with the origin at the top left of the touchpad.
+//!
+//! @param touchpad The index of the touchpad
+//! @param finger The index of the finger
+//! @param down Receives whether the finger touches the touchpad, or nullptr
+//! @param x,y Receive the position of the finger, or nullptr
+//! @param pressure Receives the pressure of the finger, or nullptr
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Gamepad::getTouchpadFinger(int touchpad, int finger, bool *down, float *x, float *y,
                                 float *pressure) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_GetGamepadTouchpadFinger(g, touchpad, finger, down, x, y, pressure);
 }
 
-//! @param type The sensor type.
-//! @return true if present.
+//! @details Gamepad sensors are typically an accelerometer and a gyroscope.
+//!
+//! @param type The type of sensor
+//! @return true if the gamepad has the sensor.
 bool Gamepad::hasSensor(SDL_SensorType type) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_GamepadHasSensor(g, type);
 }
 
-//! @param type The sensor type.
-//! @param enabled true to enable.
-//! @return true on success.
+//! @details A sensor reports data, through getSensorData and sensor events, only while it is on.
+//!
+//! @param type The type of sensor
+//! @param enabled true to turn the reports on, false to turn them off
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Gamepad::setSensorEnabled(SDL_SensorType type, bool enabled) noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_SetGamepadSensorEnabled(g, type, enabled);
 }
 
-//! @param type The sensor type.
-//! @return true if enabled.
+//! @details A sensor reports data only while it is on (see setSensorEnabled).
+//!
+//! @param type The type of sensor
+//! @return true if the reports are on.
 bool Gamepad::isSensorEnabled(SDL_SensorType type) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_GamepadSensorEnabled(g, type);
 }
 
-//! @param type The sensor type.
-//! @return The rate in Hz, or 0 on failure.
+//! @details The rate is the number of reports per second.
+//!
+//! @param type The type of sensor
+//! @return The rate, in reports per second, or 0 if it is not available or on failure.
 float Gamepad::getSensorDataRate(SDL_SensorType type) const noexcept {
     SDL_Gamepad *g = get();
     return valid(g) ? SDL_GetGamepadSensorDataRate(g, type) : 0.0f;
 }
 
-//! @param type The sensor type.
-//! @param data Receives the values.
-//! @param numValues The number of values data can hold.
-//! @return true on success.
+//! @details The number of values and their meaning depend on the type of sensor (see SDL_SensorType). The values are
+//! updated only while the sensor is on (see setSensorEnabled).
+//!
+//! @param type The type of sensor
+//! @param data Receives the values
+//! @param numValues The number of values that data can hold; not negative
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Gamepad::getSensorData(SDL_SensorType type, float *data, int numValues) const noexcept {
     SDL_Gamepad *g = get();
     if (!valid(g)) {
@@ -478,36 +604,45 @@ bool Gamepad::getSensorData(SDL_SensorType type, float *data, int numValues) con
     return SDL_GetGamepadSensorData(g, type, data, numValues);
 }
 
-//! @param lowFrequency The intensity of the low frequency motor.
-//! @param highFrequency The intensity of the high frequency motor.
-//! @param durationMs The duration in milliseconds.
-//! @return true on success.
+//! @details Each call replaces the previous rumble effect, and intensities of 0 stop it. Process events or call update
+//! while it runs, so that its state is kept up to date.
+//!
+//! @param lowFrequency The intensity of the low-frequency (left) motor, from 0 to 0xFFFF
+//! @param highFrequency The intensity of the high-frequency (right) motor, from 0 to 0xFFFF
+//! @param durationMs The duration, in milliseconds
+//! @return true on success, false if the gamepad can't rumble or on failure; call SDL_GetError for the reason.
 bool Gamepad::rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 durationMs) noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_RumbleGamepad(g, lowFrequency, highFrequency, durationMs);
 }
 
-//! @param left The intensity of the left trigger motor.
-//! @param right The intensity of the right trigger motor.
-//! @param durationMs The duration in milliseconds.
-//! @return true on success.
+//! @details This rumbles the triggers only, not the whole controller (see rumble), and few controllers support it.
+//! Each call replaces the previous trigger rumble effect, and intensities of 0 stop it. Process events or call update
+//! while it runs, so that its state is kept up to date.
+//!
+//! @param left The intensity of the left trigger motor, from 0 to 0xFFFF
+//! @param right The intensity of the right trigger motor, from 0 to 0xFFFF
+//! @param durationMs The duration, in milliseconds
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Gamepad::rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_RumbleGamepadTriggers(g, left, right, durationMs);
 }
 
-//! @param red The red value.
-//! @param green The green value.
-//! @param blue The blue value.
-//! @return true on success.
+//! @details For an LED of a single color, the largest of the three values sets its brightness.
+//!
+//! @param red,green,blue The intensities of the red, green and blue LEDs
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Gamepad::setLED(Uint8 red, Uint8 green, Uint8 blue) noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_SetGamepadLED(g, red, green, blue);
 }
 
-//! @param data The data; may be nullptr only when size is 0.
-//! @param size The size in bytes.
-//! @return true on success.
+//! @details The packet's format depends on the device.
+//!
+//! @param data The packet; it may be nullptr only when size is 0
+//! @param size The size of the packet, in bytes; not negative
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Gamepad::sendEffect(void const *data, int size) noexcept {
     SDL_Gamepad *g = get();
     if (!valid(g)) {
@@ -522,125 +657,168 @@ bool Gamepad::sendEffect(void const *data, int size) noexcept {
     return SDL_SendGamepadEffect(g, data, size);
 }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @return true if a gamepad is attached.
+//! @details The gamepad subsystem must be initialized.
+//!
+//! @return true if at least one gamepad is attached.
 bool Gamepad::hasAny() noexcept { return SDL_HasGamepad(); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @return The IDs; empty on failure.
+//! @details The gamepad subsystem must be initialized. An instance ID names a device while it stays connected; a
+//! device that is connected again gets a new one.
+//!
+//! @return The instance IDs, or an empty vector if none is attached or on failure.
 std::vector<SDL_JoystickID> Gamepad::getAll() noexcept {
     int count = 0;
     return detail::takeArray(SDL_GetGamepads(&count), count);
 }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return true if it is a gamepad.
+//! @details A joystick is a gamepad if a mapping for it is known. The gamepad subsystem must be initialized.
+//!
+//! @param id The instance ID of the joystick
+//! @return true if the joystick can be opened as a gamepad.
 bool Gamepad::isGamepad(SDL_JoystickID id) noexcept { return SDL_IsGamepad(id); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return The name; empty on failure.
+//! @details The gamepad subsystem must be initialized; the gamepad need not be open.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The name, or an empty string on failure.
 std::string Gamepad::getNameForID(SDL_JoystickID id) noexcept { return toString(SDL_GetGamepadNameForID(id)); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return The path; empty on failure.
+//! @details The path depends on the system. The gamepad subsystem must be initialized; the gamepad need not be open.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The path, or an empty string on failure.
 std::string Gamepad::getPathForID(SDL_JoystickID id) noexcept { return toString(SDL_GetGamepadPathForID(id)); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return The player index, or -1 if unset.
+//! @details The gamepad subsystem must be initialized; the gamepad need not be open.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The player index, or -1 if it is not set or not available.
 int Gamepad::getPlayerIndexForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadPlayerIndexForID(id); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return The GUID; zeroed on failure.
+//! @details The GUID identifies the kind of device; Joystick::getGUIDInfo decodes it. The gamepad subsystem must be
+//! initialized; the gamepad need not be open.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The GUID, or an all-zero GUID on failure.
 SDL_GUID Gamepad::getGUIDForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadGUIDForID(id); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return The vendor ID, or 0 if unavailable.
+//! @details The gamepad subsystem must be initialized; the gamepad need not be open.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The vendor ID, or 0 if it is not available.
 Uint16 Gamepad::getVendorForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadVendorForID(id); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return The product ID, or 0 if unavailable.
+//! @details The gamepad subsystem must be initialized; the gamepad need not be open.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The product ID, or 0 if it is not available.
 Uint16 Gamepad::getProductForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadProductForID(id); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return The product version, or 0 if unavailable.
+//! @details The gamepad subsystem must be initialized; the gamepad need not be open.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The product version, or 0 if it is not available.
 Uint16 Gamepad::getProductVersionForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadProductVersionForID(id); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return The type; SDL_GAMEPAD_TYPE_UNKNOWN on failure.
+//! @details A mapping can set the type; getRealTypeForID ignores that. The gamepad subsystem must be initialized; the
+//! gamepad need not be open.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The type, or SDL_GAMEPAD_TYPE_UNKNOWN on failure.
 SDL_GamepadType Gamepad::getTypeForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadTypeForID(id); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return The type; SDL_GAMEPAD_TYPE_UNKNOWN on failure.
+//! @details This is the type the device itself reports, even if its mapping sets another. The gamepad subsystem must
+//! be initialized; the gamepad need not be open.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The type, or SDL_GAMEPAD_TYPE_UNKNOWN on failure.
 SDL_GamepadType Gamepad::getRealTypeForID(SDL_JoystickID id) noexcept { return SDL_GetRealGamepadTypeForID(id); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @return The mapping; empty if none or on failure.
+//! @details The mapping is in the format that addMapping takes. The gamepad subsystem must be initialized; the gamepad
+//! need not be open.
+//!
+//! @param id The instance ID of the gamepad
+//! @return The mapping, or an empty string if there is none or on failure.
 std::string Gamepad::getMappingForID(SDL_JoystickID id) noexcept {
     return detail::takeString(SDL_GetGamepadMappingForID(id));
 }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param enabled true to enable.
+//! @details While gamepad events are on, the event loop updates the gamepads. While they are off, call update before
+//! reading the state of a gamepad. The gamepad subsystem must be initialized.
+//!
+//! @param enabled true to turn gamepad events on, false to turn them off
 void Gamepad::setEventsEnabled(bool enabled) noexcept { SDL_SetGamepadEventsEnabled(enabled); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @return true if enabled.
+//! @details While gamepad events are off, call update before reading the state of a gamepad. The gamepad subsystem
+//! must be initialized.
+//!
+//! @return true if gamepad events are on.
 bool Gamepad::eventsEnabled() noexcept { return SDL_GamepadEventsEnabled(); }
 
-//! @details Needs the gamepad subsystem initialized.
+//! @details The event loop does this while gamepad events are on. Call it when they are off, before reading the state
+//! of a gamepad. The gamepad subsystem must be initialized.
 void Gamepad::update() noexcept { SDL_UpdateGamepads(); }
 
-//! @param str The name.
-//! @return The type; SDL_GAMEPAD_TYPE_UNKNOWN if not recognized.
+//! @details The name is in the form that mappings use; getStringForType gives it.
+//!
+//! @param str The name of the type
+//! @return The type, or SDL_GAMEPAD_TYPE_UNKNOWN if the name is not recognized.
 SDL_GamepadType Gamepad::getTypeFromString(char const *str) noexcept { return SDL_GetGamepadTypeFromString(str); }
 
-//! @param type The type.
-//! @return The name; empty if invalid.
+//! @details The name is in the form that mappings use.
+//!
+//! @param type The type
+//! @return The name, or an empty string if the type is not valid.
 std::string Gamepad::getStringForType(SDL_GamepadType type) noexcept {
     return toString(SDL_GetGamepadStringForType(type));
 }
 
-//! @param str The name.
-//! @return The axis; SDL_GAMEPAD_AXIS_INVALID if not recognized.
+//! @details The name is in the form that mappings use, such as "leftx"; getStringForAxis gives it.
+//!
+//! @param str The name of the axis
+//! @return The axis, or SDL_GAMEPAD_AXIS_INVALID if the name is not recognized.
 SDL_GamepadAxis Gamepad::getAxisFromString(char const *str) noexcept { return SDL_GetGamepadAxisFromString(str); }
 
-//! @param axis The axis.
-//! @return The name; empty if invalid.
+//! @details The name is in the form that mappings use, such as "leftx".
+//!
+//! @param axis The axis
+//! @return The name, or an empty string if the axis is not valid.
 std::string Gamepad::getStringForAxis(SDL_GamepadAxis axis) noexcept {
     return toString(SDL_GetGamepadStringForAxis(axis));
 }
 
-//! @param str The name.
-//! @return The button; SDL_GAMEPAD_BUTTON_INVALID if not recognized.
+//! @details The name is in the form that mappings use, such as "dpup"; getStringForButton gives it.
+//!
+//! @param str The name of the button
+//! @return The button, or SDL_GAMEPAD_BUTTON_INVALID if the name is not recognized.
 SDL_GamepadButton Gamepad::getButtonFromString(char const *str) noexcept { return SDL_GetGamepadButtonFromString(str); }
 
-//! @param button The button.
-//! @return The name; empty if invalid.
+//! @details The name is in the form that mappings use, such as "dpup".
+//!
+//! @param button The button
+//! @return The name, or an empty string if the button is not valid.
 std::string Gamepad::getStringForButton(SDL_GamepadButton button) noexcept {
     return toString(SDL_GetGamepadStringForButton(button));
 }
 
-//! @param type The gamepad type.
-//! @param button The button.
-//! @return The label; SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN if unknown.
+//! @details The label tells what is printed on the button, such as A or Cross, on gamepads of that type. No gamepad
+//! needs to be open.
+//!
+//! @param type The type of gamepad
+//! @param button The button
+//! @return The label, or SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN if it is not known.
 SDL_GamepadButtonLabel Gamepad::getButtonLabelForType(SDL_GamepadType type, SDL_GamepadButton button) noexcept {
     return SDL_GetGamepadButtonLabelForType(type, button);
 }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param mapping The mapping string.
-//! @return 1 if a new mapping was added, 0 if an existing one was updated, -1 on failure.
+//! @details A mapping has the form "GUID,name,mapping": the GUID of the device as a string, a name for it, and a list
+//! of the gamepad's controls with the joystick's button (bX), axis (aX) or hat (hX.Y) for each. A mapping replaces
+//! the one for the same GUID. If a device with that GUID is connected, a gamepad-added event is sent. The gamepad
+//! subsystem must be initialized.
+//!
+//! @param mapping The mapping
+//! @return 1 if a mapping was added, 0 if an existing one was replaced, or -1 on failure; call SDL_GetError for the
+//!         reason.
 int Gamepad::addMapping(char const *mapping) noexcept {
     if (mapping == nullptr) {
         SDL_InvalidParamError("mappingString");
@@ -649,9 +827,13 @@ int Gamepad::addMapping(char const *mapping) noexcept {
     return SDL_AddGamepadMapping(mapping);
 }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param file The path of the file.
-//! @return The number of mappings added or updated, or -1 on failure.
+//! @details The file has one mapping per line, as addMapping takes them. Only the lines that name the current platform
+//! (a "platform:" field) are used; a mapping replaces the one for the same GUID. The gamepad subsystem must be
+//! initialized.
+//!
+//! @param file The path of the file
+//! @return The number of mappings added, not counting the ones that replaced existing mappings, or -1 on failure; call
+//!         SDL_GetError for the reason.
 int Gamepad::addMappingsFromFile(char const *file) noexcept {
     if (file == nullptr || *file == '\0') {
         SDL_InvalidParamError("file");
@@ -660,9 +842,12 @@ int Gamepad::addMappingsFromFile(char const *file) noexcept {
     return SDL_AddGamepadMappingsFromFile(file);
 }
 
-//! @details Needs the gamepad subsystem initialized.
+//! @details The stream holds the mappings as a file would (see the other addMappingsFromFile). The gamepad subsystem
+//! must be initialized.
+//!
 //! @param src The stream, which must be seekable. It is read to its end and left open.
-//! @return The number of mappings added or updated, or -1 on failure.
+//! @return The number of mappings added, not counting the ones that replaced existing mappings, or -1 on failure; call
+//!         SDL_GetError for the reason.
 int Gamepad::addMappingsFromFile(std::istream &src) noexcept {
     detail::IOHandle io = detail::openInput(src);
     if (!io) {
@@ -671,28 +856,36 @@ int Gamepad::addMappingsFromFile(std::istream &src) noexcept {
     return SDL_AddGamepadMappingsFromIO(io.get(), false);
 }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @return true on success.
+//! @details The mappings added by the application are dropped, and the built-in mappings and those from the hints and
+//! the environment are loaded again. Gamepad events are sent for the devices whose mappings change. The gamepad
+//! subsystem must be initialized.
+//!
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Gamepad::reloadMappings() noexcept { return SDL_ReloadGamepadMappings(); }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @return The mappings; empty on failure.
+//! @details The mappings are in the format that addMapping takes. The gamepad subsystem must be initialized.
+//!
+//! @return The mappings, or an empty vector on failure.
 std::vector<std::string> Gamepad::getMappings() noexcept {
     int count = 0;
     return detail::takeStrings(SDL_GetGamepadMappings(&count), count);
 }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param guid The GUID.
-//! @return The mapping; empty if none or on failure.
+//! @details The mapping is in the format that addMapping takes. The gamepad subsystem must be initialized.
+//!
+//! @param guid The GUID of the device
+//! @return The mapping, or an empty string if there is none or on failure.
 std::string Gamepad::getMappingForGUID(SDL_GUID guid) noexcept {
     return detail::takeString(SDL_GetGamepadMappingForGUID(guid));
 }
 
-//! @details Needs the gamepad subsystem initialized.
-//! @param id The joystick instance ID.
-//! @param mapping The mapping string, or nullptr to clear it (a placeholder mapping is then set).
-//! @return true on success.
+//! @details The mapping is stored for the GUID of the joystick, so it applies to every device of that kind. The gamepad
+//! subsystem must be initialized.
+//!
+//! @param id The instance ID of the joystick
+//! @param mapping The mapping, as addMapping takes it, or nullptr to clear it (a placeholder mapping is then set)
+//! @return true on success, false on failure, for example for an unknown instance ID; call SDL_GetError for the
+//!         reason.
 bool Gamepad::setMapping(SDL_JoystickID id, char const *mapping) noexcept {
     if (isZero(SDL_GetJoystickGUIDForID(id))) {
         return SDL_InvalidParamError("instance_id");

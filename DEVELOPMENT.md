@@ -443,17 +443,28 @@ GitHub Pages to be enabled for the repository, with the source set to GitHub Act
 
 ### Doxygen comment rules
 
+The comments are written for developers who know UI, rendering and audio concepts and SDKs, but are not necessarily
+familiar with this one.
+
 1. The brief description goes only in the header file. It is a single sentence ending in a period, so Doxygen
-   recognizes it as the brief description.
+   recognizes it as the brief description. It is very concise and gives no details: a noun phrase for a type, a short
+   verb phrase for a function.
 2. All other Doxygen comments go in the source file when the function is implemented there. Otherwise (inline
    functions, types, members) they are in the header file too. The `@see` of rule 6 may follow the brief description
    in the header file instead.
-3. A comment says what the symbol is or does. It contains no implementation details.
+3. Every class and function has a detailed description. It says what the symbol is for and what it does, clearly and
+   with the details a caller needs, in terms the caller can observe. The standard members (`get`, `release`, `reset`,
+   `swap`, copying and moving) get a short one. It contains no implementation details that have no public relevance.
 4. Document only public and protected symbols.
 5. Document every parameter and the return value.
 6. A function or type that is built on SDL symbols names them with `@see`, as the last line of its comment
    (`@see SDL_CreateWindow`, or `@see SDL_GetRenderViewport, SDL_SetRenderViewport` for several). The description says
    what the Sdlx symbol does, not which SDL symbols it calls.
+7. A symbol whose behavior depends on the surrounding context, such as scope, call order or the current state, has a
+   short `@code` example.
+8. A constructor declared `= delete` or `= default` has no Doxygen comment. The exception is a defaulted copy or move
+   constructor that Doxygen reports as undocumented: it gets a brief description only. A type that can't be copied,
+   or can't be moved, says so in its own description.
 
 ## CI/CD
 

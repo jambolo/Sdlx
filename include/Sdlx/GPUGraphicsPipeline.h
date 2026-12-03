@@ -6,80 +6,80 @@
 
 namespace Sdlx {
 
-//! A GPU graphics pipeline.
+//! A complete description of how to draw: shaders and the state around them.
 //!
 //! A graphics pipeline combines a vertex shader and a fragment shader with the fixed-function state used to draw: the
 //! vertex layout, primitive type, rasterizer, multisampling, depth and stencil tests, and the formats and blending of
-//! the render targets. It is bound in a render pass with GPURenderPass::bindGraphicsPipeline.
+//! the render targets. Create one from a GPUDevice, from a description with the constructor or
+//! GPUDevice::createGraphicsPipeline, or with a GPUGraphicsPipelineBuilder, and bind it in a render pass with
+//! GPURenderPass::bindGraphicsPipeline before drawing. getInfo returns the description the pipeline was created with,
+//! without its pointers.
 //!
-//! A GPUGraphicsPipeline owns at most one pipeline, and keeps a copy of the GPUDevice that created it. It releases the
-//! pipeline when the GPUGraphicsPipeline is destroyed or given a different pipeline. The pipeline is freed once the GPU
-//! has finished with it. A default-constructed or moved-from GPUGraphicsPipeline owns nothing.
+//! A GPUGraphicsPipeline is move-only, and releases its pipeline when it is destroyed. The pipeline is freed once the
+//! GPU has finished with it. A GPUGraphicsPipeline keeps its device alive: the device is not destroyed while a
+//! pipeline created from it exists.
 //!
-//! Because the GPUGraphicsPipeline keeps a copy of its GPUDevice, the device lives at least as long as the pipeline.
-//! The pipeline reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device) and, for
-//! a pipeline of a borrowed GPUDevice, once that device is destroyed.
+//! A default-constructed or moved-from GPUGraphicsPipeline is empty: get returns nullptr. A GPUGraphicsPipeline also
+//! becomes empty after SDL_Quit, and one created from a borrowed GPUDevice becomes empty when that device is
+//! destroyed. A pipeline that still exists at SDL_Quit is never released.
 //!
-//! A graphics pipeline has no reference count, so a GPUGraphicsPipeline can be moved but not copied.
+//! On failure, a constructor leaves the GPUGraphicsPipeline empty; call SDL_GetError for the reason.
 //!
-//! A graphics pipeline can't be asked for its description, so a GPUGraphicsPipeline keeps a copy of the description it
-//! was created with (see getInfo), without the pointers in it.
+//! get returns the SDL_GPUGraphicsPipeline, for the SDL functions that take one.
 //!
-//! A GPUGraphicsPipeline never converts implicitly to SDL_GPUGraphicsPipeline *. Call get for the pointer, or release
-//! to give up ownership of it.
-//!
-//! @warning    A pipeline of a borrowed GPUDevice does not keep the device alive.
+//! @warning    A pipeline created from a borrowed GPUDevice does not keep the device alive.
+//! @warning    Do not call SDL_ReleaseGPUGraphicsPipeline on the pointer that get returns.
 //! @see SDL_GPUGraphicsPipeline, SDL_ReleaseGPUGraphicsPipeline
 
 class GPUGraphicsPipeline {
   public:
-    //! Creates a graphics pipeline.
+    //! Creates a graphics pipeline from a description.
     GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphicsPipelineCreateInfo const &info);
 
-    //! Takes ownership of a graphics pipeline.
+    //! Takes ownership of an existing graphics pipeline.
     GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphicsPipeline *pipeline,
                         SDL_GPUGraphicsPipelineCreateInfo const &info = {}) noexcept;
 
-    //! Creates a GPUGraphicsPipeline that owns nothing.
+    //! Creates an empty GPUGraphicsPipeline.
     GPUGraphicsPipeline() noexcept;
 
-    //! Destroys the GPUGraphicsPipeline, releasing the owned pipeline if there is one.
+    //! Destroys the GPUGraphicsPipeline.
     ~GPUGraphicsPipeline();
 
-    //! Not allowed: a GPUGraphicsPipeline can be moved but not copied.
     GPUGraphicsPipeline(GPUGraphicsPipeline const &) = delete;
 
     //! Not allowed: a GPUGraphicsPipeline can be moved but not copied.
     GPUGraphicsPipeline &operator=(GPUGraphicsPipeline const &) = delete;
 
-    //! Move constructor.
+    //! Moves a pipeline from another GPUGraphicsPipeline.
     GPUGraphicsPipeline(GPUGraphicsPipeline &&other) noexcept;
 
-    //! Move-assignment operator.
+    //! Replaces the pipeline with one moved from another GPUGraphicsPipeline.
     GPUGraphicsPipeline &operator=(GPUGraphicsPipeline &&other) noexcept;
 
-    //! Returns the owned pipeline, or nullptr if there is none.
+    //! Returns the pipeline.
     SDL_GPUGraphicsPipeline *get() const noexcept;
 
-    //! Returns a copy of the GPUDevice that created the owned pipeline, or an empty GPUDevice if there is
-    //! none.
+    //! Returns the device that created the pipeline.
     GPUDevice getDevice() const noexcept;
 
-    //! Returns the description the pipeline was created with, or a description of zeros if it isn't known.
+    //! Returns the description the pipeline was created with.
     //!
     //! Its pointers (the shaders, the vertex buffer descriptions and attributes, and the color target descriptions)
-    //! are always nullptr, and its props field 0, since what they pointed to may no longer exist; the counts are kept.
+    //! are always nullptr, and its props field 0, because what they pointed to may no longer exist; the counts are
+    //! kept. Every field is 0 for a pipeline that the GPUGraphicsPipeline was given without its description, and for a
+    //! default-constructed, reset or moved-from GPUGraphicsPipeline.
     //!
-    //! @return The description
+    //! @return The description.
     SDL_GPUGraphicsPipelineCreateInfo const &getInfo() const noexcept { return info_; }
 
-    //! Releases ownership of the owned pipeline and returns it, or nullptr if there is none.
+    //! Gives up ownership of the pipeline and returns it.
     SDL_GPUGraphicsPipeline *release() noexcept;
 
-    //! Releases the owned pipeline, if any, leaving the GPUGraphicsPipeline empty.
+    //! Releases the pipeline, leaving the GPUGraphicsPipeline empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new pipeline, releasing the old one if there is one.
+    //! Takes ownership of a different pipeline.
     void reset(GPUDevice const &device, SDL_GPUGraphicsPipeline *pipeline,
                SDL_GPUGraphicsPipelineCreateInfo const &info = {}) noexcept;
 
@@ -93,9 +93,12 @@ class GPUGraphicsPipeline {
     //! @param a,b The GPUGraphicsPipelines to exchange
     friend void swap(GPUGraphicsPipeline &a, GPUGraphicsPipeline &b) noexcept { a.swap(b); }
 
-    //! Returns true if a pipeline is owned.
+    //! Tests whether the GPUGraphicsPipeline holds a pipeline.
     //!
-    //! @return true if a pipeline is owned
+    //! A GPUGraphicsPipeline is empty if it was default-constructed, moved from, reset or released. It is also empty
+    //! after SDL_Quit and, if it was created from a borrowed GPUDevice, after that device is destroyed.
+    //!
+    //! @return true if the GPUGraphicsPipeline holds a pipeline.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
   private:

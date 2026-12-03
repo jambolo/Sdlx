@@ -9,64 +9,86 @@
 
 namespace Sdlx {
 
-//! @param flags The SDL_MessageBoxFlags (type and button layout).
-//! @param title The UTF-8 title.
-//! @param message The UTF-8 message.
+//! @details Add buttons with addButton before calling show; showSimple needs none.
+//!
+//! @param flags The kind of message box (SDL_MESSAGEBOX_ERROR, SDL_MESSAGEBOX_WARNING or
+//!              SDL_MESSAGEBOX_INFORMATION) and the order of the buttons, combined with |
+//! @param title The title, in UTF-8
+//! @param message The message, in UTF-8
 MessageDialog::MessageDialog(SDL_MessageBoxFlags flags, std::string title, std::string message)
     : flags_(flags), title_(std::move(title)), message_(std::move(message)) {}
 
-//! @param flags The SDL_MessageBoxFlags.
+//! @details The flags replace the ones set before.
+//!
+//! @param flags The kind of message box (SDL_MESSAGEBOX_ERROR, SDL_MESSAGEBOX_WARNING or
+//!              SDL_MESSAGEBOX_INFORMATION) and the order of the buttons (SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT or
+//!              SDL_MESSAGEBOX_BUTTONS_RIGHT_TO_LEFT), combined with |
 //! @return *this.
 MessageDialog &MessageDialog::setFlags(SDL_MessageBoxFlags flags) {
     flags_ = flags;
     return *this;
 }
 
-//! @param title The UTF-8 title.
+//! @details The title is shown in the message box's title bar.
+//!
+//! @param title The title, in UTF-8
 //! @return *this.
 MessageDialog &MessageDialog::setTitle(std::string title) {
     title_ = std::move(title);
     return *this;
 }
 
-//! @param message The UTF-8 message.
+//! @details The message is the text of the message box.
+//!
+//! @param message The message, in UTF-8
 //! @return *this.
 MessageDialog &MessageDialog::setMessage(std::string message) {
     message_ = std::move(message);
     return *this;
 }
 
-//! @param id The value show() returns when the button is picked.
-//! @param text The UTF-8 label.
-//! @param flags The SDL_MessageBoxButtonFlags.
+//! @details The button is added after the ones already added; setFlags sets the direction in which they are laid
+//! out.
+//!
+//! @param id The value show returns when the user picks the button
+//! @param text The label, in UTF-8
+//! @param flags SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT to pick the button with the Return key,
+//!              SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT to pick it with the Escape key, or 0
 //! @return *this.
 MessageDialog &MessageDialog::addButton(int id, std::string text, SDL_MessageBoxButtonFlags flags) {
     buttons_.push_back(Button{id, std::move(text), flags});
     return *this;
 }
 
+//! @details Add new buttons with addButton.
+//!
 //! @return *this.
 MessageDialog &MessageDialog::clearButtons() {
     buttons_.clear();
     return *this;
 }
 
-//! @param scheme The color scheme.
+//! @details The scheme gives the colors of the background, the text and the buttons. Not every platform uses it.
+//!
+//! @param scheme The colors
 //! @return *this.
 MessageDialog &MessageDialog::setColorScheme(SDL_MessageBoxColorScheme const &scheme) {
     colorScheme_ = scheme;
     return *this;
 }
 
+//! @details Removes the colors set with setColorScheme.
+//!
 //! @return *this.
 MessageDialog &MessageDialog::clearColorScheme() {
     colorScheme_.reset();
     return *this;
 }
 
-//! @details An empty Window records a parent that show() refuses.
+//! @details The message box is shown over its parent window. The MessageDialog keeps the window's ID, not the window:
+//! if the window is destroyed before show is called, show fails. So does setting an empty Window as the parent.
 //!
-//! @param parent The parent window.
+//! @param parent The parent window
 //! @return *this.
 MessageDialog &MessageDialog::setParent(Window const &parent) {
     hasParent_ = true;
@@ -74,6 +96,8 @@ MessageDialog &MessageDialog::setParent(Window const &parent) {
     return *this;
 }
 
+//! @details The message box is then shown with no parent window.
+//!
 //! @return *this.
 MessageDialog &MessageDialog::clearParent() {
     hasParent_ = false;
@@ -81,34 +105,52 @@ MessageDialog &MessageDialog::clearParent() {
     return *this;
 }
 
+//! @details The flags are the ones set with the constructor or setFlags.
+//!
 //! @return The flags.
 SDL_MessageBoxFlags MessageDialog::getFlags() const noexcept { return flags_; }
 
+//! @details The title is empty if none was set.
+//!
 //! @return The title.
 std::string const &MessageDialog::getTitle() const noexcept { return title_; }
 
+//! @details The message is empty if none was set.
+//!
 //! @return The message.
 std::string const &MessageDialog::getMessage() const noexcept { return message_; }
 
-//! @return The buttons in order.
+//! @details The buttons are in the order they were added.
+//!
+//! @return The buttons.
 std::vector<MessageDialog::Button> const &MessageDialog::getButtons() const noexcept { return buttons_; }
 
-//! @return The scheme, or an empty optional for the system colors.
+//! @details An empty optional means the system's colors are used.
+//!
+//! @return The colors, or an empty optional.
 std::optional<SDL_MessageBoxColorScheme> const &MessageDialog::getColorScheme() const noexcept { return colorScheme_; }
 
-//! @return true if setParent was called and not cleared.
+//! @details A parent is set by setParent, even with an empty Window, until clearParent.
+//!
+//! @return true if a parent window is set.
 bool MessageDialog::hasParent() const noexcept { return hasParent_; }
 
-//! @return The ID; 0 when there is no parent or the parent was empty.
+//! @details The ID is the one the parent window had when setParent was called.
+//!
+//! @return The ID; 0 if there is no parent or the parent was an empty Window.
 SDL_WindowID MessageDialog::getParentID() const noexcept { return parentID_; }
 
-//! @details Returns the chosen button's ID, -1 when the box closed without a button (where the platform reports it;
-//! give no button the ID -1 to tell them apart), or std::nullopt on failure (see SDL_GetError). A box with no buttons
-//! is platform-defined. Call on the main thread or the parent window's thread. May be called before SDL_Init. With no
-//! usable message system (e.g. only the dummy video driver) it fails with "No message system available". A parent
-//! that is empty or no longer alive is refused with "Parameter 'window' is invalid".
+//! @details The calling thread waits until the user picks a button or closes the message box. If the box is closed
+//! without a button, the result is -1 where the platform reports it, so give no button the ID -1. What a message box
+//! with no buttons does depends on the platform.
 //!
-//! @return The chosen button ID, -1, or std::nullopt on failure.
+//! show can be called before SDL is initialized, for example to report that initialization failed. It fails if no
+//! message box can be shown, as with only the dummy video driver, or if the parent window was set but no longer
+//! exists or was an empty Window.
+//!
+//! @return The ID of the button picked, -1 if the box was closed without one, or std::nullopt on failure (call
+//!         SDL_GetError for the reason).
+//! @warning Call show on the main thread, or, if there is a parent window, on the thread that created it.
 std::optional<int> MessageDialog::show() const noexcept {
     Window parent;
     if (hasParent_) {
@@ -153,20 +195,29 @@ std::optional<int> MessageDialog::show() const noexcept {
     }
 }
 
-//! @param flags The SDL_MessageBoxFlags.
-//! @param title The UTF-8 title.
-//! @param message The UTF-8 message.
-//! @return true on success; false on failure (see SDL_GetError).
+//! @details The calling thread waits until the user closes the message box. It can be called before SDL is
+//! initialized, for example to report that initialization failed. It fails if no message box can be shown, as with
+//! only the dummy video driver.
+//!
+//! @param flags The kind of message box: SDL_MESSAGEBOX_ERROR, SDL_MESSAGEBOX_WARNING or SDL_MESSAGEBOX_INFORMATION
+//! @param title The title, in UTF-8
+//! @param message The message, in UTF-8
+//! @return true on success, false on failure; call SDL_GetError for the reason.
+//! @warning Call it on the main thread.
 bool MessageDialog::showSimple(SDL_MessageBoxFlags flags, std::string const &title,
                                std::string const &message) noexcept {
     return SDL_ShowSimpleMessageBox(flags, title.c_str(), message.c_str(), nullptr);
 }
 
-//! @param flags The SDL_MessageBoxFlags.
-//! @param title The UTF-8 title.
-//! @param message The UTF-8 message.
-//! @param parent The parent window; an empty one is refused with "Parameter 'window' is invalid".
-//! @return true on success; false on failure (see SDL_GetError).
+//! @details The calling thread waits until the user closes the message box. It fails if no message box can be shown,
+//! as with only the dummy video driver, or if parent is empty.
+//!
+//! @param flags The kind of message box: SDL_MESSAGEBOX_ERROR, SDL_MESSAGEBOX_WARNING or SDL_MESSAGEBOX_INFORMATION
+//! @param title The title, in UTF-8
+//! @param message The message, in UTF-8
+//! @param parent The parent window; must not be empty
+//! @return true on success, false on failure; call SDL_GetError for the reason.
+//! @warning Call it on the thread that created the parent window.
 bool MessageDialog::showSimple(SDL_MessageBoxFlags flags, std::string const &title, std::string const &message,
                                Window const &parent) noexcept {
     if (!parent) {

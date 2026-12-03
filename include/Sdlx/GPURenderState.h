@@ -14,30 +14,40 @@ class ObjectState;
 struct GPURenderStateRegistry;
 } // namespace detail
 
-//! A GPU render state, tracked by its renderer.
+//! A custom fragment shader, with its resources, for a GPU renderer's drawing.
 //!
-//! A GPU render state replaces the fragment shader that a GPU renderer (a renderer that uses the "gpu" render driver;
-//! see Renderer's GPUDevice constructor) uses for its drawing, and adds samplers, storage textures, storage buffers and
-//! uniform data for the shader. It is made current with Renderer::setGPURenderState, and applies to the drawing that
-//! follows.
+//! A GPU render state replaces the fragment shader that a GPU renderer (a Renderer created with a GPUDevice) uses for
+//! its drawing, and adds samplers, storage textures, storage buffers and uniform data for the shader. Create one from
+//! a GPU renderer, with the constructor or Renderer::createGPURenderState, and a fragment shader created on the
+//! renderer's device (see Renderer::getGPUDevice). Make it current with Renderer::setGPURenderState: it applies to the
+//! drawing that follows, until another state is set or an empty GPURenderState clears it.
 //!
-//! A GPURenderState owns at most one state, and destroys it when the GPURenderState is destroyed or given a different
-//! state. A default-constructed or moved-from GPURenderState owns nothing.
+//! @code{.cpp}
+//! GPUShader shader = GPUShader::load(renderer.getGPUDevice(), "shaders", "grayscale.frag",
+//!                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1); // must outlive the state
+//! SDL_GPURenderStateCreateInfo info{};
+//! info.fragment_shader = shader.get();
+//! GPURenderState grayscale = renderer.createGPURenderState(info);
+//! renderer.setGPURenderState(grayscale);
+//! renderer.drawTexture(texture, nullptr, nullptr); // drawn with the grayscale shader
+//! renderer.setGPURenderState(GPURenderState());    // back to the renderer's own shaders
+//! @endcode
 //!
-//! A GPURenderState is created from a Renderer, which tracks it. A state that is destroyed while it is current is
-//! cleared from its renderer first, so the renderer never draws with a destroyed state. Before Sdlx destroys a
-//! renderer, the renderer destroys its tracked states, and they then read as empty. Once the renderer is destroyed by
-//! another path (with its window, at SDL_Quit, or a raw SDL_DestroyRenderer), the state reads as empty too, and is
-//! dropped, not destroyed.
+//! A GPURenderState is move-only, and destroys its state when it is destroyed. A state that is current is cleared
+//! from its renderer first, so the renderer never draws with a destroyed state.
 //!
-//! A GPU render state has no reference count, so a GPURenderState can be moved but not copied.
+//! A GPURenderState belongs to its renderer. When the renderer is destroyed, the GPURenderState becomes empty: get
+//! returns nullptr and its functions fail. A default-constructed or moved-from GPURenderState is empty too.
 //!
-//! A GPURenderState never converts implicitly to SDL_GPURenderState *. Call get for the pointer, or release to give up
-//! ownership of it.
+//! On failure, a constructor leaves the GPURenderState empty; call SDL_GetError for the reason.
+//!
+//! get returns the SDL_GPURenderState, for SDL functions that GPURenderState doesn't provide.
 //!
 //! @warning    The fragment shader, and the samplers, textures and buffers the state binds, must outlive the
 //!             GPURenderState. The state refers to them; it doesn't own them.
-//! @warning    A state given up with release, or set or destroyed with raw SDL calls on get, is not tracked.
+//! @warning    Make the state current only with Renderer::setGPURenderState, and do not call SDL_DestroyGPURenderState
+//!             on the pointer that get returns. A state made current with SDL_SetGPURenderState is not cleared from
+//!             the renderer when the GPURenderState destroys it.
 //! @warning    Use a GPURenderState only on the thread that created its renderer.
 //! @warning    The fragment shader is linked with the renderer's own vertex shaders when it is first used, not when
 //!             the state is created. If it doesn't fit them, the drawing is skipped, and SDL_GetError says why (for
@@ -48,48 +58,49 @@ struct GPURenderStateRegistry;
 
 class GPURenderState {
   public:
-    //! Creates an empty GPURenderState, which owns nothing.
     GPURenderState() noexcept = default;
 
-    //! Creates a GPU render state.
+    //! Creates a GPU render state for a renderer.
     //!
     //! @see SDL_CreateGPURenderState
     GPURenderState(Renderer const &renderer, SDL_GPURenderStateCreateInfo const &info);
 
-    //! Takes ownership of a GPU render state created for a renderer, and has the renderer track it.
+    //! Takes ownership of an existing GPU render state of a renderer.
     GPURenderState(Renderer const &renderer, SDL_GPURenderState *state) noexcept;
 
-    //! Destroys the owned state, clearing it from its renderer first if it is current.
+    //! Destroys the GPURenderState.
     //!
     //! @see SDL_DestroyGPURenderState
     ~GPURenderState();
 
-    //! Not allowed: a GPURenderState can be moved but not copied.
     GPURenderState(GPURenderState const &) = delete;
     //! Not allowed: a GPURenderState can be moved but not copied.
     GPURenderState &operator=(GPURenderState const &) = delete;
 
-    //! Move constructor.
+    //! Moves a state from another GPURenderState.
     GPURenderState(GPURenderState &&other) noexcept;
 
-    //! Move-assignment operator.
+    //! Replaces the state with one moved from another GPURenderState.
     GPURenderState &operator=(GPURenderState &&other) noexcept;
 
-    //! Returns the owned state, or nullptr if there is none, or if its renderer was destroyed.
+    //! Returns the state.
     SDL_GPURenderState *get() const noexcept;
 
-    //! Returns true if a state is owned.
+    //! Tests whether the GPURenderState holds a state.
     //!
-    //! @return true if a state is owned
+    //! A GPURenderState is empty if it was default-constructed, moved from, reset or released, or if its renderer has
+    //! been destroyed.
+    //!
+    //! @return true if the GPURenderState holds a state.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
-    //! Releases ownership of the owned state and returns it, or nullptr if there is none.
+    //! Gives up ownership of the state and returns it.
     SDL_GPURenderState *release() noexcept;
 
-    //! Destroys the owned state, if there is one, clearing it from its renderer first if it is current.
+    //! Destroys the state, leaving the GPURenderState empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new state, destroying the old one if there is one.
+    //! Takes ownership of a different state.
     void reset(Renderer const &renderer, SDL_GPURenderState *state) noexcept;
 
     //! Exchanges the states of two GPURenderStates.
@@ -104,12 +115,13 @@ class GPURenderState {
 
     //! Sets the data of one of the fragment shader's uniform buffers.
     //!
-    //! The data is copied, and used by the drawing that follows.
+    //! The data is copied, so the buffer can be reused afterward, and is given to the shader by the drawing that
+    //! follows while the state is current. It fails if the GPURenderState is empty.
     //!
     //! @param slot The uniform buffer slot
     //! @param data The data
-    //! @param length The length of the data in bytes
-    //! @return false on failure (for example, when no state is owned); call SDL_GetError for the reason.
+    //! @param length The length of the data, in bytes
+    //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetGPURenderStateFragmentUniforms
     bool setFragmentUniforms(Uint32 slot, void const *data, Uint32 length) {
         return SDL_SetGPURenderStateFragmentUniforms(get(), slot, data, length);

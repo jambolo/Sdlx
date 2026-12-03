@@ -21,10 +21,14 @@ bool isLeftover(bool owner, SDL_Renderer *renderer, std::shared_ptr<detail::Obje
 
 } // namespace
 
-//! @details On failure, the Renderer is empty; call SDL_GetError for the reason.
+//! @details By default the renderer draws at the window's size in pixels; setLogicalPresentation changes that. The
+//! Renderer keeps the video subsystem initialized while it exists.
+//!
+//! On failure, the Renderer is empty; call SDL_GetError for the reason.
 //!
 //! @param window The window to draw to. It can have only one renderer.
-//! @param name The name of the rendering driver to use (see getDriverName), or nullptr to have one chosen
+//! @param name The name of the rendering driver to use (see getDriverName), a comma-separated list of names to try in
+//! order, or nullptr to have one chosen
 //!
 //! @par Example
 //! @code{.cpp}
@@ -60,11 +64,12 @@ bool isLeftover(bool owner, SDL_Renderer *renderer, std::shared_ptr<detail::Obje
 //! @endcode
 Renderer::Renderer(Window const &window, char const *name) { adopt(SDL_CreateRenderer(window.get(), name), Surface()); }
 
-//! @details It refuses a null format (`Parameter 'fmt' is invalid`).
+//! @details The text is formatted as printf formats it, then drawn as drawDebugText draws it. A null format makes it
+//! fail.
 //!
 //! @param x,y The location of the top-left corner of the text
 //! @param fmt A printf-style format (not null), followed by its arguments
-//! @return false on failure; call SDL_GetError for the reason.
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Renderer::drawDebugTextFormat(float x, float y, SDL_PRINTF_FORMAT_STRING char const *fmt, ...) {
     // SDL_RenderDebugTextFormat dereferences a null format
     if (fmt == nullptr) {
@@ -82,8 +87,10 @@ bool Renderer::drawDebugTextFormat(float x, float y, SDL_PRINTF_FORMAT_STRING ch
     return SDL_RenderDebugTextFormat(get(), x, y, "%s", owner.get());
 }
 
-//! @details The Renderer keeps a copy of the Surface. On failure, the Renderer is empty; call SDL_GetError for the
-//! reason.
+//! @details The renderer draws into the surface's pixels with the CPU. The Renderer keeps the surface alive while it
+//! exists. It doesn't need the video subsystem.
+//!
+//! On failure, the Renderer is empty; call SDL_GetError for the reason.
 //!
 //! @param surface The surface to draw to
 //! @warning    A borrowed Surface, such as a window's surface, is not kept alive.
@@ -117,24 +124,33 @@ bool Renderer::drawDebugTextFormat(float x, float y, SDL_PRINTF_FORMAT_STRING ch
 //! @endcode
 Renderer::Renderer(Surface const &surface) { adopt(SDL_CreateSoftwareRenderer(surface.get()), surface); }
 
-//! @details On failure, the Renderer is empty; call SDL_GetError for the reason.
+//! @details The properties choose what the renderer draws to (a window or a surface), the rendering driver, vertical
+//! sync and other options. As with the other constructors, a renderer for a window keeps the video subsystem
+//! initialized while the Renderer exists, and a software renderer keeps its surface alive.
+//!
+//! On failure, the Renderer is empty; call SDL_GetError for the reason.
 //!
 //! @param props The properties of the renderer
-//! @warning    A renderer given in the properties must be live (not destroyed, not created before an SDL_Quit). Never
-//!             use a software renderer that draws to a window's surface.
+//! @warning    Never give a window's surface (SDL_GetWindowSurface) as the surface to draw to; give the window instead.
 //! @warning    A device given in the properties (SDL_PROP_RENDERER_CREATE_GPU_DEVICE_POINTER) is not kept alive; use
 //!             the GPUDevice constructor.
 Renderer::Renderer(Properties const &props) { adopt(SDL_CreateRendererWithProperties(props.get()), Surface()); }
 
-//! @details The renderer can use custom fragment shaders through GPURenderState. The Renderer keeps a copy of device,
-//! so the device lives as long as the renderer (also when the window is destroyed first). With a GPUDevice that owns
-//! nothing, the renderer creates a device of its own, which is destroyed with the renderer. On failure, the Renderer is
-//! empty; call SDL_GetError for the reason.
+//! @details A GPU renderer uses the "gpu" rendering driver. Besides everything a Renderer draws, it can draw with
+//! custom fragment shaders through GPURenderState (see createGPURenderState and setGPURenderState).
 //!
-//! @param device The GPU device to draw with, or a GPUDevice that owns nothing to have the renderer create one (see
+//! The Renderer keeps a copy of device, so the device stays alive as long as the renderer, even if the window is
+//! destroyed first. With an empty GPUDevice, the renderer creates a device of its own, which is destroyed with the
+//! renderer; getGPUDevice returns it.
+//!
+//! Without a window, the renderer is offscreen: it draws only to render targets (see setTarget), and present
+//! completes each frame. Such a renderer doesn't need the video subsystem.
+//!
+//! On failure, the Renderer is empty; call SDL_GetError for the reason.
+//!
+//! @param device The GPU device to draw with, or an empty GPUDevice to have the renderer create one (see
 //! getGPUDevice)
-//! @param window The window to draw to, or a Window that owns nothing for an offscreen renderer, which draws only to
-//! render targets (see setTarget)
+//! @param window The window to draw to, or an empty Window for an offscreen renderer
 Renderer::Renderer(GPUDevice const &device, Window const &window) {
     adopt(SDL_CreateGPURenderer(device.get(), window.get()), Surface());
     if (get() != nullptr && device.get() != nullptr) {
@@ -142,12 +158,16 @@ Renderer::Renderer(GPUDevice const &device, Window const &window) {
     }
 }
 
-//! @details If the renderer has a window, the Renderer holds the video subsystem; if it draws to a surface, the
-//! Renderer keeps a reference to the surface. It keeps no GPUDevice alive.
+//! @details The Renderer destroys the renderer when it is destroyed. If the renderer has a window, the Renderer keeps
+//! the video subsystem initialized while it exists; if it draws to a surface, the Renderer keeps the surface alive. It
+//! doesn't keep a GPU renderer's device alive.
 //!
-//! @param renderer The renderer to own. It may be nullptr.
-//! @warning   Ownership is transferred. Do not call SDL_DestroyRenderer. The renderer must be live (not destroyed, not
-//!            created before an SDL_Quit). Never adopt a software renderer that draws to a window's surface.
+//! If the Renderer can't become the renderer's owner, it destroys the renderer and is empty.
+//!
+//! @param renderer The renderer to own, or nullptr for an empty Renderer
+//! @warning   Ownership is transferred: do not call SDL_DestroyRenderer on the renderer afterward. The renderer must
+//!            exist and must have been created after the last SDL_Quit. Never adopt a software renderer that draws to
+//!            a window's surface.
 Renderer::Renderer(SDL_Renderer *renderer) noexcept { adopt(renderer, Surface()); }
 
 Renderer::Renderer(SDL_Renderer *renderer, std::shared_ptr<detail::ObjectState> state, detail::SubsystemHold hold,
@@ -182,11 +202,13 @@ void Renderer::adopt(SDL_Renderer *renderer, Surface const &surface) noexcept {
     *this = Renderer(renderer, std::move(state), detail::SubsystemHold(), std::move(kept), true);
 }
 
-//! @details The Renderer never destroys the renderer and holds nothing, not even a GPUDevice.
+//! @details A borrowed Renderer gives access to a renderer that something else owns, such as one made by raw SDL calls.
+//! It never destroys the renderer and keeps nothing alive: not the video subsystem, a surface or a GPU device. It
+//! becomes empty when the renderer is destroyed.
 //!
-//! @param renderer The renderer to observe. It may be nullptr, which gives an empty Renderer.
+//! @param renderer The renderer to refer to, or nullptr for an empty Renderer
 //! @return The borrowed Renderer.
-//! @warning   The renderer must be live (not destroyed, not created before an SDL_Quit).
+//! @warning   The renderer must exist and must have been created after the last SDL_Quit.
 Renderer Renderer::borrow(SDL_Renderer *renderer) noexcept {
     if (renderer == nullptr) {
         return Renderer();
@@ -202,11 +224,12 @@ Renderer Renderer::borrow(SDL_Renderer *renderer) noexcept {
     return Renderer(renderer, std::move(state), detail::SubsystemHold(), Surface(), false);
 }
 
-//! @details The GPURenderStates created from the renderer are destroyed first. A borrowed Renderer destroys nothing.
+//! @details If the Renderer owns its renderer, the GPURenderStates made from it are destroyed first, then the renderer
+//! with all of its textures. An empty or borrowed Renderer destroys nothing.
 //! @see SDL_DestroyRenderer
 Renderer::~Renderer() { destroy(); }
 
-//! @details The source becomes empty.
+//! @details The new Renderer takes over the renderer, and owns it if other did. other becomes empty.
 //!
 //! @param other The Renderer to move from
 Renderer::Renderer(Renderer &&other) noexcept
@@ -214,7 +237,8 @@ Renderer::Renderer(Renderer &&other) noexcept
       hold_(std::move(other.hold_)), surface_(std::move(other.surface_)), device_(std::move(other.device_)),
       owner_(std::exchange(other.owner_, false)) {}
 
-//! @details The renderer this Renderer owned, if any, is destroyed, and the source becomes empty.
+//! @details This Renderer takes over other's renderer, and other becomes empty. The renderer this Renderer owned
+//! before, if any, is destroyed, with its GPURenderStates. Assigning a Renderer to itself does nothing.
 //!
 //! @param other The Renderer to move from
 //! @return This Renderer.
@@ -227,17 +251,21 @@ Renderer &Renderer::operator=(Renderer &&other) noexcept {
     return *this;
 }
 
+//! @details The pointer is for SDL functions that Renderer doesn't provide. It stays valid until the renderer is
+//! destroyed.
 //! @return The renderer, or nullptr if the Renderer is empty or the renderer has been destroyed.
-//! @note   The returned pointer is borrowed. Do not call SDL_DestroyRenderer on it.
+//! @note   The Renderer keeps ownership. Do not call SDL_DestroyRenderer on the returned pointer.
 SDL_Renderer *Renderer::get() const noexcept { return state_ != nullptr && state_->alive() ? renderer_ : nullptr; }
 
-//! @details The Renderer is left empty.
-//!
-//! @return The renderer, or nullptr if there is none.
-//! @note   Ownership is transferred. The caller must call SDL_DestroyRenderer on the returned pointer.
-//! @warning    Letting go of the video hold may quit video, which destroys the released renderer; keep a Subsystem or
-//!             Session. A released software renderer draws into a surface the Renderer no longer keeps alive, and a
-//!             released GPU renderer draws with a device the Renderer no longer keeps alive.
+//! @details The Renderer is left empty, and the renderer is not destroyed. Neither are the GPURenderStates made from
+//! it.
+//! @return The renderer, or nullptr if the Renderer is empty or its renderer has been destroyed.
+//! @note   If the Renderer owned the renderer, the caller now owns it and must destroy it with SDL_DestroyRenderer. A
+//!         borrowed Renderer gives up only its access; the renderer still belongs to its owner.
+//! @warning    The Renderer no longer keeps the video subsystem initialized. If nothing else does, the video subsystem
+//!             quits and destroys the released renderer; keep a Session or a Subsystem. A released software renderer
+//!             draws into a surface the Renderer no longer keeps alive, and a released GPU renderer draws with a
+//!             device the Renderer no longer keeps alive.
 SDL_Renderer *Renderer::release() noexcept {
     SDL_Renderer *result = get();
     if (result == nullptr && isLeftover(owner_, renderer_, state_, hold_)) {
@@ -253,8 +281,13 @@ SDL_Renderer *Renderer::release() noexcept {
     return result;
 }
 
-//! @param renderer The renderer to own. It may be nullptr.
-//! @warning   Ownership is transferred. Do not call SDL_DestroyRenderer. The renderer must be live.
+//! @details The Renderer takes ownership of the new renderer as the constructor that takes an SDL_Renderer pointer
+//! does. The renderer it owned before, if any, is destroyed, with its GPURenderStates. Resetting a Renderer to the
+//! renderer it already owns does nothing.
+//!
+//! @param renderer The renderer to own, or nullptr to leave the Renderer empty
+//! @warning   Ownership is transferred: do not call SDL_DestroyRenderer on the renderer afterward. The renderer must
+//!            exist and must have been created after the last SDL_Quit.
 void Renderer::reset(SDL_Renderer *renderer /* = nullptr */) noexcept {
     if (owns() && renderer == renderer_) {
         return;
@@ -264,6 +297,7 @@ void Renderer::reset(SDL_Renderer *renderer /* = nullptr */) noexcept {
     swap(adopted);
 }
 
+//! @details The two Renderers exchange their renderers, and whether they own them. Nothing is destroyed.
 //! @param other The Renderer to exchange with
 void Renderer::swap(Renderer &other) noexcept {
     std::swap(renderer_, other.renderer_);
@@ -274,15 +308,18 @@ void Renderer::swap(Renderer &other) noexcept {
     std::swap(owner_, other.owner_);
 }
 
-//! @details On failure, both are empty; call SDL_GetError for the reason. It initializes video if needed; video stays
-//! up while the Window or Renderer lives.
+//! @details The renderer uses the rendering driver that would be chosen by default. The video subsystem is initialized
+//! if needed, and stays initialized while the Window or the Renderer exists.
+//!
+//! The window and renderer that window and renderer held before, if any, are destroyed first, even if the creation
+//! then fails. On failure, both are empty; call SDL_GetError for the reason.
 //!
 //! @param title The title of the window, in UTF-8
 //! @param width,height The size of the window, in screen coordinates
 //! @param flags Zero or more SDL_WINDOW_* flags, combined with |
-//! @param window Receives the window. Its old window, if any, is destroyed.
-//! @param renderer Receives the renderer. Its old renderer, if any, is destroyed.
-//! @return true on success; false on failure.
+//! @param window Receives the window
+//! @param renderer Receives the renderer
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 //!
 //! @par Example
 //! @code{.cpp}
@@ -355,7 +392,11 @@ bool Renderer::createWithWindow(char const *title, int width, int height, SDL_Wi
     return true;
 }
 
-//! @return false on failure (for example, when no renderer is owned); call SDL_GetError for the reason.
+//! @details Drawing is normally queued and carried out when the renderer needs it, at the latest by present. Call
+//! flush only before using the graphics API (such as OpenGL, Direct3D or Metal) directly alongside the Renderer; the
+//! renderer then sets up its own state again afterward.
+//! @return true on success, false on failure (for example, when the Renderer is empty); call SDL_GetError for the
+//!         reason.
 // SDL_FlushRenderer doesn't check the renderer, so it crashes on nullptr.
 bool Renderer::flush() {
     if (get() == nullptr) {
@@ -364,9 +405,12 @@ bool Renderer::flush() {
     return SDL_FlushRenderer(get());
 }
 
-//! @details The result is a copy of the GPUDevice this Renderer was given (an owner), or a borrowed GPUDevice for a
-//! device the renderer created itself (it reads as empty once the renderer is destroyed) or for a borrowed or adopted
-//! renderer. Create the shaders of a GPURenderState on this device.
+//! @details Create the shaders of a GPURenderState on this device.
+//!
+//! If this Renderer was created with a GPUDevice, the result is a copy of it, which shares the device. Otherwise (the
+//! renderer created its own device, or this Renderer is borrowed or adopted), the result is a borrowed GPUDevice: it
+//! does not keep the device alive, and it becomes empty when the device is destroyed. A device the renderer created
+//! is destroyed with the renderer.
 //!
 //! @return The device, or an empty GPUDevice if this isn't a GPU renderer; call SDL_GetError for the reason.
 //! @warning    A borrowed result does not keep the device alive.
@@ -381,10 +425,13 @@ GPUDevice Renderer::getGPUDevice() const {
     return GPUDevice::borrow(device);
 }
 
-//! @details It refuses a state of another renderer. With an empty GPURenderState it clears the state.
+//! @details The state's fragment shader, and the resources it binds, are used by the drawing that follows, until
+//! another state is set or the state is cleared with an empty GPURenderState. A state made for another renderer makes
+//! it fail. If the current state is destroyed, it is cleared from the renderer first, so the renderer never draws with
+//! a destroyed state.
 //!
-//! @param state The state, created for this renderer, or a GPURenderState that owns nothing to clear it
-//! @return false on failure; call SDL_GetError for the reason.
+//! @param state The state, created for this renderer, or an empty GPURenderState to clear it
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Renderer::setGPURenderState(GPURenderState const &state) {
     SDL_Renderer *renderer = get();
     SDL_GPURenderState *raw = state.get();
@@ -425,13 +472,14 @@ void Renderer::destroy() noexcept {
 
 Renderer::TargetGuard::TargetGuard() noexcept = default;
 
-//! @details The guard keeps the previous target alive. On failure the guard is empty; call SDL_GetError for the reason.
-//! @param renderer The Renderer to change. If it is empty or its renderer is gone, the guard is empty and
-//!                     SDL_GetError() says "Parameter 'renderer' is invalid".
-//! @param target The new render target, which must be created by this renderer with SDL_TEXTUREACCESS_TARGET;
-//!                     an empty Texture means the output. Another renderer's texture leaves the guard empty with
-//!                     "Texture was not created with this renderer", and a texture without SDL_TEXTUREACCESS_TARGET
-//!                     with "Texture not created with SDL_TEXTUREACCESS_TARGET".
+//! @details The guard shares the previous target texture, which keeps it alive until the guard ends.
+//!
+//! The constructor fails if the Renderer is empty, if target was created by another renderer or without
+//! SDL_TEXTUREACCESS_TARGET, or if the target can't be set. On failure, the guard is empty; call SDL_GetError for the
+//! reason.
+//! @param renderer The Renderer whose render target to change
+//! @param target The new render target: a texture created by this renderer with SDL_TEXTUREACCESS_TARGET, or an
+//!                     empty Texture for the output
 //! @see SDL_GetRenderTarget, SDL_SetRenderTarget
 Renderer::TargetGuard::TargetGuard(Renderer &renderer, Texture const &target) noexcept {
     SDL_Renderer *raw = renderer.get();
@@ -467,11 +515,13 @@ void Renderer::TargetGuard::restore() noexcept {
     active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
+//! @details If the guard is active, it puts the previous render target back.
+//! A guard that is empty, or whose renderer has been destroyed, does nothing. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderTarget
 Renderer::TargetGuard::~TargetGuard() { restore(); }
 
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard takes over the other's saved render target, and puts it back when it ends.
+//! @param other The guard to move from; it becomes empty and restores nothing
 Renderer::TargetGuard::TargetGuard(TargetGuard &&other) noexcept
     : renderer_(std::move(other.renderer_)), previous_(std::move(other.previous_)), active_(other.active_) {
     other.renderer_.reset();
@@ -479,8 +529,9 @@ Renderer::TargetGuard::TargetGuard(TargetGuard &&other) noexcept
     other.active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard first ends, putting back its own saved render target, then takes over the other's.
+//! SDL_GetError is left unchanged.
+//! @param other The guard to move from; it becomes empty and restores nothing
 //! @return This guard.
 //! @see SDL_SetRenderTarget
 Renderer::TargetGuard &Renderer::TargetGuard::operator=(TargetGuard &&other) noexcept {
@@ -496,11 +547,13 @@ Renderer::TargetGuard &Renderer::TargetGuard::operator=(TargetGuard &&other) noe
     return *this;
 }
 
-//! @return True if the guard is active and its renderer still exists; false for an empty guard and once the
-//!         renderer is destroyed.
+//! @details A guard is active from a successful constructor until it ends. It is empty if it was default-constructed,
+//! moved from or reset, if its constructor failed, or if its renderer has been destroyed.
+//! @return true if the guard is active.
 Renderer::TargetGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
 
-//! @details Nothing is restored once the renderer is gone. SDL_GetError() is kept.
+//! @details It puts the previous render target back, as the destructor would, and leaves the guard empty.
+//! Nothing is put back if the guard is empty or its renderer has been destroyed. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderTarget
 void Renderer::TargetGuard::reset() noexcept {
     restore();
@@ -510,13 +563,10 @@ void Renderer::TargetGuard::reset() noexcept {
 
 Renderer::DrawColorGuard::DrawColorGuard() noexcept = default;
 
-//! @details On failure the guard is empty; call SDL_GetError for the reason.
-//! @param renderer The Renderer to change. If it is empty or its renderer is gone, the guard is empty and
-//!                     SDL_GetError() says "Parameter 'renderer' is invalid".
-//! @param r The new red value, 0 to 255.
-//! @param g The new green value, 0 to 255.
-//! @param b The new blue value, 0 to 255.
-//! @param a The new alpha value, 0 to 255.
+//! @details The constructor fails if the Renderer is empty or the color can't be read or set. On failure, the guard
+//! is empty; call SDL_GetError for the reason.
+//! @param renderer The Renderer whose draw color to change
+//! @param r,g,b,a The new color components, from 0 to 255
 //! @see SDL_GetRenderDrawColorFloat, SDL_SetRenderDrawColor
 Renderer::DrawColorGuard::DrawColorGuard(Renderer &renderer, Uint8 r, Uint8 g, Uint8 b, Uint8 a) noexcept {
     SDL_Renderer *raw = renderer.get();
@@ -536,10 +586,10 @@ Renderer::DrawColorGuard::DrawColorGuard(Renderer &renderer, Uint8 r, Uint8 g, U
     active_ = true;
 }
 
-//! @details On failure the guard is empty; call SDL_GetError for the reason.
-//! @param renderer The Renderer to change. If it is empty or its renderer is gone, the guard is empty and
-//!                     SDL_GetError() says "Parameter 'renderer' is invalid".
-//! @param color The new draw color, as floats.
+//! @details The constructor fails if the Renderer is empty or the color can't be read or set. On failure, the guard
+//! is empty; call SDL_GetError for the reason.
+//! @param renderer The Renderer whose draw color to change
+//! @param color The new draw color, with components from 0 to 1
 //! @see SDL_GetRenderDrawColorFloat, SDL_SetRenderDrawColorFloat
 Renderer::DrawColorGuard::DrawColorGuard(Renderer &renderer, SDL_FColor const &color) noexcept {
     SDL_Renderer *raw = renderer.get();
@@ -567,19 +617,22 @@ void Renderer::DrawColorGuard::restore() noexcept {
     active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
+//! @details If the guard is active, it puts the previous draw color back.
+//! A guard that is empty, or whose renderer has been destroyed, does nothing. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderDrawColorFloat
 Renderer::DrawColorGuard::~DrawColorGuard() { restore(); }
 
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard takes over the other's saved draw color, and puts it back when it ends.
+//! @param other The guard to move from; it becomes empty and restores nothing
 Renderer::DrawColorGuard::DrawColorGuard(DrawColorGuard &&other) noexcept
     : renderer_(std::move(other.renderer_)), saved_(other.saved_), active_(other.active_) {
     other.renderer_.reset();
     other.active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard first ends, putting back its own saved draw color, then takes over the other's.
+//! SDL_GetError is left unchanged.
+//! @param other The guard to move from; it becomes empty and restores nothing
 //! @return This guard.
 //! @see SDL_SetRenderDrawColorFloat
 Renderer::DrawColorGuard &Renderer::DrawColorGuard::operator=(DrawColorGuard &&other) noexcept {
@@ -594,11 +647,13 @@ Renderer::DrawColorGuard &Renderer::DrawColorGuard::operator=(DrawColorGuard &&o
     return *this;
 }
 
-//! @return True if the guard is active and its renderer still exists; false for an empty guard and once the
-//!         renderer is destroyed.
+//! @details A guard is active from a successful constructor until it ends. It is empty if it was default-constructed,
+//! moved from or reset, if its constructor failed, or if its renderer has been destroyed.
+//! @return true if the guard is active.
 Renderer::DrawColorGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
 
-//! @details Nothing is restored once the renderer is gone. SDL_GetError() is kept.
+//! @details It puts the previous draw color back, as the destructor would, and leaves the guard empty.
+//! Nothing is put back if the guard is empty or its renderer has been destroyed. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderDrawColorFloat
 void Renderer::DrawColorGuard::reset() noexcept {
     restore();
@@ -607,11 +662,10 @@ void Renderer::DrawColorGuard::reset() noexcept {
 
 Renderer::DrawBlendModeGuard::DrawBlendModeGuard() noexcept = default;
 
-//! @details On failure the guard is empty; call SDL_GetError for the reason.
-//! @param renderer The Renderer to change. If it is empty or its renderer is gone, the guard is empty and
-//!                     SDL_GetError() says "Parameter 'renderer' is invalid".
-//! @param blendMode The new blend mode. SDL_BLENDMODE_INVALID leaves the guard empty, and SDL_GetError() says
-//!                     "Parameter 'blendMode' is invalid".
+//! @details The constructor fails if the Renderer is empty, if blendMode is SDL_BLENDMODE_INVALID, or if the blend
+//! mode can't be read or set. On failure, the guard is empty; call SDL_GetError for the reason.
+//! @param renderer The Renderer whose draw blend mode to change
+//! @param blendMode The new draw blend mode
 //! @see SDL_GetRenderDrawBlendMode, SDL_SetRenderDrawBlendMode
 Renderer::DrawBlendModeGuard::DrawBlendModeGuard(Renderer &renderer, SDL_BlendMode blendMode) noexcept {
     SDL_Renderer *raw = renderer.get();
@@ -643,19 +697,22 @@ void Renderer::DrawBlendModeGuard::restore() noexcept {
     active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
+//! @details If the guard is active, it puts the previous draw blend mode back.
+//! A guard that is empty, or whose renderer has been destroyed, does nothing. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderDrawBlendMode
 Renderer::DrawBlendModeGuard::~DrawBlendModeGuard() { restore(); }
 
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard takes over the other's saved draw blend mode, and puts it back when it ends.
+//! @param other The guard to move from; it becomes empty and restores nothing
 Renderer::DrawBlendModeGuard::DrawBlendModeGuard(DrawBlendModeGuard &&other) noexcept
     : renderer_(std::move(other.renderer_)), saved_(other.saved_), active_(other.active_) {
     other.renderer_.reset();
     other.active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard first ends, putting back its own saved draw blend mode, then takes over the other's.
+//! SDL_GetError is left unchanged.
+//! @param other The guard to move from; it becomes empty and restores nothing
 //! @return This guard.
 //! @see SDL_SetRenderDrawBlendMode
 Renderer::DrawBlendModeGuard &Renderer::DrawBlendModeGuard::operator=(DrawBlendModeGuard &&other) noexcept {
@@ -670,11 +727,13 @@ Renderer::DrawBlendModeGuard &Renderer::DrawBlendModeGuard::operator=(DrawBlendM
     return *this;
 }
 
-//! @return True if the guard is active and its renderer still exists; false for an empty guard and once the
-//!         renderer is destroyed.
+//! @details A guard is active from a successful constructor until it ends. It is empty if it was default-constructed,
+//! moved from or reset, if its constructor failed, or if its renderer has been destroyed.
+//! @return true if the guard is active.
 Renderer::DrawBlendModeGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
 
-//! @details Nothing is restored once the renderer is gone. SDL_GetError() is kept.
+//! @details It puts the previous draw blend mode back, as the destructor would, and leaves the guard empty.
+//! Nothing is put back if the guard is empty or its renderer has been destroyed. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderDrawBlendMode
 void Renderer::DrawBlendModeGuard::reset() noexcept {
     restore();
@@ -683,11 +742,13 @@ void Renderer::DrawBlendModeGuard::reset() noexcept {
 
 Renderer::ViewportGuard::ViewportGuard() noexcept = default;
 
-//! @details The viewport of the current render target is saved, including whether one was set. On failure the guard is
+//! @details The guard saves the viewport of the current render target, and whether one was set. If none was set, the
+//! guard puts back the whole target, not a fixed rectangle, when it ends.
+//!
+//! The constructor fails if the Renderer is empty or the viewport can't be read or set. On failure, the guard is
 //! empty; call SDL_GetError for the reason.
-//! @param renderer The Renderer to change. If it is empty or its renderer is gone, the guard is empty and
-//!                     SDL_GetError() says "Parameter 'renderer' is invalid".
-//! @param rect The new viewport; nullptr means the whole target.
+//! @param renderer The Renderer whose viewport to change
+//! @param rect The new viewport, or nullptr for the whole target
 //! @see SDL_RenderViewportSet, SDL_GetRenderViewport, SDL_SetRenderViewport
 Renderer::ViewportGuard::ViewportGuard(Renderer &renderer, SDL_Rect const *rect) noexcept {
     SDL_Renderer *raw = renderer.get();
@@ -717,11 +778,13 @@ void Renderer::ViewportGuard::restore() noexcept {
     active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
+//! @details If the guard is active, it puts the previous viewport back.
+//! A guard that is empty, or whose renderer has been destroyed, does nothing. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderViewport
 Renderer::ViewportGuard::~ViewportGuard() { restore(); }
 
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard takes over the other's saved viewport, and puts it back when it ends.
+//! @param other The guard to move from; it becomes empty and restores nothing
 Renderer::ViewportGuard::ViewportGuard(ViewportGuard &&other) noexcept
     : renderer_(std::move(other.renderer_)), saved_(other.saved_), wasSet_(other.wasSet_), active_(other.active_) {
     other.renderer_.reset();
@@ -729,8 +792,9 @@ Renderer::ViewportGuard::ViewportGuard(ViewportGuard &&other) noexcept
     other.active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard first ends, putting back its own saved viewport, then takes over the other's.
+//! SDL_GetError is left unchanged.
+//! @param other The guard to move from; it becomes empty and restores nothing
 //! @return This guard.
 //! @see SDL_SetRenderViewport
 Renderer::ViewportGuard &Renderer::ViewportGuard::operator=(ViewportGuard &&other) noexcept {
@@ -747,11 +811,13 @@ Renderer::ViewportGuard &Renderer::ViewportGuard::operator=(ViewportGuard &&othe
     return *this;
 }
 
-//! @return True if the guard is active and its renderer still exists; false for an empty guard and once the
-//!         renderer is destroyed.
+//! @details A guard is active from a successful constructor until it ends. It is empty if it was default-constructed,
+//! moved from or reset, if its constructor failed, or if its renderer has been destroyed.
+//! @return true if the guard is active.
 Renderer::ViewportGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
 
-//! @details Nothing is restored once the renderer is gone. SDL_GetError() is kept.
+//! @details It puts the previous viewport back, as the destructor would, and leaves the guard empty.
+//! Nothing is put back if the guard is empty or its renderer has been destroyed. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderViewport
 void Renderer::ViewportGuard::reset() noexcept {
     restore();
@@ -760,11 +826,13 @@ void Renderer::ViewportGuard::reset() noexcept {
 
 Renderer::ClipRectGuard::ClipRectGuard() noexcept = default;
 
-//! @details The clip rect of the current render target is saved, including whether clipping was enabled. On failure the
-//! guard is empty; call SDL_GetError for the reason.
-//! @param renderer The Renderer to change. If it is empty or its renderer is gone, the guard is empty and
-//!                     SDL_GetError() says "Parameter 'renderer' is invalid".
-//! @param rect The new clip rect; nullptr means clipping off.
+//! @details The guard saves the clip rectangle of the current render target, and whether clipping was enabled. If it
+//! wasn't, the guard disables clipping again when it ends.
+//!
+//! The constructor fails if the Renderer is empty or the clip rectangle can't be read or set. On failure, the guard is
+//! empty; call SDL_GetError for the reason.
+//! @param renderer The Renderer whose clip rectangle to change
+//! @param rect The new clip rectangle, relative to the viewport, or nullptr to disable clipping
 //! @see SDL_RenderClipEnabled, SDL_GetRenderClipRect, SDL_SetRenderClipRect
 Renderer::ClipRectGuard::ClipRectGuard(Renderer &renderer, SDL_Rect const *rect) noexcept {
     SDL_Renderer *raw = renderer.get();
@@ -794,11 +862,13 @@ void Renderer::ClipRectGuard::restore() noexcept {
     active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
+//! @details If the guard is active, it puts the previous clip rectangle back.
+//! A guard that is empty, or whose renderer has been destroyed, does nothing. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderClipRect
 Renderer::ClipRectGuard::~ClipRectGuard() { restore(); }
 
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard takes over the other's saved clip rectangle, and puts it back when it ends.
+//! @param other The guard to move from; it becomes empty and restores nothing
 Renderer::ClipRectGuard::ClipRectGuard(ClipRectGuard &&other) noexcept
     : renderer_(std::move(other.renderer_)), saved_(other.saved_), wasEnabled_(other.wasEnabled_),
       active_(other.active_) {
@@ -807,8 +877,9 @@ Renderer::ClipRectGuard::ClipRectGuard(ClipRectGuard &&other) noexcept
     other.active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard first ends, putting back its own saved clip rectangle, then takes over the other's.
+//! SDL_GetError is left unchanged.
+//! @param other The guard to move from; it becomes empty and restores nothing
 //! @return This guard.
 //! @see SDL_SetRenderClipRect
 Renderer::ClipRectGuard &Renderer::ClipRectGuard::operator=(ClipRectGuard &&other) noexcept {
@@ -825,11 +896,13 @@ Renderer::ClipRectGuard &Renderer::ClipRectGuard::operator=(ClipRectGuard &&othe
     return *this;
 }
 
-//! @return True if the guard is active and its renderer still exists; false for an empty guard and once the
-//!         renderer is destroyed.
+//! @details A guard is active from a successful constructor until it ends. It is empty if it was default-constructed,
+//! moved from or reset, if its constructor failed, or if its renderer has been destroyed.
+//! @return true if the guard is active.
 Renderer::ClipRectGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
 
-//! @details Nothing is restored once the renderer is gone. SDL_GetError() is kept.
+//! @details It puts the previous clip rectangle back, as the destructor would, and leaves the guard empty.
+//! Nothing is put back if the guard is empty or its renderer has been destroyed. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderClipRect
 void Renderer::ClipRectGuard::reset() noexcept {
     restore();
@@ -838,12 +911,12 @@ void Renderer::ClipRectGuard::reset() noexcept {
 
 Renderer::ScaleGuard::ScaleGuard() noexcept = default;
 
-//! @details The scale of the current render target is saved. On failure the guard is empty; call SDL_GetError for the
-//! reason.
-//! @param renderer The Renderer to change. If it is empty or its renderer is gone, the guard is empty and
-//!                     SDL_GetError() says "Parameter 'renderer' is invalid".
-//! @param scaleX The new horizontal scale.
-//! @param scaleY The new vertical scale.
+//! @details The guard saves the scale of the current render target.
+//!
+//! The constructor fails if the Renderer is empty or the scale can't be read or set. On failure, the guard is empty;
+//! call SDL_GetError for the reason.
+//! @param renderer The Renderer whose scale to change
+//! @param scaleX,scaleY The new horizontal and vertical scales
 //! @see SDL_GetRenderScale, SDL_SetRenderScale
 Renderer::ScaleGuard::ScaleGuard(Renderer &renderer, float scaleX, float scaleY) noexcept {
     SDL_Renderer *raw = renderer.get();
@@ -873,19 +946,22 @@ void Renderer::ScaleGuard::restore() noexcept {
     active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
+//! @details If the guard is active, it puts the previous scale back.
+//! A guard that is empty, or whose renderer has been destroyed, does nothing. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderScale
 Renderer::ScaleGuard::~ScaleGuard() { restore(); }
 
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard takes over the other's saved scale, and puts it back when it ends.
+//! @param other The guard to move from; it becomes empty and restores nothing
 Renderer::ScaleGuard::ScaleGuard(ScaleGuard &&other) noexcept
     : renderer_(std::move(other.renderer_)), savedX_(other.savedX_), savedY_(other.savedY_), active_(other.active_) {
     other.renderer_.reset();
     other.active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard first ends, putting back its own saved scale, then takes over the other's.
+//! SDL_GetError is left unchanged.
+//! @param other The guard to move from; it becomes empty and restores nothing
 //! @return This guard.
 //! @see SDL_SetRenderScale
 Renderer::ScaleGuard &Renderer::ScaleGuard::operator=(ScaleGuard &&other) noexcept {
@@ -901,11 +977,13 @@ Renderer::ScaleGuard &Renderer::ScaleGuard::operator=(ScaleGuard &&other) noexce
     return *this;
 }
 
-//! @return True if the guard is active and its renderer still exists; false for an empty guard and once the
-//!         renderer is destroyed.
+//! @details A guard is active from a successful constructor until it ends. It is empty if it was default-constructed,
+//! moved from or reset, if its constructor failed, or if its renderer has been destroyed.
+//! @return true if the guard is active.
 Renderer::ScaleGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
 
-//! @details Nothing is restored once the renderer is gone. SDL_GetError() is kept.
+//! @details It puts the previous scale back, as the destructor would, and leaves the guard empty.
+//! Nothing is put back if the guard is empty or its renderer has been destroyed. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderScale
 void Renderer::ScaleGuard::reset() noexcept {
     restore();
@@ -914,10 +992,10 @@ void Renderer::ScaleGuard::reset() noexcept {
 
 Renderer::ColorScaleGuard::ColorScaleGuard() noexcept = default;
 
-//! @details On failure the guard is empty; call SDL_GetError for the reason.
-//! @param renderer The Renderer to change. If it is empty or its renderer is gone, the guard is empty and
-//!                     SDL_GetError() says "Parameter 'renderer' is invalid".
-//! @param scale The new color scale.
+//! @details The constructor fails if the Renderer is empty or the color scale can't be read or set. On failure, the
+//! guard is empty; call SDL_GetError for the reason.
+//! @param renderer The Renderer whose color scale to change
+//! @param scale The new color scale
 //! @see SDL_GetRenderColorScale, SDL_SetRenderColorScale
 Renderer::ColorScaleGuard::ColorScaleGuard(Renderer &renderer, float scale) noexcept {
     SDL_Renderer *raw = renderer.get();
@@ -945,19 +1023,22 @@ void Renderer::ColorScaleGuard::restore() noexcept {
     active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
+//! @details If the guard is active, it puts the previous color scale back.
+//! A guard that is empty, or whose renderer has been destroyed, does nothing. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderColorScale
 Renderer::ColorScaleGuard::~ColorScaleGuard() { restore(); }
 
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard takes over the other's saved color scale, and puts it back when it ends.
+//! @param other The guard to move from; it becomes empty and restores nothing
 Renderer::ColorScaleGuard::ColorScaleGuard(ColorScaleGuard &&other) noexcept
     : renderer_(std::move(other.renderer_)), saved_(other.saved_), active_(other.active_) {
     other.renderer_.reset();
     other.active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard first ends, putting back its own saved color scale, then takes over the other's.
+//! SDL_GetError is left unchanged.
+//! @param other The guard to move from; it becomes empty and restores nothing
 //! @return This guard.
 //! @see SDL_SetRenderColorScale
 Renderer::ColorScaleGuard &Renderer::ColorScaleGuard::operator=(ColorScaleGuard &&other) noexcept {
@@ -972,11 +1053,13 @@ Renderer::ColorScaleGuard &Renderer::ColorScaleGuard::operator=(ColorScaleGuard 
     return *this;
 }
 
-//! @return True if the guard is active and its renderer still exists; false for an empty guard and once the
-//!         renderer is destroyed.
+//! @details A guard is active from a successful constructor until it ends. It is empty if it was default-constructed,
+//! moved from or reset, if its constructor failed, or if its renderer has been destroyed.
+//! @return true if the guard is active.
 Renderer::ColorScaleGuard::operator bool() const noexcept { return active_ && renderer_.get() != nullptr; }
 
-//! @details Nothing is restored once the renderer is gone. SDL_GetError() is kept.
+//! @details It puts the previous color scale back, as the destructor would, and leaves the guard empty.
+//! Nothing is put back if the guard is empty or its renderer has been destroyed. SDL_GetError is left unchanged.
 //! @see SDL_SetRenderColorScale
 void Renderer::ColorScaleGuard::reset() noexcept {
     restore();

@@ -15,12 +15,16 @@ using Registration = detail::CallbackRegistration<void(char const *, char const 
 
 } // namespace
 
-//! @details An empty name is refused with SDL_GetError() set. Returns false without setting an error when the hint
-//! already holds a higher priority.
+//! @details The value replaces the hint's current value, unless that was set with a higher priority. If the value
+//! changes, the hint's HintCallbacks are called on this thread before set returns. If the hint's environment variable
+//! is set, set fails; use SDL_HINT_OVERRIDE priority to set the hint anyway.
+//!
+//! An empty name fails with SDL_GetError set. When the hint already has a value of higher priority, set returns false
+//! without setting an error.
 //!
 //! @param name The hint name
 //! @param value The hint value
-//! @return True if the hint was set
+//! @return true if the hint was set, false if not.
 bool Hints::set(std::string const &name, std::string const &value) noexcept {
     if (name.empty()) {
         SDL_InvalidParamError("name");
@@ -29,13 +33,17 @@ bool Hints::set(std::string const &name, std::string const &value) noexcept {
     return SDL_SetHint(name.c_str(), value.c_str());
 }
 
-//! @details An empty name is refused with SDL_GetError() set. Returns false without setting an error when the hint
-//! already holds a higher priority.
+//! @details The value replaces the hint's current value, unless that was set with a higher priority; the hint then
+//! has this priority. If the value changes, the hint's HintCallbacks are called on this thread before set returns. If
+//! the hint's environment variable is set, only SDL_HINT_OVERRIDE priority can set the hint.
+//!
+//! An empty name fails with SDL_GetError set. When the hint already has a value of higher priority, set returns false
+//! without setting an error.
 //!
 //! @param name The hint name
 //! @param value The hint value
 //! @param priority The priority of the value
-//! @return True if the hint was set
+//! @return true if the hint was set, false if not.
 bool Hints::set(std::string const &name, std::string const &value, SDL_HintPriority priority) noexcept {
     if (name.empty()) {
         SDL_InvalidParamError("name");
@@ -44,8 +52,11 @@ bool Hints::set(std::string const &name, std::string const &value, SDL_HintPrior
     return SDL_SetHintWithPriority(name.c_str(), value.c_str(), priority);
 }
 
+//! @details The value is copied, so it stays valid when the hint changes. If the hint's environment variable is set,
+//! its value is returned, unless the hint was set with SDL_HINT_OVERRIDE priority.
+//!
 //! @param name The hint name
-//! @return The value, which may be empty, or std::nullopt if the hint is unset
+//! @return The value, which may be empty, or std::nullopt if the hint has no value.
 std::optional<std::string> Hints::get(std::string const &name) {
     char const *value = SDL_GetHint(name.c_str());
     if (value == nullptr) {
@@ -54,17 +65,24 @@ std::optional<std::string> Hints::get(std::string const &name) {
     return std::string(value);
 }
 
+//! @details The value is the one get returns. A value that starts with "0", or is "false" in any case, is false; any
+//! other value is true.
+//!
 //! @param name The hint name
-//! @param defaultValue The result if the hint is unset or empty
-//! @return The boolean value of the hint
+//! @param defaultValue The result if the hint has no value or its value is empty
+//! @return The value of the hint as a boolean, or defaultValue.
 bool Hints::getBoolean(std::string const &name, bool defaultValue) noexcept {
     return SDL_GetHintBoolean(name.c_str(), defaultValue);
 }
 
-//! @details An empty name is refused with SDL_GetError() set. Returns false without an error for a hint never set.
+//! @details The hint's value is removed, so the hint has its environment variable's value, or none, and any priority
+//! can set it again. If the value changes, the hint's HintCallbacks are called on this thread before reset returns.
+//!
+//! An empty name fails with SDL_GetError set. For a hint that was never set and has no HintCallback, reset returns
+//! false without setting an error.
 //!
 //! @param name The hint name
-//! @return True if the hint was reset
+//! @return true if the hint was reset, false if not.
 bool Hints::reset(std::string const &name) noexcept {
     if (name.empty()) {
         SDL_InvalidParamError("name");
@@ -73,16 +91,26 @@ bool Hints::reset(std::string const &name) noexcept {
     return SDL_ResetHint(name.c_str());
 }
 
+//! @details Each hint is reset as Hints::reset does, and the HintCallbacks of the hints whose values change are called
+//! on this thread. HintCallbacks stay registered.
 void Hints::resetAll() noexcept { SDL_ResetHints(); }
 
-//! @details The result is empty on failure; call SDL_GetError for the reason, if any.
+//! @details The hint's value before, if it had one, is saved to be put back when the guard ends. If the hint's
+//! environment variable is set, the constructor fails; use SDL_HINT_OVERRIDE priority to set the hint anyway.
+//!
+//! On failure, the guard is empty and the hint is unchanged; call SDL_GetError for the reason, if any. When the hint
+//! already has a value of higher priority, no error is set.
 //!
 //! @param name The hint name
 //! @param value The hint value
 ScopedHint::ScopedHint(std::string const &name, std::string const &value) noexcept
     : ScopedHint(name, value, SDL_HINT_NORMAL) {}
 
-//! @details The result is empty on failure; call SDL_GetError for the reason, if any.
+//! @details The hint's value before, if it had one, is saved to be put back when the guard ends, with this priority.
+//! If the hint's environment variable is set, only SDL_HINT_OVERRIDE priority can set the hint.
+//!
+//! On failure, the guard is empty and the hint is unchanged; call SDL_GetError for the reason, if any. When the hint
+//! already has a value of higher priority, no error is set.
 //!
 //! @param name The hint name
 //! @param value The hint value
@@ -122,7 +150,9 @@ ScopedHint::ScopedHint(std::string const &name, std::string const &value, SDL_Hi
     active_ = true;
 }
 
-//! @param other The ScopedHint to take from
+//! @details This ScopedHint now puts the previous value back when it ends; other becomes empty.
+//!
+//! @param other The ScopedHint to move from
 ScopedHint::ScopedHint(ScopedHint &&other) noexcept
     : name_(std::move(other.name_)), previous_(std::move(other.previous_)), priority_(other.priority_),
       session_(other.session_), active_(other.active_) {
@@ -131,11 +161,11 @@ ScopedHint::ScopedHint(ScopedHint &&other) noexcept
     other.previous_.reset();
 }
 
-//! @details Ending this guard restores the previous value, or resets the hint if it was unset.
+//! @details This guard ends first, as with reset. Then this ScopedHint takes over the guard of other, which becomes
+//! empty.
 //!
-//! @param other The ScopedHint to take from
-//! @return This ScopedHint
-//! @see SDL_SetHintWithPriority, SDL_ResetHint
+//! @param other The ScopedHint to move from
+//! @return This ScopedHint.
 ScopedHint &ScopedHint::operator=(ScopedHint &&other) noexcept {
     if (this != &other) {
         reset();
@@ -151,15 +181,18 @@ ScopedHint &ScopedHint::operator=(ScopedHint &&other) noexcept {
     return *this;
 }
 
-//! @details Restores the previous value, or resets the hint if it was unset.
-//! @see SDL_SetHintWithPriority, SDL_ResetHint
+//! @details The guard ends, as with reset.
 ScopedHint::~ScopedHint() { reset(); }
 
-//! @return True if the guard is active and SDL has not quit since it was made
+//! @details A guard is empty if it was default-constructed, moved from or reset, if its constructor failed, or if
+//! SDL_Quit has run since it was made.
+//!
+//! @return true if the guard will put the previous value back when it ends.
 ScopedHint::operator bool() const noexcept { return active_ && detail::isCurrentSession(session_); }
 
-//! @details Restores the previous value, or resets the hint if it was unset. It does nothing if the guard is empty.
-//! @see SDL_SetHintWithPriority, SDL_ResetHint
+//! @details The hint gets its previous value back, with this guard's priority, or is reset if it had no value; the
+//! HintCallbacks of the hint are called if its value changes. The ScopedHint becomes empty. It does nothing if the
+//! guard is empty, and leaves SDL_GetError unchanged.
 void ScopedHint::reset() noexcept {
     if (!active_) {
         return;
@@ -179,8 +212,12 @@ void ScopedHint::reset() noexcept {
 
 HintCallback::HintCallback() noexcept = default;
 
-//! @details The callable runs once before this returns. The result is empty on failure (an empty name or function, no
-//! session, or out of memory); call SDL_GetError for the reason.
+//! @details The callable runs once, on this thread, before the constructor returns, with the hint's current value as
+//! both the old and the new value. The hint need not have a value. After that it runs each time the hint's value
+//! changes (see the class description).
+//!
+//! On failure (for example an empty name or function, or out of memory), the HintCallback is empty; call SDL_GetError
+//! for the reason.
 //!
 //! @param name The hint name
 //! @param function The callable, which runs on the thread that changes the hint
@@ -222,16 +259,20 @@ HintCallback::HintCallback(std::string name, Function function) noexcept {
     }
 }
 
-//! @param other The HintCallback to take from
+//! @details The callable stays registered, and this HintCallback ends it; other becomes empty.
+//!
+//! @param other The HintCallback to move from
 HintCallback::HintCallback(HintCallback &&other) noexcept
     : name_(std::move(other.name_)), session_(other.session_), registration_(std::move(other.registration_)) {
     other.name_.clear();
     other.session_ = 0;
 }
 
-//! @param other The HintCallback to take from
-//! @return This HintCallback
-//! @see SDL_RemoveHintCallback
+//! @details This registration ends first, as with reset. Then this HintCallback takes over the registration of other,
+//! which becomes empty.
+//!
+//! @param other The HintCallback to move from
+//! @return This HintCallback.
 HintCallback &HintCallback::operator=(HintCallback &&other) noexcept {
     if (this != &other) {
         reset();
@@ -244,14 +285,17 @@ HintCallback &HintCallback::operator=(HintCallback &&other) noexcept {
     return *this;
 }
 
-//! @see SDL_RemoveHintCallback
+//! @details The registration ends, as with reset.
 HintCallback::~HintCallback() { reset(); }
 
-//! @return True if there is a registration and SDL has not quit since it was made
+//! @details A HintCallback is empty if it was default-constructed, moved from or reset, if its constructor failed, or
+//! if SDL_Quit has run since it was made.
+//!
+//! @return true if the callable is registered.
 HintCallback::operator bool() const noexcept { return registration_ && detail::isCurrentSession(session_); }
 
-//! @details It is safe to call from inside the callable.
-//! @see SDL_RemoveHintCallback
+//! @details The callable is not called again, and the HintCallback becomes empty. It may be called from inside the
+//! callable. It does nothing if the HintCallback is empty.
 void HintCallback::reset() noexcept {
     if (!registration_) {
         return;

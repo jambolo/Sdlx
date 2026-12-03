@@ -7,55 +7,76 @@
 
 namespace Sdlx {
 
-//! A guard that copies the error string when it is made and restores it when it ends.
+//! A scoped save of the error string.
 //!
-//! Cleanup code uses it so that it cannot clobber the error string. An ErrorSaver can be moved but not copied. It needs
-//! no session: the error string is plain thread-local data, and restoring it after SDL_Quit is the point.
+//! An ErrorSaver copies the error string (the one SDL_GetError returns) when it is created, and sets it back when it is
+//! destroyed. Cleanup code that runs after a failure uses it, so that the caller still gets the reason for the failure
+//! and not an error that the cleanup set:
 //!
-//! @warning    The error string is thread-local, so an ErrorSaver must end on the thread that made it.
+//! @code{.cpp}
+//! bool const ok = loadLevel(renderer);
+//! if (!ok)
+//! {
+//!     ErrorSaver saver;
+//!     unloadLevel(); // May set an error of its own.
+//! } // saver puts back the error from loadLevel.
+//! return ok;
+//! @endcode
+//!
+//! An ErrorSaver can be moved but not copied. A moved-from ErrorSaver is empty and restores nothing, and so is one that
+//! was reset or released. An ErrorSaver can be used at any time, also when SDL is not initialized.
+//!
+//! @warning    The error string belongs to the calling thread, so an ErrorSaver must end on the thread that made it.
+//! @note       Keep the ErrorSaver in a named variable. A temporary ErrorSaver ends at the end of its statement.
 //! @see SDL_GetError, SDL_SetError
 class ErrorSaver {
   public:
-    //! Copies the current error string and becomes active.
+    //! Saves the current error string.
     //!
     //! @see SDL_GetError
     ErrorSaver() noexcept;
 
-    //! Not allowed: an ErrorSaver can be moved but not copied.
     ErrorSaver(ErrorSaver const &) = delete;
 
     //! Not allowed: an ErrorSaver can be moved but not copied.
+    //!
+    //! @return *this.
     ErrorSaver &operator=(ErrorSaver const &) = delete;
 
-    //! Takes the saved error from another ErrorSaver, which becomes empty.
+    //! Moves an ErrorSaver.
     ErrorSaver(ErrorSaver &&other) noexcept;
 
-    //! Restores this ErrorSaver's error, then takes the saved error from another ErrorSaver.
+    //! Restores this ErrorSaver's error, then moves another ErrorSaver into this one.
     //!
     //! @see SDL_SetError
     ErrorSaver &operator=(ErrorSaver &&other) noexcept;
 
-    //! Restores the saved error, if active.
+    //! Destroys the ErrorSaver and restores the saved error.
     //!
     //! @see SDL_SetError
     ~ErrorSaver();
 
-    //! Returns true if the ErrorSaver is active, meaning it still holds an error to restore.
+    //! Tests whether the ErrorSaver has an error to restore.
     //!
-    //! @return True if the ErrorSaver is active.
+    //! An ErrorSaver is empty if it was moved from, reset or released, or if its constructor ran out of memory.
+    //!
+    //! @return true if the ErrorSaver has an error to restore.
     explicit operator bool() const noexcept { return active_; }
 
     //! Returns the saved error string.
     //!
-    //! @return The copy of the error string.
+    //! The copy stays available after reset and release. It is an empty string after the ErrorSaver is moved from, or
+    //! if its constructor ran out of memory.
+    //!
+    //! @return The saved copy of the error string.
     std::string const &saved() const noexcept { return saved_; }
 
-    //! Restores the saved error and becomes empty.
+    //! Restores the saved error and makes the ErrorSaver empty.
     //!
     //! @see SDL_SetError
     void reset() noexcept;
 
-    //! Becomes empty without restoring the saved error.
+    //! Makes the ErrorSaver empty without restoring the saved error.
     void release() noexcept;
 
   private:

@@ -16,14 +16,18 @@ using TransformRegistration = detail::CallbackRegistration<void(Uint64, SDL_Wind
 
 } // namespace
 
-//! @return The IDs, or an empty list if there are none or on failure.
+//! @details The IDs can be passed to getName, and identify the mouse in mouse events.
+//!
+//! @return The IDs; empty if there are none or on failure.
 std::vector<SDL_MouseID> Mouse::getAll() noexcept {
     int count = 0;
     return detail::takeArray(SDL_GetMice(&count), count);
 }
 
-//! @param id The mouse ID
-//! @return The name, or "" if the ID is unknown (SDL_GetError has the reason).
+//! @details The name is empty if the mouse has none.
+//!
+//! @param id The mouse ID, as returned by getAll
+//! @return The name; empty if the mouse has none or on failure, such as an unknown ID.
 std::string Mouse::getName(SDL_MouseID id) noexcept {
     try {
         char const *name = SDL_GetMouseNameForID(id);
@@ -34,13 +38,24 @@ std::string Mouse::getName(SDL_MouseID id) noexcept {
     }
 }
 
-//! @details An empty function clears the transform.
+//! @details The transform changes the relative motion that is reported while relative mouse mode is on, in place of
+//! the system and speed scaling (see TransformFunction for the thread it runs on). An empty function removes the
+//! transform. Set it before turning relative mode on:
 //!
-//! @param transform The transform, or an empty function to clear it
-//! @return false on failure; call SDL_GetError for the reason.
-//! @note A transform (and clearing one) is refused while relative mode is active; the refused callable is released
-//!         and the current one is kept. The transform is forgotten when video initializes or quits, and the callable is
-//!         kept until the next call.
+//! @code{.cpp}
+//! Mouse::setRelativeTransform([](Uint64, SDL_Window *, SDL_MouseID, float *x, float *y) {
+//!     *x *= 0.5f;
+//!     *y *= 0.5f;
+//! });
+//! window.setRelativeMouseMode(true);
+//! @endcode
+//!
+//! While relative mode is on, setting or removing a transform fails: the transform passed is destroyed and the
+//! current one stays. The transform stops being used when the video subsystem is initialized or quits, but it is
+//! kept, with anything it captures, until the next call to setRelativeTransform.
+//!
+//! @param transform The transform, or an empty function to remove it
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Mouse::setRelativeTransform(TransformFunction transform) noexcept {
     static std::mutex *s_mutex = new std::mutex;
     static TransformRegistration *s_registration = new TransformRegistration;

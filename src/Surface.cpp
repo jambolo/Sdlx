@@ -31,18 +31,18 @@ bool validBlock(int width, int height, int srcPitch, int dstPitch) noexcept {
 
 } // anonymous namespace
 
-//! @details A negative width, height or pitch is refused with "Parameter 'width' is invalid" (or height, src_pitch,
-//! dst_pitch). A null buffer or zero pitch is also refused.
-//! @param width,height The size of the block in pixels.
-//! @param srcFormat The format of the source pixels.
-//! @param src The source pixels.
-//! @param srcPitch The bytes per row of the source.
-//! @param dstFormat The format of the destination pixels.
-//! @param dst The destination pixels.
-//! @param dstPitch The bytes per row of the destination.
-//! @return True on success, false on failure; call SDL_GetError for the reason.
+//! @details It fails without changing anything if src or dst is nullptr, if width or height is negative, or if a pitch
+//! is negative or 0.
+//!
+//! @param width,height The size of the block, in pixels
+//! @param srcFormat The format of the source pixels
+//! @param src The source pixels
+//! @param srcPitch The distance in bytes between rows of the source
+//! @param dstFormat The format of the destination pixels
+//! @param dst The destination pixels
+//! @param dstPitch The distance in bytes between rows of the destination
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 //! @warning src and dst must hold height rows of their pitch; buffer sizes can't be checked.
-//! @see SDL_ConvertPixels
 bool Surface::convertPixels(int width, int height, SDL_PixelFormat srcFormat, void const *src, int srcPitch,
                             SDL_PixelFormat dstFormat, void *dst, int dstPitch) noexcept {
     if (!validBlock(width, height, srcPitch, dstPitch))
@@ -50,22 +50,22 @@ bool Surface::convertPixels(int width, int height, SDL_PixelFormat srcFormat, vo
     return SDL_ConvertPixels(width, height, srcFormat, src, srcPitch, dstFormat, dst, dstPitch);
 }
 
-//! @details A negative width, height or pitch is refused with "Parameter 'width' is invalid" (or height, src_pitch,
-//! dst_pitch). A null buffer or zero pitch is also refused.
-//! @param width,height The size of the block in pixels.
-//! @param srcFormat The format of the source pixels.
-//! @param srcColorspace The colorspace of the source, or SDL_COLORSPACE_UNKNOWN for the format's default.
-//! @param srcProperties Extra properties for the source, or an empty Properties.
-//! @param src The source pixels.
-//! @param srcPitch The bytes per row of the source.
-//! @param dstFormat The format of the destination pixels.
-//! @param dstColorspace The colorspace of the destination, or SDL_COLORSPACE_UNKNOWN for the format's default.
-//! @param dstProperties Extra properties for the destination, or an empty Properties.
-//! @param dst The destination pixels.
-//! @param dstPitch The bytes per row of the destination.
-//! @return True on success, false on failure; call SDL_GetError for the reason.
+//! @details It fails without changing anything if src or dst is nullptr, if width or height is negative, or if a pitch
+//! is negative or 0.
+//!
+//! @param width,height The size of the block, in pixels
+//! @param srcFormat The format of the source pixels
+//! @param srcColorspace The colorspace of the source, or SDL_COLORSPACE_UNKNOWN for the format's default
+//! @param srcProperties Extra properties for the source, or an empty Properties
+//! @param src The source pixels
+//! @param srcPitch The distance in bytes between rows of the source
+//! @param dstFormat The format of the destination pixels
+//! @param dstColorspace The colorspace of the destination, or SDL_COLORSPACE_UNKNOWN for the format's default
+//! @param dstProperties Extra properties for the destination, or an empty Properties
+//! @param dst The destination pixels
+//! @param dstPitch The distance in bytes between rows of the destination
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 //! @warning src and dst must hold height rows of their pitch; buffer sizes can't be checked.
-//! @see SDL_ConvertPixelsAndColorspace
 bool Surface::convertPixelsAndColorspace(int width, int height, SDL_PixelFormat srcFormat, SDL_Colorspace srcColorspace,
                                          Properties const &srcProperties, void const *src, int srcPitch,
                                          SDL_PixelFormat dstFormat, SDL_Colorspace dstColorspace,
@@ -76,19 +76,19 @@ bool Surface::convertPixelsAndColorspace(int width, int height, SDL_PixelFormat 
                                           dstFormat, dstColorspace, dstProperties.get(), dst, dstPitch);
 }
 
-//! @details src and dst may be the same buffer. A negative width, height or pitch is refused with "Parameter 'width' is
-//! invalid" (or height, src_pitch, dst_pitch). A null buffer or zero pitch is also refused.
-//! @param width,height The size of the block in pixels.
-//! @param srcFormat The format of the source pixels.
-//! @param src The source pixels.
-//! @param srcPitch The bytes per row of the source.
-//! @param dstFormat The format of the destination pixels.
-//! @param dst The destination pixels.
-//! @param dstPitch The bytes per row of the destination.
-//! @param linear True to premultiply in linear space.
-//! @return True on success, false on failure; call SDL_GetError for the reason.
+//! @details src and dst may be the same buffer. It fails without changing anything if src or dst is nullptr, if width
+//! or height is negative, or if a pitch is negative or 0.
+//!
+//! @param width,height The size of the block, in pixels
+//! @param srcFormat The format of the source pixels
+//! @param src The source pixels
+//! @param srcPitch The distance in bytes between rows of the source
+//! @param dstFormat The format of the destination pixels
+//! @param dst The destination pixels
+//! @param dstPitch The distance in bytes between rows of the destination
+//! @param linear true to premultiply in linear space
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 //! @warning src and dst must hold height rows of their pitch; buffer sizes can't be checked.
-//! @see SDL_PremultiplyAlpha
 bool Surface::premultiplyAlpha(int width, int height, SDL_PixelFormat srcFormat, void const *src, int srcPitch,
                                SDL_PixelFormat dstFormat, void *dst, int dstPitch, bool linear) noexcept {
     if (!validBlock(width, height, srcPitch, dstPitch))
@@ -96,12 +96,16 @@ bool Surface::premultiplyAlpha(int width, int height, SDL_PixelFormat srcFormat,
     return SDL_PremultiplyAlpha(width, height, srcFormat, src, srcPitch, dstFormat, dst, dstPitch, linear);
 }
 
-//! @details If surface is nullptr, the Surface is empty and no SDL function is called. If there is no current session
-//! (see SDL_GetError), the surface is destroyed and the Surface is empty.
+//! @details The surface is destroyed when the Surface and every copy of it have been destroyed. With nullptr, which is
+//! the default, the Surface is empty. For a surface that something else owns, use share, or borrow for a window's
+//! surface.
+//!
+//! On failure, the surface is destroyed and the Surface is empty; call SDL_GetError for the reason.
+//!
 //! @param surface The surface to own. It may be nullptr.
-//! @warning   Ownership is transferred. Do not call SDL_DestroySurface.
-//! @warning   Never pass a window's surface (SDL_GetWindowSurface): a reference added to it is never dropped, so it
-//!            leaks and its pixels dangle. Use borrow.
+//! @warning   Ownership is transferred. Do not call SDL_DestroySurface on the surface afterward.
+//! @warning   Never pass a window's surface (SDL_GetWindowSurface); use borrow. The window destroys its surface
+//!            itself, which would leave the Surface with an invalid pointer.
 //! @warning   The surface must not have been created before an SDL_Quit.
 Surface::Surface(SDL_Surface *surface) noexcept {
     if (surface != nullptr) {
@@ -115,14 +119,15 @@ Surface::Surface(SDL_Surface *surface) noexcept {
     }
 }
 
-//! @details This is the owning alternative to Surface(width, height, format, pixels, pitch). Usage: `Surface
-//! s(Surface::COPY_PIXELS, w, h, format, pixels, pitch);`. The pixels are not referenced after the constructor returns.
-//! On failure, the Surface is empty; call SDL_GetError for the reason.
-//! @param width,height The size of the surface.
-//! @param format The pixel format of the data.
-//! @param pixels The pixel data to copy.
-//! @param pitch The caller's distance in bytes between rows, at least the size of a row.
-//! @see SDL_CreateSurfaceFrom, SDL_DuplicateSurface
+//! @details Select it with COPY_PIXELS: `Surface s(Surface::COPY_PIXELS, w, h, format, pixels, pitch);`. The pixels
+//! are copied, so the data can be reused or freed once the constructor returns.
+//!
+//! On failure, for example when pixels is nullptr, the Surface is empty; call SDL_GetError for the reason.
+//!
+//! @param width,height The size of the surface
+//! @param format The pixel format of the data
+//! @param pixels The pixel data to copy
+//! @param pitch The distance in bytes between rows of the data, at least the size of a row
 Surface::Surface(CopyPixels, int width, int height, SDL_PixelFormat format, void const *pixels, int pitch) noexcept {
     if (pixels == nullptr) {
         SDL_InvalidParamError("pixels");
@@ -142,11 +147,13 @@ Surface::Surface(CopyPixels, int width, int height, SDL_PixelFormat format, void
 Surface::Surface(SDL_Surface *surface, std::shared_ptr<detail::ObjectState> state) noexcept
     : surface_(surface), state_(std::move(state)) {}
 
-//! @details The result is empty if surface is nullptr or there is no current session.
-//! @param surface The surface to share. It may be nullptr.
-//! @return An owner of the added reference.
-//! @warning   Never pass a window's surface (SDL_GetWindowSurface): a reference added to it is never dropped, so it
-//!            leaks and its pixels dangle. Use borrow.
+//! @details Use it for a surface that something else owns, such as one that an SDL function returns without giving up
+//! ownership. The surface is not destroyed while the Surface or a copy of it exists.
+//!
+//! @param surface The surface to share. It may be nullptr, which gives an empty Surface.
+//! @return A Surface that shares the surface, or an empty Surface on failure.
+//! @warning   Never pass a window's surface (SDL_GetWindowSurface); use borrow. The surface would never be freed, and
+//!            its pixels would become invalid.
 //! @warning   The surface must not have been created before an SDL_Quit.
 Surface Surface::share(SDL_Surface *surface) noexcept {
     Surface result;
@@ -161,10 +168,12 @@ Surface Surface::share(SDL_Surface *surface) noexcept {
     return result;
 }
 
-//! @details The handle never touches the reference count, and reads as empty once the surface is freed. The result is
-//! empty if surface is nullptr or on failure.
-//! @param surface The surface to observe. It may be nullptr.
-//! @return The borrowed handle.
+//! @details Use it for a surface that something else owns and will destroy, such as a window's surface. The result
+//! never destroys the surface and doesn't keep it alive: it becomes empty when the surface is destroyed, and after
+//! SDL_Quit.
+//!
+//! @param surface The surface to use. It may be nullptr, which gives an empty Surface.
+//! @return The borrowed Surface, or an empty Surface on failure.
 //! @warning   The surface must not have been created before an SDL_Quit.
 Surface Surface::borrow(SDL_Surface *surface) noexcept {
     if (surface == nullptr) {
@@ -181,7 +190,8 @@ Surface Surface::borrow(SDL_Surface *surface) noexcept {
     return Surface(surface, std::move(state));
 }
 
-//! @details An owner releases its reference, even after SDL_Quit.
+//! @details A Surface that owns its surface destroys it only if no other Surface shares it, also after SDL_Quit. A
+//! borrowed Surface destroys nothing.
 // An owner frees its reference even after SDL_Quit: SDL_DestroySurface reads no format data, so it is safe then. This
 // is the one deliberate use of the stored pointer instead of get().
 Surface::~Surface() {
@@ -190,10 +200,10 @@ Surface::~Surface() {
     }
 }
 
-//! @details A copy of an owner adds a reference; a copy of a borrowed handle is borrowed. The copy is empty if other
-//! is empty or an owner after SDL_Quit.
-//! @param other The Surface to copy.
-//! @note   The copy shares the other Surface's surface.
+//! @details A copy of a Surface that owns its surface shares it: a change made through one is seen through the other.
+//! A copy of a borrowed Surface is borrowed too. A copy of an empty Surface is empty.
+//!
+//! @param other The Surface to copy
 Surface::Surface(Surface const &other) noexcept {
     if (other.state_ != nullptr) {
         surface_ = other.surface_;
@@ -205,16 +215,20 @@ Surface::Surface(Surface const &other) noexcept {
     }
 }
 
-//! @param other The Surface to copy.
+//! @details Afterward this Surface shares the surface of other, or borrows it if other is borrowed. The surface it had
+//! before is destroyed if this Surface owned it and no other Surface shares it.
+//!
+//! @param other The Surface to copy
 //! @return This Surface.
-//! @note   The Surface shares the other Surface's surface.
 Surface &Surface::operator=(Surface const &other) noexcept {
     Surface copy(other);
     swap(copy);
     return *this;
 }
 
-//! @param other The Surface to move from.
+//! @details The new Surface takes over the surface of other, and other is left empty.
+//!
+//! @param other The Surface to move from
 Surface::Surface(Surface &&other) noexcept
     : surface_(other.surface_), session_(other.session_), state_(std::move(other.state_)) {
     other.surface_ = nullptr;
@@ -222,7 +236,10 @@ Surface::Surface(Surface &&other) noexcept
     other.state_.reset();
 }
 
-//! @param other The Surface to move from.
+//! @details This Surface takes over the surface of other, and other is left empty. The surface it had before is
+//! destroyed if this Surface owned it and no other Surface shares it.
+//!
+//! @param other The Surface to move from
 //! @return This Surface.
 Surface &Surface::operator=(Surface &&other) noexcept {
     if (this != &other) {
@@ -232,9 +249,11 @@ Surface &Surface::operator=(Surface &&other) noexcept {
     return *this;
 }
 
-//! @return The surface, or nullptr if there is none. It is nullptr after SDL_Quit (owner) or once a borrowed surface
-//!         has been freed.
-//! @note   The returned pointer is borrowed. Do not call SDL_DestroySurface on it.
+//! @details The pointer is for SDL functions that Surface doesn't provide. The Surface keeps ownership of the surface.
+//!
+//! @return The surface, or nullptr if the Surface is empty, which it is after SDL_Quit and, for a borrowed Surface,
+//!         once the surface is destroyed.
+//! @note   Do not call SDL_DestroySurface on the returned pointer.
 SDL_Surface *Surface::get() const noexcept {
     if (state_ != nullptr) {
         return state_->alive() ? surface_ : nullptr;
@@ -242,11 +261,12 @@ SDL_Surface *Surface::get() const noexcept {
     return detail::isCurrentSession(session_) ? surface_ : nullptr;
 }
 
-//! @details Afterwards the Surface is empty.
-//! @return The surface, or nullptr if there is none.
-//! @note   For an owner, ownership is transferred: the caller must call SDL_DestroySurface on the returned pointer.
-//!         For a borrowed handle, the returned pointer carries no reference. After SDL_Quit, an owner frees its
-//!         reference and returns nullptr.
+//! @details Afterward the Surface is empty. Other Surfaces that share the surface are unaffected.
+//!
+//! @return The surface, or nullptr if the Surface is empty.
+//! @note   For a Surface that owns its surface, the caller becomes responsible for it and must call SDL_DestroySurface
+//!         on the returned pointer. For a borrowed Surface, the caller gets the pointer without ownership. After
+//!         SDL_Quit, a Surface that owns its surface gives it up as its destructor would, and returns nullptr.
 SDL_Surface *Surface::release() noexcept {
     SDL_Surface *result = get();
     if (result == nullptr && surface_ != nullptr && state_ == nullptr) {
@@ -259,13 +279,14 @@ SDL_Surface *Surface::release() noexcept {
     return result;
 }
 
-//! @details The old reference is released, if this Surface is an owner. Does nothing if this is an owner of the surface
-//! already.
+//! @details The Surface gives up its surface, which is destroyed if the Surface owned it and no other Surface shares
+//! it, and takes ownership of the new one, as the constructor that takes an SDL_Surface does. Nothing changes if the
+//! Surface already owns the new surface. With nullptr, which is the default, the Surface becomes empty.
+//!
 //! @param surface The surface to own. It may be nullptr.
-//! @warning   Ownership is transferred. Do not call SDL_DestroySurface.
+//! @warning   Ownership is transferred. Do not call SDL_DestroySurface on the surface afterward.
 //! @warning   Never pass a window's surface (SDL_GetWindowSurface); use borrow.
 //! @warning   The surface must not have been created before an SDL_Quit.
-//! @see SDL_DestroySurface
 void Surface::reset(SDL_Surface *surface /* = nullptr */) noexcept {
     if (owns() && surface == surface_) {
         return;
@@ -274,24 +295,28 @@ void Surface::reset(SDL_Surface *surface /* = nullptr */) noexcept {
     swap(adopted);
 }
 
-//! @param other The Surface to exchange with.
+//! @details No surface is destroyed.
+//!
+//! @param other The Surface to exchange with
 void Surface::swap(Surface &other) noexcept {
     std::swap(surface_, other.surface_);
     std::swap(session_, other.session_);
     state_.swap(other.state_);
 }
 
+//! @details The members include format, w, h, pitch and pixels. Make a Lock before using pixels.
+//!
 //! @return The surface.
-//! @warning    The behavior is undefined if get is nullptr.
+//! @warning    The behavior is undefined if the Surface is empty.
 SDL_Surface *Surface::operator->() const noexcept {
     assert(get() != nullptr);
     return get();
 }
 
-//! @details Element 0 is this surface, then its alternate images. Each element shares its surface (element 0 is a
-//! borrowed handle if this Surface is one).
+//! @details The first element is this surface, followed by its alternate images. Each element shares its surface;
+//! the first is borrowed if this Surface is borrowed.
+//!
 //! @return The images; empty on failure.
-//! @see SDL_GetSurfaceImages
 std::vector<Surface> Surface::getImages() const noexcept {
     int count = 0;
     SDL_Surface *self = get();
@@ -299,9 +324,9 @@ std::vector<Surface> Surface::getImages() const noexcept {
     return detail::takeArray(SDL_GetSurfaceImages(self, &count), count, convert);
 }
 
-//! @details The surface is locked only if SDL_MUSTLOCK says it must be, and locks nest.
-//! @param surface The Surface to lock. It may own nothing, in which case the Lock is not valid.
-//! @see SDL_LockSurface
+//! @details The surface is locked only if SDL_MUSTLOCK says it must be. Locks nest.
+//!
+//! @param surface The Surface to lock. If it is empty, the Lock tests false.
 // The decision to unlock is made here and kept in locked_. The destructor can't use SDL_MUSTLOCK, because SDL sets
 // SDL_SURFACE_LOCK_NEEDED while a surface is locked, so it is always true then.
 Surface::Lock::Lock(Surface &surface) noexcept : surface_(surface) {
@@ -313,7 +338,8 @@ Surface::Lock::Lock(Surface &surface) noexcept : surface_(surface) {
     }
 }
 
-//! @see SDL_UnlockSurface
+//! @details Nothing happens if the surface didn't need locking, or if it is gone: after SDL_Quit, or once a borrowed
+//! Surface's surface is destroyed.
 Surface::Lock::~Lock() {
     if (locked_ && surface_.get() != nullptr) {
         SDL_UnlockSurface(surface_.get());
@@ -322,11 +348,13 @@ Surface::Lock::~Lock() {
 
 Surface::ClipGuard::ClipGuard() noexcept = default;
 
-//! @details The guard keeps a copy of the Surface (a share for an owner). It stays active when the rect misses the
-//! surface, because the clip rect is still changed, to an empty rect.
-//! @param surface The Surface to clip. It may own nothing, in which case the guard is empty and SDL_GetError()
-//!                     says "Parameter 'surface' is invalid".
-//! @param rect The new clip rect; nullptr means the whole surface.
+//! @details The guard stays active when the rectangle misses the surface, because the clip rectangle is still changed,
+//! to an empty one.
+//!
+//! If the Surface is empty or its clip rectangle can't be read, the guard is empty; call SDL_GetError for the reason.
+//!
+//! @param surface The Surface to clip
+//! @param rect The new clip rectangle, or nullptr for the whole surface
 Surface::ClipGuard::ClipGuard(Surface &surface, SDL_Rect const *rect) noexcept {
     SDL_Surface *raw = surface.get();
     if (raw == nullptr) {
@@ -350,19 +378,23 @@ void Surface::ClipGuard::restore() noexcept {
     active_ = false;
 }
 
-//! @details Nothing is restored once the surface is gone (after SDL_Quit, or once a borrowed subject's surface is
-//! freed). SDL_GetError() is kept.
+//! @details Nothing is restored if the guard is empty, which it is after SDL_Quit and, for a borrowed Surface, once the
+//! surface is destroyed. SDL_GetError is unchanged.
 Surface::ClipGuard::~ClipGuard() { restore(); }
 
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details The new guard takes over the saved clip rectangle of other, which becomes empty and restores nothing.
+//!
+//! @param other The guard to move from
 Surface::ClipGuard::ClipGuard(ClipGuard &&other) noexcept
     : surface_(std::move(other.surface_)), saved_(other.saved_), active_(other.active_) {
     other.surface_.reset();
     other.active_ = false;
 }
 
-//! @details SDL_GetError() is kept.
-//! @param other The guard to take over; it becomes empty and restores nothing.
+//! @details This guard first restores its own saved clip rectangle, if it is active, then takes over the saved clip
+//! rectangle of other, which becomes empty and restores nothing. SDL_GetError is unchanged.
+//!
+//! @param other The guard to move from
 //! @return This guard.
 Surface::ClipGuard &Surface::ClipGuard::operator=(ClipGuard &&other) noexcept {
     if (this != &other) {
@@ -376,52 +408,63 @@ Surface::ClipGuard &Surface::ClipGuard::operator=(ClipGuard &&other) noexcept {
     return *this;
 }
 
-//! @return True if the guard is active and its surface still exists; false after SDL_Quit, once a borrowed subject's
-//!         surface is freed, and for an empty guard.
+//! @details A guard is empty if it was default-constructed, moved from or reset, or if its constructor failed. It also
+//! becomes empty after SDL_Quit and, for a borrowed Surface, once the surface is destroyed.
+//!
+//! @return true if the guard is active and its surface still exists.
 Surface::ClipGuard::operator bool() const noexcept { return active_ && surface_.get() != nullptr; }
 
-//! @details Nothing is restored once the surface is gone. SDL_GetError() is kept.
+//! @details The guard restores the saved clip rectangle, if it is active, and becomes empty. Nothing is restored once
+//! the surface is gone. SDL_GetError is unchanged.
 void Surface::ClipGuard::reset() noexcept {
     restore();
     surface_.reset();
 }
 
-//! @details The stream is left open, at the position after what was read.
-//! @return The loaded Surface, empty on failure; call SDL_GetError for the reason.
-//! @see SDL_LoadSurface_IO
+//! @details The format is found from the stream's contents. The stream is left open, at the position after what was
+//! read.
+//!
+//! @param src The stream to read from, which must be seekable
+//! @return The loaded Surface, or an empty Surface on failure; call SDL_GetError for the reason.
 Surface Surface::load(std::istream &src) {
     detail::IOHandle io = detail::openInput(src);
     return io ? Surface(SDL_LoadSurface_IO(io.get(), false)) : Surface();
 }
 
 //! @details The stream is left open, at the position after what was read.
-//! @return The loaded Surface, empty on failure; call SDL_GetError for the reason.
-//! @see SDL_LoadBMP_IO
+//!
+//! @param src The stream to read from, which must be seekable
+//! @return The loaded Surface, or an empty Surface on failure; call SDL_GetError for the reason.
 Surface Surface::loadBMP(std::istream &src) {
     detail::IOHandle io = detail::openInput(src);
     return io ? Surface(SDL_LoadBMP_IO(io.get(), false)) : Surface();
 }
 
 //! @details The stream is left open, at the position after what was read.
-//! @return The loaded Surface, empty on failure; call SDL_GetError for the reason.
+//!
+//! @param src The stream to read from, which must be seekable
+//! @return The loaded Surface, or an empty Surface on failure; call SDL_GetError for the reason.
 //! @warning    Load PNG files only from trusted sources. SDL's PNG loader isn't hardened against malicious files.
-//! @see SDL_LoadPNG_IO
 Surface Surface::loadPNG(std::istream &src) {
     detail::IOHandle io = detail::openInput(src);
     return io ? Surface(SDL_LoadPNG_IO(io.get(), false)) : Surface();
 }
 
-//! @details The image is saved in memory first, so nothing is written to the stream if saving fails.
-//! @return True if the surface was saved and written; false on failure, and call SDL_GetError for the reason.
-//! @see SDL_SaveBMP_IO
+//! @details The image is saved in memory first, so nothing is written to the stream if saving fails. The stream is
+//! left open, at the position after what was written.
+//!
+//! @param dst The stream to write to
+//! @return true if the surface was saved and written, false on failure; call SDL_GetError for the reason.
 bool Surface::saveBMP(std::ostream &dst) const {
     detail::IOHandle io = detail::openCollector();
     return io && SDL_SaveBMP_IO(get(), io.get(), false) && detail::drainCollector(io.get(), dst);
 }
 
-//! @details The image is saved in memory first, so nothing is written to the stream if saving fails.
-//! @return True if the surface was saved and written; false on failure, and call SDL_GetError for the reason.
-//! @see SDL_SavePNG_IO
+//! @details The image is saved in memory first, so nothing is written to the stream if saving fails. The stream is
+//! left open, at the position after what was written.
+//!
+//! @param dst The stream to write to
+//! @return true if the surface was saved and written, false on failure; call SDL_GetError for the reason.
 bool Surface::savePNG(std::ostream &dst) const {
     detail::IOHandle io = detail::openCollector();
     return io && SDL_SavePNG_IO(get(), io.get(), false) && detail::drainCollector(io.get(), dst);

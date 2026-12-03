@@ -10,29 +10,33 @@
 
 namespace Sdlx {
 
-//! A copyable value describing a native message box; show() displays it.
+//! A modal message box with a title, a message and buttons.
 //!
-//! The parent window is stored as a window ID, so the builder stays copyable and a stale parent is rejected by lookup.
+//! Describe the message box with the constructor and the set and add functions, which return the MessageDialog so
+//! that calls can be chained, then call show, which waits until the user picks a button and returns its ID. showSimple
+//! shows a message box with only an OK button, without making a MessageDialog.
+//!
+//! A MessageDialog is a plain value: it can be copied and moved, and can be shown any number of times. It refers to
+//! its parent window by the window's ID, so it does not keep the window alive; if the window is destroyed, show fails.
 //!
 //! @see SDL_MessageBoxData, SDL_ShowMessageBox
 class MessageDialog {
   public:
-    //! One button of the message box.
+    //! One button of a message box.
     //!
     //! @see SDL_MessageBoxButtonData
     struct Button {
-        int id = 0;                          //!< The value show() returns when the user picks this button.
-        std::string text;                    //!< The UTF-8 label.
-        SDL_MessageBoxButtonFlags flags = 0; //!< SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT / _ESCAPEKEY_DEFAULT.
+        int id = 0;                          //!< The value show returns when the user picks this button.
+        std::string text;                    //!< The label, in UTF-8.
+        SDL_MessageBoxButtonFlags flags = 0; //!< SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT or _ESCAPEKEY_DEFAULT, or 0.
     };
 
-    //! Creates an empty dialog.
     MessageDialog() = default;
 
-    //! Creates a dialog with flags, title and message.
+    //! Creates a MessageDialog with a title and a message.
     MessageDialog(SDL_MessageBoxFlags flags, std::string title, std::string message);
 
-    //! Sets the flags.
+    //! Sets the kind of message box and the order of its buttons.
     MessageDialog &setFlags(SDL_MessageBoxFlags flags);
 
     //! Sets the title.
@@ -41,56 +45,56 @@ class MessageDialog {
     //! Sets the message.
     MessageDialog &setMessage(std::string message);
 
-    //! Appends a button; the order is kept.
+    //! Adds a button.
     MessageDialog &addButton(int id, std::string text, SDL_MessageBoxButtonFlags flags = 0);
 
-    //! Removes all buttons.
+    //! Removes every button.
     MessageDialog &clearButtons();
 
-    //! Sets a custom color scheme.
+    //! Sets the colors of the message box.
     MessageDialog &setColorScheme(SDL_MessageBoxColorScheme const &scheme);
 
-    //! Removes the custom color scheme; the system colors are used.
+    //! Goes back to the system's colors.
     MessageDialog &clearColorScheme();
 
-    //! Sets the parent window by recording its ID.
+    //! Sets the parent window.
     MessageDialog &setParent(Window const &parent);
 
-    //! Removes the parent.
+    //! Removes the parent window.
     MessageDialog &clearParent();
 
-    //! Gets the flags.
+    //! Returns the flags.
     SDL_MessageBoxFlags getFlags() const noexcept;
 
-    //! Gets the title.
+    //! Returns the title.
     std::string const &getTitle() const noexcept;
 
-    //! Gets the message.
+    //! Returns the message.
     std::string const &getMessage() const noexcept;
 
-    //! Gets the buttons.
+    //! Returns the buttons.
     std::vector<Button> const &getButtons() const noexcept;
 
-    //! Gets the custom color scheme.
+    //! Returns the colors set with setColorScheme.
     std::optional<SDL_MessageBoxColorScheme> const &getColorScheme() const noexcept;
 
-    //! Tells whether a parent was set.
+    //! Tests whether a parent window is set.
     bool hasParent() const noexcept;
 
-    //! Gets the parent window ID.
+    //! Returns the ID of the parent window.
     SDL_WindowID getParentID() const noexcept;
 
-    //! Shows the message box and blocks until it closes.
+    //! Shows the message box and waits until it closes.
     //!
     //! @see SDL_ShowMessageBox
     [[nodiscard]] std::optional<int> show() const noexcept;
 
-    //! Shows a simple message box with one OK button and blocks until it closes.
+    //! Shows a message box with an OK button and waits until it closes.
     //!
     //! @see SDL_ShowSimpleMessageBox
     static bool showSimple(SDL_MessageBoxFlags flags, std::string const &title, std::string const &message) noexcept;
 
-    //! Shows a simple message box with one OK button, attached to a parent window, and blocks until it closes.
+    //! Shows a message box with an OK button over a parent window and waits until it closes.
     //!
     //! @see SDL_ShowSimpleMessageBox
     static bool showSimple(SDL_MessageBoxFlags flags, std::string const &title, std::string const &message,

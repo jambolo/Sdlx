@@ -6,28 +6,36 @@ namespace Sdlx {
 
 GPUGraphicsPipelineBuilder::GPUGraphicsPipelineBuilder() = default;
 
-//! @details The source is left with no shaders or arrays.
 GPUGraphicsPipelineBuilder::GPUGraphicsPipelineBuilder(GPUGraphicsPipelineBuilder &&) noexcept = default;
 
-//! @details The shaders held before, if any, are released. The source is left with no shaders or arrays.
+//! @details The shaders held before, if any, are released. The source is left with no shaders or lists.
 //!
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::operator=(GPUGraphicsPipelineBuilder &&) noexcept = default;
 
-//! @param shader The shader, whose ownership the builder takes
+//! @details The builder takes ownership of the shader and keeps it until it is replaced or the builder is destroyed.
+//! The shader set before, if any, is released.
+//!
+//! @param shader The vertex shader, created from the device that build will be given
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexShader(GPUShader &&shader) {
     vertexShader_ = std::move(shader);
     return *this;
 }
 
-//! @param shader The shader, whose ownership the builder takes
+//! @details The builder takes ownership of the shader and keeps it until it is replaced or the builder is destroyed.
+//! The shader set before, if any, is released.
+//!
+//! @param shader The fragment shader, created from the device that build will be given
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::fragmentShader(GPUShader &&shader) {
     fragmentShader_ = std::move(shader);
     return *this;
 }
 
+//! @details The primitive type says how the vertices form points, lines or triangles. The default is
+//! SDL_GPU_PRIMITIVETYPE_TRIANGLELIST.
+//!
 //! @param type The primitive type
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::primitiveType(SDL_GPUPrimitiveType type) {
@@ -35,6 +43,10 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::primitiveType(SDL_GPUPri
     return *this;
 }
 
+//! @details A vertex buffer description gives the slot of a vertex buffer that the pipeline reads, the distance
+//! between its elements, and whether it advances per vertex or per instance. Bind the buffers at these slots in the
+//! render pass (see GPURenderPass::bindVertexBuffer). Each call adds one description.
+//!
 //! @param description The vertex buffer description
 //! @return This builder.
 GPUGraphicsPipelineBuilder &
@@ -43,6 +55,8 @@ GPUGraphicsPipelineBuilder::vertexBuffer(SDL_GPUVertexBufferDescription const &d
     return *this;
 }
 
+//! @details It does the same as the other overload, with an instance step rate of 0. Each call adds one description.
+//!
 //! @param slot The binding slot of the buffer
 //! @param pitch The size in bytes of one element
 //! @param inputRate Whether the buffer advances per vertex or per instance
@@ -58,6 +72,9 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexBuffer(Uint32 slot
     return *this;
 }
 
+//! @details A vertex attribute is one input of the vertex shader: its location, the slot of the vertex buffer it is
+//! read from, its format, and its offset in the buffer's elements. Each call adds one attribute.
+//!
 //! @param attribute The vertex attribute
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexAttribute(SDL_GPUVertexAttribute const &attribute) {
@@ -65,6 +82,8 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexAttribute(SDL_GPUV
     return *this;
 }
 
+//! @details It does the same as the other overload. Each call adds one attribute.
+//!
 //! @param location The shader input location
 //! @param bufferSlot The slot of the vertex buffer the attribute reads
 //! @param format The element format
@@ -82,6 +101,9 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexAttribute(Uint32 l
     return *this;
 }
 
+//! @details The rasterizer state sets the fill mode, the culling, the front face, the depth bias and depth clipping.
+//! The default fills polygons, culls nothing and treats counter-clockwise triangles as front-facing.
+//!
 //! @param state The rasterizer state
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::rasterizer(SDL_GPURasterizerState const &state) {
@@ -89,6 +111,9 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::rasterizer(SDL_GPURaster
     return *this;
 }
 
+//! @details The multisample state sets the number of samples per pixel, and alpha-to-coverage. The default is a sample
+//! count of 1.
+//!
 //! @param state The multisample state
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::multisample(SDL_GPUMultisampleState const &state) {
@@ -96,6 +121,10 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::multisample(SDL_GPUMulti
     return *this;
 }
 
+//! @details The depth and stencil state turns the depth and stencil tests on or off and sets how they compare and
+//! write. The default turns both tests off. The tests use the depth-stencil target, whose format is set with
+//! depthStencilFormat.
+//!
 //! @param state The depth and stencil state
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencil(SDL_GPUDepthStencilState const &state) {
@@ -103,7 +132,10 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencil(SDL_GPUDept
     return *this;
 }
 
-//! @param format The texture format of the target
+//! @details Each call adds one color target, so the first call describes target 0, the next target 1, and so on, in
+//! the order of the color targets given when a render pass begins.
+//!
+//! @param format The texture format of the target, such as GPUDevice::getSwapchainTextureFormat for a window
 //! @param blend The blend state of the target; the default does not blend
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::colorTarget(SDL_GPUTextureFormat format,
@@ -115,6 +147,8 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::colorTarget(SDL_GPUTextu
     return *this;
 }
 
+//! @details By default the pipeline has no depth-stencil target; this gives it one, of the given format.
+//!
 //! @param format The texture format of the depth-stencil target
 //! @return This builder.
 GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencilFormat(SDL_GPUTextureFormat format) {
@@ -123,10 +157,14 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencilFormat(SDL_G
     return *this;
 }
 
-//! @return The vertex shader.
+//! @details The builder keeps ownership of the shader.
+//!
+//! @return The vertex shader, which is empty if none has been set.
 GPUShader const &GPUGraphicsPipelineBuilder::getVertexShader() const noexcept { return vertexShader_; }
 
-//! @return The fragment shader.
+//! @details The builder keeps ownership of the shader.
+//!
+//! @return The fragment shader, which is empty if none has been set.
 GPUShader const &GPUGraphicsPipelineBuilder::getFragmentShader() const noexcept { return fragmentShader_; }
 
 //! @details Its pointers point into this builder and stay valid until the builder is modified, moved from or
@@ -147,9 +185,9 @@ SDL_GPUGraphicsPipelineCreateInfo GPUGraphicsPipelineBuilder::getInfo() const no
     return info;
 }
 
-//! @details The builder keeps its shaders, so build may be called again. It refuses an empty device ("Invalid GPU
-//! device"), a missing shader and a shader of another device itself, since they are otherwise checked only on a device
-//! created in debug mode.
+//! @details The builder keeps its shaders, so build can be called again. It fails if the device is empty, if a shader
+//! is missing, or if a shader belongs to another device. Other mistakes in the description are reported only by a
+//! device created in debug mode.
 //!
 //! @param device The device that creates the pipeline; it must be the device of both shaders
 //! @return The pipeline, or an empty GPUGraphicsPipeline on failure; call SDL_GetError for the reason.

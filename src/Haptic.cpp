@@ -27,10 +27,17 @@ std::shared_ptr<detail::HapticState> makeState() noexcept {
 
 } // namespace
 
-//! @details The haptic subsystem is held while the reference is owned. If that fails (or memory runs out) the
-//! reference is closed and the Haptic is empty.
-//! @param haptic The haptic, or nullptr for an empty Haptic.
-//! @warning A haptic opened from a joystick does not keep that joystick open.
+//! @details The Haptic takes over one reference to the device, as SDL_OpenHaptic returns it, and closes that
+//! reference when it is destroyed. It keeps the haptic subsystem initialized while it owns the reference. With
+//! nullptr, the Haptic is empty.
+//!
+//! On failure, for example when the haptic subsystem cannot be initialized or memory runs out, the reference is closed
+//! and the Haptic is empty; call SDL_GetError for the reason.
+//!
+//! @param haptic The haptic device, or nullptr for an empty Haptic
+//! @warning   Never give a reference that another Haptic already owns; it would be closed twice.
+//! @warning   For a device from SDL_OpenHapticFromJoystick, the Haptic does not keep the joystick open. Keep it open
+//!            until the Haptic is destroyed, or use openFromJoystick instead.
 Haptic::Haptic(SDL_Haptic *haptic) noexcept {
     if (haptic == nullptr) {
         return;
@@ -56,11 +63,13 @@ Haptic::Haptic(SDL_Haptic *haptic) noexcept {
     state_ = std::move(state);
 }
 
-//! @details If the device is already open the same haptic is returned and another reference is counted. If the
-//! subsystem cannot be initialized, the device is not found or the open fails, the result is empty and the reason is in
-//! SDL_GetError.
-//! @param id The haptic instance ID.
-//! @return The haptic, or an empty Haptic on failure.
+//! @details The haptic subsystem is initialized if it isn't already, and stays initialized while the result exists.
+//! If the device is already open, the result refers to the same device with another reference of its own. A device
+//! that is opened starts with its gain at maximum and autocenter off.
+//!
+//! @param id The instance ID of the device, as getAll returns it
+//! @return The open device, or an empty Haptic on failure, for example when the device is not found; call
+//!         SDL_GetError for the reason.
 Haptic Haptic::open(SDL_HapticID id) noexcept {
     detail::SubsystemHold hold(SDL_INIT_HAPTIC);
     if (!hold) {
@@ -91,9 +100,11 @@ Haptic Haptic::open(SDL_HapticID id) noexcept {
     return result;
 }
 
-//! @warning SDL 3.4.20 passes the backend's device index to SDL_OpenHaptic as an instance ID, so when the mouse is
-//!          haptic this usually fails or opens the wrong device.
-//! @return The haptic, or an empty Haptic on failure.
+//! @details As with open, the haptic subsystem stays initialized while the result exists. isMouseHaptic tells whether
+//! the mouse has a haptic device.
+//!
+//! @return The open device, or an empty Haptic on failure; call SDL_GetError for the reason.
+//! @warning   With SDL 3.4.20, this usually fails or opens the wrong device even when the mouse is haptic.
 Haptic Haptic::openFromMouse() noexcept {
     detail::SubsystemHold hold(SDL_INIT_HAPTIC);
     if (!hold) {
@@ -124,12 +135,27 @@ Haptic Haptic::openFromMouse() noexcept {
     return result;
 }
 
-//! @details A haptic does not keep its joystick open, so the Haptic opens and keeps its own reference to it. An empty
-//! joystick fails with "Parameter 'joystick' is invalid".
-//! @param joystick The joystick.
-//! @return The haptic, or an empty Haptic on failure.
-//! @warning SDL_Quit quits joysticks before haptics, so end such a Haptic before SDL_Quit (a Windows DirectInput
-//!          haptic uses its joystick's device).
+//! @details The haptic device of a joystick needs the joystick to stay open, so the result opens and keeps a reference
+//! of its own to the joystick. The Joystick given may then be destroyed:
+//!
+//! @code{.cpp}
+//! Joystick stick = Joystick::open(id);
+//! if (Haptic::isJoystickHaptic(stick)) {
+//!     Haptic haptic = Haptic::openFromJoystick(stick);
+//!     stick.reset(); // the joystick stays open for haptic
+//!     haptic.initRumble();
+//!     haptic.playRumble(0.5f, 250);
+//! }
+//! @endcode
+//!
+//! As with open, the haptic subsystem stays initialized while the result exists. A joystick that is a gamepad is
+//! normally not haptic; rumble it with Joystick::rumble or Gamepad::rumble instead.
+//!
+//! @param joystick The joystick; it must not be empty
+//! @return The open device, or an empty Haptic on failure, for example when the joystick is not haptic; call
+//!         SDL_GetError for the reason.
+//! @warning   Destroy the result before SDL_Quit. SDL_Quit closes the joysticks before the haptic devices, and on some
+//!            systems (DirectInput on Windows) the haptic device uses its joystick's device.
 Haptic Haptic::openFromJoystick(Joystick const &joystick) noexcept {
     if (joystick.get() == nullptr) {
         SDL_InvalidParamError("joystick");
@@ -175,10 +201,14 @@ Haptic Haptic::openFromJoystick(Joystick const &joystick) noexcept {
     return result;
 }
 
-//! @details The handle never closes the haptic and holds no subsystem. It reads as empty after SDL_Quit.
-//! @param haptic The haptic, or nullptr for an empty handle.
-//! @return A borrowed handle; empty if the session cannot be determined.
-//! @warning A borrowed handle is not told when its owners close the haptic.
+//! @details Use it to call Haptic functions on a device that something else keeps open. The result never closes the
+//! device and does not keep the haptic subsystem initialized. No HapticEffect can be made from it. It becomes empty
+//! after SDL_Quit.
+//!
+//! @param haptic The haptic device, or nullptr for an empty Haptic
+//! @return The borrowed Haptic, or an empty Haptic on failure.
+//! @warning   The result does not become empty when the device is closed. Its functions then fail, unless a new
+//!            device has been opened at the same address, in which case they act on that one.
 Haptic Haptic::borrow(SDL_Haptic *haptic) noexcept {
     Haptic result;
     if (haptic == nullptr) {
@@ -193,30 +223,43 @@ Haptic Haptic::borrow(SDL_Haptic *haptic) noexcept {
     return result;
 }
 
-//! @param id The haptic instance ID.
-//! @return A borrowed handle; empty if the haptic is not open.
-//! @warning A borrowed handle is not told when its owners close the haptic.
+//! @details The result is borrowed, as from borrow: it never closes the device, and no HapticEffect can be made from
+//! it.
+//!
+//! @param id The instance ID of the device
+//! @return The borrowed Haptic, or an empty Haptic if no open device has that ID.
+//! @warning   The result does not become empty when the device is closed.
 Haptic Haptic::fromID(SDL_HapticID id) noexcept { return borrow(SDL_GetHapticFromID(id)); }
 
-//! @details Destroys the effects made from this Haptic, then closes the haptic.
-//! @see SDL_DestroyHapticEffect, SDL_CloseHaptic
+//! @details An owning Haptic destroys the effects made from it, then closes its reference; the device itself is closed
+//! with its last reference. A borrowed Haptic closes nothing.
 Haptic::~Haptic() { close(); }
 
-//! @param other The Haptic to take from.
+//! @details The new Haptic takes over the device of other, owned or borrowed as it was, together with the effects made
+//! from other, which stay valid. other is left empty.
+//!
+//! @param other The Haptic to move from
 Haptic::Haptic(Haptic &&other) noexcept
     : haptic_(std::exchange(other.haptic_, nullptr)), session_(std::exchange(other.session_, 0)),
       owns_(std::exchange(other.owns_, false)), hold_(std::move(other.hold_)), state_(std::move(other.state_)),
       joystick_(std::move(other.joystick_)) {}
 
-//! @return The haptic, or nullptr if empty or after SDL_Quit.
+//! @details Use the pointer with SDL functions that Haptic doesn't provide. It is nullptr for an empty Haptic (see
+//! operator bool).
+//!
+//! @return The haptic device, or nullptr if the Haptic is empty.
+//! @note   Do not call SDL_CloseHaptic on the returned pointer.
 SDL_Haptic *Haptic::get() const noexcept {
     return haptic_ != nullptr && detail::isCurrentSession(session_) ? haptic_ : nullptr;
 }
 
-//! @details Effects made from this Haptic read as empty; their slots stay allocated until the haptic is closed.
-//! @return The haptic, or nullptr if empty.
-//! @warning Releasing the last haptic hold quits the subsystem, which force-closes the released haptic. A released
-//!          haptic opened from a joystick no longer keeps its joystick open.
+//! @details The Haptic is left empty. If it owned a reference, the caller becomes responsible for closing it with
+//! SDL_CloseHaptic. The effects made from the Haptic become empty, but stay on the device until it is closed.
+//!
+//! @return The haptic device, or nullptr if the Haptic is empty.
+//! @warning   The Haptic no longer keeps the haptic subsystem initialized. If nothing else does, the subsystem quits
+//!            at once and closes the device, so keep a Subsystem or another owning Haptic.
+//! @warning   For a device from openFromJoystick, the joystick is no longer kept open.
 SDL_Haptic *Haptic::release() noexcept {
     SDL_Haptic *raw = get();
     if (state_) {
@@ -231,10 +274,12 @@ SDL_Haptic *Haptic::release() noexcept {
     return raw;
 }
 
-//! @details The effects made from this Haptic are destroyed with the old reference. Does nothing if this is an
-//! owner of the haptic already.
-//! @param haptic The new haptic, or nullptr to become empty.
-//! @warning   Don't pass the haptic this Haptic owns with a reference of its own (from SDL_OpenHaptic); that
+//! @details The Haptic destroys the effects made from it and closes the reference it owned, if any, and then takes
+//! over the new one, as the constructor that takes an SDL_Haptic does. If the Haptic already owns the given device,
+//! nothing changes. With nullptr, the Haptic is left empty.
+//!
+//! @param haptic The new haptic device, as SDL_OpenHaptic returns it, or nullptr to become empty
+//! @warning   Don't give the device this Haptic owns with a new reference of its own (from SDL_OpenHaptic); that
 //!            reference is never closed.
 void Haptic::reset(SDL_Haptic *haptic) noexcept {
     // Adopting first and closing the old reference would release this Haptic's only reference to the same pointer.
@@ -245,7 +290,10 @@ void Haptic::reset(SDL_Haptic *haptic) noexcept {
     adopted.swap(*this);
 }
 
-//! @param other The Haptic to exchange with.
+//! @details Each Haptic takes over the device of the other, owned or borrowed as it was, together with its effects. No
+//! device is closed and no effect is destroyed.
+//!
+//! @param other The Haptic to exchange with
 void Haptic::swap(Haptic &other) noexcept {
     std::swap(haptic_, other.haptic_);
     std::swap(session_, other.session_);
@@ -273,28 +321,35 @@ void Haptic::close() noexcept {
     state_.reset();
 }
 
-//! @details Needs the haptic subsystem initialized.
-//! @return The IDs; empty on failure.
+//! @details The haptic subsystem must be initialized. An instance ID names a device while it stays connected.
+//!
+//! @return The instance IDs, or an empty vector if there is none or on failure.
 std::vector<SDL_HapticID> Haptic::getAll() noexcept {
     int count = 0;
     return detail::takeArray(SDL_GetHaptics(&count), count);
 }
 
-//! @details Needs the haptic subsystem initialized.
-//! @param id The haptic instance ID.
-//! @return The name; empty on failure.
+//! @details The haptic subsystem must be initialized; the device need not be open.
+//!
+//! @param id The instance ID of the device
+//! @return The name, or an empty string on failure.
 std::string Haptic::getNameForID(SDL_HapticID id) noexcept { return toString(SDL_GetHapticNameForID(id)); }
 
-//! @details Needs the haptic subsystem initialized.
-//! @return true if the mouse is haptic.
+//! @details If it does, openFromMouse opens it. The haptic subsystem must be initialized.
+//!
+//! @return true if the mouse has a haptic device.
 bool Haptic::isMouseHaptic() noexcept { return SDL_IsMouseHaptic(); }
 
-//! @details Needs the haptic subsystem initialized.
-//! @param joystick The joystick; an empty one gives false.
-//! @return true if the joystick is haptic.
+//! @details If it does, openFromJoystick opens it. A joystick that is a gamepad is normally not haptic; rumble it with
+//! Joystick::rumble or Gamepad::rumble instead. The haptic subsystem must be initialized.
+//!
+//! @param joystick The joystick; an empty one gives false
+//! @return true if the joystick has a haptic device.
 bool Haptic::isJoystickHaptic(Joystick const &joystick) noexcept { return SDL_IsJoystickHaptic(joystick.get()); }
 
-//! @return The ID, or 0 on failure.
+//! @details The instance ID names the device while it stays connected, in getAll, open and fromID.
+//!
+//! @return The instance ID, or 0 on failure.
 SDL_HapticID Haptic::getID() const noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -304,7 +359,9 @@ SDL_HapticID Haptic::getID() const noexcept {
     return SDL_GetHapticID(raw);
 }
 
-//! @return The name; empty on failure.
+//! @details The name depends on the system and the device.
+//!
+//! @return The name, or an empty string on failure.
 std::string Haptic::getName() const noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -314,7 +371,10 @@ std::string Haptic::getName() const noexcept {
     return toString(SDL_GetHapticName(raw));
 }
 
-//! @return The SDL_HAPTIC_* bits, or 0 on failure.
+//! @details The features are the effect types the device can play (such as SDL_HAPTIC_SINE) and the settings it
+//! supports (such as SDL_HAPTIC_GAIN, SDL_HAPTIC_PAUSE and SDL_HAPTIC_STATUS).
+//!
+//! @return The SDL_HAPTIC_* flags, combined with |, or 0 on failure.
 Uint32 Haptic::getFeatures() const noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -324,7 +384,9 @@ Uint32 Haptic::getFeatures() const noexcept {
     return SDL_GetHapticFeatures(raw);
 }
 
-//! @return The count, or -1 on failure.
+//! @details On some systems this is only an estimate, so check that creating each HapticEffect succeeds.
+//!
+//! @return The number of effects, or -1 on failure.
 int Haptic::getMaxEffects() const noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -334,7 +396,9 @@ int Haptic::getMaxEffects() const noexcept {
     return SDL_GetMaxHapticEffects(raw);
 }
 
-//! @return The count, or -1 on failure.
+//! @details Some systems can't tell, but a value is always returned for an open device.
+//!
+//! @return The number of effects, or -1 on failure.
 int Haptic::getMaxEffectsPlaying() const noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -344,7 +408,9 @@ int Haptic::getMaxEffectsPlaying() const noexcept {
     return SDL_GetMaxHapticEffectsPlaying(raw);
 }
 
-//! @return The count, or -1 on failure.
+//! @details The axes are the directions in which the device can push, which an effect's direction refers to.
+//!
+//! @return The number of axes, or -1 on failure.
 int Haptic::getNumAxes() const noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -354,8 +420,10 @@ int Haptic::getNumAxes() const noexcept {
     return SDL_GetNumHapticAxes(raw);
 }
 
-//! @param effect The effect.
-//! @return true if supported.
+//! @details Test an effect with this before creating it with HapticEffect.
+//!
+//! @param effect The description of the effect
+//! @return true if the device supports the effect, false if it does not or on failure.
 bool Haptic::isEffectSupported(SDL_HapticEffect const &effect) const noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -364,8 +432,11 @@ bool Haptic::isEffectSupported(SDL_HapticEffect const &effect) const noexcept {
     return SDL_HapticEffectSupported(raw, &effect);
 }
 
-//! @param gain The gain, 0 to 100.
-//! @return true on success.
+//! @details The gain scales the strength of every effect. The device must support SDL_HAPTIC_GAIN. If the
+//! environment variable SDL_HAPTIC_GAIN_MAX is set, the gain is scaled to it.
+//!
+//! @param gain The gain, from 0 to 100
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Haptic::setGain(int gain) noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -374,8 +445,10 @@ bool Haptic::setGain(int gain) noexcept {
     return SDL_SetHapticGain(raw, gain);
 }
 
-//! @param autocenter The strength, 0 to 100; 0 disables it.
-//! @return true on success.
+//! @details Autocenter pulls the device back to its center. The device must support SDL_HAPTIC_AUTOCENTER.
+//!
+//! @param autocenter The strength, from 0 to 100; 0 turns autocenter off
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Haptic::setAutocenter(int autocenter) noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -384,7 +457,10 @@ bool Haptic::setAutocenter(int autocenter) noexcept {
     return SDL_SetHapticAutocenter(raw, autocenter);
 }
 
-//! @return true on success.
+//! @details The effects stop playing until resume is called. The device must support SDL_HAPTIC_PAUSE.
+//!
+//! @return true on success, false on failure; call SDL_GetError for the reason.
+//! @warning   Do not create, change or destroy effects while the device is paused.
 bool Haptic::pause() noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -393,8 +469,9 @@ bool Haptic::pause() noexcept {
     return SDL_PauseHaptic(raw);
 }
 
-//! @details It succeeds when the device has no pause feature.
-//! @return true on success.
+//! @details It succeeds, and does nothing, when the device doesn't support SDL_HAPTIC_PAUSE.
+//!
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Haptic::resume() noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -403,7 +480,9 @@ bool Haptic::resume() noexcept {
     return SDL_ResumeHaptic(raw);
 }
 
-//! @return true on success.
+//! @details The effects stay on the device, and can be run again.
+//!
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Haptic::stopEffects() noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -412,7 +491,9 @@ bool Haptic::stopEffects() noexcept {
     return SDL_StopHapticEffects(raw);
 }
 
-//! @return true if supported.
+//! @details Simple rumble (initRumble, playRumble) needs no HapticEffect.
+//!
+//! @return true if the device can play a simple rumble, false if it can't or on failure.
 bool Haptic::isRumbleSupported() const noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -421,7 +502,9 @@ bool Haptic::isRumbleSupported() const noexcept {
     return SDL_HapticRumbleSupported(raw);
 }
 
-//! @return true on success.
+//! @details Call it once before playRumble.
+//!
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Haptic::initRumble() noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -430,10 +513,11 @@ bool Haptic::initRumble() noexcept {
     return SDL_InitHapticRumble(raw);
 }
 
-//! @details A NaN strength fails with "Parameter 'strength' is invalid".
-//! @param strength The strength, 0 to 1.
-//! @param lengthMs The length in milliseconds.
-//! @return true on success.
+//! @details initRumble must have been called. A NaN strength fails.
+//!
+//! @param strength The strength, from 0 to 1
+//! @param lengthMs The length, in milliseconds
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Haptic::playRumble(float strength, Uint32 lengthMs) noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
@@ -445,7 +529,9 @@ bool Haptic::playRumble(float strength, Uint32 lengthMs) noexcept {
     return SDL_PlayHapticRumble(raw, strength, lengthMs);
 }
 
-//! @return true on success.
+//! @details It stops the rumble that playRumble started.
+//!
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Haptic::stopRumble() noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {

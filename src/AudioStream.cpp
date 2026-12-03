@@ -99,9 +99,13 @@ bool AudioStream::setCallback(bool put, Callback callback) noexcept {
     return true;
 }
 
-//! @details If the AudioStream is empty, allocation fails or the lock is refused, the Lock is invalid.
-//! @param stream The stream to lock; only an lvalue is accepted.
-//! @see SDL_LockAudioStream
+//! @details The Lock waits until no other thread holds the stream locked. It is recursive: a thread that already holds
+//! a Lock on the stream gets another at once. See Lock for when it ends.
+//!
+//! If the AudioStream is empty or locking fails, the Lock tests false and locks nothing; call SDL_GetError for the
+//! reason.
+//!
+//! @param stream The AudioStream whose stream to lock. It must be a named object, not a temporary.
 AudioStream::Lock::Lock(AudioStream const &stream) noexcept {
     SDL_AudioStream *s = stream.get();
     if (s == nullptr) {
@@ -127,8 +131,8 @@ AudioStream::Lock::Lock(AudioStream const &stream) noexcept {
     state_ = std::move(state);
 }
 
-//! @details It makes no SDL call once the stream has been destroyed.
-//! @see SDL_UnlockAudioStream
+//! @details A Lock that is in effect unlocks the stream once. A Lock that failed, that the owning AudioStream already
+//! ended, or whose stream has been destroyed, does nothing.
 AudioStream::Lock::~Lock() {
     if (state_ && state_->stream != nullptr) {
         --state_->count;
@@ -138,19 +142,34 @@ AudioStream::Lock::~Lock() {
     }
 }
 
-//! @return true if the stream is locked and the Lock was not ended.
+//! @details A Lock is not in effect if locking failed, or if the AudioStream that owns the stream has been destroyed,
+//! which ends its Locks.
+//!
+//! @return true if the Lock locked the stream and has not been ended.
 AudioStream::Lock::operator bool() const noexcept { return state_ && state_->stream != nullptr; }
 
-//! @details If audio is initialized, the AudioStream observes the stream and reads as empty once the stream is
-//! destroyed; if the observation cannot be set up, the stream is destroyed at once and the AudioStream is empty.
-//! @param stream The stream, or nullptr for an empty AudioStream.
-//! @see SDL_DestroyAudioStream
+//! @details The AudioStream destroys the stream when it is destroyed. If the audio subsystem is initialized, the
+//! AudioStream also becomes empty when the stream is destroyed by other means (when the audio subsystem quits, for
+//! example). With nullptr, which is the default, the AudioStream is empty.
+//!
+//! On failure (when memory runs out, for example), the stream is destroyed and the AudioStream is empty; call
+//! SDL_GetError for the reason.
+//!
+//! @param stream The stream, or nullptr for an empty AudioStream
+//! @warning Do not destroy the stream with SDL_DestroyAudioStream afterward, and do not give it to a second
+//! AudioStream.
 AudioStream::AudioStream(SDL_AudioStream *stream) noexcept { take(stream, true); }
 
-//! @details Either spec may be nullptr (that side is unset until setFormat). If a spec is invalid or the stream cannot
-//! be created, the AudioStream is empty and the reason is in SDL_GetError.
-//! @param srcSpec The format of the data put in, or nullptr.
-//! @param dstSpec The format of the data taken out, or nullptr.
+//! @details Audio put into the stream must be in srcSpec's format, and audio taken out is in dstSpec's format. Either
+//! spec may be nullptr to leave that side unset. Set it later with setFormat, or bind the stream to a device: the
+//! device sets the side that faces it, and gives the other side its own format if that side is unset. Audio cannot be
+//! put in or taken out while a side is unset.
+//!
+//! The stream needs no audio subsystem. If a spec is invalid or the stream cannot be created, the AudioStream is
+//! empty; call SDL_GetError for the reason.
+//!
+//! @param srcSpec The format of the audio put in, or nullptr
+//! @param dstSpec The format of the audio taken out, or nullptr
 AudioStream::AudioStream(SDL_AudioSpec const *srcSpec, SDL_AudioSpec const *dstSpec) noexcept {
     if (srcSpec != nullptr && !checkSpec(srcSpec, true)) {
         return;
@@ -181,26 +200,35 @@ void AudioStream::take(SDL_AudioStream *stream, bool owns) noexcept {
     owns_ = owns;
 }
 
-//! @return The stream, or nullptr if empty or if it was destroyed (see the class note).
+//! @details Use the pointer for SDL functions that AudioStream doesn't provide. It stays owned by the AudioStream.
+//!
+//! @return The stream, or nullptr if the AudioStream is empty.
+//! @warning Do not call SDL_DestroyAudioStream on the pointer.
 SDL_AudioStream *AudioStream::get() const noexcept { return state_ && state_->wasDestroyed() ? nullptr : stream_; }
 
-//! @details If audio is initialized, the handle observes the stream and reads as empty once it is destroyed (at audio
-//! quit or through another owner); if the observation cannot be set up, it is empty.
-//! @param stream The stream, or nullptr for an empty handle.
-//! @return A borrowed handle.
-//! @warning Without audio initialized the stream must outlive the handle; it is never destroyed through it.
+//! @details Use it to call AudioStream functions on a stream that something else owns and will destroy. The result
+//! never destroys the stream. If the audio subsystem is initialized, the result becomes empty when the stream is
+//! destroyed (by its owning AudioStream, or when the audio subsystem quits).
+//!
+//! @param stream The stream, or nullptr for an empty AudioStream
+//! @return The AudioStream that uses the stream, or an empty AudioStream on failure (when memory runs out, for
+//!         example); call SDL_GetError for the reason.
+//! @warning If the audio subsystem is not initialized, the result cannot tell when the stream is destroyed: the stream
+//! must outlive it.
 AudioStream AudioStream::borrow(SDL_AudioStream *stream) noexcept {
     AudioStream result;
     result.take(stream, false);
     return result;
 }
 
-//! @details The Locks made through this AudioStream end first, and the get and put callbacks are cleared, waiting for a
-//! call in progress. An empty or borrowed AudioStream makes no SDL call.
-//! @see SDL_DestroyAudioStream
+//! @details If the AudioStream owns its stream, it ends its Locks, removes the get and put callbacks (waiting for one
+//! that is running to return) and destroys the stream. A stream from openDevice closes its device when it is
+//! destroyed. An empty AudioStream, or one from borrow, does nothing.
 AudioStream::~AudioStream() { destroy(); }
 
-//! @param other The AudioStream to take from.
+//! @details The new AudioStream takes over the stream of other, with its Locks, and other is left empty.
+//!
+//! @param other The AudioStream to move from
 AudioStream::AudioStream(AudioStream &&other) noexcept
     : stream_(std::exchange(other.stream_, nullptr)), owns_(std::exchange(other.owns_, false)),
       state_(std::move(other.state_)), hold_(std::move(other.hold_)), locks_(std::move(other.locks_)) {
@@ -209,10 +237,11 @@ AudioStream::AudioStream(AudioStream &&other) noexcept
     other.locks_.reset();
 }
 
-//! @details Destroys the stream this AudioStream owned, as the destructor does.
-//! @param other The AudioStream to take from.
+//! @details The stream this AudioStream had is destroyed first if it owned it, as the destructor does. Then this
+//! AudioStream takes over the stream of other, with its Locks, and other is left empty.
+//!
+//! @param other The AudioStream to move from
 //! @return This AudioStream.
-//! @see SDL_DestroyAudioStream
 AudioStream &AudioStream::operator=(AudioStream &&other) noexcept {
     if (this != &other) {
         destroy();
@@ -228,9 +257,14 @@ AudioStream &AudioStream::operator=(AudioStream &&other) noexcept {
     return *this;
 }
 
-//! @details An AudioStream made by openDevice also drops its hold on audio: releasing the last audio hold quits audio,
-//! which destroys the released stream (as Window::release documents).
-//! @return The stream, or nullptr if empty.
+//! @details The AudioStream is left empty, and the caller becomes responsible for destroying the stream with
+//! SDL_DestroyAudioStream. The stream keeps its get and put callbacks. Locks made through this AudioStream stay in
+//! effect until they are destroyed.
+//!
+//! An AudioStream from openDevice stops keeping the audio subsystem initialized. If nothing else keeps it initialized,
+//! it quits at once, which destroys the released stream.
+//!
+//! @return The stream, or nullptr if the AudioStream was empty.
 SDL_AudioStream *AudioStream::release() noexcept {
     SDL_AudioStream *s = get();
     owns_ = false;
@@ -241,10 +275,13 @@ SDL_AudioStream *AudioStream::release() noexcept {
     return s;
 }
 
-//! @details Destroys the stream this AudioStream owned, as the destructor does, then adopts the new one as the adopting
-//! constructor does. Resetting an owner to its own stream does nothing.
-//! @param stream The new stream, or nullptr to become empty.
-//! @see SDL_DestroyAudioStream
+//! @details The stream this AudioStream had is destroyed first if it owned it, as the destructor does. Then the
+//! AudioStream takes ownership of the new stream, as the constructor that takes a stream does; an AudioStream from
+//! borrow becomes an owner. Resetting an AudioStream to the stream it already owns does nothing.
+//!
+//! @param stream The new stream, or nullptr to make the AudioStream empty
+//! @warning Do not destroy the new stream with SDL_DestroyAudioStream afterward, and do not give it to a second
+//! AudioStream.
 void AudioStream::reset(SDL_AudioStream *stream) noexcept {
     // Destroying the stream first would leave this AudioStream adopting a freed pointer.
     if (stream != nullptr && owns_ && stream == get()) {
@@ -254,7 +291,9 @@ void AudioStream::reset(SDL_AudioStream *stream) noexcept {
     take(stream, true);
 }
 
-//! @param other The AudioStream to exchange with.
+//! @details The two AudioStreams exchange their streams, with their ownership and their Locks.
+//!
+//! @param other The AudioStream to exchange with
 void AudioStream::swap(AudioStream &other) noexcept {
     std::swap(stream_, other.stream_);
     std::swap(owns_, other.owns_);
@@ -291,18 +330,36 @@ void AudioStream::destroy() noexcept {
     hold_.reset();
 }
 
-//! @details A playback device gets a stream that converts from spec to the device format; a recording device, from the
-//! device format to spec. A null spec means the device format. The stream holds the audio subsystem (initializing it if
-//! needed) until it is destroyed, reset, released or moved over. Destroying the stream closes its device. If audio
-//! cannot be initialized, the device cannot be opened or the callback cannot be set, the result is empty and the reason
-//! is in SDL_GetError.
-//! @param device The device ID, or SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK or SDL_AUDIO_DEVICE_DEFAULT_RECORDING.
-//! @param spec The format of the application side of the stream, or nullptr for the device format.
-//! @param callback Set as the get callback for a playback device or the put callback for a recording device, or
-//!                     empty for none.
+//! @details This is the simplest way to play or record sound. The device is opened for this stream alone, and the
+//! stream converts between spec and the device's format: for a playback device, put audio into the stream; for a
+//! recording device, take audio from it. The device starts paused, so call resumeDevice when the stream is ready:
+//!
+//! @code{.cpp}
+//! SDL_AudioSpec spec{SDL_AUDIO_S16, 2, 48000};
+//! AudioStream stream = AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+//! if (!stream)
+//! {
+//!     SDL_Log("Failed to open audio: %s", SDL_GetError());
+//!     return;
+//! }
+//! stream.putData(samples, length);
+//! stream.resumeDevice(); // the device starts paused
+//! @endcode
+//!
+//! The stream stays bound to its device: it cannot be bound to another device, and AudioDevice::unbind leaves it bound.
+//! Destroying the stream closes the device. The AudioStream keeps the audio subsystem initialized (initializing it if
+//! needed) while it holds the stream.
+//!
+//! If the audio subsystem cannot be initialized, the device cannot be opened or the callback cannot be set, the result
+//! is empty; call SDL_GetError for the reason.
+//!
+//! @param device The device ID, or SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK or SDL_AUDIO_DEVICE_DEFAULT_RECORDING
+//! @param spec The format of the application's side of the stream, or nullptr for the device's format
+//! @param callback The get callback for a playback device or the put callback for a recording device (see
+//!                     setGetCallback and setPutCallback), or empty for none
 //! @return The stream, or an empty AudioStream on failure.
-//! @warning Closing the device directly (raw SDL_CloseAudioDevice, or an AudioDevice adopting getDevice()) orphans the
-//! stream: it stays alive but is unbound.
+//! @warning Do not close the device yourself (with SDL_CloseAudioDevice, or by giving getDevice to an AudioDevice):
+//! the stream would stay, unbound, and play or record nothing.
 AudioStream AudioStream::openDevice(SDL_AudioDeviceID device, SDL_AudioSpec const *spec, Callback callback) noexcept {
     AudioStream result;
     detail::SubsystemHold hold(SDL_INIT_AUDIO);
@@ -323,7 +380,10 @@ AudioStream AudioStream::openDevice(SDL_AudioDeviceID device, SDL_AudioSpec cons
     return result;
 }
 
-//! @return The device ID, or 0 if the stream is unbound or empty (call SDL_GetError for the reason).
+//! @details The stream is bound to a device by AudioDevice::bind or by openDevice.
+//!
+//! @return The ID of the logical device, or 0 if the stream is not bound or the AudioStream is empty; call
+//!         SDL_GetError for the reason.
 SDL_AudioDeviceID AudioStream::getDevice() const noexcept {
     SDL_AudioStream *s = get();
     if (s == nullptr) {
@@ -333,26 +393,39 @@ SDL_AudioDeviceID AudioStream::getDevice() const noexcept {
     return SDL_GetAudioStreamDevice(s);
 }
 
-//! @return true on success; false if the stream is empty or unbound.
+//! @details It pauses the whole device, so every stream bound to it stops playing or recording until the device is
+//! resumed. The audio already in the streams stays there.
+//!
+//! @return true on success, false on failure (the stream is not bound, for example); call SDL_GetError for the reason.
 bool AudioStream::pauseDevice() noexcept {
     SDL_AudioStream *s = get();
     return s != nullptr ? SDL_PauseAudioStreamDevice(s) : SDL_InvalidParamError("stream");
 }
 
-//! @return true on success; false if the stream is empty or unbound.
+//! @details It resumes the whole device, so every stream bound to it plays or records again. A device from openDevice
+//! starts paused and needs this call to start.
+//!
+//! @return true on success, false on failure (the stream is not bound, for example); call SDL_GetError for the reason.
 bool AudioStream::resumeDevice() noexcept {
     SDL_AudioStream *s = get();
     return s != nullptr ? SDL_ResumeAudioStreamDevice(s) : SDL_InvalidParamError("stream");
 }
 
-//! @return true if paused; false if not, or if the stream is empty or unbound.
+//! @details A device from openDevice starts paused; one from AudioDevice::open does not.
+//!
+//! @return true if the device is paused; false if it is not, if the stream is not bound or if the AudioStream is
+//!         empty.
 bool AudioStream::isDevicePaused() const noexcept {
     SDL_AudioStream *s = get();
     return s != nullptr ? SDL_AudioStreamDevicePaused(s) : SDL_InvalidParamError("stream");
 }
 
-//! @details The set is created on the first call, and the caller must not destroy it.
-//! @return A borrowed Properties; empty if this AudioStream is empty.
+//! @details The properties belong to the stream and are destroyed with it; the returned Properties does not destroy
+//! them. They are created by the first call if the stream has none yet. Set SDL_PROP_AUDIOSTREAM_AUTO_CLEANUP_BOOLEAN
+//! to false in them to keep the stream when the audio subsystem quits.
+//!
+//! @return The properties, or an empty Properties on failure (the AudioStream is empty, for example); call SDL_GetError
+//!         for the reason.
 Properties AudioStream::getProperties() const noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -363,10 +436,12 @@ Properties AudioStream::getProperties() const noexcept {
     return Properties::borrow(SDL_GetAudioStreamProperties(s));
 }
 
-//! @note It fails if a requested side has no format set. An empty AudioStream zeroes the outputs.
-//! @param srcSpec Receives the input format, or nullptr.
-//! @param dstSpec Receives the output format, or nullptr.
-//! @return true on success.
+//! @details The input format is that of the audio put into the stream, and the output format that of the audio taken
+//! out. It fails if a requested side has no format set. If the AudioStream is empty, both outputs are zeroed.
+//!
+//! @param srcSpec Receives the input format, or nullptr
+//! @param dstSpec Receives the output format, or nullptr
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool AudioStream::getFormat(SDL_AudioSpec *srcSpec, SDL_AudioSpec *dstSpec) const noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -382,10 +457,15 @@ bool AudioStream::getFormat(SDL_AudioSpec *srcSpec, SDL_AudioSpec *dstSpec) cons
     return SDL_GetAudioStreamFormat(s, srcSpec, dstSpec);
 }
 
-//! @details A nullptr spec leaves that side unchanged.
-//! @param srcSpec The new input format, or nullptr.
-//! @param dstSpec The new output format, or nullptr.
-//! @return true on success.
+//! @details A nullptr spec leaves that side unchanged. Audio already in the stream keeps the format it was put in with,
+//! and is still converted correctly. Changing a side's channel count resets that side's channel map.
+//!
+//! If the stream is bound to a device, the side that faces the device is set by the device: a spec for that side is
+//! ignored.
+//!
+//! @param srcSpec The new input format, or nullptr
+//! @param dstSpec The new output format, or nullptr
+//! @return true on success, false on failure (an invalid spec, for example); call SDL_GetError for the reason.
 bool AudioStream::setFormat(SDL_AudioSpec const *srcSpec, SDL_AudioSpec const *dstSpec) noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream and specs only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -401,7 +481,9 @@ bool AudioStream::setFormat(SDL_AudioSpec const *srcSpec, SDL_AudioSpec const *d
     return SDL_SetAudioStreamFormat(s, srcSpec, dstSpec);
 }
 
-//! @return The ratio, or 0.0f if this AudioStream is empty.
+//! @details The ratio is the playback speed: 1.0f, the default, plays at normal speed. See setFrequencyRatio.
+//!
+//! @return The ratio, or 0.0f if the AudioStream is empty.
 float AudioStream::getFrequencyRatio() const noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -412,9 +494,11 @@ float AudioStream::getFrequencyRatio() const noexcept {
     return SDL_GetAudioStreamFrequencyRatio(s);
 }
 
-//! @note Ratios from 0.01f to 100.0f are accepted.
-//! @param ratio The ratio.
-//! @return true on success.
+//! @details The ratio speeds up or slows down the audio, and changes its pitch with it: 2.0f plays twice as fast, 0.5f
+//! at half speed. It applies to the audio that is taken out from then on, including audio already in the stream.
+//!
+//! @param ratio The ratio, from 0.01f to 100.0f
+//! @return true on success, false on failure (a ratio out of range, for example); call SDL_GetError for the reason.
 bool AudioStream::setFrequencyRatio(float ratio) noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -424,7 +508,9 @@ bool AudioStream::setFrequencyRatio(float ratio) noexcept {
     return SDL_SetAudioStreamFrequencyRatio(s, ratio);
 }
 
-//! @return The gain, or -1.0f if this AudioStream is empty.
+//! @details The gain is the stream's volume: 1.0f, the default, leaves the audio unchanged. See setGain.
+//!
+//! @return The gain, or -1.0f if the AudioStream is empty.
 float AudioStream::getGain() const noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -435,8 +521,12 @@ float AudioStream::getGain() const noexcept {
     return SDL_GetAudioStreamGain(s);
 }
 
-//! @param gain The gain, not negative.
-//! @return true on success.
+//! @details The output samples are multiplied by the gain: 1.0f leaves them unchanged, 0.0f makes silence and larger
+//! values make the audio louder. It applies to the audio that is taken out from then on, including audio already in
+//! the stream.
+//!
+//! @param gain The gain, 0.0f or more
+//! @return true on success, false on failure (a negative gain, for example); call SDL_GetError for the reason.
 bool AudioStream::setGain(float gain) noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream and gain only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -449,22 +539,30 @@ bool AudioStream::setGain(float gain) noexcept {
     return SDL_SetAudioStreamGain(s, gain);
 }
 
-//! @return A copy of the map; empty when no map is set (an identity map reads as none).
+//! @details See setInputChannelMap.
+//!
+//! @return A copy of the map; empty if the channels are in their usual order (setting a map that keeps the order
+//!         removes the map), or on failure.
 std::vector<int> AudioStream::getInputChannelMap() const noexcept {
     int count = 0;
     return detail::takeArray(SDL_GetAudioStreamInputChannelMap(get(), &count), count);
 }
 
-//! @return A copy of the map; empty when no map is set (an identity map reads as none).
+//! @details See setOutputChannelMap.
+//!
+//! @return A copy of the map; empty if the channels are in their usual order (setting a map that keeps the order
+//!         removes the map), or on failure.
 std::vector<int> AudioStream::getOutputChannelMap() const noexcept {
     int count = 0;
     return detail::takeArray(SDL_GetAudioStreamOutputChannelMap(get(), &count), count);
 }
 
-//! @details An empty AudioStream is refused.
-//! @param chmap One source channel index per channel (-1 for silence), or nullptr to reset the map.
-//! @param count The number of entries, which must equal the channel count of the input format.
-//! @return true on success.
+//! @details The map reorders or silences the channels of the audio put into the stream from then on; it cannot change
+//! their number. Audio already in the stream keeps the order it was put in with. The map is copied.
+//!
+//! @param chmap One source channel index per channel (-1 for silence), or nullptr to remove the map
+//! @param count The number of entries, which must equal the channel count of the input format
+//! @return true on success, false on failure (the AudioStream is empty, for example); call SDL_GetError for the reason.
 bool AudioStream::setInputChannelMap(int const *chmap, int count) noexcept {
     SDL_AudioStream *s = get();
     // SDL 3.4.20 forms the stream's spec address before checking it, which is undefined for nullptr.
@@ -474,10 +572,12 @@ bool AudioStream::setInputChannelMap(int const *chmap, int count) noexcept {
     return SDL_SetAudioStreamInputChannelMap(s, chmap, count);
 }
 
-//! @details An empty AudioStream is refused.
-//! @param chmap One source channel index per channel (-1 for silence), or nullptr to reset the map.
-//! @param count The number of entries, which must equal the channel count of the output format.
-//! @return true on success.
+//! @details The map reorders or silences the channels of the audio taken out of the stream; it cannot change their
+//! number. The map is copied.
+//!
+//! @param chmap One source channel index per channel (-1 for silence), or nullptr to remove the map
+//! @param count The number of entries, which must equal the channel count of the output format
+//! @return true on success, false on failure (the AudioStream is empty, for example); call SDL_GetError for the reason.
 bool AudioStream::setOutputChannelMap(int const *chmap, int count) noexcept {
     SDL_AudioStream *s = get();
     // SDL 3.4.20 forms the stream's spec address before checking it, which is undefined for nullptr.
@@ -487,10 +587,13 @@ bool AudioStream::setOutputChannelMap(int const *chmap, int count) noexcept {
     return SDL_SetAudioStreamOutputChannelMap(s, chmap, count);
 }
 
-//! @note A length that is not a whole number of sample frames is refused, and so is a stream without both formats.
-//! @param buf The audio data.
-//! @param len The length in bytes; 0 does nothing.
-//! @return true on success.
+//! @details The audio must be in the stream's input format, with its channels interleaved. It is copied, so the buffer
+//! can be reused or freed afterward. The length must be a whole number of sample frames. It fails if the stream's
+//! input or output format is not set.
+//!
+//! @param buf The audio data
+//! @param len The length of the data, in bytes; 0 does nothing
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool AudioStream::putData(void const *buf, int len) noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the arguments only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -506,15 +609,28 @@ bool AudioStream::putData(void const *buf, int len) noexcept {
     return SDL_PutAudioStreamData(s, buf, len);
 }
 
-//! @details The completion runs exactly once, with the stream lock held, on the thread that consumes (after a flush),
-//! clears or destroys the data - or at once for zero bytes - and never when the put fails (the completion is then
-//! destroyed uncalled).
-//! @param buf The audio data.
-//! @param len The length in bytes; 0 completes at once.
-//! @param onComplete Called when the bytes are no longer needed, or empty for none.
-//! @return true on success.
-//! @warning The bytes must stay valid and unchanged until the completion runs (or, with no completion, until the
-//! stream is cleared or destroyed).
+//! @details The stream reads the audio from buf when it needs it, instead of copying it now, which saves a copy of
+//! large or static data. As with putData, the audio must be in the stream's input format, with its channels
+//! interleaved, and the length must be a whole number of sample frames.
+//!
+//! The bytes must stay valid and unchanged until the stream no longer needs them. That is when onComplete is called:
+//! during a getData once all the audio has been taken out and flush has been called after it was put in, or when the
+//! stream is cleared or destroyed, whichever comes first. onComplete is called once, on the thread that does this;
+//! the stream is locked then, unless it is being destroyed. For a length of 0 it is called at once. If the call fails,
+//! onComplete is destroyed without being called. Static data needs no completion:
+//!
+//! @code{.cpp}
+//! static Sint16 const s_click[] = {0, 16000, -16000, 0}; // static, so it outlives the stream
+//! stream.putDataNoCopy(s_click, sizeof(s_click));
+//! @endcode
+//!
+//! To hand over data that the stream should free when it is done, use the overload that takes a std::vector.
+//!
+//! @param buf The audio data
+//! @param len The length of the data, in bytes
+//! @param onComplete The function to call when the stream no longer needs the data, or empty for none
+//! @return true on success, false on failure; call SDL_GetError for the reason.
+//! @warning Without onComplete, keep the bytes valid until the stream is cleared or destroyed.
 bool AudioStream::putDataNoCopy(void const *buf, int len, CompletionCallback onComplete) noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the arguments only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -541,10 +657,12 @@ bool AudioStream::putDataNoCopy(void const *buf, int len, CompletionCallback onC
     return true;
 }
 
-//! @details The bytes are kept alive while they are needed.
-//! @param data The audio data; empty does nothing.
-//! @return true on success.
-//! @see SDL_PutAudioStreamDataNoCopy
+//! @details The stream takes the vector over and frees it when it no longer needs the audio, so the caller has nothing
+//! to keep alive. The audio must be in the stream's input format, with its channels interleaved, and its size must be
+//! a whole number of sample frames.
+//!
+//! @param data The audio data; an empty vector does nothing
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool AudioStream::putDataNoCopy(std::vector<Uint8> data) noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -568,12 +686,16 @@ bool AudioStream::putDataNoCopy(std::vector<Uint8> data) noexcept {
     }
 }
 
-//! @details An array may be nullptr (silence), and fewer arrays than channels leave the rest silent. A mono stream
-//! refuses a missing channel (numChannels 0 or a nullptr first array) with `Parameter 'channel_buffers' is invalid`.
-//! @param channelBuffers The arrays, one per channel.
-//! @param numChannels The number of arrays, or -1 for the channel count of the stream.
-//! @param numSamples The number of sample frames in each array; 0 does nothing.
-//! @return true on success.
+//! @details Each array holds the samples of one channel, in the stream's input format; the stream interleaves them as
+//! it copies them, so the arrays can be reused or freed afterward. An array may be nullptr, which makes its channel
+//! silent, and if there are fewer arrays than channels, the remaining channels are silent. A mono stream refuses a
+//! missing channel (numChannels 0, or a nullptr first array). It fails if the stream's input or output format is not
+//! set.
+//!
+//! @param channelBuffers The arrays, one per channel
+//! @param numChannels The number of arrays, or -1 for the channel count of the stream
+//! @param numSamples The number of samples in each array; 0 does nothing
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool AudioStream::putPlanarData(void const *const *channelBuffers, int numChannels, int numSamples) noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the arguments only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -597,10 +719,14 @@ bool AudioStream::putPlanarData(void const *const *channelBuffers, int numChanne
     return SDL_PutAudioStreamPlanarData(s, channelBuffers, numChannels, numSamples);
 }
 
-//! @note A partial output frame is chopped off.
-//! @param buf Receives the data.
-//! @param len The size of the buffer in bytes.
-//! @return The number of bytes written, or -1 on failure.
+//! @details The audio is converted to the stream's output format, with the gain and frequency ratio applied, and
+//! removed from the stream. If a get callback is set, it is called first and can add audio. The call takes no more than
+//! a whole number of sample frames: if len ends in a partial frame, that part of the buffer is not written. It returns
+//! less than len when less audio is available, and fails if the stream's input or output format is not set.
+//!
+//! @param buf Receives the audio
+//! @param len The size of the buffer, in bytes
+//! @return The number of bytes written, or -1 on failure; call SDL_GetError for the reason.
 int AudioStream::getData(void *buf, int len) noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the arguments only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -619,7 +745,11 @@ int AudioStream::getData(void *buf, int len) noexcept {
     return SDL_GetAudioStreamData(s, buf, len);
 }
 
-//! @return The size in bytes in the output format, or -1 on failure.
+//! @details It is the number of bytes, in the output format, that getData could return now without calling a get
+//! callback. When the stream changes the sample rate, it holds back a little input until more audio arrives or flush
+//! is called. The amount is 0 if the stream's input or output format is not set.
+//!
+//! @return The number of bytes, or -1 on failure; call SDL_GetError for the reason.
 int AudioStream::getAvailable() const noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -630,7 +760,10 @@ int AudioStream::getAvailable() const noexcept {
     return SDL_GetAudioStreamAvailable(s);
 }
 
-//! @return The size in bytes in the input format, or -1 on failure.
+//! @details It is the number of bytes put into the stream and not yet taken out, in the formats they were put in with.
+//! Use it to keep enough audio queued for a device, without queuing too much.
+//!
+//! @return The number of bytes, or -1 on failure; call SDL_GetError for the reason.
 int AudioStream::getQueued() const noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -641,8 +774,11 @@ int AudioStream::getQueued() const noexcept {
     return SDL_GetAudioStreamQueued(s);
 }
 
-//! @details With resampling, it releases the data held back for the resampler.
-//! @return true on success.
+//! @details Call it when no more audio will follow for now. When the stream changes the sample rate, it holds back a
+//! little input to convert the audio that follows; flush makes all of it available to getData. Audio can still be put
+//! into the stream afterward.
+//!
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool AudioStream::flush() noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -652,7 +788,10 @@ bool AudioStream::flush() noexcept {
     return SDL_FlushAudioStream(s);
 }
 
-//! @return true on success.
+//! @details The audio that was put in and not yet taken out is dropped, including audio held back for conversion. Data
+//! given to putDataNoCopy is released, and its completions are called.
+//!
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool AudioStream::clear() noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -662,38 +801,68 @@ bool AudioStream::clear() noexcept {
     return SDL_ClearAudioStream(s);
 }
 
-//! @details The arguments are the amount of data the call needs (additionalAmount) and the total amount asked for
-//! (totalAmount), in bytes of the input format; the callback may put data that the same getData returns. An empty
-//! Callback clears the callback.
+//! @details The callback is called at the start of each getData, before audio is taken out, so that it can supply
+//! audio on demand: what it puts into the stream is returned by that same getData. additionalAmount is the number of
+//! bytes, in the input format, that the stream lacks to fill the request, and totalAmount the number of bytes the whole
+//! request needs; the callback may put more or less.
 //!
-//! The callback runs with the stream lock held, on the thread that calls getData (or the device's audio thread for a
-//! stream bound to a device). It receives a borrowed AudioStream, must not destroy the stream, and may put or get data.
-//! It is attached to the stream itself, so moving or releasing the owner keeps it. The owner clears it (waiting for a
-//! call in progress) before destroying the stream.
-//! @note A callback set before SDL_Quit does nothing afterwards, and a stream whose properties existed before SDL_Quit
-//! can't get new callbacks. A callable that throws terminates the program.
-//! @param callback The callback, or an empty Callback to clear.
-//! @return true on success.
+//! The callback runs on the thread that calls getData. For a stream bound to a playback device, that is the device's
+//! audio thread, so share data with the rest of the program under a Lock or through atomics:
+//!
+//! @code{.cpp}
+//! stream.setGetCallback([&synth](AudioStream &s, int additionalAmount, int) {
+//!     std::vector<Uint8> buffer(static_cast<std::size_t>(additionalAmount));
+//!     synth.render(buffer.data(), additionalAmount); // runs on the audio thread
+//!     s.putData(buffer.data(), additionalAmount);
+//! });
+//! @endcode
+//!
+//! The stream is locked while the callback runs. The callback receives the stream as an AudioStream that does not own
+//! it; it may put audio into the stream and take audio from it, but must not destroy it. Setting a callback replaces
+//! the previous one, and an empty Callback removes it. The callback stays with the stream when the AudioStream is
+//! moved or released; destroying the AudioStream that owns the stream removes it, waiting for a call that is running.
+//!
+//! @param callback The callback, or an empty Callback to remove it
+//! @return true on success, false on failure; call SDL_GetError for the reason.
+//! @note A callback set before SDL_Quit is not called after it, and a stream that had properties before SDL_Quit (see
+//! getProperties) cannot be given new callbacks after it.
+//! @note A callback that throws an exception terminates the program.
 bool AudioStream::setGetCallback(Callback callback) noexcept { return setCallback(false, std::move(callback)); }
 
-//! @details The arguments are the increase of the data available in the output format (both the same value), in
-//! bytes. An empty Callback clears the callback.
+//! @details The callback is called after each successful put (putData, putPlanarData or putDataNoCopy), so that it can
+//! consume the audio as it arrives. additionalAmount and totalAmount are both the number of bytes, in the output
+//! format, by which the audio available to getData grew.
 //!
-//! The callback runs with the stream lock held, on the thread that calls putData (or the device's audio thread for a
-//! stream bound to a device). It receives a borrowed AudioStream, must not destroy the stream, and may put or get data.
-//! It is attached to the stream itself, so moving or releasing the owner keeps it. The owner clears it (waiting for a
-//! call in progress) before destroying the stream.
-//! @note A callback set before SDL_Quit does nothing afterwards, and a stream whose properties existed before SDL_Quit
-//! can't get new callbacks. A callable that throws terminates the program.
-//! @param callback The callback, or an empty Callback to clear.
-//! @return true on success.
+//! The callback runs on the thread that puts the audio. For a stream bound to a recording device, that is the device's
+//! audio thread, so share data with the rest of the program under a Lock or through atomics:
+//!
+//! @code{.cpp}
+//! stream.setPutCallback([&recorder](AudioStream &s, int additionalAmount, int) {
+//!     std::vector<Uint8> buffer(static_cast<std::size_t>(additionalAmount));
+//!     int const got = s.getData(buffer.data(), additionalAmount); // runs on the audio thread
+//!     recorder.write(buffer.data(), got);
+//! });
+//! @endcode
+//!
+//! The stream is locked while the callback runs. The callback receives the stream as an AudioStream that does not own
+//! it; it may put audio into the stream and take audio from it, but must not destroy it. Setting a callback replaces
+//! the previous one, and an empty Callback removes it. The callback stays with the stream when the AudioStream is
+//! moved or released; destroying the AudioStream that owns the stream removes it, waiting for a call that is running.
+//!
+//! @param callback The callback, or an empty Callback to remove it
+//! @return true on success, false on failure; call SDL_GetError for the reason.
+//! @note A callback set before SDL_Quit is not called after it, and a stream that had properties before SDL_Quit (see
+//! getProperties) cannot be given new callbacks after it.
+//! @note A callback that throws an exception terminates the program.
 bool AudioStream::setPutCallback(Callback callback) noexcept { return setCallback(true, std::move(callback)); }
 
-//! @details The outputs are zero on failure.
-//! @param path The file path.
-//! @param spec Receives the format of the audio.
-//! @param length Receives the length in bytes.
-//! @return The samples, or an empty handle on failure.
+//! @details The whole file is read into memory. spec receives the format of the audio, ready to give to an
+//! AudioStream as its input format. On failure, spec and length are zeroed.
+//!
+//! @param path The path of the file
+//! @param spec Receives the format of the audio
+//! @param length Receives the length of the audio, in bytes
+//! @return The audio, or an empty SdlPtr on failure; call SDL_GetError for the reason.
 SdlPtr<Uint8[]> AudioStream::loadWAV(char const *path, SDL_AudioSpec &spec, Uint32 &length) noexcept {
     spec = SDL_AudioSpec{};
     length = 0;
@@ -707,11 +876,14 @@ SdlPtr<Uint8[]> AudioStream::loadWAV(char const *path, SDL_AudioSpec &spec, Uint
     return SdlPtr<Uint8[]>(buffer);
 }
 
-//! @details The stream is left open, at the position after what was read. The outputs are zero on failure.
-//! @param src The stream, which must be seekable.
-//! @param spec Receives the format of the audio.
-//! @param length Receives the length in bytes.
-//! @return The samples, or an empty handle on failure.
+//! @details The WAV data is read from the stream's current position. The stream is left open, at the position after
+//! what was read. spec receives the format of the audio, ready to give to an AudioStream as its input format. On
+//! failure, spec and length are zeroed.
+//!
+//! @param src The stream, which must be seekable
+//! @param spec Receives the format of the audio
+//! @param length Receives the length of the audio, in bytes
+//! @return The audio, or an empty SdlPtr on failure; call SDL_GetError for the reason.
 SdlPtr<Uint8[]> AudioStream::loadWAV(std::istream &src, SDL_AudioSpec &spec, Uint32 &length) noexcept {
     spec = SDL_AudioSpec{};
     length = 0;
@@ -724,13 +896,16 @@ SdlPtr<Uint8[]> AudioStream::loadWAV(std::istream &src, SDL_AudioSpec &spec, Uin
     return SdlPtr<Uint8[]>(buffer);
 }
 
-//! @details It refuses null pointers when len is above 0.
-//! @param dst The buffer mixed into.
-//! @param src The audio to add.
-//! @param format The sample format of both.
-//! @param len The length in bytes.
-//! @param volume The multiplier of src; 0 changes nothing.
-//! @return true on success.
+//! @details src, scaled by volume, is added to dst, and sums beyond the format's range are clipped. Mixing more than
+//! two sources this way can distort the result, because of the clipping. It refuses null pointers when len is above
+//! 0.
+//!
+//! @param dst The buffer to mix into
+//! @param src The audio to add
+//! @param format The sample format of both buffers
+//! @param len The length of each buffer, in bytes
+//! @param volume The multiplier of src, from 0.0f to 1.0f; 0.0f changes nothing
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool AudioStream::mix(Uint8 *dst, Uint8 const *src, SDL_AudioFormat format, Uint32 len, float volume) noexcept {
     // SDL 3.4.20's SDL_MixAudio checks no pointer.
     if (dst == nullptr && len > 0) {
@@ -742,12 +917,14 @@ bool AudioStream::mix(Uint8 *dst, Uint8 const *src, SDL_AudioFormat format, Uint
     return SDL_MixAudio(dst, src, format, len, volume);
 }
 
-//! @param srcSpec The format of the input.
-//! @param srcData The input.
-//! @param srcLen The input length in bytes.
-//! @param dstSpec The format of the output.
-//! @param dstLen Receives the output length in bytes; 0 on failure.
-//! @return The converted audio, or an empty handle on failure.
+//! @details It converts a whole buffer in one call. For audio that arrives in pieces, use an AudioStream instead.
+//!
+//! @param srcSpec The format of the input
+//! @param srcData The input
+//! @param srcLen The length of the input, in bytes
+//! @param dstSpec The format of the output
+//! @param dstLen Receives the length of the output, in bytes; 0 on failure
+//! @return The converted audio, or an empty SdlPtr on failure; call SDL_GetError for the reason.
 SdlPtr<Uint8[]> AudioStream::convertSamples(SDL_AudioSpec const &srcSpec, Uint8 const *srcData, int srcLen,
                                             SDL_AudioSpec const &dstSpec, int &dstLen) noexcept {
     dstLen = 0;

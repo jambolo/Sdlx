@@ -19,90 +19,126 @@ class SubsystemHold;
 struct SubsystemHoldState;
 } // namespace detail
 
-//! A move-only owner (or borrower) of a logical audio device.
+//! An open audio device that plays or records the AudioStreams bound to it.
 //!
-//! An empty AudioDevice (default-constructed, moved-from, released or failed to open) has no device. An owner closes
-//! its device when destroyed or given another; closing unbinds, but does not destroy, the streams bound to it. A
-//! borrowed handle (from borrow) never closes the device and holds no audio subsystem.
+//! Open a device with open, then bind AudioStreams to it with bind. A playback device mixes the audio of its streams
+//! and plays it; a recording device puts a copy of what it records into each of its streams. Pause and resume the
+//! device, set its gain, and see or change its audio with a postmix callback. Each open makes a new logical device, so
+//! several AudioDevices can use one physical device, each with its own streams, pause state and gain. The static
+//! functions list the physical devices and drivers, and query any device by its ID.
 //!
-//! An owner holds the audio subsystem; open initializes audio if needed. After SDL_Quit an owner reads as empty (get()
-//! is 0) and makes no SDL call. Failures return false, -1.0f, an empty string or vector, or leave the object empty,
-//! with the reason in SDL_GetError.
+//! For a single stream on a device of its own, AudioStream::openDevice is simpler.
 //!
-//! @warning    get() and release() hand out a raw ID; closing it with SDL_CloseAudioDevice bypasses Sdlx.
-//! @warning    Destruction that bypasses Sdlx (a raw SDL_CloseAudioDevice, a raw SDL_QuitSubSystem) is not detected.
-//! @warning    An AudioDevice is not thread safe; use one object from one thread at a time.
+//! An AudioDevice is move-only, and closes its device when it is destroyed. Closing a device unbinds its streams but
+//! does not destroy them. An AudioDevice that owns a device keeps the audio subsystem initialized (initializing it if
+//! needed) while it exists; when nothing keeps the subsystem initialized any more, it quits, and that destroys the
+//! streams created while it was running (see AudioStream). An AudioDevice made by borrow uses a device that something
+//! else owns: it never closes the device and does not keep the audio subsystem initialized.
+//!
+//! After SDL_Quit, which closes every device, an AudioDevice that owned a device is empty: get returns 0 and its
+//! functions fail. A default-constructed, moved-from or released AudioDevice, or one whose device failed to open, is
+//! empty too. An AudioDevice from borrow does not become empty when its device is closed, but its functions then fail,
+//! because device IDs are never reused.
+//!
+//! Functions report failure with false, -1.0f, an empty string or vector, or an empty AudioDevice; call SDL_GetError
+//! for the reason.
+//!
+//! get returns the SDL_AudioDeviceID, for SDL functions that AudioDevice doesn't provide.
+//!
+//! @warning    Do not close the device that get returns with SDL_CloseAudioDevice, and do not call
+//!             SDL_QuitSubSystem(SDL_INIT_AUDIO) without a matching SDL_InitSubSystem: the AudioDevice would not know
+//!             that its device is closed.
+//! @warning    Use an AudioDevice from one thread at a time.
 //! @see SDL_AudioDeviceID, SDL_OpenAudioDevice
 class AudioDevice {
   public:
-    //! The postmix callback type.
+    //! The type of a postmix callback.
+    //!
+    //! spec is the format of the audio in buffer: its sample format is always SDL_AUDIO_F32, but its channel count and
+    //! sample rate can change between calls. buffer holds the samples, with the channels interleaved, and the callback
+    //! may change them. buflen is the size of buffer in bytes.
     using PostmixCallback = std::function<void(SDL_AudioSpec const &spec, float *buffer, int buflen)>;
 
-    //! Opens a device.
+    //! Opens an audio device.
     //!
     //! @see SDL_OpenAudioDevice
     [[nodiscard]] static AudioDevice open(SDL_AudioDeviceID device = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
                                           SDL_AudioSpec const *spec = nullptr) noexcept;
 
-    //! Takes ownership of a logical device.
+    //! Takes ownership of an open logical device.
+    //!
+    //! @see SDL_CloseAudioDevice
     explicit AudioDevice(SDL_AudioDeviceID device = 0) noexcept;
 
-    //! Returns a handle that borrows a logical device.
+    //! Makes an AudioDevice that uses a device without owning it.
     [[nodiscard]] static AudioDevice borrow(SDL_AudioDeviceID device) noexcept;
 
-    //! Closes the device if this AudioDevice owns it.
+    //! Destroys the AudioDevice.
+    //!
+    //! @see SDL_CloseAudioDevice
     ~AudioDevice();
 
-    //! Not allowed: an AudioDevice is move-only.
     AudioDevice(AudioDevice const &) = delete;
 
     //! Not allowed: an AudioDevice is move-only.
     AudioDevice &operator=(AudioDevice const &) = delete;
 
-    //! Moves an AudioDevice, leaving the other one empty.
+    //! Moves a device from another AudioDevice.
     AudioDevice(AudioDevice &&other) noexcept;
 
-    //! Move-assignment operator.
+    //! Replaces the device with one moved from another AudioDevice.
+    //!
+    //! @see SDL_CloseAudioDevice
     AudioDevice &operator=(AudioDevice &&other) noexcept;
 
     //! Returns the device ID.
     SDL_AudioDeviceID get() const noexcept;
 
-    //! Tells whether there is a device, owned or borrowed.
+    //! Tests whether the AudioDevice holds a device.
     //!
-    //! @return true if there is a device.
+    //! An AudioDevice is empty if it was default-constructed, moved from, released or reset to 0, if its device failed
+    //! to open, or, for one that owned its device, after SDL_Quit.
+    //!
+    //! @return true if the AudioDevice holds a device.
     explicit operator bool() const noexcept { return get() != 0; }
 
-    //! Tells whether this AudioDevice owns its device, and so closes it.
+    //! Tells whether the AudioDevice owns its device.
     //!
-    //! @return true for an owner.
+    //! An AudioDevice owns the device it opened or was given, and closes it; one from borrow does not. owns stays true
+    //! after SDL_Quit; test the AudioDevice itself (operator bool) to learn whether the device is still open.
+    //!
+    //! @return true if the AudioDevice owns its device.
     bool owns() const noexcept { return owns_; }
 
-    //! Gives up the device and returns its ID; the AudioDevice is left empty.
+    //! Gives up the device without closing it.
     SDL_AudioDeviceID release() noexcept;
 
-    //! Gains ownership of another device, closing the old one if this AudioDevice owned it.
+    //! Replaces the device with another.
+    //!
+    //! @see SDL_CloseAudioDevice
     void reset(SDL_AudioDeviceID device = 0) noexcept;
 
-    //! Exchanges the devices of two AudioDevices.
+    //! Exchanges devices with another AudioDevice.
     void swap(AudioDevice &other) noexcept;
 
-    //! Exchanges the devices of two AudioDevices. Found by argument-dependent lookup.
+    //! Exchanges two AudioDevices.
+    //!
+    //! It does what a.swap(b) does. It is found by argument-dependent lookup, so call it unqualified.
     //!
     //! @param a,b The AudioDevices to exchange
     friend void swap(AudioDevice &a, AudioDevice &b) noexcept { a.swap(b); }
 
-    //! Pauses audio processing on the device.
+    //! Pauses the device.
     //!
     //! @see SDL_PauseAudioDevice
     bool pause() noexcept;
 
-    //! Resumes audio processing on the device.
+    //! Resumes the device.
     //!
     //! @see SDL_ResumeAudioDevice
     bool resume() noexcept;
 
-    //! Returns true if the device is paused.
+    //! Tests whether the device is paused.
     //!
     //! @see SDL_AudioDevicePaused
     bool isPaused() const noexcept;
@@ -122,22 +158,22 @@ class AudioDevice {
     //! @see SDL_GetAudioDeviceFormat
     bool getFormat(SDL_AudioSpec &spec, int *sampleFrames = nullptr) const noexcept;
 
-    //! Gets the channel map of the device.
+    //! Returns the channel map of the device.
     //!
     //! @see SDL_GetAudioDeviceChannelMap
     std::vector<int> getChannelMap() const noexcept;
 
-    //! Gets the name of the device.
+    //! Returns the name of the device.
     //!
     //! @see SDL_GetAudioDeviceName
     std::string getName() const noexcept;
 
-    //! Returns true if the device is a playback device.
+    //! Tests whether the device is a playback device.
     //!
     //! @see SDL_IsAudioDevicePlayback
     bool isPlayback() const noexcept;
 
-    //! Sets or clears the postmix callback.
+    //! Sets the callback that can see and change the device's audio.
     //!
     //! @see SDL_SetAudioPostmixCallback
     bool setPostmixCallback(PostmixCallback callback) noexcept;
@@ -147,7 +183,7 @@ class AudioDevice {
     //! @see SDL_BindAudioStream
     bool bind(AudioStream &stream) noexcept;
 
-    //! Binds streams to the device, all or none.
+    //! Binds several streams to the device.
     //!
     //! @see SDL_BindAudioStreams
     bool bind(std::vector<std::reference_wrapper<AudioStream>> const &streams) noexcept;
@@ -157,27 +193,27 @@ class AudioDevice {
     //! @see SDL_UnbindAudioStream
     static void unbind(AudioStream &stream) noexcept;
 
-    //! Unbinds streams from their devices.
+    //! Unbinds several streams from their devices.
     //!
     //! @see SDL_UnbindAudioStreams
     static void unbind(std::vector<std::reference_wrapper<AudioStream>> const &streams) noexcept;
 
     //! @name Queries on any device ID
-    //! These accept physical, default or logical device IDs. They require the audio subsystem to be initialized and
-    //! take no hold on it.
+    //! These accept physical, default or logical device IDs. They need the audio subsystem to be initialized, except
+    //! isPhysical, isPlayback, getNumDrivers and getDriverName, and none of them initializes it.
     //! @{
 
-    //! Lists the physical playback devices.
+    //! Returns the IDs of the physical playback devices.
     //!
     //! @see SDL_GetAudioPlaybackDevices
     static std::vector<SDL_AudioDeviceID> getPlaybackDevices() noexcept;
 
-    //! Lists the physical recording devices.
+    //! Returns the IDs of the physical recording devices.
     //!
     //! @see SDL_GetAudioRecordingDevices
     static std::vector<SDL_AudioDeviceID> getRecordingDevices() noexcept;
 
-    //! Gets the name of a device.
+    //! Returns the name of a device.
     //!
     //! @see SDL_GetAudioDeviceName
     static std::string getName(SDL_AudioDeviceID device) noexcept;
@@ -187,17 +223,17 @@ class AudioDevice {
     //! @see SDL_GetAudioDeviceFormat
     static bool getFormat(SDL_AudioDeviceID device, SDL_AudioSpec &spec, int *sampleFrames = nullptr) noexcept;
 
-    //! Gets the channel map of a device.
+    //! Returns the channel map of a device.
     //!
     //! @see SDL_GetAudioDeviceChannelMap
     static std::vector<int> getChannelMap(SDL_AudioDeviceID device) noexcept;
 
-    //! Returns true if the ID is of a physical device.
+    //! Tests whether a device ID is that of a physical device.
     //!
     //! @see SDL_IsAudioDevicePhysical
     static bool isPhysical(SDL_AudioDeviceID device) noexcept;
 
-    //! Returns true if the ID is of a playback device.
+    //! Tests whether a device ID is that of a playback device.
     //!
     //! @see SDL_IsAudioDevicePlayback
     static bool isPlayback(SDL_AudioDeviceID device) noexcept;
@@ -212,7 +248,7 @@ class AudioDevice {
     //! @see SDL_GetAudioDriver
     static char const *getDriverName(int index) noexcept;
 
-    //! Returns the name of the current audio driver.
+    //! Returns the name of the audio driver in use.
     //!
     //! @see SDL_GetCurrentAudioDriver
     static char const *getCurrentDriver() noexcept;

@@ -40,36 +40,54 @@ void SDLCALL s_cleanup(void *userdata) noexcept { (void)detail::unregisterCallba
 
 } // namespace
 
-//! @details nullptr or "" clears the clipboard data and destroys an installed provider.
+//! @details The text replaces whatever the clipboard held, including data offered with setData. nullptr or an empty
+//! string clears the clipboard.
 //!
-//! @param text The UTF-8 text, or nullptr.
-//! @return true on success; false on failure (see SDL_GetError).
+//! @param text The UTF-8 text, or nullptr
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Clipboard::setText(char const *text) noexcept { return SDL_SetClipboardText(text); }
 
+//! @details The text is UTF-8. If the clipboard holds data offered with setData in a text MIME type, the provider
+//! may be called to produce it.
+//!
 //! @return The text; empty if there is none or on failure.
 std::string Clipboard::getText() noexcept { return detail::takeString(SDL_GetClipboardText()); }
 
-//! @return true if there is text.
+//! @details Empty text counts as no text.
+//!
+//! @return true if the clipboard holds text that is not empty.
 bool Clipboard::hasText() noexcept { return SDL_HasClipboardText(); }
 
-//! @param text The UTF-8 text, or nullptr (treated as "").
-//! @return true on success; false on failure (see SDL_GetError).
+//! @details The primary selection is separate from the clipboard. On X11 and Wayland it is the text selected in
+//! any application; on other platforms the text is only kept, for getPrimarySelectionText to return.
+//!
+//! @param text The UTF-8 text, or nullptr for an empty string
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Clipboard::setPrimarySelectionText(char const *text) noexcept { return SDL_SetPrimarySelectionText(text); }
 
+//! @details The text is UTF-8.
+//!
 //! @return The text; empty if there is none or on failure.
 std::string Clipboard::getPrimarySelectionText() noexcept { return detail::takeString(SDL_GetPrimarySelectionText()); }
 
-//! @return true if there is text.
+//! @details Empty text counts as no text.
+//!
+//! @return true if the primary selection holds text that is not empty.
 bool Clipboard::hasPrimarySelectionText() noexcept { return SDL_HasPrimarySelectionText(); }
 
-//! @details The provider is destroyed (on the calling thread) when the clipboard is replaced (setData, setText),
-//! cleared (clear, setText(nullptr)), when video quits, or at SDL_Quit, so its destructor should make no SDL call.
-//! Refusals ("Invalid parameters", no video) destroy the provider without calling it.
+//! @details The data replaces whatever the clipboard held. None of it is produced now: the provider is called with
+//! one of the MIME types when that type is requested, by another application or by getData (see DataProvider for
+//! the thread it runs on).
 //!
-//! @param provider The data provider; must not be empty.
-//! @param mimeTypes The offered MIME types; must not be empty.
-//! @return true on success; false on failure (see SDL_GetError).
-//! @warning   The provider must not set or clear the clipboard from inside a call.
+//! The provider is kept until the clipboard is set again or cleared, or the video subsystem quits. It is then
+//! destroyed on the thread that made that change, so its destructor should make no SDL call. If the provider or the
+//! list of MIME types is empty, or the video subsystem is not initialized, setData fails and destroys the provider
+//! without calling it.
+//!
+//! @param provider The function that produces the data; must not be empty
+//! @param mimeTypes The MIME types offered; must not be empty
+//! @return true on success, false on failure; call SDL_GetError for the reason.
+//! @warning   The provider must not set or clear the clipboard while it runs.
 // The provider lives in a record in the callback registry and SDL gets its key; SDL's cleanup callback unregisters
 // it. Past the pre-checks, SDL keeps the key even when the call fails.
 bool Clipboard::setData(DataProvider provider, std::vector<std::string> const &mimeTypes) noexcept {
@@ -97,14 +115,18 @@ bool Clipboard::setData(DataProvider provider, std::vector<std::string> const &m
     }
 }
 
-//! @return true on success; false on failure (see SDL_GetError).
+//! @details Clears the text and any data offered with setData, and destroys the provider that setData installed.
+//!
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Clipboard::clear() noexcept { return SDL_ClearClipboardData(); }
 
-//! @details The data is followed by 4 zero bytes not counted in size (so text is NUL-terminated).
+//! @details If the data was offered by this application with setData, the provider may be called to produce it. The
+//! data is followed by four zero bytes that size does not count, so text data can be read as a NUL-terminated
+//! string.
 //!
-//! @param mimeType The MIME type; must not be nullptr.
-//! @param size Receives the data size in bytes; 0 on failure.
-//! @return The data; empty on failure or when the type is not offered.
+//! @param mimeType The MIME type; must not be nullptr
+//! @param size Receives the size of the data, in bytes; 0 on failure
+//! @return The data; empty on failure or if the type is not offered.
 SdlPtr<Uint8[]> Clipboard::getData(char const *mimeType, std::size_t &size) noexcept {
     size = 0;
     if (mimeType == nullptr) {
@@ -114,7 +136,9 @@ SdlPtr<Uint8[]> Clipboard::getData(char const *mimeType, std::size_t &size) noex
     return SdlPtr<Uint8[]>(static_cast<Uint8 *>(SDL_GetClipboardData(mimeType, &size)));
 }
 
-//! @param mimeType The MIME type; must not be nullptr.
+//! @details Use it before getData to choose a type the clipboard can provide.
+//!
+//! @param mimeType The MIME type; must not be nullptr
 //! @return true if the type is offered.
 bool Clipboard::hasData(char const *mimeType) noexcept {
     if (mimeType == nullptr) {
@@ -124,7 +148,9 @@ bool Clipboard::hasData(char const *mimeType) noexcept {
     return SDL_HasClipboardData(mimeType);
 }
 
-//! @return The MIME types; empty if none or on failure.
+//! @details Use one of them with getData to read the data in that type.
+//!
+//! @return The MIME types; empty if there are none or on failure.
 std::vector<std::string> Clipboard::getMimeTypes() noexcept {
     size_t n = 0;
     return detail::takeStrings(SDL_GetClipboardMimeTypes(&n), n);

@@ -19,10 +19,14 @@ SDL_GPUGraphicsPipelineCreateInfo withoutPointers(SDL_GPUGraphicsPipelineCreateI
 
 namespace Sdlx {
 
-//! @details On failure, the GPUGraphicsPipeline owns nothing; call SDL_GetError for the reason.
-//! @param device The device that creates the pipeline (see also GPUDevice::createGraphicsPipeline)
-//! @param info The description of the pipeline. The shaders and the arrays it points to are needed only while the
-//! pipeline is created; the shaders can be released afterward (see GPUShader).
+//! @details The shaders and the arrays that the description points to are needed only while the pipeline is created;
+//! the shaders can be destroyed afterward. GPUDevice::createGraphicsPipeline does the same, and
+//! GPUGraphicsPipelineBuilder fills in the description step by step.
+//!
+//! On failure, the GPUGraphicsPipeline is empty; call SDL_GetError for the reason.
+//!
+//! @param device The device that creates the pipeline
+//! @param info The description of the pipeline
 //! @see SDL_CreateGPUGraphicsPipeline
 GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphicsPipelineCreateInfo const &info)
     : info_{} {
@@ -33,11 +37,14 @@ GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphic
     }
 }
 
+//! @details The GPUGraphicsPipeline releases the pipeline when it is destroyed. If the pipeline is nullptr or the
+//! device is empty, the GPUGraphicsPipeline is empty; a pipeline given with an empty device is never released.
+//!
 //! @param device The device that created the pipeline
-//! @param pipeline The pipeline to own. It may be nullptr.
-//! @param info The description the pipeline was created with, if known, for getInfo
-//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUGraphicsPipeline. The device must be the device
-//!            that created the pipeline; a non-null pipeline with an empty device is not kept and leaks.
+//! @param pipeline The pipeline to own, or nullptr
+//! @param info The description the pipeline was created with, returned by getInfo; leave it out if it isn't known
+//! @warning   Do not call SDL_ReleaseGPUGraphicsPipeline on the pipeline afterward.
+//! @warning   The device must be the one that created the pipeline.
 GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphicsPipeline *pipeline,
                                          SDL_GPUGraphicsPipelineCreateInfo const &info) noexcept
     : info_{} {
@@ -48,8 +55,10 @@ GPUGraphicsPipeline::GPUGraphicsPipeline(GPUDevice const &device, SDL_GPUGraphic
     }
 }
 
+//! @details get returns nullptr, and every field of getInfo is 0.
 GPUGraphicsPipeline::GPUGraphicsPipeline() noexcept : info_{} {}
 
+//! @details It releases the pipeline, if it holds one. The pipeline is freed once the GPU has finished with it.
 //! @see SDL_ReleaseGPUGraphicsPipeline
 GPUGraphicsPipeline::~GPUGraphicsPipeline() {
     if (SDL_GPUGraphicsPipeline *pipeline = get()) {
@@ -57,14 +66,16 @@ GPUGraphicsPipeline::~GPUGraphicsPipeline() {
     }
 }
 
-//! @param other The GPUGraphicsPipeline to take the pipeline from
+//! @details other is left empty.
+//! @param other The GPUGraphicsPipeline to move from
 GPUGraphicsPipeline::GPUGraphicsPipeline(GPUGraphicsPipeline &&other) noexcept
     : device_(std::move(other.device_)), pipeline_(std::exchange(other.pipeline_, nullptr)),
       info_(std::exchange(other.info_, SDL_GPUGraphicsPipelineCreateInfo{})) {}
 
-//! @details Self-move leaves the pipeline alone.
-//! @param other The GPUGraphicsPipeline to take the pipeline from
-//! @return This GPUGraphicsPipeline
+//! @details The pipeline this GPUGraphicsPipeline held before is released, and other is left empty. Moving a
+//! GPUGraphicsPipeline to itself keeps its pipeline.
+//! @param other The GPUGraphicsPipeline to move from
+//! @return This GPUGraphicsPipeline.
 GPUGraphicsPipeline &GPUGraphicsPipeline::operator=(GPUGraphicsPipeline &&other) noexcept {
     if (this != &other) {
         GPUGraphicsPipeline moved(std::move(other));
@@ -73,19 +84,24 @@ GPUGraphicsPipeline &GPUGraphicsPipeline::operator=(GPUGraphicsPipeline &&other)
     return *this;
 }
 
-//! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUGraphicsPipeline on it.
-//! @return The pipeline, or nullptr
+//! @details The GPUGraphicsPipeline keeps ownership of the pipeline, so do not call SDL_ReleaseGPUGraphicsPipeline on
+//! the pointer.
+//! @return The pipeline, or nullptr if the GPUGraphicsPipeline is empty.
 SDL_GPUGraphicsPipeline *GPUGraphicsPipeline::get() const noexcept {
     return device_.get() != nullptr ? pipeline_ : nullptr;
 }
 
-//! @return The device
+//! @details The result shares the device with the GPUGraphicsPipeline. It is empty if the GPUGraphicsPipeline is
+//! empty.
+//! @return The device, or an empty GPUDevice.
 GPUDevice GPUGraphicsPipeline::getDevice() const noexcept { return device_; }
 
-//! @warning   Ownership is transferred. The caller must call SDL_ReleaseGPUGraphicsPipeline on the returned
-//!            pointer, with the device: call getDevice first and keep that GPUDevice until then, because release
-//!            drops the pipeline's share and may destroy the device.
-//! @return The pipeline, or nullptr
+//! @details The GPUGraphicsPipeline becomes empty and no longer releases the pipeline; the caller must release it with
+//! SDL_ReleaseGPUGraphicsPipeline.
+//! @warning   SDL_ReleaseGPUGraphicsPipeline needs the device. Call getDevice before release and keep that GPUDevice
+//!            until the pipeline is released, because the device may be destroyed when the GPUGraphicsPipeline lets
+//!            go of it.
+//! @return The pipeline, or nullptr if the GPUGraphicsPipeline was empty.
 SDL_GPUGraphicsPipeline *GPUGraphicsPipeline::release() noexcept {
     SDL_GPUGraphicsPipeline *result = get();
     pipeline_ = nullptr;
@@ -94,17 +110,22 @@ SDL_GPUGraphicsPipeline *GPUGraphicsPipeline::release() noexcept {
     return result;
 }
 
+//! @details The pipeline is freed once the GPU has finished with it.
 //! @see SDL_ReleaseGPUGraphicsPipeline
 void GPUGraphicsPipeline::reset() noexcept {
     GPUGraphicsPipeline empty;
     swap(empty);
 }
 
+//! @details The pipeline held before is released. Giving the pipeline that the GPUGraphicsPipeline already holds does
+//! nothing. If the new pipeline is nullptr or the device is empty, the GPUGraphicsPipeline becomes empty; a pipeline
+//! given with an empty device is never released.
+//!
 //! @param device The device that created the pipeline
-//! @param pipeline The pipeline to own. It may be nullptr.
-//! @param info The description the pipeline was created with, if known, for getInfo
-//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUGraphicsPipeline. The device must be the device
-//!            that created the pipeline; a non-null pipeline with an empty device is not kept and leaks.
+//! @param pipeline The pipeline to own, or nullptr
+//! @param info The description the pipeline was created with, returned by getInfo; leave it out if it isn't known
+//! @warning   Do not call SDL_ReleaseGPUGraphicsPipeline on the pipeline afterward.
+//! @warning   The device must be the one that created the pipeline.
 void GPUGraphicsPipeline::reset(GPUDevice const &device, SDL_GPUGraphicsPipeline *pipeline,
                                 SDL_GPUGraphicsPipelineCreateInfo const &info /* = {} */) noexcept {
     if (pipeline != pipeline_) {
@@ -113,6 +134,7 @@ void GPUGraphicsPipeline::reset(GPUDevice const &device, SDL_GPUGraphicsPipeline
     }
 }
 
+//! @details Their devices and descriptions are exchanged too.
 //! @param other The GPUGraphicsPipeline to exchange with
 void GPUGraphicsPipeline::swap(GPUGraphicsPipeline &other) noexcept {
     device_.swap(other.device_);

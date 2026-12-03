@@ -23,7 +23,11 @@ bool SDLCALL EventFilter::trampoline(void *userdata, SDL_Event *event) noexcept 
     return (*static_cast<Registration::Function *>(callable.get()))(event);
 }
 
-//! @details The result is empty on failure (an empty function, or out of memory); call SDL_GetError for the reason.
+//! @details The callable replaces the current filter until this EventFilter ends, and runs at once, on this thread,
+//! over the events already in the queue (see the class description).
+//!
+//! On failure (an empty function, or out of memory), the EventFilter is empty and the current filter is unchanged;
+//! call SDL_GetError for the reason.
 //!
 //! @param function The callable, which returns false to drop an event
 //!
@@ -85,13 +89,18 @@ EventFilter::EventFilter(Function function) noexcept {
     SDL_SetEventFilter(&EventFilter::trampoline, registration_.get());
 }
 
+//! @details The filter stays installed, and this EventFilter ends it; other becomes empty.
+//!
 //! @param other The EventFilter to move from
 EventFilter::EventFilter(EventFilter &&other) noexcept
     : registration_(std::move(other.registration_)), previousFilter_(std::exchange(other.previousFilter_, nullptr)),
       previousUserdata_(std::exchange(other.previousUserdata_, nullptr)) {}
 
+//! @details This EventFilter's own filter ends first, as with reset. Then it takes over the filter of other, which
+//! becomes empty.
+//!
 //! @param other The EventFilter to move from
-//! @return *this
+//! @return This EventFilter.
 EventFilter &EventFilter::operator=(EventFilter &&other) noexcept {
     if (this != &other) {
         reset();
@@ -102,9 +111,12 @@ EventFilter &EventFilter::operator=(EventFilter &&other) noexcept {
     return *this;
 }
 
+//! @details The filter ends, as with reset.
 EventFilter::~EventFilter() { reset(); }
 
-//! @see SDL_SetEventFilter
+//! @details If this filter is still the current one, the filter it replaced is put back, or no filter if that was an
+//! EventFilter that has ended. If another filter has replaced it since, the current filter is left alone. Either way
+//! the callable is not called again, and the EventFilter becomes empty. It does nothing if the EventFilter is empty.
 void EventFilter::reset() noexcept {
     if (registration_) {
         SDL_EventFilter current = nullptr;

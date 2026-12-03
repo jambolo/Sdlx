@@ -43,9 +43,15 @@ void Sensor::take(SDL_Sensor *sensor, bool owns, detail::SubsystemHold hold) noe
     hold_ = std::move(hold);
 }
 
-//! @details The sensor subsystem is held while the reference is owned, and the sensor is observed. If either fails the
-//! reference is closed and the Sensor is empty.
-//! @param sensor The sensor, or nullptr for an empty Sensor.
+//! @details The Sensor takes over one opening of the sensor, from SDL_OpenSensor, and closes it when it is destroyed;
+//! the sensor stays open while anything else has it open too. The Sensor keeps the sensor subsystem initialized until
+//! then. With nullptr, the Sensor is empty.
+//!
+//! On failure (when the sensor subsystem cannot be kept initialized, for example), the sensor is closed once and the
+//! Sensor is empty; call SDL_GetError for the reason.
+//!
+//! @param sensor The sensor, or nullptr for an empty Sensor
+//! @warning Do not close the sensor with SDL_CloseSensor afterward; the Sensor closes it.
 Sensor::Sensor(SDL_Sensor *sensor) noexcept {
     if (sensor == nullptr) {
         return;
@@ -58,10 +64,14 @@ Sensor::Sensor(SDL_Sensor *sensor) noexcept {
     take(sensor, true, std::move(hold));
 }
 
-//! @details If the ID is already open the same sensor is returned and another reference is counted. If the subsystem
-//! cannot be initialized, the sensor is not found or the open fails, the result is empty and the reason is in
-//! SDL_GetError.
-//! @param id The sensor instance ID.
+//! @details If the sensor is already open, the result uses the same sensor, which then stays open until every Sensor
+//! that opened it is gone. The sensor subsystem is initialized if it isn't already, and stays initialized while the
+//! Sensor exists.
+//!
+//! If the subsystem cannot be initialized, the sensor is not found or opening it fails, the result is empty; call
+//! SDL_GetError for the reason.
+//!
+//! @param id The ID of the sensor, from getAll
 //! @return The sensor, or an empty Sensor on failure.
 Sensor Sensor::open(SDL_SensorID id) noexcept {
     detail::SubsystemHold hold(SDL_INIT_SENSOR);
@@ -77,31 +87,42 @@ Sensor Sensor::open(SDL_SensorID id) noexcept {
     return result;
 }
 
-//! @details The handle observes the sensor and reads as empty once the sensor is closed.
-//! @param sensor The sensor, or nullptr for an empty handle.
-//! @return A borrowed handle; empty if the observation cannot be set up.
-//! @warning The handle holds nothing and never closes.
+//! @details Use it to call Sensor functions on a sensor that something else keeps open. The result never closes the
+//! sensor and does not keep the sensor subsystem initialized. It becomes empty when the sensor is closed.
+//!
+//! @param sensor The open sensor, or nullptr for an empty Sensor
+//! @return The Sensor that uses the sensor, or an empty Sensor on failure (when memory runs out, for example); call
+//!         SDL_GetError for the reason.
 Sensor Sensor::borrow(SDL_Sensor *sensor) noexcept {
     Sensor result;
     result.take(sensor, false, detail::SubsystemHold());
     return result;
 }
 
-//! @param id The sensor instance ID.
-//! @return A borrowed handle; empty if the sensor is not open.
-//! @warning The handle holds nothing and never closes.
+//! @details It finds a sensor that is already open, as borrow does for a pointer: the result never closes the sensor,
+//! does not keep the sensor subsystem initialized, and becomes empty when the sensor is closed.
+//!
+//! @param id The ID of the sensor
+//! @return The Sensor that uses the sensor, or an empty Sensor if the sensor is not open or on failure.
 Sensor Sensor::fromID(SDL_SensorID id) noexcept { return borrow(SDL_GetSensorFromID(id)); }
 
-//! @see SDL_CloseSensor
+//! @details If the Sensor owns its sensor, it closes its opening of the sensor; the sensor itself closes when nothing
+//! else has it open. Then the Sensor stops keeping the sensor subsystem initialized. An empty Sensor, or one from
+//! borrow or fromID, does nothing.
 Sensor::~Sensor() { destroy(); }
 
-//! @param other The Sensor to take from.
+//! @details The new Sensor takes over the sensor of other, with its ownership, and other is left empty.
+//!
+//! @param other The Sensor to move from
 Sensor::Sensor(Sensor &&other) noexcept
     : sensor_(std::exchange(other.sensor_, nullptr)), owns_(std::exchange(other.owns_, false)),
       session_(std::exchange(other.session_, 0)), state_(std::move(other.state_)), hold_(std::move(other.hold_)) {}
 
-//! @param other The Sensor to take from; it is left empty.
-//! @return This object.
+//! @details The sensor this Sensor had is closed first if it owned it, as the destructor does. Then this Sensor takes
+//! over the sensor of other, with its ownership, and other is left empty.
+//!
+//! @param other The Sensor to move from
+//! @return This Sensor.
 Sensor &Sensor::operator=(Sensor &&other) noexcept {
     if (this != &other) {
         destroy();
@@ -126,13 +147,20 @@ void Sensor::destroy() noexcept {
     hold_.reset(); // Last: it may quit the subsystem
 }
 
-//! @return The sensor, or nullptr if empty or if the sensor was closed.
+//! @details Use the pointer for SDL functions that Sensor doesn't provide. It stays owned by the Sensor.
+//!
+//! @return The sensor, or nullptr if the Sensor is empty.
+//! @warning Do not call SDL_CloseSensor on the pointer.
 SDL_Sensor *Sensor::get() const noexcept {
     return (state_ && state_->alive() && detail::isCurrentSession(session_)) ? sensor_ : nullptr;
 }
 
-//! @return The sensor, or nullptr if empty. The caller owns the reference.
-//! @warning Releasing the last sensor hold quits the subsystem, which force-closes the released sensor.
+//! @details The Sensor is left empty. If it owned the sensor, the caller becomes responsible for closing its opening
+//! with SDL_CloseSensor, and the Sensor stops keeping the sensor subsystem initialized: if nothing else keeps it
+//! initialized, it quits at once, which closes the released sensor.
+//!
+//! @return The sensor, or nullptr if the Sensor was empty.
+//! @warning Keep the sensor subsystem initialized (with a Subsystem, for example) while the released sensor is used.
 SDL_Sensor *Sensor::release() noexcept {
     SDL_Sensor *raw = get();
     sensor_ = nullptr;
@@ -143,10 +171,13 @@ SDL_Sensor *Sensor::release() noexcept {
     return raw;
 }
 
-//! @details Does nothing if this is an owner of the sensor already.
-//! @param sensor The new sensor, or nullptr to become empty.
-//! @warning   Don't pass the sensor this Sensor owns with a reference of its own (from SDL_OpenSensor); that
-//!            reference is never closed.
+//! @details The sensor this Sensor had is closed first if it owned it, as the destructor does. Then the Sensor takes
+//! over one opening of the new sensor, as the constructor that takes a sensor does; a Sensor from borrow or fromID
+//! becomes an owner. Resetting a Sensor to the sensor it already owns does nothing.
+//!
+//! @param sensor The new sensor, or nullptr to make the Sensor empty
+//! @warning   Do not reset a Sensor to the sensor it already owns with a second opening (from SDL_OpenSensor): that
+//!            opening is never closed.
 void Sensor::reset(SDL_Sensor *sensor) noexcept {
     // Closing first would release this Sensor's only reference and leave it adopting a freed pointer.
     if (sensor != nullptr && owns_ && sensor == get()) {
@@ -164,7 +195,9 @@ void Sensor::reset(SDL_Sensor *sensor) noexcept {
     take(sensor, true, std::move(hold));
 }
 
-//! @param other The Sensor to exchange with.
+//! @details The two Sensors exchange their sensors, with their ownership.
+//!
+//! @param other The Sensor to exchange with
 void Sensor::swap(Sensor &other) noexcept {
     std::swap(sensor_, other.sensor_);
     std::swap(owns_, other.owns_);
@@ -173,33 +206,45 @@ void Sensor::swap(Sensor &other) noexcept {
     hold_.swap(other.hold_);
 }
 
-//! @details Needs the subsystem initialized.
-//! @return The IDs; empty on failure.
+//! @details Pass an ID to open, or to the functions that describe a sensor by its ID. It needs the sensor subsystem to
+//! be initialized, and does not initialize it.
+//!
+//! @return The IDs; empty if there are none, or on failure.
 std::vector<SDL_SensorID> Sensor::getAll() noexcept {
     int count = 0;
     return detail::takeArray(SDL_GetSensors(&count), count);
 }
 
-//! @details Needs the subsystem initialized.
-//! @param id The sensor instance ID.
+//! @details It needs the sensor subsystem to be initialized, and does not initialize it.
+//!
+//! @param id The ID of the sensor
 //! @return The name; empty on failure.
 std::string Sensor::getNameForID(SDL_SensorID id) noexcept { return toString(SDL_GetSensorNameForID(id)); }
 
-//! @details Needs the subsystem initialized.
-//! @param id The sensor instance ID.
+//! @details The type tells what the sensor measures, and so what its values mean. It needs the sensor subsystem to be
+//! initialized, and does not initialize it.
+//!
+//! @param id The ID of the sensor
 //! @return The type, or SDL_SENSOR_INVALID on failure.
 SDL_SensorType Sensor::getTypeForID(SDL_SensorID id) noexcept { return SDL_GetSensorTypeForID(id); }
 
-//! @details Needs the subsystem initialized.
-//! @param id The sensor instance ID.
+//! @details The value is the platform's own code for the sensor's type, and its meaning depends on the platform. It
+//! needs the sensor subsystem to be initialized, and does not initialize it.
+//!
+//! @param id The ID of the sensor
 //! @return The platform-dependent type, or -1 on failure.
 int Sensor::getNonPortableTypeForID(SDL_SensorID id) noexcept { return SDL_GetSensorNonPortableTypeForID(id); }
 
-//! @details Does nothing when the subsystem is down.
+//! @details It reads new values from every open sensor, for getData. Pumping events does this already, unless
+//! SDL_HINT_AUTO_UPDATE_SENSORS is set to false, so call it only in a program that doesn't pump events or has set that
+//! hint. Call it on the thread that initialized the sensor subsystem. It does nothing while the sensor subsystem is not
+//! initialized.
 void Sensor::update() noexcept { SDL_UpdateSensors(); }
 
-//! @details The result borrows the sensor's properties and does not destroy them.
-//! @return The properties; empty on failure.
+//! @details The properties belong to the sensor; the returned Properties does not destroy them.
+//!
+//! @return The properties, or an empty Properties on failure (the Sensor is empty, for example); call SDL_GetError
+//!         for the reason.
 Properties Sensor::getProperties() const noexcept {
     SDL_Sensor *s = get();
     if (s == nullptr) {
@@ -209,6 +254,8 @@ Properties Sensor::getProperties() const noexcept {
     return Properties::borrow(SDL_GetSensorProperties(s));
 }
 
+//! @details The name is suitable to show to the user.
+//!
 //! @return The name; empty on failure.
 std::string Sensor::getName() const noexcept {
     SDL_Sensor *s = get();
@@ -219,6 +266,8 @@ std::string Sensor::getName() const noexcept {
     return toString(SDL_GetSensorName(s));
 }
 
+//! @details The type tells what the sensor measures, and so what the values from getData mean.
+//!
 //! @return The type, or SDL_SENSOR_INVALID on failure.
 SDL_SensorType Sensor::getType() const noexcept {
     SDL_Sensor *s = get();
@@ -229,6 +278,8 @@ SDL_SensorType Sensor::getType() const noexcept {
     return SDL_GetSensorType(s);
 }
 
+//! @details The value is the platform's own code for the sensor's type, and its meaning depends on the platform.
+//!
 //! @return The platform-dependent type, or -1 on failure.
 int Sensor::getNonPortableType() const noexcept {
     SDL_Sensor *s = get();
@@ -239,6 +290,8 @@ int Sensor::getNonPortableType() const noexcept {
     return SDL_GetSensorNonPortableType(s);
 }
 
+//! @details It is the ID that open was given, which fromID and the functions that describe a sensor by its ID accept.
+//!
 //! @return The ID, or 0 on failure.
 SDL_SensorID Sensor::getID() const noexcept {
     SDL_Sensor *s = get();
@@ -249,10 +302,13 @@ SDL_SensorID Sensor::getID() const noexcept {
     return SDL_GetSensorID(s);
 }
 
-//! @details At most 16 values are written and the rest are left untouched.
-//! @param data The buffer for the values.
-//! @param numValues The number of values to read.
-//! @return true on success, false on failure.
+//! @details The number and meaning of the values depend on the sensor's type (see getType); an accelerometer, for
+//! example, gives three. The values are those of the last update (see update). At most 16 values are written, and the
+//! rest of data is left unchanged.
+//!
+//! @param data The buffer for the values
+//! @param numValues The number of values to read
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Sensor::getData(float *data, int numValues) const noexcept {
     SDL_Sensor *s = get();
     if (s == nullptr) {
@@ -267,9 +323,12 @@ bool Sensor::getData(float *data, int numValues) const noexcept {
     return SDL_GetSensorData(s, data, numValues);
 }
 
-//! @details At most 16 values are written; entries past 16 stay 0.
-//! @param numValues The number of values to read, and the size of the result.
-//! @return The values; empty on failure.
+//! @details The number and meaning of the values depend on the sensor's type (see getType); an accelerometer, for
+//! example, gives three. The values are those of the last update (see update). At most 16 values are read; entries
+//! past 16 are 0.
+//!
+//! @param numValues The number of values to read, and the size of the result
+//! @return The values; empty on failure, with the reason in SDL_GetError.
 std::vector<float> Sensor::getData(int numValues) const noexcept {
     SDL_Sensor *s = get();
     if (s == nullptr) {

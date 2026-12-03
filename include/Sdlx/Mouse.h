@@ -11,31 +11,40 @@
 
 namespace Sdlx {
 
-//! The mouse: devices, focus, button state and position, global warp, capture and the relative motion transform.
+//! The mouse.
 //!
-//! A static-only class of mouse functions. Device lists and names are copies. The focus window is borrowed.
-//! getRelativeState resets the accumulated motion.
+//! Mouse lists the connected mice and reads the mouse state: the button state and the position, relative to the
+//! window with mouse focus or to the desktop, and the motion since the last call. It can also move the mouse to a
+//! position on the desktop, capture the mouse so that its events keep coming while it is outside the window, and
+//! change how relative motion is scaled. Window has the functions that concern one window, such as grabbing the
+//! mouse, relative mouse mode and moving the mouse within the window; Cursor sets the cursor's image.
+//!
+//! All members are static, and Mouse can't be constructed. Lists and names are returned as copies. Functions report
+//! failure with false or an empty result; call SDL_GetError for the reason.
 //!
 //! @warning    Call these functions on the main thread.
-//! @note       The dummy video driver supports neither capture nor warpGlobal; they fail with
-//!             "That operation is not supported".
+//! @note       The dummy video driver supports neither capture nor warpGlobal; they fail.
 //! @see SDL_mouse.h
 class Mouse {
   public:
-    //! The relative motion transform: called with the event timestamp, the raw window pointer, the mouse ID and the
-    //! motion to change through x and y.
+    //! A function that changes relative mouse motion.
     //!
-    //! @note   The callable runs on the thread that pumps events (it may run at realtime priority, so keep it
-    //!         short). A callable that throws terminates the program.
+    //! While relative mouse mode is on (Window::setRelativeMouseMode), the transform is called for each relative
+    //! motion, with the time of the motion in nanoseconds, the window it is addressed to, the mouse it comes from,
+    //! and the motion, which it changes through x and y. It replaces the system and speed scaling of relative
+    //! motion. The window pointer is the raw SDL_Window, which the transform must not destroy.
+    //!
+    //! @warning    The transform may run on a thread other than the main thread, at realtime priority. Keep it short,
+    //!             and synchronize anything it shares beyond x and y.
+    //! @note       A transform that throws terminates the program.
     using TransformFunction =
         std::function<void(Uint64 timestamp, SDL_Window *window, SDL_MouseID mouseID, float *x, float *y)>;
 
-    //! Not constructible: all members are static.
     Mouse() = delete;
 
-    //! Returns true if a mouse is connected.
+    //! Tests whether a mouse is connected.
     //!
-    //! @return Whether a mouse is connected.
+    //! @return true if a mouse is connected.
     //! @see SDL_HasMouse
     static bool isConnected() noexcept { return SDL_HasMouse(); }
 
@@ -44,18 +53,23 @@ class Mouse {
     //! @see SDL_GetMice
     [[nodiscard]] static std::vector<SDL_MouseID> getAll() noexcept;
 
-    //! Returns a copy of the name of a mouse.
+    //! Returns the name of a mouse.
     //!
     //! @see SDL_GetMouseNameForID
     static std::string getName(SDL_MouseID id) noexcept;
 
-    //! Returns the window that has mouse focus, as a borrowed Window.
+    //! Returns the window that has mouse focus.
     //!
-    //! @return The window; it is empty if no window has focus.
+    //! The Window does not own the window: it never destroys it, and it becomes empty when the window is destroyed.
+    //!
+    //! @return The window; empty if no window has mouse focus.
     //! @see SDL_GetMouseFocus
     [[nodiscard]] static Window getFocus() noexcept { return Window::borrow(SDL_GetMouseFocus()); }
 
-    //! Returns the button state and the position relative to the focus window.
+    //! Returns the button state and the position of the mouse in the focus window.
+    //!
+    //! The position is relative to the top-left corner of the window that has mouse focus. The state is the one as of
+    //! the last time events were pumped.
     //!
     //! @param x Receives the x position
     //! @param y Receives the y position
@@ -63,7 +77,10 @@ class Mouse {
     //! @see SDL_GetMouseState
     static SDL_MouseButtonFlags getState(float &x, float &y) noexcept { return SDL_GetMouseState(&x, &y); }
 
-    //! Returns the button state and the position relative to the desktop.
+    //! Returns the button state and the position of the mouse on the desktop.
+    //!
+    //! The state is read from the system now, not from the last event, so it is more expensive than getState and can
+    //! differ from it.
     //!
     //! @param x Receives the x position
     //! @param y Receives the y position
@@ -73,7 +90,8 @@ class Mouse {
 
     //! Returns the button state and the motion since the last call.
     //!
-    //! This resets the accumulated motion.
+    //! The motion is the sum of the motion processed since the last call (or since events were initialized), and
+    //! this call resets it to zero.
     //!
     //! @param x Receives the x motion
     //! @param y Receives the y motion
@@ -85,22 +103,28 @@ class Mouse {
 
     //! Moves the mouse to a position on the desktop.
     //!
+    //! Use Window::warpMouse to move it to a position in a window.
+    //!
     //! @param x The x position
     //! @param y The y position
-    //! @return false on failure; call SDL_GetError for the reason.
+    //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @note The dummy video driver does not support this.
     //! @see SDL_WarpMouseGlobal
     static bool warpGlobal(float x, float y) noexcept { return SDL_WarpMouseGlobal(x, y); }
 
     //! Captures or releases the mouse.
     //!
-    //! @param enabled True to capture the mouse, false to release it
-    //! @return false on failure; call SDL_GetError for the reason.
+    //! While the mouse is captured, the foreground window receives all mouse events, even when the mouse is outside
+    //! it, with positions that can be outside the window. Capture it only briefly, for example while a drag lasts:
+    //! it can keep other windows from receiving mouse input. The capture ends if the window loses focus.
+    //!
+    //! @param enabled true to capture the mouse, false to release it
+    //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @note The dummy video driver does not support this.
     //! @see SDL_CaptureMouse
     static bool capture(bool enabled) noexcept { return SDL_CaptureMouse(enabled); }
 
-    //! Sets the relative motion transform.
+    //! Sets the function that changes relative mouse motion.
     //!
     //! @see SDL_SetRelativeMouseTransform
     static bool setRelativeTransform(TransformFunction transform) noexcept;

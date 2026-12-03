@@ -6,30 +6,32 @@
 
 namespace Sdlx {
 
-//! Static functions for the video subsystem: the video drivers, the system theme and the screen saver.
+//! The video drivers, the system theme and the screen saver setting.
 //!
-//! This class has only static functions, so it can't be created. Most of the functions need the video subsystem; keep
-//! a Session or a Subsystem for it.
+//! Video groups the static functions that concern video as a whole: list the video drivers in this build and see
+//! which one is running, read the system's light or dark theme, and allow or prevent the screen saver. Most of the
+//! functions need the video subsystem; keep a Session or a Subsystem for it.
+//!
+//! Video has only static functions, so it can't be created.
 //!
 //! @warning    Call these functions only on the main thread.
 class Video {
   public:
-    //! Video only has static functions, so it can't be created.
     Video() = delete;
 
-    //! Returns the number of video drivers built into SDL.
+    //! Returns the number of video drivers in this build.
     static int getNumDrivers() noexcept;
 
-    //! Returns the name of a video driver built into SDL.
+    //! Returns the name of a video driver in this build.
     static char const *getDriverName(int index) noexcept;
 
-    //! Returns the name of the video driver that is running.
+    //! Returns the name of the running video driver.
     static char const *getCurrentDriver() noexcept;
 
     //! Returns the system theme.
     static SDL_SystemTheme getSystemTheme() noexcept;
 
-    //! Returns whether the screen saver is enabled.
+    //! Tests whether the screen saver is allowed to start.
     static bool isScreenSaverEnabled() noexcept;
 
     //! Allows the screen saver to start.

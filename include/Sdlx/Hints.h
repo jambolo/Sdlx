@@ -11,15 +11,23 @@
 
 namespace Sdlx {
 
-//! A static-only class of hint functions.
+//! The functions that set and read hints.
 //!
-//! Hints live in the session: SDL_Quit erases every hint value, so afterwards a hint reads as unset (or as its
-//! environment variable).
+//! A hint is a named setting, with a string value, that changes how a part of the library behaves: for example which
+//! render driver is used, or whether rendering waits for vsync. The names are the SDL_HINT_* macros; each one tells
+//! what values the hint takes and when it is read, and the hint must be set before then. A hint's default is the value
+//! of the environment variable of the same name, if that is set.
+//!
+//! Each value is set with a priority, and a value cannot replace one of higher priority. An environment variable
+//! takes priority over any value set below SDL_HINT_OVERRIDE. ScopedHint sets a hint for a scope, and HintCallback
+//! calls a callable when a hint changes.
+//!
+//! The functions need no subsystem to be initialized, and may be called from any thread. SDL_Quit erases every hint
+//! value, so afterward a hint has no value, or its environment variable's.
 //!
 //! @see SDL_hints.h
 class Hints {
   public:
-    //! Not constructible: all members are static.
     Hints() = delete;
 
     //! Sets a hint with normal priority.
@@ -32,17 +40,17 @@ class Hints {
     //! @see SDL_SetHintWithPriority
     static bool set(std::string const &name, std::string const &value, SDL_HintPriority priority) noexcept;
 
-    //! Returns a copy of a hint's value.
+    //! Returns the value of a hint.
     //!
     //! @see SDL_GetHint
     static std::optional<std::string> get(std::string const &name);
 
-    //! Returns a hint as a boolean: false for "0" or "false" (any case), true for any other value.
+    //! Returns the value of a hint as a boolean.
     //!
     //! @see SDL_GetHintBoolean
     static bool getBoolean(std::string const &name, bool defaultValue) noexcept;
 
-    //! Resets a hint to its default, the environment variable if any.
+    //! Resets a hint to its default.
     //!
     //! @see SDL_ResetHint
     static bool reset(std::string const &name) noexcept;
@@ -53,23 +61,34 @@ class Hints {
     static void resetAll() noexcept;
 };
 
-//! A guard that sets a hint and restores the previous value when it ends.
+//! A scoped change of a hint's value.
 //!
-//! The guard is empty if the set failed (an empty name, no session, or the hint holds a higher priority), and then
-//! restores nothing. If SDL_Quit runs while it is alive, the hint has already been erased, so ending makes no SDL call.
-//! Guards of one name nest when they end in reverse order of creation. Ending never changes SDL_GetError().
+//! The guard sets a hint when it is created and, when it ends, puts the previous value back, or resets the hint if it
+//! had no value. Use it to set a hint for the creation of one object without changing it for the rest of the program:
 //!
-//! Ending the guard sets the hint to its previous value, or resets the hint if it was unset.
+//! @code{.cpp}
+//! Renderer renderer;
+//! {
+//!     ScopedHint vsync(SDL_HINT_RENDER_VSYNC, "1");
+//!     renderer = Renderer(window);
+//! } // SDL_HINT_RENDER_VSYNC has its previous value again
+//! @endcode
 //!
-//! @warning    End guards in LIFO order: ending out of order restores stale values.
-//! @warning    A hint's priority cannot be read, so after restoring a previous value the hint keeps this guard's
+//! A ScopedHint is move-only; the guard moves with it. If the constructor fails, the guard is empty (it tests false)
+//! and restores nothing. If SDL_Quit runs while the guard exists, SDL_Quit erases the hint, so the guard becomes empty
+//! and restores nothing. Ending a guard leaves SDL_GetError unchanged.
+//!
+//! @warning    Nested guards of one hint must end in the reverse of the order they were made. Otherwise an older
+//!             value is put back.
+//! @warning    A hint's priority cannot be read, so after the previous value is put back the hint keeps this guard's
 //!             priority.
-//! @warning    A previous value that came from an environment variable is restored as a hint value.
-//! @warning    Reading the previous value and setting the new one is not atomic across threads.
+//! @warning    A previous value that came from an environment variable is put back as a hint value.
+//! @warning    Reading the previous value and setting the new one is not atomic: another thread that changes the hint
+//!             at the same time can make the guard put back the wrong value.
+//! @note       Keep the guard in a named variable. A temporary guard ends at the end of its statement.
 //! @see SDL_SetHintWithPriority, SDL_ResetHint
 class ScopedHint {
   public:
-    //! Creates an empty ScopedHint.
     ScopedHint() noexcept = default;
 
     //! Sets a hint with normal priority.
@@ -82,25 +101,30 @@ class ScopedHint {
     //! @see SDL_SetHintWithPriority
     ScopedHint(std::string const &name, std::string const &value, SDL_HintPriority priority) noexcept;
 
-    //! A ScopedHint cannot be copied.
     ScopedHint(ScopedHint const &) = delete;
 
-    //! A ScopedHint cannot be copied.
+    //! Not allowed: a ScopedHint cannot be copied.
     ScopedHint &operator=(ScopedHint const &) = delete;
 
-    //! Takes the hint from another ScopedHint, which becomes empty.
+    //! Moves the guard from another ScopedHint.
     ScopedHint(ScopedHint &&other) noexcept;
 
-    //! Ends this guard, then takes the hint from another ScopedHint, which becomes empty.
+    //! Ends this guard and takes the guard of another ScopedHint.
+    //!
+    //! @see SDL_SetHintWithPriority, SDL_ResetHint
     ScopedHint &operator=(ScopedHint &&other) noexcept;
 
-    //! Ends the guard, if any.
+    //! Destroys the ScopedHint.
+    //!
+    //! @see SDL_SetHintWithPriority, SDL_ResetHint
     ~ScopedHint();
 
-    //! Returns true if the guard is active and its session is still the current one.
+    //! Tests whether the guard is in effect.
     explicit operator bool() const noexcept;
 
-    //! Ends the guard now, restoring the previous value.
+    //! Ends the guard.
+    //!
+    //! @see SDL_SetHintWithPriority, SDL_ResetHint
     void reset() noexcept;
 
   private:
@@ -111,21 +135,38 @@ class ScopedHint {
     bool active_ = false;                         // True while the guard holds a hint to restore.
 };
 
-//! A registration of a callable that is called when a hint changes.
+//! A callable that is called when a hint changes.
 //!
-//! The callable runs once inside the constructor, with the current value as both old and new value, and afterwards with
-//! (name, oldValue, newValue) whenever the hint's value changes (including a reset). Values are nullptr when the hint
-//! is unset and valid only during the call. The callable runs on the thread that changes the hint, with the hint lock
-//! held. A callable that throws terminates the program. If SDL_Quit runs while the registration is alive, the
-//! registration is dropped: it reads false, the callable is never called again, and ending it is harmless.
+//! A HintCallback calls its callable once when it is made, with the hint's current value as both the old and the new
+//! value, and then each time the hint's value changes (including a reset), until the HintCallback is reset or
+//! destroyed. Use it to apply a hint's value at once and again whenever it changes:
+//!
+//! @code{.cpp}
+//! HintCallback logVsync(SDL_HINT_RENDER_VSYNC, [](char const *name, char const *, char const *newValue) {
+//!     SDL_Log("%s is %s", name, newValue != nullptr ? newValue : "not set");
+//! }); // logs the current value at once
+//! Hints::set(SDL_HINT_RENDER_VSYNC, "1"); // logs the new value, on this thread, if the value changed
+//! @endcode
+//!
+//! The callable receives the hint's name and its old and new values. A value is nullptr when the hint has none, and
+//! is valid only during the call. The callable runs on the thread that changes the hint, which may be another thread
+//! than the one that made the HintCallback; while it runs, other threads that read or change hints wait. A callable
+//! that throws terminates the program.
+//!
+//! A HintCallback is move-only. A default-constructed or moved-from HintCallback is empty, and so is one whose
+//! constructor failed. If SDL_Quit runs while the HintCallback exists, its callable is never called again and the
+//! HintCallback becomes empty; ending it is harmless.
 //!
 //! @warning    The callable may reset its own HintCallback but must not end another HintCallback of the same hint
 //!             during a call.
 //! @warning    The callable must not wait for another thread that changes hints.
+//! @warning    End the HintCallback before anything its callable uses is destroyed.
 //! @see SDL_AddHintCallback, SDL_RemoveHintCallback, SDL_HintCallback
 class HintCallback {
   public:
-    //! The type of the callable: (name, oldValue, newValue); the values are nullptr when the hint is unset.
+    //! The type of the callable.
+    //!
+    //! It receives the hint's name, its old value and its new value. A value is nullptr when the hint has none.
     using Function = std::function<void(char const *name, char const *oldValue, char const *newValue)>;
 
     //! Creates an empty HintCallback.
@@ -136,25 +177,30 @@ class HintCallback {
     //! @see SDL_AddHintCallback
     HintCallback(std::string name, Function function) noexcept;
 
-    //! A HintCallback cannot be copied.
     HintCallback(HintCallback const &) = delete;
 
-    //! A HintCallback cannot be copied.
+    //! Not allowed: a HintCallback cannot be copied.
     HintCallback &operator=(HintCallback const &) = delete;
 
-    //! Takes the registration from another HintCallback, which becomes empty.
+    //! Moves the registration from another HintCallback.
     HintCallback(HintCallback &&other) noexcept;
 
-    //! Ends this registration, then takes the registration from another HintCallback, which becomes empty.
+    //! Ends this registration and takes the registration of another HintCallback.
+    //!
+    //! @see SDL_RemoveHintCallback
     HintCallback &operator=(HintCallback &&other) noexcept;
 
-    //! Ends the registration, if any.
+    //! Destroys the HintCallback.
+    //!
+    //! @see SDL_RemoveHintCallback
     ~HintCallback();
 
-    //! Returns true if there is a registration and its session is still the current one.
+    //! Tests whether the HintCallback holds a registration.
     explicit operator bool() const noexcept;
 
-    //! Ends the registration, if any.
+    //! Ends the registration.
+    //!
+    //! @see SDL_RemoveHintCallback
     void reset() noexcept;
 
   private:

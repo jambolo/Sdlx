@@ -6,25 +6,34 @@
 
 namespace Sdlx {
 
-//! A GPU fence.
+//! A signal that tells when a submitted command buffer has finished on the GPU.
 //!
-//! A fence is signaled when the commands of the command buffer it was acquired with have finished on the GPU (see
-//! GPUCommandBuffer::submitAndAcquireFence). It is how the application learns that, for example, a download's data
-//! is ready to read.
+//! Get a fence by submitting a command buffer with GPUCommandBuffer::submitAndAcquireFence. The fence is signaled once
+//! the buffer's commands have finished on the GPU: test it without waiting with query, wait for it with wait, or wait
+//! for several fences at once with GPUDevice::waitForFences. It is how the application learns, for example, that a
+//! download's data is ready to read:
 //!
-//! A GPUFence owns at most one fence, together with a copy of the GPUDevice that created it, and releases it when the
-//! GPUFence is destroyed or given a different fence. A default-constructed or moved-from GPUFence owns nothing.
+//! @code{.cpp}
+//! GPUFence fence = commands.submitAndAcquireFence();
+//! if (fence.wait()) {
+//!     // the commands have finished: the downloaded data can be read from the transfer buffer
+//! } else {
+//!     SDL_Log("Waiting for the GPU failed: %s", SDL_GetError());
+//! }
+//! @endcode
 //!
-//! The GPUFence keeps a copy of its GPUDevice, so the device lives at least as long as the fence. The GPUFence reads as
-//! empty after SDL_Quit (no release call is made) and, for a fence of a borrowed GPUDevice, once that device is
-//! destroyed.
+//! A GPUFence is move-only, and releases its fence when it is destroyed. It keeps a copy of the GPUDevice that created
+//! the fence, so the device stays alive while the GPUFence holds a fence.
 //!
-//! A fence has no reference count, so a GPUFence can be moved but not copied.
+//! A default-constructed or moved-from GPUFence is empty: get returns nullptr and its functions fail. A GPUFence also
+//! becomes empty after SDL_Quit and, if its GPUDevice is borrowed, when that device is destroyed.
 //!
-//! A GPUFence never converts implicitly to SDL_GPUFence *. Call get for the pointer, or release to give up ownership of
-//! it.
+//! wait reports failure with false; call SDL_GetError for the reason.
+//!
+//! get returns the SDL_GPUFence, for SDL functions that GPUFence doesn't provide.
 //!
 //! @warning    A fence of a borrowed GPUDevice does not keep the device alive.
+//! @warning    Do not call SDL_ReleaseGPUFence on the pointer that get returns.
 //! @see SDL_GPUFence, SDL_ReleaseGPUFence
 
 class GPUFence {
@@ -32,59 +41,60 @@ class GPUFence {
     //! Takes ownership of a fence.
     GPUFence(GPUDevice const &device, SDL_GPUFence *fence) noexcept;
 
-    //! Creates a GPUFence that owns nothing.
     GPUFence() noexcept = default;
 
-    //! Destroys the GPUFence, releasing the fence if there is one.
+    //! Destroys the GPUFence.
     ~GPUFence();
 
-    //! Not allowed: a GPUFence can be moved but not copied.
     GPUFence(GPUFence const &) = delete;
 
-    //! Not allowed: a GPUFence can be moved but not copied.
+    //! Not allowed: a GPUFence is move-only, because a fence is released exactly once.
     GPUFence &operator=(GPUFence const &) = delete;
 
-    //! Move constructor.
+    //! Moves a GPUFence.
     GPUFence(GPUFence &&other) noexcept;
 
-    //! Move-assignment operator.
+    //! Move-assigns a GPUFence.
     GPUFence &operator=(GPUFence &&other) noexcept;
 
-    //! Returns the owned fence, or nullptr if there is none (or if the device is gone).
+    //! Returns the fence.
     SDL_GPUFence *get() const noexcept;
 
-    //! Returns a copy of the GPUDevice that created the owned fence, or an empty GPUDevice if there is
-    //! none.
+    //! Returns the GPUDevice that created the fence.
     GPUDevice getDevice() const noexcept;
 
-    //! Releases ownership of the owned fence and returns it, or nullptr if there is none.
+    //! Gives up ownership of the fence and returns it.
     SDL_GPUFence *release() noexcept;
 
-    //! Releases the owned fence, if there is one, leaving the GPUFence empty.
+    //! Releases the fence and leaves the GPUFence empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new fence, releasing the old one if there is one.
+    //! Replaces the fence with another.
     void reset(GPUDevice const &device, SDL_GPUFence *fence) noexcept;
 
-    //! Exchanges the fences of two GPUFences.
+    //! Exchanges the contents of two GPUFences.
     void swap(GPUFence &other) noexcept;
 
-    //! Exchanges the fences of two GPUFences.
+    //! Exchanges the contents of two GPUFences.
     //!
-    //! Found by argument-dependent lookup, so call it unqualified: `using std::swap; swap(a, b);`
+    //! The same as a.swap(b). It is found by argument-dependent lookup, so call it unqualified:
+    //! `using std::swap; swap(a, b);`
     //!
     //! @param a,b The GPUFences to exchange
     friend void swap(GPUFence &a, GPUFence &b) noexcept { a.swap(b); }
 
-    //! Returns true if a fence is owned.
+    //! Tests whether the GPUFence holds a fence.
     //!
-    //! @return true if a fence is owned
+    //! A GPUFence is empty if it was default-constructed, moved from, released or reset, if submitting failed, after
+    //! SDL_Quit, and if its GPUDevice is borrowed and the device has been destroyed.
+    //!
+    //! @return true if the GPUFence holds a fence.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
-    //! Returns true if the fence is signaled, meaning that its command buffer's commands have finished.
+    //! Tests whether the fence is signaled.
     bool query() const;
 
-    //! Waits until the fence is signaled, meaning that its command buffer's commands have finished.
+    //! Waits until the fence is signaled.
     bool wait() const;
 
   private:

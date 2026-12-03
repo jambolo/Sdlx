@@ -19,22 +19,40 @@ namespace detail {
 struct SubsystemHoldState;
 } // namespace detail
 
-//! A copyable owner of one open reference to a gamepad, or a borrowed handle to a gamepad someone else keeps open.
+//! An open gamepad, for reading its standard sticks, triggers and buttons.
 //!
-//! Each copy of an owner holds its own open reference (the references are counted), and an owner holds the gamepad
-//! subsystem for as long as it owns a reference. Every gamepad is force-closed when the subsystem quits, so a Gamepad
-//! reads as empty after SDL_Quit (or after the subsystem quits); a Gamepad from an earlier session makes no close call.
-//! Failures return 0, false, an empty string or another failure value, with the reason in SDL_GetError.
+//! A gamepad is a joystick with a known layout, like a console controller: its controls have standard names
+//! (SDL_GamepadAxis, SDL_GamepadButton) whatever the device. A mapping tells how the controls of the joystick make up
+//! the gamepad; mappings for many devices are built in, and more can be added (addMapping). Get the instance IDs of the
+//! attached gamepads with getAll, open one with open, and read its controls with getAxis and getButton. A gamepad can
+//! also rumble, set its LED and report its touchpads, sensors and battery state. getJoystick gives its joystick.
 //!
-//! @warning A raw pointer from get() or release() is not tracked.
-//! @warning Destruction that bypasses Sdlx (a raw SDL_CloseGamepad on get(), a raw SDL_QuitSubSystem) is not detected.
+//! Copies of an owning Gamepad (from open, share or the adopting constructor) each hold their own reference to the same
+//! gamepad, which is closed with its last reference. An owning Gamepad keeps the gamepad subsystem initialized while it
+//! exists. A borrowed Gamepad (from borrow, fromID or fromPlayerIndex) refers to a gamepad that something else keeps
+//! open, and never closes it; a copy of a borrowed Gamepad is borrowed too.
+//!
+//! A default-constructed or moved-from Gamepad is empty: get returns nullptr and its functions fail. After SDL_Quit,
+//! every Gamepad is empty. A borrowed Gamepad does not become empty when its gamepad is closed: its functions then
+//! fail, unless a new gamepad has been opened at the same address, so use a borrowed Gamepad only while its gamepad is
+//! open.
+//!
+//! Functions report failure with false, 0, -1, an empty string or another value named in their description; call
+//! SDL_GetError for the reason.
+//!
+//! get returns the SDL_Gamepad, for SDL functions that Gamepad doesn't provide.
+//!
+//! @warning    A gamepad closed with SDL_CloseGamepad on the pointer that get returns, or by quitting the gamepad
+//!             subsystem with an SDL_QuitSubSystem that has no matching SDL_InitSubSystem, is not noticed: the
+//!             Gamepads that refer to it go on using it.
+//! @warning    The pointer that get or release returns does not become nullptr when the gamepad is closed. Do not use
+//!             it after that.
 //! @see SDL_Gamepad
 class Gamepad {
   public:
-    //! Makes an empty Gamepad.
     Gamepad() noexcept = default;
 
-    //! Adopts one open reference to a gamepad (from SDL_OpenGamepad): this object closes it.
+    //! Takes ownership of an open gamepad.
     explicit Gamepad(SDL_Gamepad *gamepad) noexcept;
 
     //! Copies a Gamepad.
@@ -42,16 +60,18 @@ class Gamepad {
     //! @see SDL_OpenGamepad
     Gamepad(Gamepad const &other) noexcept;
 
-    //! Closes the owned reference, then copies another Gamepad like the copy constructor.
+    //! Assigns a copy of a Gamepad.
     Gamepad &operator=(Gamepad const &other) noexcept;
 
-    //! Takes the gamepad of another Gamepad, which is left empty.
+    //! Moves a Gamepad.
     Gamepad(Gamepad &&other) noexcept;
 
-    //! Closes the owned reference, then takes the gamepad of another Gamepad, which is left empty.
+    //! Move-assigns a Gamepad.
     Gamepad &operator=(Gamepad &&other) noexcept;
 
-    //! Closes the gamepad reference if this object owns it and SDL has not quit since.
+    //! Destroys the Gamepad.
+    //!
+    //! @see SDL_CloseGamepad
     ~Gamepad();
 
     //! Opens a gamepad.
@@ -59,193 +79,200 @@ class Gamepad {
     //! @see SDL_OpenGamepad
     [[nodiscard]] static Gamepad open(SDL_JoystickID id) noexcept;
 
-    //! Adds an open reference to a gamepad someone else holds, and owns it.
+    //! Makes an owning Gamepad for a gamepad that something else has open.
     //!
     //! @see SDL_OpenGamepad
     [[nodiscard]] static Gamepad share(SDL_Gamepad *gamepad) noexcept;
 
-    //! Returns a handle that borrows a gamepad without owning it.
+    //! Makes a Gamepad that refers to a gamepad without owning it.
     [[nodiscard]] static Gamepad borrow(SDL_Gamepad *gamepad) noexcept;
 
-    //! Gets a borrowed handle to an open gamepad by instance ID.
+    //! Finds an open gamepad by its instance ID.
     //!
     //! @see SDL_GetGamepadFromID
     [[nodiscard]] static Gamepad fromID(SDL_JoystickID id) noexcept;
 
-    //! Gets a borrowed handle to an open gamepad by player index.
+    //! Finds an open gamepad by its player index.
     //!
     //! @see SDL_GetGamepadFromPlayerIndex
     [[nodiscard]] static Gamepad fromPlayerIndex(int playerIndex) noexcept;
 
-    //! Gets the gamepad.
+    //! Returns the gamepad.
     SDL_Gamepad *get() const noexcept;
 
-    //! Tells whether this object owns an open reference.
+    //! Tests whether the Gamepad owns a reference to its gamepad.
     //!
-    //! @return true for an owner of a live gamepad.
+    //! An owning Gamepad closes its reference when it is destroyed. A borrowed Gamepad never closes the gamepad.
+    //!
+    //! @return true if the Gamepad owns a reference to a gamepad, false if it is empty or borrowed.
     bool owns() const noexcept { return owns_ && get() != nullptr; }
 
-    //! Gives up the gamepad without closing it, and drops the subsystem hold.
+    //! Gives up the gamepad without closing it, and returns it.
     SDL_Gamepad *release() noexcept;
 
-    //! Closes the owned reference and adopts another, like the constructor.
+    //! Replaces the gamepad with another, or with none.
+    //!
+    //! @see SDL_CloseGamepad
     void reset(SDL_Gamepad *gamepad = nullptr) noexcept;
 
-    //! Exchanges the gamepads and ownership with another Gamepad.
+    //! Exchanges the contents of two Gamepads.
     void swap(Gamepad &other) noexcept;
 
-    //! Exchanges two Gamepads.
+    //! Exchanges the contents of two Gamepads.
     //!
-    //! @param a The first Gamepad.
-    //! @param b The second Gamepad.
+    //! Each Gamepad takes over the gamepad of the other, owned or borrowed as it was. No gamepad is closed.
+    //!
+    //! @param a,b The Gamepads to exchange
     friend void swap(Gamepad &a, Gamepad &b) noexcept { a.swap(b); }
 
-    //! Tells whether there is a gamepad.
+    //! Tests whether the Gamepad refers to a gamepad.
     //!
-    //! @return true if get() is not nullptr.
+    //! A Gamepad is empty if it was default-constructed, moved from, reset or released, or after SDL_Quit.
+    //!
+    //! @return true if get returns a gamepad.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
-    //! Gets the joystick of the gamepad.
+    //! Returns the joystick of the gamepad.
     //!
     //! @see SDL_GetGamepadJoystick
     Joystick getJoystick() const noexcept;
 
-    //! Gets the property set of the gamepad (its joystick's).
+    //! Returns the properties of the gamepad.
     //!
     //! @see SDL_GetGamepadProperties
     Properties getProperties() const noexcept;
 
-    //! Gets the instance ID.
+    //! Returns the instance ID of the gamepad.
     //!
     //! @see SDL_GetGamepadID
     SDL_JoystickID getID() const noexcept;
 
-    //! Gets the name.
+    //! Returns the name of the gamepad.
     //!
     //! @see SDL_GetGamepadName
     std::string getName() const noexcept;
 
-    //! Gets the path.
+    //! Returns the path of the gamepad.
     //!
     //! @see SDL_GetGamepadPath
     std::string getPath() const noexcept;
 
-    //! Gets the serial number.
+    //! Returns the serial number of the gamepad.
     //!
     //! @see SDL_GetGamepadSerial
     std::string getSerial() const noexcept;
 
-    //! Gets the type, possibly mapped to a standard type.
+    //! Returns the type of the gamepad.
     //!
     //! @see SDL_GetGamepadType
     SDL_GamepadType getType() const noexcept;
 
-    //! Gets the real type, ignoring mapping tweaks.
+    //! Returns the type of the gamepad, ignoring any type its mapping sets.
     //!
     //! @see SDL_GetRealGamepadType
     SDL_GamepadType getRealType() const noexcept;
 
-    //! Gets the player index.
+    //! Returns the player index of the gamepad.
     //!
     //! @see SDL_GetGamepadPlayerIndex
     int getPlayerIndex() const noexcept;
 
-    //! Sets the player index.
+    //! Sets the player index of the gamepad.
     //!
     //! @see SDL_SetGamepadPlayerIndex
     bool setPlayerIndex(int playerIndex) noexcept;
 
-    //! Gets the USB vendor ID.
+    //! Returns the USB vendor ID of the gamepad.
     //!
     //! @see SDL_GetGamepadVendor
     Uint16 getVendor() const noexcept;
 
-    //! Gets the USB product ID.
+    //! Returns the USB product ID of the gamepad.
     //!
     //! @see SDL_GetGamepadProduct
     Uint16 getProduct() const noexcept;
 
-    //! Gets the product version.
+    //! Returns the product version of the gamepad.
     //!
     //! @see SDL_GetGamepadProductVersion
     Uint16 getProductVersion() const noexcept;
 
-    //! Gets the firmware version.
+    //! Returns the firmware version of the gamepad.
     //!
     //! @see SDL_GetGamepadFirmwareVersion
     Uint16 getFirmwareVersion() const noexcept;
 
-    //! Gets the Steam Input handle.
+    //! Returns the Steam Input handle of the gamepad.
     //!
     //! @see SDL_GetGamepadSteamHandle
     Uint64 getSteamHandle() const noexcept;
 
-    //! Gets the connection state.
+    //! Returns how the gamepad is connected.
     //!
     //! @see SDL_GetGamepadConnectionState
     SDL_JoystickConnectionState getConnectionState() const noexcept;
 
-    //! Gets the battery state.
+    //! Returns the battery state of the gamepad.
     //!
     //! @see SDL_GetGamepadPowerInfo
     SDL_PowerState getPowerInfo(int *percent = nullptr) const noexcept;
 
-    //! Tells whether the gamepad is still connected.
+    //! Tests whether the gamepad is still connected.
     //!
     //! @see SDL_GamepadConnected
     bool isConnected() const noexcept;
 
-    //! Gets the mapping string of the gamepad.
+    //! Returns the mapping of the gamepad.
     //!
     //! @see SDL_GetGamepadMapping
     std::string getMapping() const noexcept;
 
-    //! Gets the bindings of the gamepad.
+    //! Returns the bindings of the gamepad's controls to its joystick's controls.
     //!
     //! @see SDL_GetGamepadBindings
     std::vector<SDL_GamepadBinding> getBindings() const noexcept;
 
-    //! Tells whether the gamepad has an axis.
+    //! Tests whether the gamepad has an axis.
     //!
     //! @see SDL_GamepadHasAxis
     bool hasAxis(SDL_GamepadAxis axis) const noexcept;
 
-    //! Gets the position of an axis.
+    //! Returns the position of an axis.
     //!
     //! @see SDL_GetGamepadAxis
     Sint16 getAxis(SDL_GamepadAxis axis) const noexcept;
 
-    //! Tells whether the gamepad has a button.
+    //! Tests whether the gamepad has a button.
     //!
     //! @see SDL_GamepadHasButton
     bool hasButton(SDL_GamepadButton button) const noexcept;
 
-    //! Gets the state of a button.
+    //! Tests whether a button is pressed.
     //!
     //! @see SDL_GetGamepadButton
     bool getButton(SDL_GamepadButton button) const noexcept;
 
-    //! Gets the label of a button on this gamepad.
+    //! Returns the label on a button of the gamepad.
     //!
     //! @see SDL_GetGamepadButtonLabel
     SDL_GamepadButtonLabel getButtonLabel(SDL_GamepadButton button) const noexcept;
 
-    //! Gets the Apple SF Symbols name of a button.
+    //! Returns the Apple SF Symbols name of a button.
     //!
     //! @see SDL_GetGamepadAppleSFSymbolsNameForButton
     std::string getAppleSFSymbolsNameForButton(SDL_GamepadButton button) const noexcept;
 
-    //! Gets the Apple SF Symbols name of an axis.
+    //! Returns the Apple SF Symbols name of an axis.
     //!
     //! @see SDL_GetGamepadAppleSFSymbolsNameForAxis
     std::string getAppleSFSymbolsNameForAxis(SDL_GamepadAxis axis) const noexcept;
 
-    //! Gets the number of touchpads.
+    //! Returns the number of touchpads.
     //!
     //! @see SDL_GetNumGamepadTouchpads
     int getNumTouchpads() const noexcept;
 
-    //! Gets the number of supported simultaneous fingers on a touchpad.
+    //! Returns the number of fingers a touchpad can sense at once.
     //!
     //! @see SDL_GetNumGamepadTouchpadFingers
     int getNumTouchpadFingers(int touchpad) const noexcept;
@@ -255,22 +282,22 @@ class Gamepad {
     //! @see SDL_GetGamepadTouchpadFinger
     bool getTouchpadFinger(int touchpad, int finger, bool *down, float *x, float *y, float *pressure) const noexcept;
 
-    //! Tells whether the gamepad has a sensor.
+    //! Tests whether the gamepad has a sensor.
     //!
     //! @see SDL_GamepadHasSensor
     bool hasSensor(SDL_SensorType type) const noexcept;
 
-    //! Enables or disables a sensor.
+    //! Turns the data reports of a sensor on or off.
     //!
     //! @see SDL_SetGamepadSensorEnabled
     bool setSensorEnabled(SDL_SensorType type, bool enabled) noexcept;
 
-    //! Tells whether a sensor is enabled.
+    //! Tests whether the data reports of a sensor are on.
     //!
     //! @see SDL_GamepadSensorEnabled
     bool isSensorEnabled(SDL_SensorType type) const noexcept;
 
-    //! Gets the data rate of a sensor.
+    //! Returns the data rate of a sensor.
     //!
     //! @see SDL_GetGamepadSensorDataRate
     float getSensorDataRate(SDL_SensorType type) const noexcept;
@@ -280,17 +307,17 @@ class Gamepad {
     //! @see SDL_GetGamepadSensorData
     bool getSensorData(SDL_SensorType type, float *data, int numValues) const noexcept;
 
-    //! Rumbles the gamepad.
+    //! Starts a rumble effect.
     //!
     //! @see SDL_RumbleGamepad
     bool rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 durationMs) noexcept;
 
-    //! Rumbles the triggers.
+    //! Starts a rumble effect in the triggers.
     //!
     //! @see SDL_RumbleGamepadTriggers
     bool rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noexcept;
 
-    //! Sets the LED color.
+    //! Sets the color of the LED.
     //!
     //! @see SDL_SetGamepadLED
     bool setLED(Uint8 red, Uint8 green, Uint8 blue) noexcept;
@@ -300,147 +327,147 @@ class Gamepad {
     //! @see SDL_SendGamepadEffect
     bool sendEffect(void const *data, int size) noexcept;
 
-    //! Tells whether any gamepad is attached.
+    //! Tests whether any gamepad is attached.
     //!
     //! @see SDL_HasGamepad
     static bool hasAny() noexcept;
 
-    //! Gets the IDs of the attached gamepads.
+    //! Returns the instance IDs of the attached gamepads.
     //!
     //! @see SDL_GetGamepads
     static std::vector<SDL_JoystickID> getAll() noexcept;
 
-    //! Tells whether a joystick is supported by the gamepad interface.
+    //! Tests whether a joystick can be opened as a gamepad.
     //!
     //! @see SDL_IsGamepad
     static bool isGamepad(SDL_JoystickID id) noexcept;
 
-    //! Gets the name of a gamepad by ID.
+    //! Returns the name of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadNameForID
     static std::string getNameForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the path of a gamepad by ID.
+    //! Returns the path of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadPathForID
     static std::string getPathForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the player index of a gamepad by ID.
+    //! Returns the player index of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadPlayerIndexForID
     static int getPlayerIndexForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the GUID of a gamepad by ID.
+    //! Returns the GUID of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadGUIDForID
     static SDL_GUID getGUIDForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the USB vendor ID of a gamepad by ID.
+    //! Returns the USB vendor ID of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadVendorForID
     static Uint16 getVendorForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the USB product ID of a gamepad by ID.
+    //! Returns the USB product ID of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadProductForID
     static Uint16 getProductForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the product version of a gamepad by ID.
+    //! Returns the product version of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadProductVersionForID
     static Uint16 getProductVersionForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the type of a gamepad by ID.
+    //! Returns the type of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadTypeForID
     static SDL_GamepadType getTypeForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the real type of a gamepad by ID.
+    //! Returns the type of a gamepad, by instance ID, ignoring any type its mapping sets.
     //!
     //! @see SDL_GetRealGamepadTypeForID
     static SDL_GamepadType getRealTypeForID(SDL_JoystickID id) noexcept;
 
-    //! Gets the mapping string of a gamepad by ID.
+    //! Returns the mapping of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadMappingForID
     static std::string getMappingForID(SDL_JoystickID id) noexcept;
 
-    //! Enables or disables gamepad events.
+    //! Turns gamepad events on or off.
     //!
     //! @see SDL_SetGamepadEventsEnabled
     static void setEventsEnabled(bool enabled) noexcept;
 
-    //! Tells whether gamepad events are enabled.
+    //! Tests whether gamepad events are on.
     //!
     //! @see SDL_GamepadEventsEnabled
     static bool eventsEnabled() noexcept;
 
-    //! Updates the gamepad state when events are disabled.
+    //! Updates the state of the open gamepads.
     //!
     //! @see SDL_UpdateGamepads
     static void update() noexcept;
 
-    //! Parses a gamepad type name.
+    //! Returns the gamepad type that a name stands for.
     //!
     //! @see SDL_GetGamepadTypeFromString
     static SDL_GamepadType getTypeFromString(char const *str) noexcept;
 
-    //! Gets the name of a gamepad type.
+    //! Returns the name of a gamepad type.
     //!
     //! @see SDL_GetGamepadStringForType
     static std::string getStringForType(SDL_GamepadType type) noexcept;
 
-    //! Parses a gamepad axis name.
+    //! Returns the gamepad axis that a name stands for.
     //!
     //! @see SDL_GetGamepadAxisFromString
     static SDL_GamepadAxis getAxisFromString(char const *str) noexcept;
 
-    //! Gets the name of a gamepad axis.
+    //! Returns the name of a gamepad axis.
     //!
     //! @see SDL_GetGamepadStringForAxis
     static std::string getStringForAxis(SDL_GamepadAxis axis) noexcept;
 
-    //! Parses a gamepad button name.
+    //! Returns the gamepad button that a name stands for.
     //!
     //! @see SDL_GetGamepadButtonFromString
     static SDL_GamepadButton getButtonFromString(char const *str) noexcept;
 
-    //! Gets the name of a gamepad button.
+    //! Returns the name of a gamepad button.
     //!
     //! @see SDL_GetGamepadStringForButton
     static std::string getStringForButton(SDL_GamepadButton button) noexcept;
 
-    //! Gets the label of a button on a gamepad type.
+    //! Returns the label on a button of a type of gamepad.
     //!
     //! @see SDL_GetGamepadButtonLabelForType
     static SDL_GamepadButtonLabel getButtonLabelForType(SDL_GamepadType type, SDL_GamepadButton button) noexcept;
 
-    //! Adds a mapping string.
+    //! Adds a mapping, or replaces the one for the same device.
     //!
     //! @see SDL_AddGamepadMapping
     static int addMapping(char const *mapping) noexcept;
 
-    //! Adds mappings from a file.
+    //! Adds the mappings in a file.
     //!
     //! @see SDL_AddGamepadMappingsFromFile
     static int addMappingsFromFile(char const *file) noexcept;
 
-    //! Adds mappings from a stream, which must be seekable and is read to its end.
+    //! Adds the mappings in a stream.
     //!
     //! @see SDL_AddGamepadMappingsFromIO
     static int addMappingsFromFile(std::istream &src) noexcept;
 
-    //! Reloads the mappings from the built-in tables, the hint and the environment.
+    //! Puts the mappings back as they were at startup.
     //!
     //! @see SDL_ReloadGamepadMappings
     static bool reloadMappings() noexcept;
 
-    //! Gets all mapping strings.
+    //! Returns all the mappings.
     //!
     //! @see SDL_GetGamepadMappings
     static std::vector<std::string> getMappings() noexcept;
 
-    //! Gets the mapping string for a GUID.
+    //! Returns the mapping for a GUID.
     //!
     //! @see SDL_GetGamepadMappingForGUID
     static std::string getMappingForGUID(SDL_GUID guid) noexcept;

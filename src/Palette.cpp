@@ -5,19 +5,22 @@
 
 namespace Sdlx {
 
-//! @details On failure, the Palette owns nothing; call SDL_GetError for the reason.
-//! @param colors The colors.
+//! @details The colors are copied, so the array can be reused afterward.
+//!
+//! On failure, the Palette is empty; call SDL_GetError for the reason.
+//!
+//! @param colors The colors, an array of count colors
 //! @param count The number of colors. It must be at least 1.
-//! @see SDL_CreatePalette, SDL_SetPaletteColors
 Palette::Palette(SDL_Color const *colors, int count) : palette_(SDL_CreatePalette(count)) {
     if (palette_ != nullptr && !setColors(colors, 0, count)) {
         reset();
     }
 }
 
-//! @details The Palettes share the other Palette's palette: a change to its colors made through one is seen through
-//! both.
-//! @param other The Palette to share.
+//! @details Afterward this Palette shares the palette of other: a change to its colors made through one is seen through
+//! both. The palette it had before is destroyed if nothing else uses it.
+//!
+//! @param other The Palette to copy
 //! @return This Palette.
 // If both Palettes already share the palette, each already holds a reference, so nothing changes.
 Palette &Palette::operator=(Palette const &other) noexcept {
@@ -32,8 +35,10 @@ Palette &Palette::operator=(Palette const &other) noexcept {
     return *this;
 }
 
-//! @details This Palette releases its old palette and takes the other Palette's reference.
-//! @param other The Palette to move from; it owns nothing afterward.
+//! @details This Palette takes over the palette of other, and other is left empty. The palette it had before is
+//! destroyed if nothing else uses it.
+//!
+//! @param other The Palette to move from
 //! @return This Palette.
 // This doesn't use reset, because reset does nothing when given the palette it already holds. If both Palettes share
 // the palette, the other Palette's reference must still be released.
@@ -46,18 +51,23 @@ Palette &Palette::operator=(Palette &&other) noexcept {
     return *this;
 }
 
-//! @details The caller takes over the reference.
-//! @return The palette, or nullptr if there is none.
-//! @note   Ownership is transferred. The caller must call SDL_DestroyPalette on the returned pointer.
+//! @details Afterward the Palette is empty, and the caller is responsible for the palette. Other Palettes that share
+//! the palette are unaffected.
+//!
+//! @return The palette, or nullptr if the Palette is empty.
+//! @note   The caller must call SDL_DestroyPalette on the returned pointer.
 SDL_Palette *Palette::release() noexcept {
     SDL_Palette *palette = palette_;
     palette_ = nullptr;
     return palette;
 }
 
+//! @details The Palette gives up its palette, which is destroyed if nothing else uses it, and takes ownership of the
+//! new one. Nothing changes if the Palette already holds the new palette. With nullptr, which is the default, the
+//! Palette becomes empty.
+//!
 //! @param palette The palette to own. It may be nullptr.
-//! @warning   Ownership is transferred. Do not call SDL_DestroyPalette.
-//! @see SDL_DestroyPalette
+//! @warning   Ownership is transferred. Do not call SDL_DestroyPalette on the palette afterward.
 void Palette::reset(SDL_Palette *palette /* = nullptr */) noexcept {
     if (palette != palette_) {
         SDL_Palette *old = palette_;
@@ -66,20 +76,27 @@ void Palette::reset(SDL_Palette *palette /* = nullptr */) noexcept {
     }
 }
 
-//! @param other The Palette to exchange with.
+//! @details No palette is destroyed.
+//!
+//! @param other The Palette to exchange with
 void Palette::swap(Palette &other) noexcept { std::swap(palette_, other.palette_); }
 
-//! @warning    The behavior is undefined if no palette is owned. Change the colors with setColors, not through this, so
-//!             that the surfaces and textures that use the palette see the change.
-//! @return The owned palette.
+//! @details The members are ncolors and colors. Read the colors through it, but change them with setColor or
+//! setColors, so that the surfaces and textures that use the palette see the change.
+//!
+//! @return The palette.
+//! @warning    The behavior is undefined if the Palette is empty.
 SDL_Palette *Palette::operator->() const noexcept {
     assert(get() != nullptr);
     return get();
 }
 
-//! @param index The index of the color.
-//! @param color Receives the color.
-//! @return False if no palette is owned or the index is out of range; call SDL_GetError for the reason.
+//! @details On failure, color is unchanged.
+//!
+//! @param index The index of the color, from 0 to size() - 1
+//! @param color Receives the color
+//! @return true on success, false if the Palette is empty or the index is out of range; call SDL_GetError for the
+//!         reason.
 bool Palette::getColor(int index, SDL_Color &color) const {
     if (get() == nullptr) {
         return SDL_InvalidParamError("palette");
@@ -91,13 +108,15 @@ bool Palette::getColor(int index, SDL_Color &color) const {
     return true;
 }
 
-//! @details Nothing is changed if no palette is owned, colors is nullptr, or first or count is negative or first is
-//! past the end. If the range runs past the end, the colors that fit are set, and false is returned.
-//! @param colors The new colors.
-//! @param first The index of the first color to set.
-//! @param count The number of colors to set.
-//! @return False on failure; call SDL_GetError for the reason.
-//! @see SDL_SetPaletteColors
+//! @details The change is seen by every surface and texture that uses the palette.
+//!
+//! Nothing is changed if the Palette is empty, colors is nullptr, first or count is negative, or first is past the
+//! end. If the range runs past the end, the colors that fit are set, and false is returned.
+//!
+//! @param colors The new colors, an array of count colors
+//! @param first The index of the first color to set
+//! @param count The number of colors to set
+//! @return true on success, false on failure; call SDL_GetError for the reason.
 // SDL_SetPaletteColors checks only for a missing palette (without setting an error) and for a range that runs past
 // the end. A negative first or count, a first past the end, or missing colors would make it copy out of bounds.
 bool Palette::setColors(SDL_Color const *colors, int first, int count) {
@@ -119,9 +138,10 @@ bool Palette::setColors(SDL_Color const *colors, int first, int count) {
     return true;
 }
 
-//! @return The copy, or a Palette that owns nothing on failure (for example, when this Palette owns nothing); call
-//!         SDL_GetError for the reason.
-//! @see SDL_CreatePalette, SDL_SetPaletteColors
+//! @details The copy has the same colors as this palette, and a change to one doesn't affect the other.
+//!
+//! @return The copy, or an empty Palette on failure, for example when this Palette is empty; call SDL_GetError for
+//!         the reason.
 Palette Palette::clone() const {
     if (get() == nullptr) {
         SDL_InvalidParamError("palette");

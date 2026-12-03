@@ -11,76 +11,93 @@
 
 namespace Sdlx {
 
-//! Static access to the system clipboard.
+//! The system clipboard.
 //!
-//! Every member needs the video subsystem to be initialized; otherwise it fails with the error
-//! "Video subsystem has not been initialized".
-//! @warning The clipboard functions are main-thread only; this class does not enforce it.
+//! Clipboard puts text on the system clipboard and reads it back (setText, getText). It does the same for the
+//! primary selection, the text that is selected without being copied, on platforms that have one. It can also offer
+//! data in several MIME types (setData), produced only when someone asks for one of them, and read data of a given
+//! MIME type (getData).
+//!
+//! All members are static, and Clipboard can't be constructed. Every function needs the video subsystem to be
+//! initialized, and fails if it isn't. Functions report failure with false or an empty result; call SDL_GetError for
+//! the reason.
+//!
+//! @warning Call the clipboard functions only on the main thread.
 class Clipboard {
   public:
-    //! Provides the clipboard data for one of the offered MIME types; an empty vector means zero-length data.
+    //! A function that produces the clipboard data for one MIME type.
     //!
-    //! The provider runs on the thread that requests the data (with SDL's internal store, e.g. the dummy driver, the
-    //! thread calling getData or getText; with a native driver normally the main thread, while events are pumped or
-    //! inside setData). A provider that throws terminates the program.
-    //! @warning The provider must not set or clear the clipboard from inside a call; the returned buffer would be freed
-    //! before it is copied.
+    //! setData installs a provider with the MIME types it offers. Each time the data is requested, the provider is
+    //! called with one of those types and returns the data; an empty vector means zero-length data. On a platform
+    //! with no system clipboard (such as the dummy video driver), it runs on the thread that calls getData or getText.
+    //! Otherwise it normally runs on the main thread, while events are pumped or inside setData. A provider that
+    //! throws std::bad_alloc gives no data; any other exception terminates the program.
+    //!
+    //! The provider is kept until the clipboard is set again or cleared, or the video subsystem quits, so anything it
+    //! refers to must live that long. Capturing the data by value is the simplest way:
+    //!
+    //! @code{.cpp}
+    //! std::string const text = "Hello";
+    //! Clipboard::setData([text](std::string const &) { return std::vector<Uint8>(text.begin(), text.end()); },
+    //!                    {"text/plain", "text/plain;charset=utf-8"});
+    //! @endcode
+    //!
+    //! @warning The provider must not set or clear the clipboard while it runs.
     using DataProvider = std::function<std::vector<Uint8>(std::string const &mimeType)>;
 
-    //! Not constructible: all members are static.
     Clipboard() = delete;
 
-    //! Sets the clipboard text.
+    //! Puts text on the clipboard.
     //!
     //! @see SDL_SetClipboardText
     static bool setText(char const *text) noexcept;
 
-    //! Gets the clipboard text.
+    //! Returns the text on the clipboard.
     //!
     //! @see SDL_GetClipboardText
     static std::string getText() noexcept;
 
-    //! Reports whether the clipboard has non-empty text.
+    //! Tests whether the clipboard holds text.
     //!
     //! @see SDL_HasClipboardText
     static bool hasText() noexcept;
 
-    //! Sets the primary selection text, separate from the clipboard data.
+    //! Sets the primary selection text.
     //!
     //! @see SDL_SetPrimarySelectionText
     static bool setPrimarySelectionText(char const *text) noexcept;
 
-    //! Gets the primary selection text.
+    //! Returns the primary selection text.
     //!
     //! @see SDL_GetPrimarySelectionText
     static std::string getPrimarySelectionText() noexcept;
 
-    //! Reports whether the primary selection has non-empty text.
+    //! Tests whether the primary selection holds text.
     //!
     //! @see SDL_HasPrimarySelectionText
     static bool hasPrimarySelectionText() noexcept;
 
-    //! Offers data in several MIME types, produced on demand by a provider.
+    //! Offers data in several MIME types, produced on demand.
     //!
     //! @see SDL_SetClipboardData
     static bool setData(DataProvider provider, std::vector<std::string> const &mimeTypes) noexcept;
 
-    //! Clears the clipboard data and destroys an installed provider.
+    //! Clears the clipboard.
     //!
     //! @see SDL_ClearClipboardData
     static bool clear() noexcept;
 
-    //! Gets the clipboard data for a MIME type.
+    //! Returns the clipboard data of a MIME type.
     //!
     //! @see SDL_GetClipboardData
     [[nodiscard]] static SdlPtr<Uint8[]> getData(char const *mimeType, std::size_t &size) noexcept;
 
-    //! Reports whether the clipboard offers a MIME type.
+    //! Tests whether the clipboard offers a MIME type.
     //!
     //! @see SDL_HasClipboardData
     static bool hasData(char const *mimeType) noexcept;
 
-    //! Gets the MIME types the clipboard offers.
+    //! Returns the MIME types the clipboard offers.
     //!
     //! @see SDL_GetClipboardMimeTypes
     [[nodiscard]] static std::vector<std::string> getMimeTypes() noexcept;

@@ -24,25 +24,38 @@ class GPUShader;
 class GPUTexture;
 class GPUTransferBuffer;
 
-//! A copyable share of a GPU device, or a borrowed view of one.
+//! A GPU device, from which GPU resources and command buffers are made.
 //!
-//! A GPUDevice is in one of three kinds. An empty GPUDevice has no device. An owner holds a share of a device it
-//! created or adopted; copies of an owner own the same device, and the last owner copy destroys it. A device has no
-//! reference count, and the resources created from a GPUDevice keep copies of it, so the device outlives them. A
-//! borrowed GPUDevice (see borrow) only observes a device that someone else owns.
+//! A GPU device gives an application direct use of the graphics hardware, to draw with its own shaders. Create one by
+//! naming the shader formats the application can provide, and claim a window (claimWindow) to draw to it. The
+//! resources that drawing needs are made from the device: GPUShader, GPUGraphicsPipeline, GPUBuffer, GPUTexture,
+//! GPUSampler and GPUTransferBuffer. To draw, acquire a GPUCommandBuffer, record passes in it and submit it. A Renderer
+//! can draw with a GPU device too (see the Renderer constructor that takes a GPUDevice).
 //!
-//! An owner holds the video subsystem: the creating constructors initialize video if needed, and video quits with the
-//! last hold. Keep a Subsystem or Session at application scope.
+//! Copies of a GPUDevice share one device, which is destroyed with the last copy. Everything made from a GPUDevice
+//! keeps a copy of it, so the device stays alive while any resource, command buffer or fence made from it exists.
 //!
-//! After SDL_Quit every copy reads as empty and makes no destroy call, so the device leaks.
+//! A borrowed GPUDevice (see borrow) refers to a device that something else owns, such as the device a GPU renderer
+//! created for itself. It never destroys the device and does not keep it alive, and it becomes empty when the device
+//! is destroyed. owns tells whether a GPUDevice owns its device or borrows it.
 //!
-//! A GPUDevice never converts implicitly to SDL_GPUDevice *. Call get for the pointer, or release to give up ownership
-//! of it.
+//! A GPUDevice that owns a device keeps the video subsystem initialized while it exists. When the last one is
+//! destroyed, the video subsystem quits unless something else keeps it initialized, so keep a Session or a Subsystem
+//! for the life of the application.
 //!
-//! @warning    A raw SDL_DestroyGPUDevice on the get() of an owner is not detected by the owners and the resources.
-//! @warning    release disowns every copy of the device.
-//! @warning    Use from several threads follows the threading rules in SDL_gpu.h; claim a window on the window's
-//!             thread.
+//! A default-constructed or moved-from GPUDevice is empty: get returns nullptr and its functions fail. After SDL_Quit,
+//! every GPUDevice is empty, and a device that still existed is never destroyed; destroy every GPUDevice, and
+//! everything made from it, before SDL_Quit.
+//!
+//! Functions report failure with false, nullptr, 0 or an empty object; call SDL_GetError for the reason.
+//!
+//! get returns the SDL_GPUDevice, for SDL functions that GPUDevice doesn't provide.
+//!
+//! @warning    Do not call SDL_DestroyGPUDevice on the pointer that get returns. The GPUDevices that share the device,
+//!             and everything made from it, would go on using it.
+//! @warning    release gives up ownership for every copy of the GPUDevice, not only for the one it is called on.
+//! @warning    Using a device from several threads is subject to the threading rules in SDL_gpu.h. Claim a window on
+//!             the thread that created the window.
 //! @see SDL_GPUDevice, SDL_DestroyGPUDevice
 
 class GPUDevice {
@@ -50,147 +63,165 @@ class GPUDevice {
     //! Creates a GPU device.
     GPUDevice(SDL_GPUShaderFormat formats, bool debugMode, char const *name = nullptr);
 
-    //! Creates a GPU device with properties.
+    //! Creates a GPU device from a set of properties.
     explicit GPUDevice(Properties const &props);
 
-    //! Takes ownership of a GPU device, and holds the video subsystem.
+    //! Takes ownership of a GPU device.
     explicit GPUDevice(SDL_GPUDevice *device = nullptr) noexcept;
 
-    //! Borrows a GPU device without owning it.
+    //! Makes a GPUDevice that refers to a device without owning it.
     [[nodiscard]] static GPUDevice borrow(SDL_GPUDevice *device) noexcept;
 
     //! Destroys the GPUDevice.
     //!
-    //! The last owner copy destroys the device, and then the video hold is let go.
+    //! The device itself is destroyed only if this GPUDevice owns it and no other GPUDevice shares it.
     //!
     //! @see SDL_DestroyGPUDevice
     ~GPUDevice() = default;
 
-    //! Copy constructor.
-    //!
-    //! A copy of an owner owns the same device; a copy of a borrowed GPUDevice is borrowed.
-    //!
-    //! @param other The GPUDevice to copy
+    //! Copies a GPUDevice; the copies share one device.
     GPUDevice(GPUDevice const &other) noexcept = default;
 
-    //! Copy-assignment operator.
+    //! Assigns a copy of a GPUDevice.
     GPUDevice &operator=(GPUDevice const &other) noexcept;
 
-    //! Move constructor.
+    //! Moves a GPUDevice.
     GPUDevice(GPUDevice &&other) noexcept;
 
-    //! Move-assignment operator.
+    //! Move-assigns a GPUDevice.
     GPUDevice &operator=(GPUDevice &&other) noexcept;
 
-    //! Returns the device, or nullptr if there is none, or if a borrowed one was destroyed or SDL_Quit ran.
+    //! Returns the device.
     SDL_GPUDevice *get() const noexcept;
 
-    //! Returns true if this GPUDevice is an owner of a live device, false if it is empty or borrowed.
+    //! Tests whether the GPUDevice owns its device.
     bool owns() const noexcept;
 
-    //! Gives up the device and returns it, or nullptr if there is none.
+    //! Gives up ownership of the device and returns it.
     SDL_GPUDevice *release() noexcept;
 
-    //! Gains ownership of a new device, letting go of the old one.
+    //! Replaces the device with another, or with none.
     void reset(SDL_GPUDevice *device = nullptr) noexcept;
 
-    //! Exchanges two GPUDevices.
+    //! Exchanges the contents of two GPUDevices.
     void swap(GPUDevice &other) noexcept;
 
-    //! Exchanges two GPUDevices.
+    //! Exchanges the contents of two GPUDevices.
     //!
-    //! Found by argument-dependent lookup, so call it unqualified:
+    //! The same as a.swap(b). It is found by argument-dependent lookup, so call it unqualified:
     //! `using std::swap; swap(a, b);`
     //!
     //! @param a,b The GPUDevices to exchange
     friend void swap(GPUDevice &a, GPUDevice &b) noexcept { a.swap(b); }
 
-    //! Returns true if a device is available (see get).
+    //! Tests whether the GPUDevice has a device.
     //!
-    //! @return true if a device is available
+    //! A GPUDevice is empty if it was default-constructed, moved from, released or reset to nothing, if it is borrowed
+    //! and its device has been destroyed, or after SDL_Quit.
+    //!
+    //! @return true if the GPUDevice has a device.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! @name Drivers
-    //! These tell which GPU drivers are available, before a device is created. supportsShaderFormats and
-    //! supportsProperties return false unless the video subsystem is initialized.
+    //! These tell which GPU drivers there are, before a device is created. supportsShaderFormats and supportsProperties
+    //! need the video subsystem: they return false if it isn't initialized.
     //! @{
 
     //! Returns the number of GPU drivers built into SDL.
     //!
-    //! Some of them may not work on this system.
+    //! Every driver that SDL was built with is counted, whether or not it works on this system. To find out whether
+    //! one does, give its name to supportsShaderFormats.
     //!
-    //! @return The number of drivers
+    //! @return The number of drivers.
     //! @see SDL_GetNumGPUDrivers
     static int getNumDrivers() { return SDL_GetNumGPUDrivers(); }
 
-    //! Returns the name of a GPU driver built into SDL, such as "vulkan", "direct3d12" or "metal", or nullptr if the
-    //! index is out of range.
+    //! Returns the name of a GPU driver built into SDL.
+    //!
+    //! The names are short identifiers such as "vulkan", "direct3d12" and "metal". The drivers are listed in the order
+    //! in which they are tried when a device is created without naming one.
     //!
     //! @param index The index of the driver, from 0 to getNumDrivers() - 1
-    //! @return The name of the driver, or nullptr
+    //! @return The name of the driver, or nullptr if the index is out of range.
     //! @see SDL_GetGPUDriver
     static char const *getDriverName(int index) { return SDL_GetGPUDriver(index); }
 
-    //! Returns true if a driver that accepts any of the shader formats is available on this system.
+    //! Tests whether a driver that accepts any of a set of shader formats works on this system.
+    //!
+    //! If it returns true, a device can be created with the same shader formats and driver name.
     //!
     //! @param formats The shader formats (SDL_GPU_SHADERFORMAT_* flags, combined with |)
     //! @param name The name of the driver to check, or nullptr to check them all
-    //! @return true if a driver is available
+    //! @return true if such a driver works on this system.
     //! @see SDL_GPUSupportsShaderFormats
     static bool supportsShaderFormats(SDL_GPUShaderFormat formats, char const *name = nullptr) {
         return SDL_GPUSupportsShaderFormats(formats, name);
     }
 
-    //! Returns true if a device could be created with the properties.
+    //! Tests whether a device could be created from a set of properties.
+    //!
+    //! The properties are the ones that the constructor that takes a Properties accepts.
     //!
     //! @param props The properties
-    //! @return true if a device could be created
+    //! @return true if a device could be created.
     //! @see SDL_GPUSupportsProperties
     static bool supportsProperties(Properties const &props) { return SDL_GPUSupportsProperties(props.get()); }
 
     //! @}
 
     //! @name Device values
-    //! These describe a device. A function returns the value given on failure (for example, when no device is owned);
-    //! call SDL_GetError for the reason.
+    //! These describe the device. On failure (for example, when the GPUDevice is empty), each returns the value given
+    //! below; call SDL_GetError for the reason.
     //! @{
 
-    //! Returns the name of the device's driver, or nullptr on failure.
+    //! Returns the name of the device's driver.
     //!
-    //! @return The name of the driver, or nullptr
+    //! It is one of the names that getDriverName returns, such as "vulkan".
+    //!
+    //! @return The name of the driver, or nullptr on failure.
     //! @see SDL_GetGPUDeviceDriver
     char const *getDriver() const { return SDL_GetGPUDeviceDriver(get()); }
 
-    //! Returns the shader formats the device accepts (SDL_GPU_SHADERFORMAT_* flags), or 0 on failure.
+    //! Returns the shader formats the device accepts.
     //!
-    //! @return The shader formats, or 0
+    //! A shader created on the device must be in one of these formats.
+    //!
+    //! @return The shader formats (SDL_GPU_SHADERFORMAT_* flags), or 0 on failure.
     //! @see SDL_GetGPUShaderFormats
     SDL_GPUShaderFormat getShaderFormats() const { return SDL_GetGPUShaderFormats(get()); }
 
-    //! Returns the device's properties, such as its name and driver version, as a borrowed Properties (it never
-    //! destroys them; they are destroyed with the device), or an empty Properties if no device is owned.
+    //! Returns the device's properties.
     //!
-    //! @return The device's properties
+    //! The properties describe the device, with values such as its name (SDL_PROP_GPU_DEVICE_NAME_STRING) and the name
+    //! and version of its driver. Which ones are present depends on the driver. They belong to the device: the returned
+    //! Properties never destroys them, and they are destroyed with the device.
+    //!
+    //! @return The device's properties, or an empty Properties if the GPUDevice is empty.
     //! @see SDL_GetGPUDeviceProperties
     Properties getProperties() const { return Properties::borrow(SDL_GetGPUDeviceProperties(get())); }
 
-    //! Returns true if the device can create textures of a format, type and usage.
+    //! Tests whether the device can create textures of a format, type and usage.
+    //!
+    //! Not every device supports every format for every usage, so test a combination before relying on it. It returns
+    //! false if the GPUDevice is empty.
     //!
     //! @param format The texture format
     //! @param type The texture type
     //! @param usage The texture usage (SDL_GPU_TEXTUREUSAGE_* flags, combined with |)
-    //! @return true if the textures are supported
+    //! @return true if the textures are supported.
     //! @see SDL_GPUTextureSupportsFormat
     bool textureSupportsFormat(SDL_GPUTextureFormat format, SDL_GPUTextureType type,
                                SDL_GPUTextureUsageFlags usage) const {
         return SDL_GPUTextureSupportsFormat(get(), format, type, usage);
     }
 
-    //! Returns true if the device can create multisampled textures of a format with a sample count.
+    //! Tests whether the device can create multisampled textures of a format with a sample count.
+    //!
+    //! It returns false if the GPUDevice is empty.
     //!
     //! @param format The texture format
     //! @param sampleCount The sample count
-    //! @return true if the textures are supported
+    //! @return true if the textures are supported.
     //! @see SDL_GPUTextureSupportsSampleCount
     bool textureSupportsSampleCount(SDL_GPUTextureFormat format, SDL_GPUSampleCount sampleCount) const {
         return SDL_GPUTextureSupportsSampleCount(get(), format, sampleCount);
@@ -199,32 +230,39 @@ class GPUDevice {
     //! @}
 
     //! @name Windows
-    //! These let the device draw to a window, through the window's swapchain. A function that returns bool returns
-    //! false on failure (for example, when no device is owned, or the window isn't claimed by the device); call
-    //! SDL_GetError for the reason.
+    //! These let the device draw to a window through the window's swapchain, the textures that are drawn to and then
+    //! shown in the window. Apart from claimWindow, they need a window that this device has claimed. A function that
+    //! returns bool returns false on failure (for example, when the GPUDevice is empty, or the window isn't claimed by
+    //! the device); call SDL_GetError for the reason.
     //! @{
 
-    //! Claims a window, creating a swapchain for it, so the device can draw to it.
+    //! Claims a window, so that the device can draw to it.
     bool claimWindow(Window const &window);
 
-    //! Releases a window claimed by the device, destroying its swapchain.
+    //! Releases a window that the device claimed.
     void releaseWindow(Window const &window);
 
-    //! Returns true if a claimed window supports a swapchain composition.
+    //! Tests whether a claimed window supports a swapchain composition.
+    //!
+    //! The swapchain composition is the format and color space of the swapchain's textures, for standard or high
+    //! dynamic range. Test a composition before giving it to setSwapchainParameters.
     //!
     //! @param window The window, claimed by the device
     //! @param composition The swapchain composition
-    //! @return true if the composition is supported
+    //! @return true if the composition is supported.
     //! @see SDL_WindowSupportsGPUSwapchainComposition
     bool windowSupportsSwapchainComposition(Window const &window, SDL_GPUSwapchainComposition composition) const {
         return SDL_WindowSupportsGPUSwapchainComposition(get(), window.get(), composition);
     }
 
-    //! Returns true if a claimed window supports a present mode.
+    //! Tests whether a claimed window supports a present mode.
+    //!
+    //! The present mode is how finished frames are timed against the display's refresh. Test a present mode before
+    //! giving it to setSwapchainParameters.
     //!
     //! @param window The window, claimed by the device
     //! @param presentMode The present mode
-    //! @return true if the present mode is supported
+    //! @return true if the present mode is supported.
     //! @see SDL_WindowSupportsGPUPresentMode
     bool windowSupportsPresentMode(Window const &window, SDL_GPUPresentMode presentMode) const {
         return SDL_WindowSupportsGPUPresentMode(get(), window.get(), presentMode);
@@ -232,20 +270,27 @@ class GPUDevice {
 
     //! Changes the swapchain composition and present mode of a claimed window.
     //!
+    //! A claimed window starts with SDL_GPU_SWAPCHAINCOMPOSITION_SDR and SDL_GPU_PRESENTMODE_VSYNC, a combination that
+    //! is always supported. The call fails if the window doesn't support the composition or the present mode. A change
+    //! of composition can change the format of the swapchain's textures (see getSwapchainTextureFormat).
+    //!
     //! @param window The window, claimed by the device
     //! @param composition The swapchain composition. It must be supported (see windowSupportsSwapchainComposition).
     //! @param presentMode The present mode. It must be supported (see windowSupportsPresentMode).
-    //! @return true on success
+    //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetGPUSwapchainParameters
     bool setSwapchainParameters(Window const &window, SDL_GPUSwapchainComposition composition,
                                 SDL_GPUPresentMode presentMode) {
         return SDL_SetGPUSwapchainParameters(get(), window.get(), composition, presentMode);
     }
 
-    //! Returns the texture format of a claimed window's swapchain, or SDL_GPU_TEXTUREFORMAT_INVALID on failure.
+    //! Returns the texture format of a claimed window's swapchain.
+    //!
+    //! A graphics pipeline that draws to the window's swapchain texture needs this format as its color target format.
+    //! The format can change when setSwapchainParameters changes the composition.
     //!
     //! @param window The window, claimed by the device
-    //! @return The texture format
+    //! @return The texture format, or SDL_GPU_TEXTUREFORMAT_INVALID on failure.
     //! @see SDL_GetGPUSwapchainTextureFormat
     SDL_GPUTextureFormat getSwapchainTextureFormat(Window const &window) const {
         return SDL_GetGPUSwapchainTextureFormat(get(), window.get());
@@ -253,68 +298,78 @@ class GPUDevice {
 
     //! Waits until a swapchain texture of a claimed window is available.
     //!
+    //! It blocks the calling thread until GPUCommandBuffer::acquireSwapchainTexture can give a texture for the window.
+    //! GPUCommandBuffer::waitAndAcquireSwapchainTexture waits and acquires in one call. Call this on the thread that
+    //! created the window.
+    //!
     //! @param window The window, claimed by the device
-    //! @return true on success
+    //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_WaitForGPUSwapchain
     bool waitForSwapchain(Window const &window) { return SDL_WaitForGPUSwapchain(get(), window.get()); }
 
-    //! Sets the number of frames that can be rendering at once, from 1 to 3.
+    //! Sets how many frames can be in flight at once.
     //!
-    //! The default is 2. Fewer frames lowers the latency, but may lower the frame rate.
+    //! A frame is in flight from when it is submitted until the GPU has finished it. While the allowed number of frames
+    //! is in flight, GPUCommandBuffer::acquireSwapchainTexture gives an empty GPUTexture and
+    //! GPUCommandBuffer::waitAndAcquireSwapchainTexture waits. The default is 2. Fewer frames lower the latency, but
+    //! may lower the frame rate.
     //!
-    //! @param count The number of frames. A value outside 1 to 3 is clamped, but on a device created in debug mode it
-    //! fails an SDL assertion first.
-    //! @return true on success
+    //! @param count The number of frames, from 1 to 3. A value outside 1 to 3 is clamped, but on a device created in
+    //! debug mode it fails an SDL assertion first.
+    //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetGPUAllowedFramesInFlight
     bool setAllowedFramesInFlight(Uint32 count) { return SDL_SetGPUAllowedFramesInFlight(get(), count); }
 
     //! @}
 
     //! @name Resources
-    //! These create resources that belong to this device. Include the resource's header (for example
-    //! <Sdlx/GPUTexture.h>) to call its function, because GPUDevice.h only forward-declares the resource classes. Each
-    //! returns an empty object on failure (for example, when this GPUDevice is empty); call SDL_GetError for the
-    //! reason.
+    //! These create resources that belong to this device. Each does the same as the matching constructor of the
+    //! resource's class, and returns an empty object on failure (for example, when this GPUDevice is empty); call
+    //! SDL_GetError for the reason. To call one, include the resource's header (for example `<Sdlx/GPUTexture.h>`),
+    //! because GPUDevice.h only declares the names of the resource classes.
     //! @{
 
-    //! Creates a buffer (see the matching GPUBuffer constructor).
+    //! Creates a buffer.
     [[nodiscard]] GPUBuffer createBuffer(SDL_GPUBufferCreateInfo const &info) const;
 
-    //! Creates a transfer buffer (see the matching GPUTransferBuffer constructor).
+    //! Creates a transfer buffer.
     [[nodiscard]] GPUTransferBuffer createTransferBuffer(SDL_GPUTransferBufferCreateInfo const &info) const;
 
-    //! Creates a sampler (see the matching GPUSampler constructor).
+    //! Creates a sampler.
     [[nodiscard]] GPUSampler createSampler(SDL_GPUSamplerCreateInfo const &info) const;
 
-    //! Creates a shader (see the matching GPUShader constructor).
+    //! Creates a shader.
     [[nodiscard]] GPUShader createShader(SDL_GPUShaderCreateInfo const &info) const;
 
-    //! Creates a graphics pipeline (see the matching GPUGraphicsPipeline constructor).
+    //! Creates a graphics pipeline.
     [[nodiscard]] GPUGraphicsPipeline createGraphicsPipeline(SDL_GPUGraphicsPipelineCreateInfo const &info) const;
 
-    //! Creates a texture (see the matching GPUTexture constructor).
+    //! Creates a texture.
     [[nodiscard]] GPUTexture createTexture(SDL_GPUTextureCreateInfo const &info) const;
 
     //! @}
 
     //! @name Commands and synchronization
-    //! These start work on the device and wait for it. A function that returns bool returns false on failure (for
-    //! example, when this GPUDevice is empty); call SDL_GetError for the reason.
+    //! These start work on the device and wait for it to finish. A function that returns bool returns false on failure
+    //! (for example, when this GPUDevice is empty); call SDL_GetError for the reason.
     //! @{
 
-    //! Acquires a command buffer to record commands in (see the matching GPUCommandBuffer constructor).
+    //! Acquires a command buffer to record commands in.
     [[nodiscard]] GPUCommandBuffer acquireCommandBuffer();
 
     //! Waits until the device has finished all of its work.
     //!
-    //! @return true on success
+    //! It blocks the calling thread until every submitted command buffer has finished on the GPU. To wait for
+    //! particular command buffers only, use their fences (see waitForFences).
+    //!
+    //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_WaitForGPUIdle
     bool waitForIdle() { return SDL_WaitForGPUIdle(get()); }
 
     //! Waits until all, or any, of a set of fences are signaled.
     bool waitForFences(bool waitAll, GPUFence const *fences, Uint32 count);
 
-    //! Returns true if a fence is signaled, meaning that the work it follows has finished.
+    //! Tests whether a fence is signaled.
     bool queryFence(GPUFence const &fence) const;
 
     //! Releases a fence.

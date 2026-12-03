@@ -19,23 +19,36 @@ class SubsystemHold;
 struct SubsystemHoldState;
 } // namespace detail
 
-//! A move-only owner of one open reference to a sensor, or a borrowed handle to a sensor someone else keeps open.
+//! An open sensor, such as an accelerometer or a gyroscope.
 //!
-//! The owner holds the sensor subsystem for as long as it owns the reference. A Sensor reads as empty once the sensor
-//! is really closed (the last reference closed, sensor quit or SDL_Quit) or after SDL_Quit; a dead owner makes no close
-//! call.
+//! Open a sensor with open, using an ID from getAll, then read its latest values with getData; getType tells what the
+//! values mean. The values are updated when events are pumped, or by update. The static functions list the sensors and
+//! describe a sensor by its ID before it is opened.
 //!
-//! The functions refuse an empty Sensor or an invalid argument themselves, with an invalid-parameter error. Failures
-//! return 0, false, an empty string or another failure value, with the reason in SDL_GetError.
+//! A sensor stays open while anything has it open: opening a sensor that is already open gives the same sensor, which
+//! is closed when the last of them closes it. A Sensor is move-only. One that opened its sensor, or was given it, keeps
+//! it open and keeps the sensor subsystem initialized (initializing it if needed) until it is destroyed. A Sensor from
+//! borrow or fromID uses a sensor that something else keeps open: it neither keeps the sensor open nor keeps the
+//! subsystem initialized.
 //!
-//! @warning Real sensors exist only on some hosts (the Windows sensor driver); the Linux dummy driver has none.
+//! When the sensor is closed, or after SDL_Quit, every Sensor that refers to it is empty: get returns nullptr and its
+//! functions fail. A default-constructed, moved-from or released Sensor, or one whose sensor failed to open, is empty
+//! too.
+//!
+//! Functions report failure with false, 0, -1, SDL_SENSOR_INVALID, or an empty string or vector; call SDL_GetError for
+//! the reason.
+//!
+//! get returns the SDL_Sensor, for SDL functions that Sensor doesn't provide.
+//!
+//! @warning Do not call SDL_CloseSensor on the pointer that get returns.
+//! @note Sensors exist only on some systems, such as phones and Windows PCs that have them. On Linux, which has no
+//! sensor driver, getAll finds none.
 //! @see SDL_Sensor
 class Sensor {
   public:
-    //! Makes an empty Sensor.
     Sensor() noexcept = default;
 
-    //! Adopts one open reference to a sensor (from SDL_OpenSensor): this object closes it.
+    //! Takes ownership of an open sensor.
     explicit Sensor(SDL_Sensor *sensor) noexcept;
 
     //! Opens a sensor.
@@ -43,117 +56,125 @@ class Sensor {
     //! @see SDL_OpenSensor
     [[nodiscard]] static Sensor open(SDL_SensorID id) noexcept;
 
-    //! Returns a Sensor that observes a sensor without owning it.
+    //! Makes a Sensor that uses a sensor without owning it.
     [[nodiscard]] static Sensor borrow(SDL_Sensor *sensor) noexcept;
 
-    //! Gets a borrowed handle to an open sensor by instance ID.
+    //! Makes a Sensor that uses an open sensor, found by its ID, without owning it.
     //!
     //! @see SDL_GetSensorFromID
     [[nodiscard]] static Sensor fromID(SDL_SensorID id) noexcept;
 
-    //! Closes the sensor reference if this object owns it and the sensor has not already been closed.
+    //! Destroys the Sensor.
+    //!
+    //! @see SDL_CloseSensor
     ~Sensor();
 
-    //! Not allowed: the reference has one owner.
     Sensor(Sensor const &) = delete;
 
-    //! Not allowed: the reference has one owner.
+    //! Not allowed: a Sensor is move-only.
     Sensor &operator=(Sensor const &) = delete;
 
-    //! Takes the sensor of another Sensor, which is left empty.
+    //! Moves a sensor from another Sensor.
     Sensor(Sensor &&other) noexcept;
 
-    //! Closes the owned reference and takes the sensor of another Sensor.
+    //! Replaces the sensor with one moved from another Sensor.
     //!
     //! @see SDL_CloseSensor
     Sensor &operator=(Sensor &&other) noexcept;
 
-    //! Gets the sensor.
+    //! Returns the sensor.
     SDL_Sensor *get() const noexcept;
 
-    //! Tells whether this object owns an open reference.
+    //! Tells whether the Sensor owns its sensor.
     //!
-    //! @return true for an owner of a live sensor.
+    //! A Sensor owns the sensor it opened or was given, and keeps it open until it is destroyed; one from borrow or
+    //! fromID does not.
+    //!
+    //! @return true if the Sensor owns its sensor and is not empty.
     bool owns() const noexcept { return owns_ && get() != nullptr; }
 
-    //! Gives up the sensor without closing it, and drops the observation and the subsystem hold.
+    //! Gives up the sensor without closing it.
     SDL_Sensor *release() noexcept;
 
-    //! Closes the owned reference and adopts another, like the constructor.
+    //! Replaces the sensor with another.
     //!
     //! @see SDL_CloseSensor
     void reset(SDL_Sensor *sensor = nullptr) noexcept;
 
-    //! Exchanges the sensors and ownership with another Sensor.
+    //! Exchanges sensors with another Sensor.
     void swap(Sensor &other) noexcept;
 
     //! Exchanges two Sensors.
     //!
-    //! @param a The first Sensor.
-    //! @param b The second Sensor.
+    //! It does what a.swap(b) does. It is found by argument-dependent lookup, so call it unqualified.
+    //!
+    //! @param a,b The Sensors to exchange
     friend void swap(Sensor &a, Sensor &b) noexcept { a.swap(b); }
 
-    //! Tells whether there is a sensor.
+    //! Tests whether the Sensor holds a sensor.
     //!
-    //! @return true if get() is not nullptr.
+    //! A Sensor is empty if it was default-constructed, moved from, released or reset to nullptr, if its sensor failed
+    //! to open, if the sensor has been closed, or after SDL_Quit.
+    //!
+    //! @return true if the Sensor holds a sensor.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
-    //! Gets the IDs of the attached sensors.
+    //! Returns the IDs of the connected sensors.
     //!
     //! @see SDL_GetSensors
     static std::vector<SDL_SensorID> getAll() noexcept;
 
-    //! Gets the name of a sensor by ID.
+    //! Returns the name of a sensor.
     //!
     //! @see SDL_GetSensorNameForID
     static std::string getNameForID(SDL_SensorID id) noexcept;
 
-    //! Gets the type of a sensor by ID.
+    //! Returns the type of a sensor.
     //!
     //! @see SDL_GetSensorTypeForID
     static SDL_SensorType getTypeForID(SDL_SensorID id) noexcept;
 
-    //! Gets the platform-dependent type of a sensor by ID.
+    //! Returns the platform-dependent type of a sensor.
     //!
     //! @see SDL_GetSensorNonPortableTypeForID
     static int getNonPortableTypeForID(SDL_SensorID id) noexcept;
 
-    //! Updates the open sensors.
+    //! Updates the values of the open sensors.
     //!
     //! @see SDL_UpdateSensors
     static void update() noexcept;
 
-    //! Gets the properties of the sensor.
+    //! Returns the sensor's properties.
     //!
     //! @see SDL_GetSensorProperties
     Properties getProperties() const noexcept;
 
-    //! Gets the name of the sensor.
+    //! Returns the name of the sensor.
     //!
     //! @see SDL_GetSensorName
     std::string getName() const noexcept;
 
-    //! Gets the type of the sensor.
+    //! Returns the type of the sensor.
     //!
     //! @see SDL_GetSensorType
     SDL_SensorType getType() const noexcept;
 
-    //! Gets the platform-dependent type of the sensor.
+    //! Returns the platform-dependent type of the sensor.
     //!
     //! @see SDL_GetSensorNonPortableType
     int getNonPortableType() const noexcept;
 
-    //! Gets the instance ID of the sensor.
+    //! Returns the ID of the sensor.
     //!
     //! @see SDL_GetSensorID
     SDL_SensorID getID() const noexcept;
 
-    //! Gets the current data of the sensor.
+    //! Gets the latest values of the sensor.
     //!
     //! @see SDL_GetSensorData
     bool getData(float *data, int numValues) const noexcept;
 
-    //! Gets the current data of the sensor as a vector.
+    //! Returns the latest values of the sensor.
     //!
     //! @see SDL_GetSensorData
     std::vector<float> getData(int numValues) const noexcept;

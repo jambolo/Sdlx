@@ -15,89 +15,93 @@ namespace detail {
 struct GPUCommandBufferState;
 } // namespace detail
 
-//! A GPU texture: an owner, or a borrowed swapchain texture.
+//! An image on the GPU, which shaders can read and render passes can draw to.
 //!
-//! A GPUTexture is either an owner, or a borrowed swapchain texture. An owner owns at most one texture, and keeps a
-//! copy of the GPUDevice that created it. It releases the texture when the GPUTexture is destroyed or given a different
-//! texture. The texture is freed once the GPU has finished with it. A default-constructed or moved-from GPUTexture owns
-//! nothing.
+//! A texture holds texels that drawing reads, as a sampled or storage texture, or writes, as a color or depth-stencil
+//! target. Its type, format, size, number of mip levels and usage flags are fixed when it is created. Create one from
+//! a GPUDevice (with the constructor, GPUDevice::createTexture or createFromSurface), fill it with a GPUUploader or in
+//! a GPUCopyPass, and bind it in a GPURenderPass or name it as a target when a render pass begins. getInfo returns the
+//! description the texture was created with, including its size and format.
 //!
-//! A borrowed swapchain texture comes from GPUCommandBuffer::acquireSwapchainTexture or
-//! GPUCommandBuffer::waitAndAcquireSwapchainTexture. It belongs to the swapchain, so a GPUTexture never releases it,
-//! and it reads as empty once its command buffer is submitted or otherwise finished. owns tells the two kinds apart.
+//! A GPUTexture is move-only, and releases its texture when it is destroyed. The texture is freed once the GPU has
+//! finished with it. A GPUTexture keeps its device alive: the device is not destroyed while a texture created from it
+//! exists.
 //!
-//! A texture has no reference count, so a GPUTexture can be moved but not copied.
+//! A GPUTexture can also hold a window's swapchain texture, the texture that is drawn to and then shown in the window.
+//! GPUCommandBuffer::acquireSwapchainTexture and GPUCommandBuffer::waitAndAcquireSwapchainTexture give one. A swapchain
+//! texture belongs to the window, so the GPUTexture never releases it, and owns returns false for it. It becomes empty
+//! once its command buffer is submitted, cancelled or destroyed.
 //!
-//! The GPUTexture keeps a copy of its GPUDevice, so the device lives at least as long as the texture. A GPUTexture
-//! reads as empty after SDL_Quit (it makes no release call; the GPU objects leak with the device) and, for a texture of
-//! a borrowed GPUDevice, once that device is destroyed.
+//! A default-constructed or moved-from GPUTexture is empty: get returns nullptr. A GPUTexture also becomes empty after
+//! SDL_Quit, and one created from a borrowed GPUDevice becomes empty when that device is destroyed. A texture that
+//! still exists at SDL_Quit is never released.
 //!
-//! A texture can't be asked for its size or format, so a GPUTexture keeps a copy of the description it was created with
-//! (see getInfo).
+//! On failure, a constructor leaves the GPUTexture empty; call SDL_GetError for the reason.
 //!
-//! A GPUTexture never converts implicitly to SDL_GPUTexture *. Call get for the pointer, or release to give up
-//! ownership of it.
+//! get returns the SDL_GPUTexture, for the SDL functions and structures that take one.
 //!
-//! @warning    A texture of a borrowed GPUDevice does not keep the device alive.
-//! @warning    Don't adopt a swapchain texture (from SDL_AcquireGPUSwapchainTexture). It belongs to the swapchain. The
-//!             swapchain functions of GPUCommandBuffer give one.
+//! @warning    A texture created from a borrowed GPUDevice does not keep the device alive.
+//! @warning    Do not call SDL_ReleaseGPUTexture on the pointer that get returns.
+//! @warning    Do not give a GPUTexture a swapchain texture from SDL_AcquireGPUSwapchainTexture, because it would
+//!             release it. Use the swapchain functions of GPUCommandBuffer instead.
 //! @see SDL_GPUTexture, SDL_ReleaseGPUTexture
 
 class GPUTexture {
   public:
-    //! Creates a texture.
+    //! Creates a texture from a description.
     GPUTexture(GPUDevice const &device, SDL_GPUTextureCreateInfo const &info);
 
-    //! Takes ownership of a texture.
+    //! Takes ownership of an existing texture.
     GPUTexture(GPUDevice const &device, SDL_GPUTexture *texture, SDL_GPUTextureCreateInfo const &info = {}) noexcept;
 
-    //! Creates a 2D texture with one layer from a surface, and uploads the pixels.
+    //! Creates a 2D texture that holds a surface's pixels.
     [[nodiscard]] static GPUTexture createFromSurface(GPUDevice const &device, Surface const &surface,
                                                       SDL_GPUTextureFormat format = SDL_GPU_TEXTUREFORMAT_INVALID,
                                                       SDL_GPUTextureUsageFlags usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
                                                       bool mipmaps = false);
 
-    //! Creates a GPUTexture that owns nothing.
+    //! Creates an empty GPUTexture.
     GPUTexture() noexcept;
 
-    //! Destroys the GPUTexture, releasing the owned texture if there is one.
+    //! Destroys the GPUTexture.
     ~GPUTexture();
 
-    //! Not allowed: a texture has no reference count.
     GPUTexture(GPUTexture const &) = delete;
 
-    //! Not allowed: a texture has no reference count.
+    //! Not allowed: a GPUTexture can be moved but not copied.
     GPUTexture &operator=(GPUTexture const &) = delete;
 
-    //! Move constructor.
+    //! Moves a texture from another GPUTexture.
     GPUTexture(GPUTexture &&other) noexcept;
 
-    //! Move-assignment operator.
+    //! Replaces the texture with one moved from another GPUTexture.
     GPUTexture &operator=(GPUTexture &&other) noexcept;
 
-    //! Returns the texture, or nullptr if there is none (or, for a swapchain texture, its command buffer is finished).
+    //! Returns the texture.
     SDL_GPUTexture *get() const noexcept;
 
-    //! Returns true for a texture this GPUTexture owns and will release; false when empty or borrowed.
+    //! Tests whether the GPUTexture owns its texture.
     bool owns() const noexcept;
 
-    //! Returns a copy of the GPUDevice that created the owned texture, or an empty GPUDevice if none.
+    //! Returns the device that created the texture.
     GPUDevice getDevice() const noexcept;
 
-    //! Returns the description the texture was created with, or a description of zeros if it isn't known.
+    //! Returns the description the texture was created with.
     //!
-    //! Its props field is always 0, since the properties may no longer exist.
+    //! Its props field is always 0, because the properties may no longer exist. Every field is 0 for a swapchain
+    //! texture, for a texture that the GPUTexture was given without its description, and for a default-constructed,
+    //! reset or moved-from GPUTexture.
     //!
-    //! @return The description
+    //! @return The description.
     SDL_GPUTextureCreateInfo const &getInfo() const noexcept { return info_; }
 
-    //! Releases ownership of the owned texture and returns it, or nullptr if there is none.
+    //! Gives up ownership of the texture and returns it.
     SDL_GPUTexture *release() noexcept;
 
-    //! Releases the owned texture, if any, and owns nothing.
+    //! Releases the texture, leaving the GPUTexture empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new texture, releasing the old one if there is one.
+    //! Takes ownership of a different texture.
     void reset(GPUDevice const &device, SDL_GPUTexture *texture, SDL_GPUTextureCreateInfo const &info = {}) noexcept;
 
     //! Exchanges the textures of two GPUTextures.
@@ -110,45 +114,51 @@ class GPUTexture {
     //! @param a,b The GPUTextures to exchange
     friend void swap(GPUTexture &a, GPUTexture &b) noexcept { a.swap(b); }
 
-    //! Returns true if a texture is owned.
+    //! Tests whether the GPUTexture holds a texture.
     //!
-    //! @return true if a texture is owned
+    //! A GPUTexture is empty if it was default-constructed, moved from, reset or released. It is also empty after
+    //! SDL_Quit, after its borrowed GPUDevice is destroyed, and, for a swapchain texture, once its command buffer is
+    //! submitted, cancelled or destroyed.
+    //!
+    //! @return true if the GPUTexture holds a texture.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Sets the name of the texture, shown by graphics debuggers.
     void setName(char const *name);
 
-    //! Records a command that fills each mip level after the first from the one before.
+    //! Records a command that fills the texture's mip levels from its first level.
     void generateMipmaps(GPUCommandBuffer &commandBuffer);
 
     //! @name Texture formats
     //! These describe texture formats. They need no device.
     //! @{
 
-    //! Returns the bytes per texel block of a format: per texel for uncompressed formats.
+    //! Returns the size of a format's texel block, in bytes.
     static Uint32 getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept;
 
-    //! Returns the bytes needed for a texture of a format, size and depth or layer count.
+    //! Returns the size of the texels of a given format and size, in bytes.
     static Uint32 calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width, Uint32 height,
                                       Uint32 depthOrLayerCount) noexcept;
 
-    //! Returns the texture format matching a pixel format, or SDL_GPU_TEXTUREFORMAT_INVALID if there is none.
+    //! Returns the texture format that matches a pixel format.
     //!
-    //! No error is set.
+    //! A texture of the returned format holds texels laid out like the pixels of the given format. No error is set
+    //! when there is no such texture format.
     //!
     //! @param format The pixel format
-    //! @return The texture format
+    //! @return The texture format, or SDL_GPU_TEXTUREFORMAT_INVALID if none matches.
     //! @see SDL_GetGPUTextureFormatFromPixelFormat
     static SDL_GPUTextureFormat getFormatFromPixelFormat(SDL_PixelFormat format) noexcept {
         return SDL_GetGPUTextureFormatFromPixelFormat(format);
     }
 
-    //! Returns the pixel format matching a texture format, or SDL_PIXELFORMAT_UNKNOWN if there is none.
+    //! Returns the pixel format that matches a texture format.
     //!
-    //! No error is set.
+    //! Only some four-channel color formats have a matching pixel format; compressed, depth and one- or two-channel
+    //! formats have none. No error is set when there is none.
     //!
     //! @param format The texture format
-    //! @return The pixel format
+    //! @return The pixel format, or SDL_PIXELFORMAT_UNKNOWN if none matches.
     //! @see SDL_GetPixelFormatFromGPUTextureFormat
     static SDL_PixelFormat getPixelFormatFromFormat(SDL_GPUTextureFormat format) noexcept {
         return SDL_GetPixelFormatFromGPUTextureFormat(format);

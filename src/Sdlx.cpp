@@ -10,21 +10,22 @@ bool defaultEventLoopEventHandler(Sdlx::Event const &event) { return (event.type
 
 namespace Sdlx {
 
-//! @details All image formats supported by SDL3_image can be loaded (BMP, JPEG, PNG, GIF, TGA and more). There is no
-//! "display format" to convert the image to, so it is returned in the format in which it was loaded.
+//! @details Any image format that SDL3_image supports can be loaded (BMP, JPEG, PNG, GIF, TGA and more). The surface
+//! keeps the pixel format of the image.
 //!
 //! @param filename The name of the file to load
-//! @return The loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError).
+//! @return The surface, or an empty Surface on failure; call SDL_GetError for the reason.
 //! @see IMG_Load
 Surface loadSurface(char const *filename) { return Surface(IMG_Load(filename)); }
 
-//! @details All image formats supported by SDL3_image can be loaded (BMP, JPEG, PNG, GIF, TGA and more). A paletted
-//! image is converted to a 32-bit RGBA surface, so that only pixels of exactly the key color are transparent. Other
-//! images are returned in the format in which they were loaded.
+//! @details Any image format that loadSurface can load can be used. The surface gets the key as its color key, so
+//! pixels of the key color are skipped when it is blitted; the alpha of key is ignored. A paletted image is converted
+//! to a 32-bit RGBA surface, so that only pixels of exactly the key color are transparent; other images keep their
+//! pixel format.
 //!
 //! @param filename The name of the file to load
 //! @param key The color that is treated as transparent
-//! @return The loaded surface, owned by the result, or an empty Surface on failure (call SDL_GetError).
+//! @return The surface, or an empty Surface on failure; call SDL_GetError for the reason.
 //! @see IMG_Load, SDL_ConvertSurface, SDL_SetSurfaceColorKey
 Surface loadColorKeyedSurface(char const *filename, SDL_Color key) {
     Surface image = loadSurface(filename);
@@ -54,12 +55,12 @@ Surface loadColorKeyedSurface(char const *filename, SDL_Color key) {
     return image;
 }
 
-//! @details All image formats supported by SDL3_image can be loaded (BMP, JPEG, PNG, GIF, TGA and more). An empty
-//! renderer is refused with "Parameter 'renderer' is invalid" before the file is loaded. The texture belongs to the
-//! renderer and reads as empty once the renderer is destroyed.
-//! @param renderer The renderer that the texture belongs to.
-//! @param filename The name of the file to load.
-//! @return The texture, or an empty Texture on failure (call SDL_GetError).
+//! @details Any image format that loadSurface can load can be used. The texture belongs to the renderer, and becomes
+//! empty when the renderer is destroyed. An empty renderer fails with an invalid-parameter error before the file is
+//! loaded.
+//! @param renderer The renderer that will draw the texture
+//! @param filename The name of the file to load
+//! @return The texture, or an empty Texture on failure; call SDL_GetError for the reason.
 //! @see IMG_Load, SDL_CreateTextureFromSurface
 Texture loadTexture(Renderer const &renderer, char const *filename) {
     if (!renderer.get()) {
@@ -76,13 +77,13 @@ Texture loadTexture(Renderer const &renderer, char const *filename) {
     return Texture(renderer, image);
 }
 
-//! @details The image is keyed as by loadColorKeyedSurface: in the texture, keyed pixels have alpha 0 and the blend
-//! mode is SDL_BLENDMODE_BLEND. An empty renderer is refused with "Parameter 'renderer' is invalid" before the file is
-//! loaded. The texture belongs to the renderer and reads as empty once the renderer is destroyed.
-//! @param renderer The renderer that the texture belongs to.
-//! @param filename The name of the file to load.
-//! @param key The color that is treated as transparent.
-//! @return The texture, or an empty Texture on failure (call SDL_GetError).
+//! @details The image is keyed as by loadColorKeyedSurface: in the texture, pixels of the key color have alpha 0, and
+//! the blend mode is SDL_BLENDMODE_BLEND. The texture belongs to the renderer, and becomes empty when the renderer is
+//! destroyed. An empty renderer fails with an invalid-parameter error before the file is loaded.
+//! @param renderer The renderer that will draw the texture
+//! @param filename The name of the file to load
+//! @param key The color that is treated as transparent
+//! @return The texture, or an empty Texture on failure; call SDL_GetError for the reason.
 //! @see IMG_Load, SDL_ConvertSurface, SDL_SetSurfaceColorKey, SDL_CreateTextureFromSurface
 Texture loadColorKeyedTexture(Renderer const &renderer, char const *filename, SDL_Color key) {
     if (!renderer.get()) {
@@ -99,10 +100,22 @@ Texture loadColorKeyedTexture(Renderer const &renderer, char const *filename, SD
     return Texture(renderer, image);
 }
 
-//! @details Waits for each event (or polls for it, while there is an idle callback to call), and calls the handler and
-//! the idle callback on the calling thread. The default handler ends the loop when a SDL_EVENT_QUIT event is received.
-//! If an idle processing callback is specified, it is called whenever there are no events to process. If the callback
-//! returns false, then it will not be called again until after the next event occurs.
+//! @details It is the blocking main loop of a program that runs its own loop; an Application is the non-blocking
+//! alternative. Call it on the main thread. It takes events from the queue and passes each one to the handler, on the
+//! calling thread. The default handler ends the loop when an SDL_EVENT_QUIT event arrives.
+//!
+//! While no event is waiting, the loop calls the idle callback, again and again. When the idle callback returns false,
+//! the loop waits for the next event, and calls the idle callback again after handling it. Without an idle callback,
+//! the loop waits for each event.
+//!
+//! @code{.cpp}
+//! eventLoop(
+//!     [](Event const &event) { return event.type() != SDL_EVENT_QUIT; },
+//!     [&] {
+//!         drawFrame(renderer); // Called while no event is waiting.
+//!         return true;         // Keep being called.
+//!     });
+//! @endcode
 //!
 //! @param handler The event handler, or an empty function for the default
 //! @param idle The idle callback, or an empty function for none

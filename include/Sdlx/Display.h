@@ -11,41 +11,63 @@
 
 namespace Sdlx {
 
-//! A display (monitor), held as an SDL_DisplayID by value.
+//! A monitor connected to the computer.
 //!
-//! A Display is trivially copyable and owns nothing. A stale ID is rejected (the error is "Invalid display"), and IDs
-//! are never reused, so a Display needs no observation and fails cleanly once its display is gone (unplugged, or video
-//! quit). The explicit operator bool reports a nonzero ID, not a live display. Most functions need the video subsystem.
+//! A Display identifies a monitor by its display ID. Get one from getAll, getPrimary, forPoint or forRect, or from
+//! Window::getDisplay, then read the display's name, bounds, orientation, content scale, properties and display modes.
+//! Most functions need the video subsystem.
+//!
+//! A Display is a small value that owns nothing: copies are cheap and independent, and destroying one has no effect
+//! on the display.
+//!
+//! A display ID is never reused. Once the display is gone (unplugged, or the video subsystem has quit), the functions
+//! of its Display fail. operator bool tests only for a nonzero ID; it does not tell whether the display is still
+//! connected.
+//!
+//! Functions report failure with false or an empty or zero result; call SDL_GetError for the reason.
 //!
 //! @warning Call these functions only on the main thread.
+//! @see SDL_DisplayID
 class Display {
   public:
-    //! Creates an empty Display (ID 0).
     constexpr Display() noexcept = default;
 
     //! Creates a Display from a display ID.
-    //! @param id The display ID; 0 for none.
+    //!
+    //! The ID is not checked; a Display with an ID that names no display fails when it is used.
+    //!
+    //! @param id The display ID; 0 for none
     constexpr explicit Display(SDL_DisplayID id) noexcept : id_(id) {}
 
     //! Returns every connected display.
     [[nodiscard]] static std::vector<Display> getAll() noexcept;
 
     //! Returns the primary display.
-    //! @return The primary display, or an empty Display without video.
+    //!
+    //! The primary display is the first one that getAll returns.
+    //!
+    //! @return The primary display, or an empty Display if the video subsystem isn't initialized or no display is
+    //!         connected.
     //! @see SDL_GetPrimaryDisplay
     [[nodiscard]] static Display getPrimary() noexcept { return Display(SDL_GetPrimaryDisplay()); }
 
-    //! Returns the display containing a point.
-    //! @param point The point.
-    //! @return The display containing the point, otherwise the closest one; an empty Display on failure.
+    //! Returns the display that contains a point.
+    //!
+    //! If no display contains the point, the display closest to it is returned.
+    //!
+    //! @param point The point, in screen coordinates
+    //! @return The display that contains the point or is closest to it; an empty Display on failure.
     //! @see SDL_GetDisplayForPoint
     [[nodiscard]] static Display forPoint(SDL_Point const &point) noexcept {
         return Display(SDL_GetDisplayForPoint(&point));
     }
 
-    //! Returns the display containing the center of a rectangle.
-    //! @param rect The rectangle.
-    //! @return The display containing the center of the rectangle, otherwise the closest one; an empty Display on
+    //! Returns the display that contains the center of a rectangle.
+    //!
+    //! If no display contains the center, the display closest to it is returned.
+    //!
+    //! @param rect The rectangle, in screen coordinates
+    //! @return The display that contains the center of the rectangle or is closest to it; an empty Display on
     //!         failure.
     //! @see SDL_GetDisplayForRect
     [[nodiscard]] static Display forRect(SDL_Rect const &rect) noexcept {
@@ -53,59 +75,92 @@ class Display {
     }
 
     //! Returns the display ID.
+    //!
+    //! The ID can be passed to SDL functions that take an SDL_DisplayID.
+    //!
     //! @return The display ID; 0 for none.
     constexpr SDL_DisplayID get() const noexcept { return id_; }
 
-    //! Returns true if the ID is nonzero.
-    //! @return True if the ID is nonzero.
-    //! @note It does not say whether the display is live.
+    //! Tests whether the Display has a nonzero ID.
+    //!
+    //! It does not tell whether the display is still connected.
+    //!
+    //! @return true if the ID is nonzero.
     constexpr explicit operator bool() const noexcept { return id_ != 0; }
 
-    //! Returns true if both have the same ID.
-    //! @param a The first Display.
-    //! @param b The second Display.
-    //! @return True if both have the same ID.
+    //! Tests whether two Displays have the same ID.
+    //!
+    //! Two Displays are equal when they identify the same display, or when both are empty.
+    //!
+    //! @param a The first Display
+    //! @param b The second Display
+    //! @return true if both have the same ID.
     friend constexpr bool operator==(Display a, Display b) noexcept { return a.id_ == b.id_; }
 
-    //! Returns true if the IDs differ.
-    //! @param a The first Display.
-    //! @param b The second Display.
-    //! @return True if the IDs differ.
+    //! Tests whether two Displays have different IDs.
+    //!
+    //! This is the opposite of operator==.
+    //!
+    //! @param a The first Display
+    //! @param b The second Display
+    //! @return true if the IDs differ.
     friend constexpr bool operator!=(Display a, Display b) noexcept { return a.id_ != b.id_; }
 
-    //! Returns a copy of the display's name.
+    //! Returns the display's name.
     std::string getName() const noexcept;
 
-    //! Gets the bounds of the display in screen coordinates.
-    //! @param rect Receives the bounds; untouched on failure.
-    //! @return True on success, false on failure.
+    //! Gets the desktop area of the display.
+    //!
+    //! The area is in screen coordinates. The primary display is often at (0, 0), but the position depends on how the
+    //! displays are arranged.
+    //!
+    //! @param rect Receives the bounds; unchanged on failure
+    //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetDisplayBounds
     bool getBounds(SDL_Rect &rect) const noexcept { return SDL_GetDisplayBounds(get(), &rect); }
 
-    //! Gets the usable bounds of the display, excluding areas such as menu bars and docks.
-    //! @param rect Receives the usable bounds; untouched on failure.
-    //! @return True on success, false on failure.
+    //! Gets the part of the desktop area that windows can use.
+    //!
+    //! This is the area that getBounds returns, less the parts the system reserves, such as menu bars and docks. It is
+    //! a good limit for the size of a window that isn't fullscreen. The area is in screen coordinates.
+    //!
+    //! @param rect Receives the usable bounds; unchanged on failure
+    //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetDisplayUsableBounds
     bool getUsableBounds(SDL_Rect &rect) const noexcept { return SDL_GetDisplayUsableBounds(get(), &rect); }
 
     //! Returns the natural orientation of the display.
+    //!
+    //! The natural orientation is the one the display has when it is not rotated.
+    //!
     //! @return The orientation, or SDL_ORIENTATION_UNKNOWN on failure.
     //! @see SDL_GetNaturalDisplayOrientation
     SDL_DisplayOrientation getNaturalOrientation() const noexcept { return SDL_GetNaturalDisplayOrientation(get()); }
 
     //! Returns the current orientation of the display.
-    //! @return The orientation, or SDL_ORIENTATION_UNKNOWN on failure.
+    //!
+    //! The orientation changes when the display is rotated.
+    //!
+    //! @return The orientation, or SDL_ORIENTATION_UNKNOWN if it isn't available.
     //! @see SDL_GetCurrentDisplayOrientation
     SDL_DisplayOrientation getCurrentOrientation() const noexcept { return SDL_GetCurrentDisplayOrientation(get()); }
 
     //! Returns the content scale of the display.
+    //!
+    //! The content scale is how much larger than normal the user expects content to be on this display, set by its
+    //! DPI settings: 2.0f means user interface elements should be twice as large. For a window that already exists,
+    //! Window::getDisplayScale is the better measure, because a window's scale can differ from its display's.
+    //!
     //! @return The content scale, or 0.0f on failure.
     //! @see SDL_GetDisplayContentScale
     float getContentScale() const noexcept { return SDL_GetDisplayContentScale(get()); }
 
     //! Returns the display's properties.
-    //! @return A borrowed Properties that never destroys the set, because it is destroyed with the display; empty on
-    //!         failure.
+    //!
+    //! The properties belong to the display: the returned Properties never destroys them, and they are destroyed with
+    //! the display.
+    //!
+    //! @return The display's properties; an empty Properties on failure.
     //!
     //! @par Example
     //! @code{.cpp}
@@ -125,16 +180,16 @@ class Display {
     //! @see SDL_GetDisplayProperties
     Properties getProperties() const noexcept { return Properties::borrow(SDL_GetDisplayProperties(get())); }
 
-    //! Gets a copy of the desktop display mode.
+    //! Gets the desktop display mode.
     bool getDesktopMode(SDL_DisplayMode &mode) const noexcept;
 
-    //! Gets a copy of the current display mode.
+    //! Gets the current display mode.
     bool getCurrentMode(SDL_DisplayMode &mode) const noexcept;
 
-    //! Returns copies of the fullscreen display modes.
+    //! Returns the fullscreen display modes.
     std::vector<SDL_DisplayMode> getFullscreenModes() const noexcept;
 
-    //! Finds the closest fullscreen display mode to the requested one.
+    //! Finds the fullscreen display mode closest to a requested one.
     bool getClosestFullscreenMode(int width, int height, float refreshRate, bool includeHighDensityModes,
                                   SDL_DisplayMode &closest) const noexcept;
 

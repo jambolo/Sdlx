@@ -13,13 +13,21 @@
 
 namespace Sdlx {
 
-//! A texture together with an ordered list of named rectangular regions of it.
+//! A texture divided into named regions, such as the frames of a sprite sheet.
 //!
-//! A TextureAtlas is a copyable value class. It keeps one share of a Texture, so copies of an atlas share the
-//! texture, and the texture stays alive as long as any copy does. Regions are not checked against the texture size.
+//! A TextureAtlas pairs a Texture with an ordered list of regions: rectangles of the texture, each with a name and a
+//! pivot. Add regions one at a time with addRegion, or as the cells of a grid with addGrid, and find them by index or
+//! by name. A Sprite draws one region of an atlas, and a SpriteAnimation plays a sequence of them. Regions are not
+//! checked against the size of the texture.
+//!
+//! A TextureAtlas is a copyable value. Copies share the texture, and each copy has its own list of regions. The atlas
+//! keeps its texture alive, but when the texture's renderer is destroyed, the texture becomes empty and the atlas tests
+//! false; its regions remain. A default-constructed atlas has no texture and no regions.
+//!
+//! addRegion and addGrid report failure with NPOS; call SDL_GetError for the reason.
 class TextureAtlas {
   public:
-    //! A rectangular part of the texture.
+    //! A named rectangle of the texture, with a pivot.
     struct Region {
         //! The name of the region: unique among the non-empty names of the atlas. May be empty, and then the region
         //! cannot be found by name.
@@ -30,9 +38,9 @@ class TextureAtlas {
         SDL_FPoint origin;
     };
 
-    //! A regular grid of equally sized cells, used by addGrid.
+    //! The layout of a regular grid of equally sized cells, for addGrid.
     //!
-    //! It is an aggregate.
+    //! It is an aggregate, so it can be written as a braced list of its fields in order.
     struct Grid {
         //! The number of columns.
         int columns = 0;
@@ -42,37 +50,38 @@ class TextureAtlas {
         float cellWidth = 0.0f;
         //! The height of a cell, in pixels.
         float cellHeight = 0.0f;
-        //! The left edge of the first cell.
+        //! The left edge of the first cell, in pixels.
         float offsetX = 0.0f;
-        //! The top edge of the first cell.
+        //! The top edge of the first cell, in pixels.
         float offsetY = 0.0f;
-        //! The gap between columns (>= 0).
+        //! The gap between columns, in pixels; not negative.
         float spacingX = 0.0f;
-        //! The gap between rows (>= 0).
+        //! The gap between rows, in pixels; not negative.
         float spacingY = 0.0f;
-        //! The pivot given to every cell.
+        //! The pivot given to every cell, in pixels relative to the top-left corner of the cell.
         SDL_FPoint origin{0.0f, 0.0f};
     };
 
-    //! The index returned when there is no region.
+    //! The index that means no region.
+    //!
+    //! addRegion and addGrid return it on failure, and indexOf when no region has the name.
     static constexpr std::size_t NPOS = static_cast<std::size_t>(-1);
 
-    //! Creates an atlas with no texture and no regions.
     TextureAtlas() = default;
 
-    //! Creates an atlas that keeps a share of a texture.
+    //! Creates an atlas of a texture.
     explicit TextureAtlas(Texture const &texture);
 
-    //! Returns the texture of the atlas.
+    //! Returns the texture.
     Texture const &getTexture() const noexcept;
 
-    //! Returns true while the texture is non-empty (alive).
+    //! Tests whether the atlas has a texture.
     explicit operator bool() const noexcept;
 
     //! Adds a region.
     std::size_t addRegion(std::string name, SDL_FRect const &rect, SDL_FPoint origin = SDL_FPoint{0.0f, 0.0f});
 
-    //! Adds the cells of a grid as regions, in row-major order.
+    //! Adds the cells of a grid as regions.
     std::size_t addGrid(std::string const &prefix, Grid const &grid);
 
     //! Returns the number of regions.

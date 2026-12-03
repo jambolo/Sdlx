@@ -11,30 +11,40 @@
 
 namespace Sdlx {
 
-//! A scoped event filter: a callable that decides which events are added to the event queue.
+//! A callable that decides which events are added to the event queue.
 //!
-//! The callable returns false to drop an event.
+//! An EventFilter installs its callable as the event filter, from its construction until it is reset or destroyed.
+//! The callable runs on each event before the event is added to the queue, and returns false to drop it. Use it to
+//! keep unwanted events out of the queue, or to handle an event at the moment it is reported. Events sent by
+//! Event::push are filtered too: push returns false for an event the filter drops, with SDL_GetError cleared. Events
+//! added by Event::peep are not filtered.
 //!
-//! The callable runs on the thread that adds the event. A rejected Event::push returns false with SDL_GetError()
-//! cleared. An EventFilter replaces the current filter, and when it ends it restores the filter it replaced if it is
-//! still the current one: no filter if what it replaced was an EventFilter that has ended, and nothing if another
-//! filter replaced it. End EventFilters in reverse order of creation.
+//! There is one filter at a time. An EventFilter replaces the current filter (set by Event::setFilter or another
+//! EventFilter), and when it ends it puts that filter back if it is still the current one: no filter if what it
+//! replaced was an EventFilter that has ended, and nothing if another filter has replaced it since. Installing a
+//! filter, or putting one back, runs it at once, on this thread, over the events already in the queue, and removes
+//! the events it rejects.
 //!
-//! A callable that throws terminates the program. An EventFilter takes no subsystem hold.
+//! The callable runs on the thread that adds the event, which may be another thread than the one that made the
+//! EventFilter, so what it uses must be safe to use there. A callable that throws terminates the program.
 //!
-//! @note   The filter runs at once, on this thread, over the events already queued when the filter is installed or
-//!         restored, and the events it rejects are removed.
-//! @note   The filter is cleared when the events subsystem quits.
-//! @warning    Create and end EventFilters on one thread: replacing and restoring the filter are not atomic.
+//! An EventFilter is move-only. A default-constructed or moved-from EventFilter is empty, and so is one whose
+//! constructor failed; call SDL_GetError for the reason. An EventFilter does not keep the events subsystem
+//! initialized. When the events subsystem quits, the filter is removed and its callable is not called again; the
+//! EventFilter still tests true, and ending it is harmless.
+//!
+//! @warning    Nested EventFilters must end in the reverse of the order they were made.
+//! @warning    Create and end EventFilters on one thread: replacing and putting back the filter are not atomic.
+//! @warning    End the EventFilter before anything its callable uses is destroyed.
 //! @see SDL_SetEventFilter, SDL_EventFilter
 class EventFilter {
   public:
     //! The type of the callable.
     //!
-    //! It returns false to drop the event, and runs on the thread that adds the event.
+    //! It receives each event before it is added to the queue, and returns false to drop it. It runs on the thread
+    //! that adds the event.
     using Function = std::function<bool(Event const &event)>;
 
-    //! Creates an empty EventFilter.
     EventFilter() noexcept = default;
 
     //! Installs a callable as the event filter.
@@ -42,27 +52,31 @@ class EventFilter {
     //! @see SDL_SetEventFilter
     explicit EventFilter(Function function) noexcept;
 
-    //! An EventFilter cannot be copied.
     EventFilter(EventFilter const &) = delete;
 
-    //! An EventFilter cannot be copied.
+    //! Not allowed: an EventFilter cannot be copied.
     EventFilter &operator=(EventFilter const &) = delete;
 
-    //! Moves the filter from another EventFilter, which becomes empty.
+    //! Moves the filter from another EventFilter.
     EventFilter(EventFilter &&other) noexcept;
 
-    //! Ends this filter, then moves the filter from another EventFilter, which becomes empty.
+    //! Ends this filter and takes the filter of another EventFilter.
     EventFilter &operator=(EventFilter &&other) noexcept;
 
-    //! Ends the filter, if any.
+    //! Destroys the EventFilter.
     ~EventFilter();
 
-    //! Returns true if there is a filter.
+    //! Tests whether the EventFilter holds a filter.
     //!
-    //! @return Whether this EventFilter holds a filter.
+    //! An EventFilter is empty if it was default-constructed, moved from or reset, or if its constructor failed. It
+    //! still tests true after the events subsystem has quit.
+    //!
+    //! @return true if the EventFilter holds a filter.
     explicit operator bool() const noexcept { return static_cast<bool>(registration_); }
 
-    //! Ends the filter, if any, restoring the filter it replaced if it is still the current one.
+    //! Ends the filter.
+    //!
+    //! @see SDL_SetEventFilter
     void reset() noexcept;
 
   private:

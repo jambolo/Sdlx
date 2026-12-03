@@ -10,57 +10,73 @@
 
 namespace Sdlx {
 
-//! The scope of a program's use of Sdlx: everything quits when it is destroyed.
+//! The scope of a program's use of Sdlx.
 //!
-//! Construct it on the main thread, early in main, and keep it for the whole application. The destructor calls
-//! SDL_Quit, after which every Sdlx object of that session reads as empty (Subsystems quit nothing). Ending any Session
-//! ends the session for everything, including other Session objects, which then read as empty. Holding a Session at
-//! application scope keeps the subsystems it initialized up, which matters because objects that need a subsystem hold
-//! it, and a subsystem otherwise quits with its last hold (video with the last window). A program whose main loop is
-//! run for it uses an Application instead, and holds no Session.
+//! A program that runs its own main loop constructs a Session on the main thread, early in main, and keeps it for as
+//! long as it uses Sdlx. The Session initializes the subsystems it is given, and they stay initialized until it is
+//! destroyed. When it is destroyed, SDL quits: every subsystem quits, and every Sdlx object becomes empty: get returns
+//! nullptr and its functions fail. A Subsystem becomes empty too, and quits nothing when it is destroyed.
 //!
-//! @warning A raw SDL_Quit skips the pending pre-destroy steps of the Sdlx objects. Using a Session from several
-//! threads needs outside synchronization.
+//! @code{.cpp}
+//! int main(int, char *[])
+//! {
+//!     Session session(SDL_INIT_VIDEO); // Video stays initialized until session is destroyed.
+//!     Window window("Hello", 640, 480);
+//!     eventLoop();
+//!     return 0;
+//! } // window is destroyed first, then session quits SDL.
+//! @endcode
+//!
+//! Without a Session or a Subsystem, a subsystem quits when the last object that needs it is destroyed (video with the
+//! last window), and initializes again with the next one. A program whose main loop is run for it uses an Application
+//! instead, which takes the place of a Session, and keeps no Session.
+//!
+//! A Session can be neither copied nor moved. Destroying any Session quits SDL for the whole program: other Session
+//! objects then test false, and do nothing when they are destroyed.
+//!
+//! If the constructor fails, the Session is empty; call SDL_GetError for the reason.
+//!
+//! @warning Do not call SDL_Quit directly. Destroying a Session also releases resources that a direct SDL_Quit leaks,
+//! such as the windows claimed by a GPUDevice. Using a Session from several threads needs outside synchronization.
+//! @see SDL_Init, SDL_Quit
 class Session {
   public:
-    //! Begins a session, initializing the given subsystems.
+    //! Initializes SDL and a set of subsystems.
     explicit Session(SDL_InitFlags flags = 0) noexcept;
 
-    //! A Session cannot be copied.
     Session(Session const &) = delete;
 
-    //! A Session cannot be copy-assigned.
+    //! Not allowed: a Session cannot be copied.
     //!
     //! @return *this.
     Session &operator=(Session const &) = delete;
 
-    //! A Session cannot be moved.
     Session(Session &&) = delete;
 
-    //! A Session cannot be move-assigned.
+    //! Not allowed: a Session cannot be moved.
     //!
     //! @return *this.
     Session &operator=(Session &&) = delete;
 
-    //! Ends the session it began, if it is still current.
+    //! Destroys the Session and quits SDL.
     ~Session();
 
-    //! Tells whether this Session began a session that is still current.
+    //! Tests whether the Session is active.
     explicit operator bool() const noexcept;
 
-    //! Sets the app name, version and identifier metadata.
+    //! Sets the app name, version and identifier.
     static bool setAppMetadata(char const *name, char const *version, char const *identifier) noexcept;
 
     //! Sets one app metadata property.
     static bool setAppMetadataProperty(char const *name, char const *value) noexcept;
 
-    //! Reads one app metadata property.
+    //! Returns one app metadata property.
     static std::string getAppMetadataProperty(char const *name) noexcept;
 
-    //! Tells whether the calling thread is the main thread.
+    //! Tests whether the calling thread is the main thread.
     static bool isMainThread() noexcept;
 
-    //! Runs a callable on the main thread (the thread that initialized video or events).
+    //! Runs a function on the main thread.
     static bool runOnMainThread(std::function<void()> callback, bool waitComplete) noexcept;
 
   private:

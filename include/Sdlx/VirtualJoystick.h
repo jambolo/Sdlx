@@ -15,45 +15,95 @@ namespace detail {
 struct SubsystemHoldState;
 } // namespace detail
 
-//! A move-only registration of one virtual joystick, a device the program attaches and feeds with input.
+//! A joystick that the application attaches and feeds with input.
 //!
-//! The constructor attaches the device and opens it; the destructor detaches it. The owner holds the joystick subsystem
-//! while the device is attached. A VirtualJoystick reads as empty once the device has been detached (SDL_Quit or
-//! joystick quit); an empty one makes no SDL call when it is destroyed. Failures return false or an empty object, with
-//! the reason in SDL_GetError.
+//! A virtual joystick appears to the rest of the application like a real device: Joystick::getAll lists it, it sends
+//! joystick events, and it can be opened as a Joystick, or as a Gamepad if its type is SDL_JOYSTICK_TYPE_GAMEPAD.
+//! Describe it with an SDL_VirtualJoystickDesc (its type and its numbers of axes, buttons, hats, trackballs,
+//! touchpads and sensors), then set its controls with setAxis, setButton and the like. Callbacks receive what the
+//! application asks of the device, such as rumble or a change of LED color.
+//!
+//! The constructor attaches the device and opens it, and the destructor detaches it. A VirtualJoystick is move-only.
+//! It keeps the joystick subsystem initialized while the device is attached.
+//!
+//! A default-constructed or moved-from VirtualJoystick is empty, and so is every VirtualJoystick after SDL_Quit:
+//! operator bool returns false, getID returns 0 and its functions fail.
+//!
+//! Functions report failure with false or an empty result; call SDL_GetError for the reason.
 //!
 //! @see SDL_AttachVirtualJoystick, SDL_DetachVirtualJoystick
 class VirtualJoystick {
   public:
-    //! The callbacks of a virtual joystick.
+    //! The functions that a virtual joystick calls when the application asks something of it.
     //!
-    //! An empty callable is not installed, so the device's capability properties and "not supported" errors stay
-    //! truthful. All callbacks run with the joystick lock held. A callable that throws terminates the program.
+    //! Set the members for the requests the device handles, and pass the Callbacks to the constructor. A member left
+    //! empty means that the device doesn't support the request: a request that returns a result then fails as
+    //! unsupported, and the device's capability properties (such as SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN) report the
+    //! feature as missing. Each function runs on the thread that makes the request, with the joysticks locked:
+    //!
+    //! @code{.cpp}
+    //! SDL_VirtualJoystickDesc desc;
+    //! SDL_INIT_INTERFACE(&desc);
+    //! desc.naxes = 2;
+    //! VirtualJoystick::Callbacks callbacks;
+    //! callbacks.rumble = [](Uint16 low, Uint16 high) {
+    //!     SDL_Log("rumble %d %d", low, high); // runs inside the rumble call below
+    //!     return true;
+    //! };
+    //! VirtualJoystick device(desc, std::move(callbacks));
+    //! device.getJoystick().rumble(0xFFFF, 0, 100);
+    //! @endcode
+    //!
+    //! The VirtualJoystick keeps the functions until the device is detached, so whatever they refer to must stay
+    //! valid until then.
+    //!
+    //! @warning    A function that throws ends the program.
+    //! @warning    A function must not wait for another thread that uses the joysticks: that thread waits for the lock
+    //!             the function runs under.
     // It terminates because the trampolines are noexcept.
     struct Callbacks {
-        //! Runs on the thread that calls SDL_UpdateJoysticks, while the joystick is open.
+        //! Called when the joysticks are updated, while the device is open.
+        //!
+        //! It runs on the thread that updates the joysticks: the one that processes events, or that calls
+        //! Joystick::update or Gamepad::update.
         std::function<void()> update;
 
-        //! Runs on the thread that calls SDL_SetJoystickPlayerIndex, and during the attach of a gamepad-type device.
+        //! Called when the player index of the device changes.
+        //!
+        //! It runs on the thread that sets the index (Joystick::setPlayerIndex, Gamepad::setPlayerIndex), and on the
+        //! constructor's thread when a device of a gamepad type is attached.
         std::function<void(int playerIndex)> setPlayerIndex;
 
-        //! Runs on the thread that calls SDL_RumbleJoystick, and returns true on success.
+        //! Called to start a rumble effect; returns true on success.
+        //!
+        //! It runs on the thread that calls Joystick::rumble or Gamepad::rumble. When the duration of the rumble ends,
+        //! it is called with 0 and 0 to stop it, on the thread that updates the joysticks (or that closes the joystick,
+        //! if that comes first).
         std::function<bool(Uint16 lowFrequency, Uint16 highFrequency)> rumble;
 
-        //! Runs on the thread that calls SDL_RumbleJoystickTriggers, and returns true on success.
+        //! Called to start a rumble effect in the triggers; returns true on success.
+        //!
+        //! It runs on the thread that calls Joystick::rumbleTriggers or Gamepad::rumbleTriggers. When the duration of
+        //! the rumble ends, it is called with 0 and 0 to stop it, on the thread that updates the joysticks (or that
+        //! closes the joystick, if that comes first).
         std::function<bool(Uint16 left, Uint16 right)> rumbleTriggers;
 
-        //! Runs on the thread that calls SDL_SetJoystickLED, and returns true on success.
+        //! Called to set the color of the LED; returns true on success.
+        //!
+        //! It runs on the thread that calls Joystick::setLED or Gamepad::setLED.
         std::function<bool(Uint8 red, Uint8 green, Uint8 blue)> setLED;
 
-        //! Runs on the thread that calls SDL_SendJoystickEffect, and returns true on success.
+        //! Called with a device-specific effect packet; returns true on success.
+        //!
+        //! It runs on the thread that calls Joystick::sendEffect or Gamepad::sendEffect.
         std::function<bool(void const *data, int size)> sendEffect;
 
-        //! Runs on the thread that calls SDL_SetGamepadSensorEnabled, and returns true on success.
+        //! Called to turn the sensors of the device on or off; returns true on success.
+        //!
+        //! It runs on the thread that calls Gamepad::setSensorEnabled.
         std::function<bool(bool enabled)> setSensorsEnabled;
     };
 
-    //! Makes an empty VirtualJoystick.
     VirtualJoystick() noexcept = default;
 
     //! Attaches a virtual joystick and opens it.
@@ -61,51 +111,55 @@ class VirtualJoystick {
     //! @see SDL_AttachVirtualJoystick
     explicit VirtualJoystick(SDL_VirtualJoystickDesc const &desc, Callbacks callbacks = {}) noexcept;
 
-    //! Detaches the device if this object is not empty.
+    //! Destroys the VirtualJoystick.
+    //!
+    //! @see SDL_DetachVirtualJoystick
     ~VirtualJoystick();
 
-    //! Not allowed: the device has one owner.
     VirtualJoystick(VirtualJoystick const &) = delete;
 
-    //! Not allowed: the device has one owner.
+    //! Not allowed: a VirtualJoystick is move-only.
     VirtualJoystick &operator=(VirtualJoystick const &) = delete;
 
-    //! Takes the device of another VirtualJoystick, which is left empty.
+    //! Moves a VirtualJoystick.
     VirtualJoystick(VirtualJoystick &&other) noexcept;
 
-    //! Detaches the current device, then takes the device of another VirtualJoystick, which is left empty.
+    //! Move-assigns a VirtualJoystick.
     VirtualJoystick &operator=(VirtualJoystick &&other) noexcept;
 
-    //! Detaches the device if this object is not empty, and becomes empty.
+    //! Detaches the device.
+    //!
+    //! @see SDL_DetachVirtualJoystick
     void reset() noexcept;
 
-    //! Exchanges the devices with another VirtualJoystick.
+    //! Exchanges the contents of two VirtualJoysticks.
     void swap(VirtualJoystick &other) noexcept;
 
-    //! Exchanges two VirtualJoysticks.
+    //! Exchanges the contents of two VirtualJoysticks.
     //!
-    //! @param a The first VirtualJoystick.
-    //! @param b The second VirtualJoystick.
+    //! Each VirtualJoystick takes over the device of the other. No device is detached.
+    //!
+    //! @param a,b The VirtualJoysticks to exchange
     friend void swap(VirtualJoystick &a, VirtualJoystick &b) noexcept { a.swap(b); }
 
-    //! Gives up the duty to detach the device and drops the open joystick and the subsystem hold.
+    //! Gives up the device without detaching it, and returns its instance ID.
     SDL_JoystickID release() noexcept;
 
-    //! Gets the instance ID of the device.
+    //! Returns the instance ID of the device.
     SDL_JoystickID getID() const noexcept;
 
-    //! Tells whether there is an attached device.
+    //! Tests whether the VirtualJoystick holds an attached device.
     explicit operator bool() const noexcept;
 
-    //! Gets a borrowed handle to the open device.
+    //! Returns the open joystick of the device.
     Joystick getJoystick() const noexcept;
 
-    //! Sets the value of an axis.
+    //! Sets the position of an axis.
     //!
     //! @see SDL_SetJoystickVirtualAxis
     bool setAxis(int axis, Sint16 value) noexcept;
 
-    //! Sets the relative motion of a ball.
+    //! Sets the motion of a trackball.
     //!
     //! @see SDL_SetJoystickVirtualBall
     bool setBall(int ball, Sint16 xrel, Sint16 yrel) noexcept;
@@ -125,7 +179,7 @@ class VirtualJoystick {
     //! @see SDL_SetJoystickVirtualTouchpad
     bool setTouchpad(int touchpad, int finger, bool down, float x, float y, float pressure) noexcept;
 
-    //! Sends sensor data.
+    //! Sends a sample of sensor data.
     //!
     //! @see SDL_SendJoystickVirtualSensorData
     bool sendSensorData(SDL_SensorType type, Uint64 sensorTimestamp, float const *data, int numValues) noexcept;

@@ -11,100 +11,142 @@
 
 namespace Sdlx {
 
-//! A property set.
+//! A set of named values.
 //!
-//! An owning Properties (made by create() or the adopting constructor) destroys its set; a borrowed one (borrow(),
-//! global(), any other class's getProperties()) never does. It works without SDL_Init. After a set is destroyed with
-//! its object or by SDL_Quit, functions fail or return defaults while operator bool still reports the ID. IDs are never
-//! reused. A set may be used from several threads at once. A pointer read with getPointer() may be freed by another
-//! thread at any time.
+//! A property set holds values of five types (pointer, string, number, float and boolean) under string names. Windows,
+//! renderers, displays and other objects each have one, with information about the object and settings that change
+//! it, under the SDL_PROP_* names; their getProperties functions return it. Some constructors, such as those of Window
+//! and Renderer, take a set of options: make one with create and fill it with the set functions. A program can also
+//! keep its own data in a set.
 //!
+//! A Properties is move-only. One made by create, or by the constructor from an ID, owns its set and destroys it when
+//! it is destroyed. One made by borrow or global, or returned by another class's getProperties, uses a set that
+//! something else owns, and never destroys it. Property sets need no subsystem to be initialized.
+//!
+//! A default-constructed or moved-from Properties is empty: get returns 0. A set can be destroyed while a Properties
+//! still refers to it, with the object it belongs to or by SDL_Quit. The Properties then still tests true and get
+//! still returns the ID, but its functions fail or return their defaults. IDs are never reused.
+//!
+//! A set may be used from several threads at once, and a Lock makes a series of calls on it act as one. A pointer read
+//! with getPointer may be freed by another thread at any time; hold a Lock while using it if another thread may
+//! replace or clear the property.
+//!
+//! Functions that return bool report failure with false; call SDL_GetError for the reason. The functions that read a
+//! property return the default value when the property is missing.
+//!
+//! @warning Do not call SDL_DestroyProperties on the ID that get returns while a Properties owns the set.
 //! @see SDL_PropertiesID
 class Properties {
   private:
     struct LockState;
 
   public:
-    //! A scoped, recursive lock on a property set.
+    //! A scoped lock on a property set.
     //!
-    //! The locking thread may lock again and use the set; other threads' calls on the set wait. Destroying the owning
-    //! Properties (or the one it moved into) ends the Lock first, since a set must be unlocked before it is destroyed.
-    //! A Lock made through a borrowed handle ends only by its own destructor.
+    //! While a Lock exists, other threads' calls on the set wait. Use it to make a series of calls act as one, or to
+    //! keep a pointer read with getPointer from being freed while it is used:
     //!
-    //! @warning End a Lock on the thread that made it.
+    //! @code{.cpp}
+    //! {
+    //!     Properties::Lock lock(props);
+    //!     auto *player = static_cast<Player *>(props.getPointer("game.player"));
+    //!     if (player != nullptr)
+    //!     {
+    //!         player->score += 10; // no other thread can replace or clear the property now
+    //!     }
+    //! } // unlocked here
+    //! @endcode
+    //!
+    //! The lock is recursive: the thread that holds a Lock may make more Locks on the set and call the set's functions.
+    //! If locking fails, the Lock tests false and locks nothing; call SDL_GetError for the reason.
+    //! A Lock can't be copied or moved.
+    //!
+    //! A set must be unlocked before it is destroyed. When the Properties that owns the set is destroyed or reset, the
+    //! Locks made through it end before the set is destroyed, and test false from then on. The Locks follow the set
+    //! when the Properties is moved. A Lock made through a Properties that does not own the set ends only when the
+    //! Lock itself is destroyed, so end it before the set's owner destroys the set.
+    //!
+    //! @warning End a Lock on the thread that made it, and destroy or reset the Properties that owns the set on the
+    //!          thread that holds its Locks.
+    //! @note Keep the Lock in a named variable. A temporary Lock ends at the end of its statement.
     //! @see SDL_LockProperties, SDL_UnlockProperties
     class Lock {
       public:
         //! Locks a property set.
+        //!
+        //! @see SDL_LockProperties
         explicit Lock(Properties const &properties) noexcept;
 
-        //! Not allowed: a Lock must not be made from a temporary.
         Lock(Properties &&) = delete;
 
-        //! A Lock cannot be copied.
         Lock(Lock const &) = delete;
 
-        //! A Lock cannot be copy-assigned.
+        //! Not allowed: a Lock is not copied.
         Lock &operator=(Lock const &) = delete;
 
-        //! A Lock cannot be moved.
         Lock(Lock &&) = delete;
 
-        //! A Lock cannot be move-assigned.
+        //! Not allowed: a Lock is not moved.
         Lock &operator=(Lock &&) = delete;
 
-        //! Unlocks the set if the Lock is still in effect.
+        //! Unlocks the set.
+        //!
+        //! @see SDL_UnlockProperties
         ~Lock();
 
-        //! Tells whether the Lock is in effect.
+        //! Tests whether the Lock is in effect.
         explicit operator bool() const noexcept;
 
       private:
         std::shared_ptr<LockState> state_; // Shared with the Properties; nullptr if the lock failed.
     };
 
-    //! Makes an empty Properties.
-    //!
-    //! It makes no SDL call.
     Properties() noexcept = default;
 
-    //! Adopts a property set: this object destroys it.
+    //! Takes ownership of a property set.
     explicit Properties(SDL_PropertiesID props) noexcept;
 
-    //! Creates a new, owned property set.
+    //! Creates a new property set.
+    //!
+    //! @see SDL_CreateProperties
     static Properties create() noexcept;
 
-    //! Returns a handle that borrows a property set without owning it.
+    //! Makes a Properties that uses a property set without owning it.
     static Properties borrow(SDL_PropertiesID props) noexcept;
 
-    //! Returns the global property set as a borrowed Properties.
+    //! Returns the global property set.
+    //!
+    //! @see SDL_GetGlobalProperties
     static Properties global() noexcept;
 
-    //! A Properties cannot be copied.
     Properties(Properties const &) = delete;
 
-    //! A Properties cannot be copy-assigned.
+    //! Not allowed: a Properties cannot be copied.
     Properties &operator=(Properties const &) = delete;
 
-    //! Moves a Properties: the set, ownership and locks; the source is left empty.
+    //! Moves the set from another Properties.
     Properties(Properties &&other) noexcept;
 
-    //! Resets this object, then takes over the other one; the source is left empty.
+    //! Resets this Properties and takes the set of another.
     Properties &operator=(Properties &&other) noexcept;
 
-    //! Destroys the set if owned (see reset()).
+    //! Destroys the Properties.
+    //!
+    //! @see SDL_DestroyProperties
     ~Properties();
 
-    //! Gives the set's ID.
+    //! Returns the ID of the set.
     SDL_PropertiesID get() const noexcept;
 
-    //! Tells whether this handle destroys the set.
+    //! Tests whether this Properties destroys its set.
     bool owns() const noexcept;
 
-    //! Gives up the ID without destroying the set; this object is empty afterwards.
+    //! Gives up the set without destroying it.
     SDL_PropertiesID release() noexcept;
 
-    //! Ends the locks made through this handle and destroys the set if owned, then adopts a new set.
+    //! Destroys the set if owned, and takes ownership of another.
+    //!
+    //! @see SDL_DestroyProperties
     void reset(SDL_PropertiesID props = 0) noexcept;
 
     //! Exchanges two Properties.
@@ -112,68 +154,105 @@ class Properties {
 
     //! Exchanges two Properties.
     //!
-    //! @param a The first.
-    //! @param b The second.
+    //! Their sets, ownership and Locks are exchanged, as with a.swap(b).
+    //!
+    //! @param a The first
+    //! @param b The second
     friend void swap(Properties &a, Properties &b) noexcept { a.swap(b); }
 
-    //! Tells whether the object holds an ID.
+    //! Tests whether the Properties refers to a set.
     explicit operator bool() const noexcept;
 
     //! Sets a pointer property.
+    //!
+    //! @see SDL_SetPointerProperty
     bool setPointer(char const *name, void *value) noexcept;
 
     //! Sets a pointer property with a cleanup.
+    //!
+    //! @see SDL_SetPointerPropertyWithCleanup
     bool setPointer(char const *name, void *value, std::function<void(void *)> cleanup) noexcept;
 
     //! Sets a string property.
+    //!
+    //! @see SDL_SetStringProperty
     bool setString(char const *name, char const *value) noexcept;
 
     //! Sets a number property.
+    //!
+    //! @see SDL_SetNumberProperty
     bool setNumber(char const *name, Sint64 value) noexcept;
 
     //! Sets a float property.
+    //!
+    //! @see SDL_SetFloatProperty
     bool setFloat(char const *name, float value) noexcept;
 
     //! Sets a boolean property.
+    //!
+    //! @see SDL_SetBooleanProperty
     bool setBoolean(char const *name, bool value) noexcept;
 
-    //! Tells whether a property exists.
+    //! Tests whether a property exists.
+    //!
+    //! @see SDL_HasProperty
     bool has(char const *name) const noexcept;
 
-    //! Gives a property's type.
+    //! Returns the type of a property.
+    //!
+    //! @see SDL_GetPropertyType
     SDL_PropertyType getType(char const *name) const noexcept;
 
-    //! Reads a pointer property.
+    //! Returns the value of a pointer property.
+    //!
+    //! @see SDL_GetPointerProperty
     void *getPointer(char const *name, void *defaultValue = nullptr) const noexcept;
 
-    //! Reads a property as text.
+    //! Returns the value of a property as text.
+    //!
+    //! @see SDL_GetStringProperty
     std::string getString(char const *name, char const *defaultValue = "") const noexcept;
 
-    //! Reads a number property.
+    //! Returns the value of a number property.
+    //!
+    //! @see SDL_GetNumberProperty
     Sint64 getNumber(char const *name, Sint64 defaultValue = 0) const noexcept;
 
-    //! Reads a float property.
+    //! Returns the value of a float property.
+    //!
+    //! @see SDL_GetFloatProperty
     float getFloat(char const *name, float defaultValue = 0.0f) const noexcept;
 
-    //! Reads a boolean property.
+    //! Returns the value of a boolean property.
+    //!
+    //! @see SDL_GetBooleanProperty
     bool getBoolean(char const *name, bool defaultValue = false) const noexcept;
 
     //! Removes a property.
+    //!
+    //! @see SDL_ClearProperty
     bool clear(char const *name) noexcept;
 
     //! Copies the properties into another set.
+    //!
+    //! @see SDL_CopyProperties
     bool copyTo(Properties const &destination) const noexcept;
 
-    //! Lists the names of all properties.
+    //! Returns the names of all the properties in the set.
+    //!
+    //! @see SDL_EnumerateProperties
     std::vector<std::string> names() const noexcept;
 
-    //! Locks the set; see Lock.
+    //! Locks the set.
     //!
-    //! @return The Lock.
+    //! It is the same as making a Lock on this Properties (see Lock), and the result must be kept in a named variable
+    //! for the set to stay locked.
+    //!
+    //! @return The Lock, which tests false if locking failed.
     //! @see SDL_LockProperties
     [[nodiscard]] Lock lock() const & noexcept { return Lock(*this); }
 
-    //! Not allowed on a temporary.
+    //! Not allowed: a Lock must not be made from a temporary.
     Lock lock() const && = delete;
 
   private:

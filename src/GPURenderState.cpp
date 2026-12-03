@@ -63,26 +63,38 @@ std::shared_ptr<GPURenderStateRegistry> findGPURenderStateRegistry(ObjectState &
 
 } // namespace detail
 
-//! @details On failure (for example, when the renderer isn't a GPU renderer, or is empty), the GPURenderState owns
-//! nothing; call SDL_GetError for the reason.
+//! @details The state is not current until it is given to Renderer::setGPURenderState. Renderer::createGPURenderState
+//! does the same.
 //!
-//! @param renderer The GPU renderer that will use the state (see also Renderer::createGPURenderState)
+//! On failure (for example, when the renderer isn't a GPU renderer, or is empty), the GPURenderState is empty; call
+//! SDL_GetError for the reason.
+//!
+//! @param renderer The GPU renderer that will use the state
 //! @param info The description of the state: the fragment shader, created on the renderer's GPU device (see
 //! Renderer::getGPUDevice), and the extra resources to bind. The arrays are copied.
 GPURenderState::GPURenderState(Renderer const &renderer, SDL_GPURenderStateCreateInfo const &info) {
     track(renderer, SDL_CreateGPURenderState(renderer.get(), &info));
 }
 
+//! @details The GPURenderState destroys the state when it is destroyed, and becomes empty when the renderer is
+//! destroyed, as if it had created the state.
+//!
+//! If the renderer is empty or has been destroyed, the GPURenderState is empty and the caller keeps the state; call
+//! SDL_GetError for the reason. If it fails for another reason, the state is destroyed and the GPURenderState is
+//! empty.
+//!
 //! @param renderer The renderer the state was created for
-//! @param state The state to own. It may be nullptr.
-//! @warning   Ownership is transferred. Do not call SDL_DestroyGPURenderState. But if the renderer is empty or
-//!            destroyed and state isn't nullptr, the GPURenderState stays empty, SDL_GetError says why, and the
-//!            caller keeps the state.
+//! @param state The state to own, or nullptr. It must not be current.
+//! @warning   Unless the renderer is empty or has been destroyed, do not call SDL_DestroyGPURenderState on the state
+//!            afterward.
 GPURenderState::GPURenderState(Renderer const &renderer, SDL_GPURenderState *state) noexcept { track(renderer, state); }
 
+//! @details It destroys the state, if it holds one. If the state is current, it is cleared from the renderer first.
+//! After the renderer has been destroyed, it does nothing.
 GPURenderState::~GPURenderState() { destroy(); }
 
-//! @param other The GPURenderState to take the state from; it is left empty
+//! @details other is left empty. The state stays current if it was.
+//! @param other The GPURenderState to move from
 GPURenderState::GPURenderState(GPURenderState &&other) noexcept
     : rendererState_(std::move(other.rendererState_)), registry_(std::move(other.registry_)), state_(other.state_),
       token_(other.token_) {
@@ -92,9 +104,10 @@ GPURenderState::GPURenderState(GPURenderState &&other) noexcept
     other.token_ = 0;
 }
 
-//! @details The state owned before, if any, is destroyed as by reset().
+//! @details The state held before, if any, is destroyed as by reset(), and other is left empty. Moving a
+//! GPURenderState to itself keeps its state.
 //!
-//! @param other The GPURenderState to take the state from; it is left empty
+//! @param other The GPURenderState to move from
 //! @return This GPURenderState.
 GPURenderState &GPURenderState::operator=(GPURenderState &&other) noexcept {
     if (this != &other) {
@@ -104,8 +117,8 @@ GPURenderState &GPURenderState::operator=(GPURenderState &&other) noexcept {
     return *this;
 }
 
-//! @note   The returned pointer is borrowed. Do not call SDL_DestroyGPURenderState on it.
-//! @return The owned state, or nullptr.
+//! @details The GPURenderState keeps ownership of the state, so do not call SDL_DestroyGPURenderState on the pointer.
+//! @return The state, or nullptr if the GPURenderState is empty.
 SDL_GPURenderState *GPURenderState::get() const noexcept {
     if (state_ != nullptr && rendererState_ != nullptr && rendererState_->alive() && registry_ != nullptr &&
         registry_->live.count(token_) != 0) {
@@ -114,11 +127,12 @@ SDL_GPURenderState *GPURenderState::get() const noexcept {
     return nullptr;
 }
 
-//! @details The renderer stops tracking the state, and leaves it set if it is current.
+//! @details The GPURenderState becomes empty and no longer destroys the state; the caller must destroy it with
+//! SDL_DestroyGPURenderState. If the state is current, it stays current.
 //!
-//! @return The state, or nullptr if there is none.
-//! @warning   Ownership is transferred. The caller must call SDL_DestroyGPURenderState on the returned pointer,
-//!            after clearing it from the renderer if it is current, and before the renderer is destroyed.
+//! @return The state, or nullptr if the GPURenderState was empty.
+//! @warning   Destroy the state before the renderer is destroyed. If it is current, clear it from the renderer first
+//!            (SDL_SetGPURenderState with nullptr).
 SDL_GPURenderState *GPURenderState::release() noexcept {
     SDL_GPURenderState *result = get();
     if (result != nullptr) {
@@ -135,14 +149,19 @@ SDL_GPURenderState *GPURenderState::release() noexcept {
     return result;
 }
 
-//! @details A state whose renderer was destroyed is dropped, not destroyed.
+//! @details If the state is current, it is cleared from the renderer first. After the renderer has been destroyed, it
+//! only makes the GPURenderState empty.
 //! @see SDL_DestroyGPURenderState
 void GPURenderState::reset() noexcept { destroy(); }
 
+//! @details The state held before is destroyed, as by reset(), once the new one is owned. Giving the state that the
+//! GPURenderState already holds does nothing. Otherwise it behaves as the constructor that takes a state: if the
+//! renderer is empty or has been destroyed, the GPURenderState becomes empty and the caller keeps the state.
+//!
 //! @param renderer The renderer the state was created for
-//! @param state The state to own. It may be nullptr.
-//! @warning   Ownership is transferred. Do not call SDL_DestroyGPURenderState. But if the renderer is empty or
-//!            destroyed and state isn't nullptr, the GPURenderState becomes empty and the caller keeps the state.
+//! @param state The state to own, or nullptr. It must not be current.
+//! @warning   Unless the renderer is empty or has been destroyed, do not call SDL_DestroyGPURenderState on the state
+//!            afterward.
 void GPURenderState::reset(Renderer const &renderer, SDL_GPURenderState *state) noexcept {
     if (state != nullptr && state == get()) {
         return;
@@ -152,6 +171,7 @@ void GPURenderState::reset(Renderer const &renderer, SDL_GPURenderState *state) 
     swap(adopted);
 }
 
+//! @details The states stay with their renderers, and a current state stays current.
 //! @param other The GPURenderState to exchange with
 void GPURenderState::swap(GPURenderState &other) noexcept {
     rendererState_.swap(other.rendererState_);

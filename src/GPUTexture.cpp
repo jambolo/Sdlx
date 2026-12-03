@@ -28,39 +28,54 @@ bool knownFormat(SDL_GPUTextureFormat format) noexcept {
 
 namespace Sdlx {
 
-//! @details It returns 0 with `Parameter 'format' is invalid` for SDL_GPU_TEXTUREFORMAT_INVALID or a value past the
-//! formats SDL 3.4 defines (a format added by a newer SDL is refused until Sdlx moves the bound).
+//! @details A texel block is one texel in an uncompressed format, and the block of texels that is compressed as a unit
+//! (often 4 by 4) in a compressed format. Data uploaded to a texture is laid out in whole blocks.
+//!
+//! It fails for SDL_GPU_TEXTUREFORMAT_INVALID and for a format that SDL 3.4 doesn't define, including one added by a
+//! later SDL version.
+//!
 //! @param format The texture format
-//! @return The bytes per texel block
+//! @return The size of a texel block in bytes, or 0 on failure; call SDL_GetError for the reason.
 //! @see SDL_GPUTextureFormatTexelBlockSize
 Uint32 GPUTexture::getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept {
     return knownFormat(format) ? SDL_GPUTextureFormatTexelBlockSize(format) : 0;
 }
 
-//! @details It returns 0 with `Parameter 'format' is invalid` for SDL_GPU_TEXTUREFORMAT_INVALID or a value past the
-//! formats SDL 3.4 defines (a format added by a newer SDL is refused until Sdlx moves the bound).
+//! @details It gives the size of tightly packed data for one mip level: for a compressed format, the width and height
+//! are rounded up to whole texel blocks.
+//!
+//! It fails for SDL_GPU_TEXTUREFORMAT_INVALID and for a format that SDL 3.4 doesn't define, including one added by a
+//! later SDL version.
+//!
 //! @param format The texture format
-//! @param width,height The size in texels
-//! @param depthOrLayerCount The depth or the layer count
-//! @note   The product can overflow Uint32.
-//! @return The size in bytes
+//! @param width,height The size, in texels
+//! @param depthOrLayerCount The depth of a 3D texture, or the number of layers
+//! @return The size in bytes, or 0 on failure; call SDL_GetError for the reason.
+//! @note   The size is computed as a Uint32 and can overflow for very large textures.
 //! @see SDL_CalculateGPUTextureFormatSize
 Uint32 GPUTexture::calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width, Uint32 height,
                                        Uint32 depthOrLayerCount) noexcept {
     return knownFormat(format) ? SDL_CalculateGPUTextureFormatSize(format, width, height, depthOrLayerCount) : 0;
 }
 
-//! @details The texture has one mip level, unless mipmaps is true: then a full chain is generated on the GPU, and the
-//! usage gains SDL_GPU_TEXTUREUSAGE_SAMPLER and SDL_GPU_TEXTUREUSAGE_COLOR_TARGET. The surface is converted to the
-//! pixel format matching the texture format when it differs.
+//! @details The texture has the surface's size, one layer and one mip level. If mipmaps is true, it has a full chain of
+//! mip levels instead, generated on the GPU from the surface's pixels, and its usage gains SDL_GPU_TEXTUREUSAGE_SAMPLER
+//! and SDL_GPU_TEXTUREUSAGE_COLOR_TARGET.
+//!
+//! The pixels are converted to the texture format when the surface's format differs; the surface is unchanged. They
+//! are copied before the function returns, so the surface can be changed or destroyed afterward. The upload is
+//! submitted to the GPU but not waited for: command buffers acquired afterward see the pixels.
+//!
+//! It fails if the texture format has no matching pixel format (see getPixelFormatFromFormat), or if the device can't
+//! create 2D textures of that format with the usage.
+//!
 //! @param device The device that creates the texture
-//! @param surface The surface to take the pixels from
-//! @param format The texture format. By default it is the surface's own format when the device supports it, else
-//! SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM.
-//! @param usage The usage flags of the texture
-//! @param mipmaps True to generate a full mip chain
+//! @param surface The surface whose pixels fill the texture
+//! @param format The texture format. By default it is the format that matches the surface's, if the device supports
+//! it, and SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM otherwise.
+//! @param usage The usage flags of the texture (SDL_GPU_TEXTUREUSAGE_* flags, combined with |)
+//! @param mipmaps true to generate a full chain of mip levels
 //! @return The texture, or an empty GPUTexture on failure; call SDL_GetError for the reason.
-//! @note   The upload is submitted but not waited for. Command buffers acquired afterwards see the data.
 //! @see SDL_CreateGPUTexture, SDL_UploadToGPUTexture, SDL_GenerateMipmapsForGPUTexture
 GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const &surface, SDL_GPUTextureFormat format,
                                          SDL_GPUTextureUsageFlags usage, bool mipmaps) {
@@ -132,10 +147,14 @@ GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const 
     return texture;
 }
 
-//! @details On failure, the GPUTexture owns nothing; call SDL_GetError for the reason.
-//! @param device The device that creates the texture (see also GPUDevice::createTexture)
-//! @param info The description of the texture
-//! @note   The contents of the texture are undefined until they are written.
+//! @details The contents of the texture are undefined until they are written. Test a combination of format, type and
+//! usage with GPUDevice::textureSupportsFormat before relying on it. GPUDevice::createTexture does the same.
+//!
+//! On failure, the GPUTexture is empty; call SDL_GetError for the reason.
+//!
+//! @param device The device that creates the texture
+//! @param info The description of the texture: its type, format, usage flags, size, number of layers or depth, number
+//! of mip levels and sample count
 //! @see SDL_CreateGPUTexture
 GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTextureCreateInfo const &info) : info_{} {
     texture_ = SDL_CreateGPUTexture(device.get(), &info);
@@ -145,12 +164,14 @@ GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTextureCreateInfo const &
     }
 }
 
+//! @details The GPUTexture releases the texture when it is destroyed. If the texture is nullptr or the device is empty,
+//! the GPUTexture is empty; a texture given with an empty device is never released.
+//!
 //! @param device The device that created the texture
-//! @param texture The texture to own. It may be nullptr.
-//! @param info The description the texture was created with, if known, for getInfo
-//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUTexture.
-//! @warning   The device must be the device that created the texture. A non-null texture with an empty device is
-//!            not kept and leaks.
+//! @param texture The texture to own, or nullptr
+//! @param info The description the texture was created with, returned by getInfo; leave it out if it isn't known
+//! @warning   Do not call SDL_ReleaseGPUTexture on the texture afterward.
+//! @warning   The device must be the one that created the texture.
 GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTexture *texture, SDL_GPUTextureCreateInfo const &info) noexcept
     : info_{} {
     if (texture != nullptr && device.get() != nullptr) {
@@ -171,9 +192,11 @@ GPUTexture::GPUTexture(GPUDevice const &device, SDL_GPUTexture *texture,
     }
 }
 
+//! @details get returns nullptr, and every field of getInfo is 0.
 GPUTexture::GPUTexture() noexcept : info_{} {}
 
-//! @details A borrowed swapchain texture is not released.
+//! @details It releases the texture, if it owns one. The texture is freed once the GPU has finished with it. A
+//! swapchain texture is not released.
 //! @see SDL_ReleaseGPUTexture
 GPUTexture::~GPUTexture() {
     if (scope_ == nullptr) {
@@ -183,13 +206,16 @@ GPUTexture::~GPUTexture() {
     }
 }
 
-//! @param other The GPUTexture to take the texture from
+//! @details other is left empty.
+//! @param other The GPUTexture to move from
 GPUTexture::GPUTexture(GPUTexture &&other) noexcept
     : device_(std::move(other.device_)), texture_(std::exchange(other.texture_, nullptr)),
       info_(std::exchange(other.info_, SDL_GPUTextureCreateInfo{})), scope_(std::move(other.scope_)) {}
 
-//! @param other The GPUTexture to take the texture from
-//! @return This GPUTexture
+//! @details The texture this GPUTexture owned before is released, and other is left empty. Moving a GPUTexture to
+//! itself keeps its texture.
+//! @param other The GPUTexture to move from
+//! @return This GPUTexture.
 GPUTexture &GPUTexture::operator=(GPUTexture &&other) noexcept {
     if (this != &other) {
         GPUTexture moved(std::move(other));
@@ -198,23 +224,25 @@ GPUTexture &GPUTexture::operator=(GPUTexture &&other) noexcept {
     return *this;
 }
 
-//! @note   The returned pointer is borrowed. Do not call SDL_ReleaseGPUTexture on it.
-//! @return The texture, or nullptr
+//! @details The GPUTexture keeps ownership of the texture, so do not call SDL_ReleaseGPUTexture on the pointer.
+//! @return The texture, or nullptr if the GPUTexture is empty.
 SDL_GPUTexture *GPUTexture::get() const noexcept {
     return device_.get() != nullptr && (scope_ == nullptr || scope_->pending) ? texture_ : nullptr;
 }
 
-//! @return true if the texture is owned
+//! @details It returns false for an empty GPUTexture, and for a swapchain texture, which belongs to its window.
+//! @return true if the GPUTexture holds a texture that it releases.
 bool GPUTexture::owns() const noexcept { return scope_ == nullptr && get() != nullptr; }
 
-//! @return The device
+//! @details The result shares the device with the GPUTexture. It is empty if the GPUTexture is empty.
+//! @return The device, or an empty GPUDevice.
 GPUDevice GPUTexture::getDevice() const noexcept { return device_; }
 
-//! @note   Ownership is transferred. The caller must call SDL_ReleaseGPUTexture on the returned pointer. For a
-//!         borrowed texture the pointer carries no ownership: don't release it.
-//! @warning   Call getDevice first and keep that GPUDevice until the raw release, because release drops the
-//!            texture's share and may destroy the device.
-//! @return The texture, or nullptr
+//! @details The GPUTexture becomes empty and no longer releases the texture; the caller must release it with
+//! SDL_ReleaseGPUTexture. A swapchain texture is the exception: it belongs to its window, so do not release it.
+//! @warning   SDL_ReleaseGPUTexture needs the device. Call getDevice before release and keep that GPUDevice until the
+//!            texture is released, because the device may be destroyed when the GPUTexture lets go of it.
+//! @return The texture, or nullptr if the GPUTexture was empty.
 SDL_GPUTexture *GPUTexture::release() noexcept {
     SDL_GPUTexture *result = get();
     texture_ = nullptr;
@@ -224,19 +252,22 @@ SDL_GPUTexture *GPUTexture::release() noexcept {
     return result;
 }
 
-//! @details A borrowed swapchain texture is not released.
+//! @details The texture is freed once the GPU has finished with it. A swapchain texture is not released.
 //! @see SDL_ReleaseGPUTexture
 void GPUTexture::reset() noexcept {
     GPUTexture empty;
     swap(empty);
 }
 
+//! @details The texture held before is released, unless it is a swapchain texture. Giving the texture that the
+//! GPUTexture already holds does nothing. If the new texture is nullptr or the device is empty, the GPUTexture becomes
+//! empty; a texture given with an empty device is never released.
+//!
 //! @param device The device that created the texture
-//! @param texture The texture to own. It may be nullptr.
-//! @param info The description the texture was created with, if known, for getInfo
-//! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUTexture.
-//! @warning   The device must be the device that created the texture. A non-null texture with an empty device is
-//!            not kept and leaks.
+//! @param texture The texture to own, or nullptr
+//! @param info The description the texture was created with, returned by getInfo; leave it out if it isn't known
+//! @warning   Do not call SDL_ReleaseGPUTexture on the texture afterward.
+//! @warning   The device must be the one that created the texture.
 void GPUTexture::reset(GPUDevice const &device, SDL_GPUTexture *texture,
                        SDL_GPUTextureCreateInfo const &info) noexcept {
     if (texture != texture_) {
@@ -245,6 +276,7 @@ void GPUTexture::reset(GPUDevice const &device, SDL_GPUTexture *texture,
     }
 }
 
+//! @details Their devices and descriptions are exchanged too.
 //! @param other The GPUTexture to exchange with
 void GPUTexture::swap(GPUTexture &other) noexcept {
     device_.swap(other.device_);
@@ -253,7 +285,7 @@ void GPUTexture::swap(GPUTexture &other) noexcept {
     scope_.swap(other.scope_);
 }
 
-//! @details It does nothing if no texture is owned.
+//! @details It does nothing if the GPUTexture is empty.
 //! @param name The name, in UTF-8
 //! @note   The name may be slow to set, and is ignored by some drivers. Set it once, not every frame.
 //! @see SDL_SetGPUTextureName
@@ -263,9 +295,15 @@ void GPUTexture::setName(char const *name) {
     }
 }
 
-//! @details It records outside any pass, so it ends the command buffer's open tracked pass first.
-//! @param commandBuffer The command buffer
-//! @note   The texture needs more than one level, and SDL_GPU_TEXTUREUSAGE_SAMPLER and
+//! @details Each mip level after the first is filled with a smaller copy of the level before it, when the command
+//! buffer runs. Fill the first level before this command, for example with a GPUUploader recorded earlier in the same
+//! command buffer.
+//!
+//! The command can't be recorded inside a pass, so the GPURenderPass or GPUCopyPass that is open on the command buffer,
+//! if any, is ended first. Nothing is recorded if the GPUTexture or the command buffer is empty.
+//!
+//! @param commandBuffer The command buffer to record the command in
+//! @note   The texture needs more than one mip level, and both SDL_GPU_TEXTUREUSAGE_SAMPLER and
 //!         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET usage.
 //! @see SDL_GenerateMipmapsForGPUTexture
 void GPUTexture::generateMipmaps(GPUCommandBuffer &commandBuffer) {

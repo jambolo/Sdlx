@@ -6,77 +6,81 @@
 
 namespace Sdlx {
 
-//! A GPU buffer.
+//! A block of data on the GPU, such as vertices or indices.
 //!
-//! A GPUBuffer owns at most one buffer, and keeps a copy of the GPUDevice that created it. It releases the buffer when
-//! the GPUBuffer is destroyed or given a different buffer. The buffer is freed once the GPU has finished with it. A
-//! default-constructed or moved-from GPUBuffer owns nothing.
+//! A buffer holds data that drawing reads on the GPU: vertices, indices, indirect draw commands, or storage data for
+//! shaders. Its usage flags, fixed when it is created, say which. Create one from a GPUDevice (with the constructor,
+//! GPUDevice::createBuffer or createWithData), fill it with a GPUUploader or in a GPUCopyPass, and bind it in a
+//! GPURenderPass. getInfo returns the description the buffer was created with, including its size and usage.
 //!
-//! Because the GPUBuffer keeps a copy of its GPUDevice, the device lives at least as long as the buffer. A GPUBuffer
-//! reads as empty after SDL_Quit (no release call is made; the GPU objects leak with the device) and, for a buffer of a
-//! borrowed GPUDevice, once that device is destroyed.
+//! A GPUBuffer is move-only, and releases its buffer when it is destroyed. The buffer is freed once the GPU has
+//! finished with it.
 //!
-//! A buffer has no reference count, so a GPUBuffer can be moved but not copied.
+//! A GPUBuffer keeps its device alive: the device is not destroyed while a buffer created from it exists. A borrowed
+//! GPUDevice (see GPUDevice::borrow) is the exception.
 //!
-//! A buffer can't be asked for its size or usage, so a GPUBuffer keeps a copy of the description it was created with
-//! (see getInfo).
+//! A default-constructed or moved-from GPUBuffer is empty: get returns nullptr. A GPUBuffer also becomes empty after
+//! SDL_Quit, and one created from a borrowed GPUDevice becomes empty when that device is destroyed. A buffer that
+//! still exists at SDL_Quit is never released.
 //!
-//! A GPUBuffer never converts implicitly to SDL_GPUBuffer *. Call get for the pointer, or release to give up ownership
-//! of it.
+//! On failure, a constructor leaves the GPUBuffer empty; call SDL_GetError for the reason.
 //!
-//! @warning    A buffer of a borrowed GPUDevice does not keep the device alive.
+//! get returns the SDL_GPUBuffer, for the SDL functions and structures that take one.
+//!
+//! @warning    A buffer created from a borrowed GPUDevice does not keep the device alive.
+//! @warning    Do not call SDL_ReleaseGPUBuffer on the pointer that get returns.
 //! @see SDL_GPUBuffer, SDL_ReleaseGPUBuffer
 
 class GPUBuffer {
   public:
-    //! Creates a buffer.
+    //! Creates a buffer from a description.
     GPUBuffer(GPUDevice const &device, SDL_GPUBufferCreateInfo const &info);
 
-    //! Takes ownership of a buffer.
+    //! Takes ownership of an existing buffer.
     GPUBuffer(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info = {}) noexcept;
 
     //! Creates a buffer and fills it with data.
     [[nodiscard]] static GPUBuffer createWithData(GPUDevice const &device, SDL_GPUBufferUsageFlags usage,
                                                   void const *data, Uint32 size);
 
-    //! Creates a GPUBuffer that owns nothing.
+    //! Creates an empty GPUBuffer.
     GPUBuffer() noexcept;
 
-    //! Destroys the GPUBuffer, releasing the owned buffer if there is one.
+    //! Destroys the GPUBuffer.
     ~GPUBuffer();
 
-    //! Not allowed: a GPUBuffer can be moved but not copied.
     GPUBuffer(GPUBuffer const &) = delete;
 
     //! Not allowed: a GPUBuffer can be moved but not copied.
     GPUBuffer &operator=(GPUBuffer const &) = delete;
 
-    //! Move constructor.
+    //! Moves a buffer from another GPUBuffer.
     GPUBuffer(GPUBuffer &&other) noexcept;
 
-    //! Move-assignment operator.
+    //! Replaces the buffer with one moved from another GPUBuffer.
     GPUBuffer &operator=(GPUBuffer &&other) noexcept;
 
-    //! Returns the owned buffer, or nullptr if there is none.
+    //! Returns the buffer.
     SDL_GPUBuffer *get() const noexcept;
 
-    //! Returns a copy of the GPUDevice that created the buffer, or an empty GPUDevice if none.
+    //! Returns the device that created the buffer.
     GPUDevice getDevice() const noexcept;
 
-    //! Returns the description the buffer was created with, or a description of zeros if it isn't known.
+    //! Returns the description the buffer was created with.
     //!
-    //! Its props field is always 0, since the properties may no longer exist.
+    //! Its props field is always 0, because the properties may no longer exist. Every field is 0 for a buffer that the
+    //! GPUBuffer was given without its description, and for a default-constructed, reset or moved-from GPUBuffer.
     //!
-    //! @return The description
+    //! @return The description.
     SDL_GPUBufferCreateInfo const &getInfo() const noexcept { return info_; }
 
-    //! Releases ownership of the owned buffer and returns it, or nullptr if there is none.
+    //! Gives up ownership of the buffer and returns it.
     SDL_GPUBuffer *release() noexcept;
 
-    //! Releases the owned buffer, if there is one, leaving the GPUBuffer empty.
+    //! Releases the buffer, leaving the GPUBuffer empty.
     void reset() noexcept;
 
-    //! Gains ownership of a new buffer, releasing the old one if there is one.
+    //! Takes ownership of a different buffer.
     void reset(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info = {}) noexcept;
 
     //! Exchanges the buffers of two GPUBuffers.
@@ -89,9 +93,12 @@ class GPUBuffer {
     //! @param a,b The GPUBuffers to exchange
     friend void swap(GPUBuffer &a, GPUBuffer &b) noexcept { a.swap(b); }
 
-    //! Returns true if a buffer is owned.
+    //! Tests whether the GPUBuffer holds a buffer.
     //!
-    //! @return true if a buffer is owned
+    //! A GPUBuffer is empty if it was default-constructed, moved from, reset or released. It is also empty after
+    //! SDL_Quit and, if it was created from a borrowed GPUDevice, after that device is destroyed.
+    //!
+    //! @return true if the GPUBuffer holds a buffer.
     explicit operator bool() const noexcept { return get() != nullptr; }
 
     //! Sets the name of the buffer, shown by graphics debuggers.

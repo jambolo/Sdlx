@@ -14,42 +14,47 @@
 
 namespace Sdlx {
 
-//! Draws one atlas region, or a whole texture, with a Renderer.
+//! A whole texture or a region of an atlas, drawn with a position, scale, rotation, flip and color.
 //!
-//! A Sprite is a copyable value class. It holds a share of a Texture plus copies of the region's rectangle and
-//! origin, so it outlives the atlas it was made from. The renderer is passed to draw on every call because Renderer
-//! is move-only and so cannot be stored.
+//! A Sprite shows a whole Texture or one region of a TextureAtlas. Create it from either, change what it shows with
+//! setTexture, setRegion or setSource, and draw it with draw, passing the renderer of its texture on every call. It is
+//! drawn at its position, with its scale, rotation, flip, and color and alpha modulation.
 //!
-//! The color and alpha mod belong to the texture, which other sprites, the atlas and the application share. draw sets
-//! the mod of the sprite and restores the mod of the texture afterwards. The mod is captured when the draw is queued,
-//! so the restore cannot affect the queued draw.
+//! The origin is the pivot: a point in source pixels, relative to the top-left corner of the source rectangle. An atlas
+//! region gives its own origin. The position is where the pivot is drawn. Flip mirrors the image about the pivot, so
+//! the pivot stays at the position. Rotation is clockwise, in degrees, about the pivot.
 //!
-//! The position is where the pivot is drawn. Flip mirrors the image about the pivot, so the pivot pixel stays at the
-//! position. Rotation is clockwise, in degrees, about the pivot.
+//! The color and alpha modulation belong to the sprite. draw applies them to the texture for its own draw only, and
+//! leaves the texture's own modulation as it was, so sprites that share a texture don't affect each other.
+//!
+//! A Sprite is a copyable value. It shares its texture, and keeps its own copies of the region's rectangle and origin,
+//! so it can still be drawn after the atlas is destroyed. When the texture's renderer is destroyed, the texture becomes
+//! empty and draw fails. A default-constructed Sprite is empty: draw fails.
+//!
+//! @warning    Draw a Sprite only on its renderer's thread.
 class Sprite {
   public:
-    //! Creates an empty sprite: draw fails.
     Sprite() = default;
 
-    //! Creates a sprite showing the whole texture, with the origin {0, 0}.
+    //! Creates a sprite that shows a whole texture.
     explicit Sprite(Texture const &texture);
 
-    //! Creates a sprite showing a region of an atlas, given by index.
+    //! Creates a sprite that shows a region of an atlas, given by index.
     Sprite(TextureAtlas const &atlas, std::size_t region);
 
-    //! Creates a sprite showing a region of an atlas, given by name.
+    //! Creates a sprite that shows a region of an atlas, given by name.
     Sprite(TextureAtlas const &atlas, std::string_view name);
 
-    //! Shows the whole texture, and resets the origin to {0, 0}.
+    //! Shows a whole texture.
     void setTexture(Texture const &texture);
 
-    //! Shows a region of an atlas, given by index: replaces the texture, the source rectangle and the origin.
+    //! Shows a region of an atlas, given by index.
     bool setRegion(TextureAtlas const &atlas, std::size_t region);
 
-    //! Shows a region of an atlas, given by name: replaces the texture, the source rectangle and the origin.
+    //! Shows a region of an atlas, given by name.
     bool setRegion(TextureAtlas const &atlas, std::string_view name);
 
-    //! Shows a rectangle of a texture: replaces the texture, the source rectangle and the origin.
+    //! Shows a rectangle of a texture.
     void setSource(Texture const &texture, SDL_FRect const &rect, SDL_FPoint origin);
 
     //! Returns the texture.
@@ -64,10 +69,10 @@ class Sprite {
     //! Returns where the pivot is drawn.
     SDL_FPoint getPosition() const noexcept;
 
-    //! Sets the pivot, in source pixels.
+    //! Sets the pivot.
     void setOrigin(float x, float y) noexcept;
 
-    //! Returns the pivot, in source pixels.
+    //! Returns the pivot.
     SDL_FPoint getOrigin() const noexcept;
 
     //! Sets the scale.
@@ -76,25 +81,25 @@ class Sprite {
     //! Returns the scale.
     SDL_FPoint getScale() const noexcept;
 
-    //! Sets the rotation, clockwise about the pivot.
+    //! Sets the rotation.
     void setRotation(double degrees) noexcept;
 
-    //! Returns the rotation, in degrees.
+    //! Returns the rotation.
     double getRotation() const noexcept;
 
-    //! Sets the flip, which mirrors the image about the pivot.
+    //! Sets the flip.
     void setFlip(SDL_FlipMode flip) noexcept;
 
     //! Returns the flip.
     SDL_FlipMode getFlip() const noexcept;
 
-    //! Sets the color mod.
+    //! Sets the color modulation.
     void setColorMod(float r, float g, float b) noexcept;
 
-    //! Sets the alpha mod.
+    //! Sets the alpha modulation.
     void setAlphaMod(float alpha) noexcept;
 
-    //! Returns the color mod as {r, g, b, alpha}.
+    //! Returns the color and alpha modulation.
     SDL_FColor getColorMod() const noexcept;
 
     //! Draws the sprite.
@@ -113,21 +118,27 @@ class Sprite {
     SDL_FColor color_{1.0f, 1.0f, 1.0f, 1.0f};
 };
 
-//! An immutable sequence of atlas regions with durations, shared as std::shared_ptr<SpriteAnimation const>.
+//! A sequence of atlas regions, each shown for a duration.
+//!
+//! Create an animation with create, from a TextureAtlas and a list of frames, and play it with an AnimatedSprite. An
+//! animation cannot be changed after it is created. create returns it as a `std::shared_ptr<SpriteAnimation const>`,
+//! so any number of AnimatedSprites can share it.
 //!
 //! The animation copies the regions from the atlas and shares the atlas texture when it is created, so it outlives the
-//! atlas. In the mode PING_PONG the play order is 0, 1, ..., n-1, n-2, ..., 1 and then repeats: every frame is shown
-//! once per pass and the end frames are not doubled.
+//! atlas, and later changes to the atlas don't affect it.
+//!
+//! The mode sets what happens at the end of the frame list. In the mode PING_PONG the play order is 0, 1, ..., n-1,
+//! n-2, ..., 1 and then repeats: every frame is shown once per pass and the end frames are not doubled.
 class SpriteAnimation {
   public:
     //! How the animation behaves at the end of the frame list.
     enum class Mode {
         LOOP,      //!< Start again at the first frame.
-        ONCE,      //!< Hold the last frame.
+        ONCE,      //!< Stay on the last frame.
         PING_PONG, //!< Play forwards, then backwards, and repeat.
     };
 
-    //! One frame of the animation.
+    //! One frame of an animation.
     struct Frame {
         std::size_t region; //!< The index of the region in the atlas given to create.
         double duration;    //!< The duration in seconds, finite and not negative.
@@ -146,19 +157,19 @@ class SpriteAnimation {
     //! Returns the number of frames.
     std::size_t getFrameCount() const noexcept;
 
-    //! Returns the region of a frame, which is a copy taken from the atlas.
+    //! Returns the region of a frame.
     TextureAtlas::Region const &getFrameRegion(std::size_t index) const;
 
-    //! Returns the texture, a share of the atlas texture taken when the animation was created.
+    //! Returns the texture.
     Texture const &getTexture() const noexcept;
 
-    //! Returns the sum of the durations, which is one forward pass.
+    //! Returns the duration of one forward pass.
     double getDuration() const noexcept;
 
     //! Returns the duration of one cycle.
     double getCycleDuration() const noexcept;
 
-    //! Returns the index of the frame shown at a time.
+    //! Returns the frame shown at a time.
     std::size_t frameAt(double time) const noexcept;
 
   private:
@@ -175,52 +186,62 @@ class SpriteAnimation {
 
 //! A Sprite that plays a SpriteAnimation.
 //!
-//! AnimatedSprite is a copyable value class without virtual functions, and copies share the animation. It keeps the
-//! texture, source rectangle and origin of the Sprite equal to the region of the current frame, so Sprite::draw, also
-//! through a Sprite reference, draws the current frame. The inherited setTexture, setRegion, setSource and setOrigin
-//! are overwritten at the next frame change.
+//! An AnimatedSprite shows the current frame of its animation. Move the animation forward with advance, by the time
+//! that has passed, and draw the sprite as any Sprite. play, pause, restart, seekTime and seekFrame control playback.
+//!
+//! @code{.cpp}
+//! AnimatedSprite hero(SpriteAnimation::create(atlas, {{first, 0.1}, {first + 1, 0.1}, {first + 2, 0.1}}));
+//! hero.setPosition(100.0f, 100.0f);
+//! // Each frame of the main loop:
+//! hero.advance(elapsedSeconds);
+//! hero.draw(renderer);
+//! @endcode
+//!
+//! An AnimatedSprite is a copyable value without virtual functions. Copies share the animation, and each has its own
+//! time and play state. The texture, source rectangle and origin of the Sprite always show the region of the current
+//! frame, so Sprite::draw, also through a Sprite reference, draws the current frame. Changes made with the inherited
+//! setTexture, setRegion, setSource and setOrigin are overwritten at the next frame change.
 class AnimatedSprite : public Sprite {
   public:
-    //! Creates a sprite without an animation: draw fails.
     AnimatedSprite() = default;
 
-    //! Creates a sprite that plays an animation from time 0.
+    //! Creates a sprite that plays an animation.
     explicit AnimatedSprite(std::shared_ptr<SpriteAnimation const> animation);
 
-    //! Sets the animation, at time 0 and playing.
+    //! Sets the animation.
     void setAnimation(std::shared_ptr<SpriteAnimation const> animation);
 
     //! Returns the animation.
     std::shared_ptr<SpriteAnimation const> const &getAnimation() const noexcept;
 
-    //! Resumes advancing.
+    //! Resumes playing.
     void play() noexcept;
 
-    //! Stops advancing: advance does nothing until play or restart.
+    //! Pauses playing.
     void pause() noexcept;
 
-    //! Returns true if advance moves the animation.
+    //! Tests whether the animation is playing.
     bool isPlaying() const noexcept;
 
-    //! Goes to time 0 and plays.
+    //! Goes to the start of the animation and plays it.
     void restart();
 
     //! Moves the animation forward.
     void advance(double seconds);
 
-    //! Goes to a time in the cycle (reduced like advance).
+    //! Goes to a time in the animation.
     bool seekTime(double seconds);
 
-    //! Goes to the start of a frame in the forward pass.
+    //! Goes to the start of a frame.
     bool seekFrame(std::size_t index);
 
-    //! Returns the position within the cycle, in seconds.
+    //! Returns the time within the cycle.
     double getTime() const noexcept;
 
-    //! Returns the index of the current frame in the frames of the animation.
+    //! Returns the index of the current frame.
     std::size_t getFrameIndex() const noexcept;
 
-    //! Returns true if the animation is ONCE and has reached its end.
+    //! Tests whether a ONCE animation has reached its end.
     bool isFinished() const noexcept;
 
   private:

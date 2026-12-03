@@ -9,11 +9,15 @@
 
 namespace Sdlx {
 
-//! @details If the subsystem cannot be held, the camera is closed and the Camera is empty, keeping the error.
+//! @details The Camera closes the camera when its last copy is destroyed, and keeps the camera subsystem initialized
+//! until then. With nullptr, the Camera is empty.
 //!
-//! @param camera The camera to own. It may be nullptr.
-//! @warning   Ownership is transferred. Do not call SDL_CloseCamera.
-//! @see SDL_CloseCamera
+//! On failure (when the camera subsystem cannot be kept initialized, for example), the camera is closed and the Camera
+//! is empty; call SDL_GetError for the reason.
+//!
+//! @param camera The open camera to own, from SDL_OpenCamera, or nullptr
+//! @warning   Do not call SDL_CloseCamera on the camera afterward, and do not give it to a second Camera; copy this
+//!            Camera instead.
 // A camera cannot be observed (SDL never resets a closed camera's properties ID), so a Camera has no borrow.
 Camera::Camera(SDL_Camera *camera) noexcept {
     if (camera == nullptr) {
@@ -35,11 +39,16 @@ Camera::Camera(SDL_Camera *camera) noexcept {
     shared_ = std::move(shared);
 }
 
-//! @details Initializes the camera subsystem if needed and holds it while any copy exists. On failure the Camera is
+//! @details If the device cannot produce the requested format directly, the frames are converted to it, which costs
+//! time; getSupportedFormatsForID lists the formats that need no conversion. On some systems the camera gives no frames
+//! until the user approves access to it (see getPermissionState), which may happen at once or much later.
+//!
+//! The camera subsystem is initialized if it isn't already, and stays initialized while the Camera or a copy of it
+//! exists. A device can be open only once: opening a device that is already open fails. On failure the Camera is
 //! empty; call SDL_GetError for the reason.
 //!
 //! @param id The ID of the device, from getAll
-//! @param spec The format to request, or nullptr to have a format chosen
+//! @param spec The format to request, or nullptr to have a format chosen (see getFormat)
 //! @return The open camera, or an empty Camera on failure.
 Camera Camera::open(SDL_CameraID id, SDL_CameraSpec const *spec /* = nullptr */) noexcept {
     Camera result;
@@ -64,7 +73,8 @@ Camera Camera::open(SDL_CameraID id, SDL_CameraSpec const *spec /* = nullptr */)
     return result;
 }
 
-//! @details The camera this Camera shared is let go of, as the destructor does.
+//! @details Afterward this Camera shares the camera of other, or is empty if other is. The camera it had before is
+//! closed if no other Camera shares it, as the destructor does.
 //!
 //! @param other The Camera to copy
 //! @return This Camera.
@@ -74,12 +84,15 @@ Camera &Camera::operator=(Camera const &other) noexcept {
     return *this;
 }
 
-//! @param other The Camera to move from; it is left empty
+//! @details The new Camera takes over the camera of other, and other is left empty.
+//!
+//! @param other The Camera to move from
 Camera::Camera(Camera &&other) noexcept : hold_(std::move(other.hold_)), shared_(std::move(other.shared_)) {}
 
-//! @details The camera this Camera shared is let go of, as the destructor does.
+//! @details This Camera takes over the camera of other, and other is left empty. The camera this Camera had before is
+//! closed if no other Camera shares it, as the destructor does.
 //!
-//! @param other The Camera to move from; it is left empty
+//! @param other The Camera to move from
 //! @return This Camera.
 Camera &Camera::operator=(Camera &&other) noexcept {
     if (this != &other) {
@@ -89,13 +102,21 @@ Camera &Camera::operator=(Camera &&other) noexcept {
     return *this;
 }
 
-//! @return The camera.
-//! @note   The returned pointer is borrowed. Do not call SDL_CloseCamera on it.
+//! @details Use the pointer for SDL functions that Camera doesn't provide. It stays owned by the Camera.
+//!
+//! @return The camera, or nullptr if the Camera is empty.
+//! @note   Do not call SDL_CloseCamera on the pointer.
 SDL_Camera *Camera::get() const noexcept { return detail::sharedGet(shared_); }
 
-//! @return The camera.
-//! @warning   Ownership passes to the caller for EVERY copy: none closes it.
-//! @warning   Letting go of the last hold quits the camera subsystem, which closes and frees the camera.
+//! @details The caller becomes responsible for closing the camera with SDL_CloseCamera, and the Camera is left empty.
+//! No other Camera that shared the camera will close it either; they still hold it, so do not use them after the
+//! caller closes it.
+//!
+//! The Camera stops keeping the camera subsystem initialized. If nothing else keeps it initialized, it quits at once,
+//! which closes the released camera.
+//!
+//! @return The camera, or nullptr if the Camera was empty.
+//! @warning   Keep the camera subsystem initialized (with a Subsystem, for example) while the released camera is used.
 SDL_Camera *Camera::release() noexcept {
     SDL_Camera *result = get();
     detail::sharedRelease(shared_);
@@ -103,11 +124,12 @@ SDL_Camera *Camera::release() noexcept {
     return result;
 }
 
-//! @details The last copy of the old camera closes it. Resetting to the camera this Camera already holds does nothing.
+//! @details The Camera takes ownership of the new camera, as the constructor that takes a camera does. The camera it
+//! had before is closed if no other Camera shares it, as the destructor does. Resetting a Camera to the camera it
+//! already holds does nothing.
 //!
-//! @param camera The camera to own. It may be nullptr.
-//! @warning   Ownership is transferred. Do not call SDL_CloseCamera.
-//! @see SDL_CloseCamera
+//! @param camera The open camera to own, or nullptr to make the Camera empty
+//! @warning   Do not call SDL_CloseCamera on the new camera afterward, and do not give it to a second Camera.
 void Camera::reset(SDL_Camera *camera /* = nullptr */) noexcept {
     if (camera != nullptr && camera == get()) {
         return;
@@ -116,14 +138,17 @@ void Camera::reset(SDL_Camera *camera /* = nullptr */) noexcept {
     swap(adopted);
 }
 
+//! @details The two Cameras exchange their cameras.
+//!
 //! @param other The Camera to exchange with
 void Camera::swap(Camera &other) noexcept {
     hold_.swap(other.hold_);
     shared_.swap(other.shared_);
 }
 
-//! @return The device ID, or 0 on failure (for example, when empty: "Parameter 'camera' is invalid"); call
-//!         SDL_GetError for the reason.
+//! @details It is the ID that open was given, which getNameForID and the other functions that take an ID accept.
+//!
+//! @return The device ID, or 0 on failure (the Camera is empty, for example); call SDL_GetError for the reason.
 SDL_CameraID Camera::getID() const noexcept {
     SDL_Camera *camera = get();
     if (camera == nullptr) {
@@ -133,7 +158,8 @@ SDL_CameraID Camera::getID() const noexcept {
     return SDL_GetCameraID(camera);
 }
 
-//! @details It fails until the permission is approved. An empty Camera fails with "Parameter 'camera' is invalid".
+//! @details It is the format of the frames that acquireFrame gives: the one requested at open, or the one chosen if
+//! none was requested. It fails until the user has approved access to the camera, and if the Camera is empty.
 //!
 //! @param spec Receives the format; zeroed on failure
 //! @return true on success, false on failure; call SDL_GetError for the reason.
@@ -146,9 +172,12 @@ bool Camera::getFormat(SDL_CameraSpec &spec) const noexcept {
     return SDL_GetCameraFormat(camera, &spec);
 }
 
-//! @return The properties, or an empty Properties on failure (for example, when empty: "Parameter 'camera' is
-//!         invalid").
-//! @warning   The ID is dead after the device was closed and reopened.
+//! @details The properties belong to the camera; the returned Properties does not destroy them.
+//!
+//! @return The properties, or an empty Properties on failure (the Camera is empty, for example); call SDL_GetError for
+//!         the reason.
+//! @warning   Once a device has been closed and opened again, the properties returned for it no longer work, even from
+//!            the new Camera.
 Properties Camera::getProperties() const noexcept {
     SDL_Camera *camera = get();
     if (camera == nullptr) {
@@ -158,8 +187,13 @@ Properties Camera::getProperties() const noexcept {
     return Properties::borrow(SDL_GetCameraProperties(camera));
 }
 
-//! @return The permission state, or SDL_CAMERA_PERMISSION_STATE_DENIED on failure (for example, when empty:
-//!         "Parameter 'camera' is invalid").
+//! @details On some systems the user must approve access to the camera, and the camera gives no frames until then.
+//! The answer can come at once or much later; SDL_EVENT_CAMERA_DEVICE_APPROVED or SDL_EVENT_CAMERA_DEVICE_DENIED is
+//! sent when it does.
+//!
+//! @return SDL_CAMERA_PERMISSION_STATE_PENDING while the user has not answered, SDL_CAMERA_PERMISSION_STATE_APPROVED
+//!         or SDL_CAMERA_PERMISSION_STATE_DENIED after; SDL_CAMERA_PERMISSION_STATE_DENIED on failure (the Camera is
+//!         empty, for example).
 SDL_CameraPermissionState Camera::getPermissionState() const noexcept {
     SDL_Camera *camera = get();
     if (camera == nullptr) {
@@ -169,12 +203,23 @@ SDL_CameraPermissionState Camera::getPermissionState() const noexcept {
     return SDL_GetCameraPermissionState(camera);
 }
 
-//! @details The Frame returns the frame to the camera when it ends. Several frames may be held. The Frame is empty when
-//! no frame is ready (SDL_GetError is then empty), with "Camera permission has not been granted" until the permission
-//! is approved, or on another failure (SDL_GetError tells why). An empty Camera fails with "Parameter 'camera' is
-//! invalid".
+//! @details It never waits: call it regularly (once per rendered frame, for example) to get the frames as they
+//! arrive. The Frame lends the image until it ends, then gives the frame back to the camera (see Frame). Several Frames
+//! may exist at once, but end each one soon, or the camera may stop delivering frames:
 //!
-//! @return The frame.
+//! @code{.cpp}
+//! Camera::Frame frame = camera.acquireFrame();
+//! if (frame) // texture is a streaming texture of the camera's format and size
+//!     texture.update(nullptr, frame.surface().get()->pixels, frame.surface().get()->pitch);
+//! else if (*SDL_GetError() != '\0')
+//!     SDL_Log("No frame: %s", SDL_GetError());
+//! @endcode
+//!
+//! The Frame is empty when no frame is ready, and SDL_GetError is then empty. It is also empty until the user has
+//! approved access to the camera (see getPermissionState), if the Camera is empty, and on other failures; SDL_GetError
+//! then gives the reason.
+//!
+//! @return The frame, or an empty Frame.
 Camera::Frame Camera::acquireFrame() const & {
     SDL_Camera *camera = get();
     if (!camera) {
@@ -198,13 +243,16 @@ Camera::Frame Camera::acquireFrame() const & {
     return Frame(*this, std::move(borrowed), timestamp);
 }
 
-//! @details It needs no hold.
+//! @details The drivers are the ones this build of SDL can use, whether or not they work on this system. It needs no
+//! camera subsystem.
 //!
 //! @return The number of drivers.
 int Camera::getNumDrivers() noexcept { return SDL_GetNumCameraDrivers(); }
 
+//! @details The names identify the drivers, for example in SDL_HINT_CAMERA_DRIVER. It needs no camera subsystem.
+//!
 //! @param index The index of the driver, from 0 to getNumDrivers() - 1
-//! @return The name of the driver, or nullptr if the index is out of range ("Parameter 'index' is invalid").
+//! @return The name of the driver, which the caller must not free, or nullptr if the index is out of range.
 char const *Camera::getDriverName(int index) noexcept {
     if (index < 0 || index >= SDL_GetNumCameraDrivers()) {
         SDL_InvalidParamError("index");
@@ -213,18 +261,23 @@ char const *Camera::getDriverName(int index) noexcept {
     return SDL_GetCameraDriver(index);
 }
 
-//! @return The name of the driver, or nullptr if the camera subsystem is not initialized.
+//! @details The driver is chosen when the camera subsystem is initialized.
+//!
+//! @return The name of the driver, which the caller must not free, or nullptr if the camera subsystem is not
+//!         initialized.
 char const *Camera::getCurrentDriver() noexcept { return SDL_GetCurrentCameraDriver(); }
 
-//! @details It needs the camera subsystem to be initialized.
+//! @details Pass an ID to open, or to the functions that describe a camera by its ID. It needs the camera subsystem to
+//! be initialized.
 //!
-//! @return The IDs; empty on failure.
+//! @return The IDs; empty if there are none, or on failure.
 std::vector<SDL_CameraID> Camera::getAll() noexcept {
     int count = 0;
     return detail::takeArray(SDL_GetCameras(&count), count);
 }
 
-//! @details It needs the camera subsystem to be initialized.
+//! @details These are the formats the camera produces without conversion; open accepts others too, and converts. It
+//! needs the camera subsystem to be initialized.
 //!
 //! @param id The ID of the device
 //! @return The formats; empty on failure.
@@ -247,6 +300,8 @@ std::vector<SDL_CameraSpec> Camera::getSupportedFormatsForID(SDL_CameraID id) no
     return result;
 }
 
+//! @details The name is suitable to show to the user. It needs the camera subsystem to be initialized.
+//!
 //! @param id The ID of the device
 //! @return The name, or an empty string on failure.
 std::string Camera::getNameForID(SDL_CameraID id) noexcept {
@@ -262,25 +317,33 @@ std::string Camera::getNameForID(SDL_CameraID id) noexcept {
     }
 }
 
+//! @details The position tells a front-facing camera from a back-facing one, on devices such as phones. It needs the
+//! camera subsystem to be initialized.
+//!
 //! @param id The ID of the device
-//! @return The position, or SDL_CAMERA_POSITION_UNKNOWN on failure.
+//! @return The position; SDL_CAMERA_POSITION_UNKNOWN if the camera has no known position, or on failure.
 SDL_CameraPosition Camera::getPositionForID(SDL_CameraID id) noexcept { return SDL_GetCameraPosition(id); }
 
 Camera::Frame::Frame(Camera camera, Surface surface, Uint64 timestamp) noexcept
     : camera_(std::move(camera)), surface_(std::move(surface)), timestamp_(timestamp) {}
 
+//! @details If the Frame holds a frame, it gives the frame back to the camera, as reset does, and the Surface from
+//! surface() becomes empty, with every copy of it.
 Camera::Frame::~Frame() { reset(); }
 
-//! @param other The Frame to move from; it is left empty
+//! @details The new Frame takes over the frame of other, and other is left empty. The Surface from surface() stays
+//! valid.
+//!
+//! @param other The Frame to move from
 Camera::Frame::Frame(Frame &&other) noexcept
     : camera_(std::move(other.camera_)), surface_(std::move(other.surface_)),
       timestamp_(std::exchange(other.timestamp_, 0)) {}
 
-//! @details This frame is returned to the camera, as reset does.
+//! @details The frame this Frame held is given back to the camera first, as reset does. Then this Frame takes over the
+//! frame of other, and other is left empty.
 //!
-//! @param other The Frame to move from; it is left empty
+//! @param other The Frame to move from
 //! @return This Frame.
-//! @see SDL_ReleaseCameraFrame
 Camera::Frame &Camera::Frame::operator=(Frame &&other) noexcept {
     if (this != &other) {
         reset();
@@ -291,20 +354,27 @@ Camera::Frame &Camera::Frame::operator=(Frame &&other) noexcept {
     return *this;
 }
 
-//! @return true if the Frame holds a frame of an open camera.
+//! @details A Frame is empty if it was default-constructed, moved from or reset, if acquireFrame had no frame to give,
+//! or after SDL_Quit.
+//!
+//! @return true if the Frame holds a frame.
 Camera::Frame::operator bool() const noexcept { return surface_.get() != nullptr && camera_.get() != nullptr; }
 
-//! @details Every copy reads as empty once the Frame ends.
+//! @details The Surface refers to the frame's pixels, in the camera's format (see Camera::getFormat). It and every copy
+//! of it become empty when the Frame ends; use copy to keep the image.
 //!
-//! @return The surface, or an empty Surface if the Frame is empty.
+//! @return The frame's image, or an empty Surface if the Frame is empty.
 Surface Camera::Frame::surface() const noexcept { return surface_; }
 
-//! @return The timestamp, or 0 if the Frame is empty.
+//! @details Compare the timestamps of frames to learn the real frame rate, or to pace or synchronize the frames.
+//!
+//! @return The capture time, in nanoseconds, or 0 if the Frame is empty.
 Uint64 Camera::Frame::getTimestamp() const noexcept { return timestamp_; }
 
-//! @details An empty Frame fails with "Parameter 'frame' is invalid".
+//! @details The new Surface has pixels of its own, and stays valid after the Frame ends.
 //!
-//! @return The copy, or an empty Surface on failure.
+//! @return The copy, or an empty Surface on failure (the Frame is empty, for example); call SDL_GetError for the
+//!         reason.
 Surface Camera::Frame::copy() const {
     if (!*this) {
         SDL_InvalidParamError("frame");
@@ -313,8 +383,8 @@ Surface Camera::Frame::copy() const {
     return surface_.clone();
 }
 
-//! @details Every copy of surface() reads as empty afterwards. An empty Frame, or one after SDL_Quit, makes no SDL
-//! call.
+//! @details The Frame is left empty, and the Surface from surface() becomes empty, with every copy of it. The camera
+//! can then reuse the frame. An empty Frame does nothing.
 // The observation of the frame surface ends before SDL_ReleaseCameraFrame, because SDL puts the surface back for
 // reuse instead of destroying it, and a later acquire, maybe on another thread, gets the same pointer.
 void Camera::Frame::reset() noexcept {

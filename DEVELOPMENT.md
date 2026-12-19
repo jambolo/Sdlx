@@ -27,16 +27,18 @@ asks for the same version. `SDL3::SDL3` is a public dependency, because the publ
   formats disabled. Cloning the submodules fails on Windows when the build path is long. PNG, JPEG and the other
   built-in formats still work.
 - The option `Sdlx_INSTALL` controls whether Sdlx generates install and export rules. It is on by default only when
-  Sdlx is the top-level project. When it is on, `SDL_INSTALL` and `SDLIMAGE_INSTALL` are forced on, so a fetched
-  SDL can be part of Sdlx's export set, and installing Sdlx also installs a fetched SDL3 and SDL3_image. If a
-  parent project provides the SDL targets and turns `Sdlx_INSTALL` on, its SDL must have install rules too.
+  Sdlx is the top-level project. Installing Sdlx installs only Sdlx: `SDL_INSTALL` and `SDLIMAGE_INSTALL` are forced
+  off, and SDL3 and SDL3_image need not be installed, or have install rules, for Sdlx to install. Sdlx's exported
+  targets don't name the SDL targets. Instead, the installed package config finds SDL3 (3.4 or later) and SDL3_image
+  with `find_dependency` and links them to `Sdlx::Sdlx` (SDL3_image only when Sdlx is a static library, which
+  doesn't contain it). A project that uses an installed Sdlx must therefore provide SDL3 and SDL3_image itself,
+  installed where `find_package` finds them, and their DLLs at run time when they are shared libraries.
 - On Linux, SDL3's own configure step fails unless the X11 or Wayland development packages are installed. For a
   build that needs no windows, such as the tests, pass
   `-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF`. The `*-linux` presets do this.
-- With CMake 3.25 or later, the fetched dependencies are added as `SYSTEM`, so Sdlx's warning flags don't report
-  problems in their headers. With CMake 3.28 or later, GoogleTest is also `EXCLUDE_FROM_ALL`, so only the parts the
-  tests use are built, and its install rules are turned off (`INSTALL_GTEST`). SDL3 and SDL3_image are not excluded,
-  because Sdlx's install rules may install them.
+- The fetched dependencies are added as `SYSTEM`, so Sdlx's warning flags don't report problems in their headers, and
+  as `EXCLUDE_FROM_ALL`, so only the parts that Sdlx and the tests use are built, and none of their install rules run. GoogleTest's install rules are also turned off
+  (`INSTALL_GTEST`).
 
 ## Class design
 
@@ -207,8 +209,8 @@ cmake -S . -B build
 cmake --build build --config Release
 ```
 
-CMake 3.24 or later is required. `cmake_minimum_required` gives a range (`3.24...4.5`), so a newer CMake uses its
-newer policies, such as fetching dependencies without a sub-build (CMP0168, 3.30). Features that need more than 3.24
+CMake 3.28 or later is required. `cmake_minimum_required` gives a range (`3.28...4.5`), so a newer CMake uses its
+newer policies, such as fetching dependencies without a sub-build (CMP0168, 3.30). Features that need more than 3.28
 are guarded with `CMAKE_VERSION` checks. The first configure downloads SDL3 and SDL3_image if they aren't installed. On
 Windows, keep the build directory path short, since a long path can break the SDL3_image clone. On Linux, see the
 note about X11 and Wayland under [Dependencies](#dependencies).
@@ -219,8 +221,15 @@ It sets the `COMPILE_WARNING_AS_ERROR` property on those targets only, rather th
 
 ### Presets
 
-`CMakePresets.json` (CMake 3.25 or later) holds the configurations CI uses, so the workflows don't repeat their
-arguments. Each preset builds in `build/<preset>`. Run a whole configuration with a workflow preset:
+`CMakePresets.json` holds the standard build configurations and the configurations CI uses, so the workflows don't
+repeat their arguments. Each preset builds in `build/<preset>`. The `debug` and `relwithdebinfo` presets build the
+library and the tests, and `release` builds the library alone; none of them turns on CI's extra checks:
+
+```sh
+cmake --preset debug && cmake --build --preset debug && ctest --preset debug
+```
+
+Run a whole CI configuration with a workflow preset:
 
 ```sh
 cmake --workflow --preset ci          # Windows or macOS: configure, build, verify the headers, test
@@ -336,7 +345,7 @@ break the SDL3_image clone.
 `tools/build-and-test.sh` under Linux (preset `ci-linux`). The distro is `Ubuntu`; override it with the environment
 variable `SDLX_WSL_DISTRO`.
 
-The prerequisites are `wsl.exe`, the distro, and CMake 3.25 or later in the distro. A missing one prints one line,
+The prerequisites are `wsl.exe`, the distro, and CMake 3.28 or later in the distro. A missing one prints one line,
 `check-linux: missing prerequisite: ...`, and exits 2.
 
 The script uses the WSL filesystem only: the build tree is `~/sdlx-wsl/build/<checkout name>-<hash>` per checkout, and

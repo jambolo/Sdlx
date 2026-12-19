@@ -1,6 +1,6 @@
 # Sdlx Library
 
-cmake_minimum_required(VERSION 3.24...4.5)
+cmake_minimum_required(VERSION 3.28...4.5)
 project(Sdlx
     VERSION 0.0.2
     DESCRIPTION "An adaptation of SDL3 to C++"
@@ -31,8 +31,8 @@ cmake_dependent_option(${PROJECT_NAME}_BUILD_TESTS
     OFF
 )
 
-# Install and export rules are generated only when asked for. They require SDL3 and SDL3_image to be installable
-# too, which a project that uses Sdlx may not want.
+# Install and export rules are generated only when asked for. They install only Sdlx: the installed package finds SDL3
+# and SDL3_image with find_dependency, so a project that uses it must provide them.
 option(${PROJECT_NAME}_INSTALL "Generate the install and export rules for ${PROJECT_NAME}" ${PROJECT_IS_TOP_LEVEL})
 
 # The SDL3 examples, rewritten to use Sdlx. They are off by default because they are only for reading and running.
@@ -54,25 +54,16 @@ endif()
 
 include(FetchContent)
 
-# Newer versions of CMake can treat the headers of fetched dependencies as system headers (3.25), so that Sdlx's
-# warning flags don't report problems in them, and can leave their targets out of the default build (3.28), so that
-# only what is used gets built.
-set(FETCH_SYSTEM "")
-if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.25)
-    set(FETCH_SYSTEM SYSTEM)
-endif()
-set(FETCH_EXCLUDE_FROM_ALL "")
-if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.28)
-    set(FETCH_EXCLUDE_FROM_ALL EXCLUDE_FROM_ALL)
-endif()
+# Every fetched dependency is SYSTEM, so that Sdlx's warning flags don't report problems in its headers, and
+# EXCLUDE_FROM_ALL, so that only what is used gets built and none of its install rules run.
 
 if (${PROJECT_NAME}_BUILD_TESTS)
     FetchContent_Declare(
         GoogleTest
         GIT_REPOSITORY https://github.com/google/googletest.git
         GIT_TAG        v1.18.0
-        ${FETCH_SYSTEM}
-        ${FETCH_EXCLUDE_FROM_ALL}
+        SYSTEM
+        EXCLUDE_FROM_ALL
     )
     # Installing GoogleTest is never wanted, and its install rules would fail for targets left out of the build
     set(INSTALL_GTEST OFF CACHE BOOL "Enable installation of googletest" FORCE)
@@ -89,13 +80,12 @@ if(NOT TARGET SDL3::SDL3)
         GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
         GIT_TAG        release-3.4.20
         GIT_SHALLOW    TRUE
-        ${FETCH_SYSTEM}     # Not EXCLUDE_FROM_ALL, because Sdlx's install rules may install it
+        SYSTEM
+        EXCLUDE_FROM_ALL
         FIND_PACKAGE_ARGS 3.4 CONFIG  # Must come last, since it takes every argument after it
     )
-    if(${PROJECT_NAME}_INSTALL)
-        # Put a fetched SDL3 in an export set so Sdlx can be exported and installed
-        set(SDL_INSTALL ON CACHE BOOL "Enable SDL3 installation" FORCE)
-    endif()
+    # Installing Sdlx never installs a fetched SDL3
+    set(SDL_INSTALL OFF CACHE BOOL "Enable SDL3 installation" FORCE)
     FetchContent_MakeAvailable(SDL3)
 endif()
 
@@ -106,12 +96,12 @@ if(NOT TARGET SDL3_image::SDL3_image)
         GIT_TAG        release-3.4.8
         GIT_SHALLOW    TRUE
         GIT_SUBMODULES ""   # Skip the vendored codec libraries; use the built-in decoders
-        ${FETCH_SYSTEM}     # Not EXCLUDE_FROM_ALL, because Sdlx's install rules may install it
+        SYSTEM
+        EXCLUDE_FROM_ALL
         FIND_PACKAGE_ARGS 3 CONFIG  # Must come last, since it takes every argument after it
     )
-    if(${PROJECT_NAME}_INSTALL)
-        set(SDLIMAGE_INSTALL ON CACHE BOOL "Enable SDL3_image installation" FORCE)
-    endif()
+    # Installing Sdlx never installs a fetched SDL3_image
+    set(SDLIMAGE_INSTALL OFF CACHE BOOL "Enable SDL3_image installation" FORCE)
     set(SDLIMAGE_VENDORED OFF CACHE BOOL "Use vendored third-party libraries" FORCE)
     set(SDLIMAGE_AVIF OFF CACHE BOOL "Support AVIF images" FORCE)
     set(SDLIMAGE_JXL OFF CACHE BOOL "Support JPEG-XL images" FORCE)
@@ -308,9 +298,17 @@ else()
     target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# The SDL targets are kept out of Sdlx's exports, so SDL3 and SDL3_image need not be in an export set and installing
+# Sdlx doesn't install them. The package config (cmake/SdlxConfig.cmake.in) finds them and links them to Sdlx::Sdlx.
+# An exported link to SDL3::SDL3 can't be written here, even inside $<INSTALL_INTERFACE:...>: the export resolves the
+# name to the fetched target and then requires that target in an export set. $<BUILD_LOCAL_INTERFACE:...> leaves it
+# out of both the installed and the build-tree export. SDL3_image is also in the interface, as link-only so that its
+# headers stay private: the export of a shared library names each private shared dependency that is not in the
+# interface (IMPORTED_LINK_DEPENDENT_LIBRARIES), which would bring the fetched target back into the export.
 target_link_libraries(${PROJECT_NAME}
-    PUBLIC  SDL3::SDL3
-    PRIVATE SDL3_image::SDL3_image
+    PUBLIC    $<BUILD_LOCAL_INTERFACE:SDL3::SDL3>
+    PRIVATE   $<BUILD_LOCAL_INTERFACE:SDL3_image::SDL3_image>
+    INTERFACE $<BUILD_LOCAL_INTERFACE:$<LINK_ONLY:SDL3_image::SDL3_image>>
 )
 
 if(${PROJECT_NAME}_WARNINGS_AS_ERRORS)

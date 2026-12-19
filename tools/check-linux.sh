@@ -55,12 +55,12 @@ ver="$(MSYS_NO_PATHCONV=1 wsl.exe -d "$distro" -- cmake --version </dev/null 2>/
 if [[ "$ver" =~ cmake\ version\ ([0-9]+)\.([0-9]+) ]]; then
     major="${BASH_REMATCH[1]}"
     minor="${BASH_REMATCH[2]}"
-    if [ "$major" -gt 3 ] || { [ "$major" -eq 3 ] && [ "$minor" -ge 25 ]; }; then
+    if [ "$major" -gt 3 ] || { [ "$major" -eq 3 ] && [ "$minor" -ge 28 ]; }; then
         cmake_ok=1
     fi
 fi
 if [ "$cmake_ok" -ne 1 ]; then
-    echo "check-linux: missing prerequisite: CMake 3.25 or newer in WSL distro $distro" >&2
+    echo "check-linux: missing prerequisite: CMake 3.28 or newer in WSL distro $distro" >&2
     exit 2
 fi
 

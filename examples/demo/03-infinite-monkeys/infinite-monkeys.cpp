@@ -9,9 +9,12 @@
 #include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -56,14 +59,14 @@ static char const *const DEFAULT_TEXT = "Jabberwocky, by Lewis Carroll\n"
                                         "All mimsy were the borogoves,\n"
                                         "      And the mome raths outgrabe.\n";
 
-using Line = std::vector<Uint32>; /* the characters of one line; its size is the length */
+using Line = std::vector<std::uint32_t>; /* the characters of one line; its size is the length */
 
 static void DisplayLine(Sdlx::Renderer &renderer, float x, float y, Line const &line) {
     /* Allocate maximum space potentially needed for this line */
     std::string utf8(line.size() * 4 + 1, '\0');
     char *spot = utf8.data();
 
-    for (Uint32 ch : line) {
+    for (std::uint32_t ch : line) {
         spot = SDL_UCS4ToUTF8(ch, spot);
     }
     *spot = '\0';
@@ -71,7 +74,7 @@ static void DisplayLine(Sdlx::Renderer &renderer, float x, float y, Line const &
     renderer.drawDebugText(x, y, utf8.c_str());
 }
 
-static bool CanMonkeyType(Uint32 ch) {
+static bool CanMonkeyType(std::uint32_t ch) {
     SDL_Keymod modstate;
     SDL_Scancode scancode = Sdlx::Keyboard::getScancodeFromKey(ch, modstate);
     if (scancode < MIN_MONKEY_SCANCODE || scancode > MAX_MONKEY_SCANCODE) {
@@ -84,7 +87,7 @@ static bool CanMonkeyType(Uint32 ch) {
     return true;
 }
 
-static Uint32 MonkeyPlay() {
+static std::uint32_t MonkeyPlay() {
     int count = (MAX_MONKEY_SCANCODE - MIN_MONKEY_SCANCODE + 1);
     SDL_Scancode scancode = static_cast<SDL_Scancode>(MIN_MONKEY_SCANCODE + SDL_rand(count));
     SDL_Keymod modstate = (SDL_rand(2) ? SDL_KMOD_SHIFT : 0);
@@ -139,7 +142,7 @@ class InfiniteMonkeysApp : public Sdlx::Application {
         end_ = text_.c_str() + text_.size();
         progress_ = text_.c_str();
 
-        SDL_GetCurrentTime(&startTime_);
+        startTime_ = std::chrono::steady_clock::now();
 
         onWindowSizeChanged();
 
@@ -163,9 +166,8 @@ class InfiniteMonkeysApp : public Sdlx::Application {
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
         Sdlx::Renderer &renderer = renderer_;
-        Uint32 next_char = 0, ch;
+        std::uint32_t next_char = 0, ch;
         float x, y;
-        SDL_Time now, elapsed;
         int hours, minutes, seconds;
         SDL_FRect rect;
 
@@ -205,21 +207,19 @@ class InfiniteMonkeysApp : public Sdlx::Application {
 
             /* Show the caption */
             y = static_cast<float>((rows_ + 1) * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE);
+            std::chrono::steady_clock::time_point now;
             if (progress_ == end_) {
                 if (!endTime_) {
-                    SDL_GetCurrentTime(&endTime_);
+                    endTime_ = std::chrono::steady_clock::now();
                 }
-                now = endTime_;
+                now = *endTime_;
             } else {
-                SDL_GetCurrentTime(&now);
+                now = std::chrono::steady_clock::now();
             }
-            elapsed = (now - startTime_);
-            elapsed /= SDL_NS_PER_SECOND;
-            seconds = static_cast<int>(elapsed % 60);
-            elapsed /= 60;
-            minutes = static_cast<int>(elapsed % 60);
-            elapsed /= 60;
-            hours = static_cast<int>(elapsed);
+            const std::chrono::seconds elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - startTime_);
+            seconds = static_cast<int>(elapsed.count() % 60);
+            minutes = static_cast<int>(std::chrono::duration_cast<std::chrono::minutes>(elapsed).count() % 60);
+            hours = static_cast<int>(std::chrono::duration_cast<std::chrono::hours>(elapsed).count());
             renderer.drawDebugTextFormat(x, y, "Monkeys: %d - %dH:%dM:%dS", monkeys_, hours, minutes, seconds);
             y += SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
 
@@ -270,7 +270,7 @@ class InfiniteMonkeysApp : public Sdlx::Application {
         lines_[static_cast<size_t>(row_ % rows_)].clear();
     }
 
-    void addMonkeyChar(int monkey, Uint32 ch) {
+    void addMonkeyChar(int monkey, std::uint32_t ch) {
         if (monkey >= 0 && !monkeyChars_.empty()) {
             monkeyChars_[static_cast<size_t>(monkey % cols_)] = ch;
         }
@@ -290,8 +290,8 @@ class InfiniteMonkeysApp : public Sdlx::Application {
         SDL_StepUTF8(&progress_, nullptr);
     }
 
-    Uint32 getNextChar() {
-        Uint32 ch = 0;
+    std::uint32_t getNextChar() {
+        std::uint32_t ch = 0;
         while (progress_ < end_) {
             const char *spot = progress_;
             ch = SDL_StepUTF8(&spot, nullptr);
@@ -312,8 +312,8 @@ class InfiniteMonkeysApp : public Sdlx::Application {
     std::string text_;
     char const *end_ = nullptr;
     char const *progress_ = nullptr;
-    SDL_Time startTime_ = 0;
-    SDL_Time endTime_ = 0;
+    std::chrono::steady_clock::time_point startTime_;
+    std::optional<std::chrono::steady_clock::time_point> endTime_;
     int row_ = 0;
     int rows_ = 0;
     int cols_ = 0;

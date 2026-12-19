@@ -2,6 +2,7 @@
 
 #include "HapticState.h"
 
+#include <cstdint>
 #include <new>
 #include <utility>
 
@@ -133,7 +134,7 @@ bool HapticEffect::update(SDL_HapticEffect const &data) noexcept {
 //!
 //! @param iterations The number of times to play the effect; SDL_HAPTIC_INFINITY repeats it until stop is called
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool HapticEffect::run(Uint32 iterations) noexcept {
+bool HapticEffect::run(std::uint32_t iterations) noexcept {
     if (get() < 0) {
         return SDL_SetError("Haptic: Invalid effect identifier.");
     }

@@ -3,6 +3,7 @@
 #include "GPUCommandBuffer.h"
 #include "GPUCommandBufferState.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace Sdlx {
@@ -22,8 +23,8 @@ namespace Sdlx {
 //! @param count The number of color targets
 //! @param depthStencilTarget The depth-stencil target, or nullptr if there is none
 //! @note   Loading a target (SDL_GPU_LOADOP_LOAD) whose contents were never written gives undefined results.
-GPURenderPass::GPURenderPass(GPUCommandBuffer &commandBuffer, SDL_GPUColorTargetInfo const *colorTargets, Uint32 count,
-                             SDL_GPUDepthStencilTargetInfo const *depthStencilTarget) {
+GPURenderPass::GPURenderPass(GPUCommandBuffer &commandBuffer, SDL_GPUColorTargetInfo const *colorTargets,
+                             std::uint32_t count, SDL_GPUDepthStencilTargetInfo const *depthStencilTarget) {
     commandBuffer.endPass();
     std::shared_ptr<detail::GPUCommandBufferState> state = commandBuffer.track();
     if (commandBuffer.get() != nullptr && state == nullptr) {
@@ -128,7 +129,7 @@ void GPURenderPass::swap(GPURenderPass &other) noexcept {
 //! @param offset The offset of the data in the buffer, in bytes
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
-bool GPURenderPass::bindVertexBuffer(Uint32 slot, GPUBuffer const &buffer, Uint32 offset) {
+bool GPURenderPass::bindVertexBuffer(std::uint32_t slot, GPUBuffer const &buffer, std::uint32_t offset) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("render_pass");
     }
@@ -148,7 +149,8 @@ bool GPURenderPass::bindVertexBuffer(Uint32 slot, GPUBuffer const &buffer, Uint3
 //! @param offset The offset of the data in the buffer, in bytes
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
-bool GPURenderPass::bindIndexBuffer(GPUBuffer const &buffer, SDL_GPUIndexElementSize elementSize, Uint32 offset) {
+bool GPURenderPass::bindIndexBuffer(GPUBuffer const &buffer, SDL_GPUIndexElementSize elementSize,
+                                    std::uint32_t offset) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("render_pass");
     }
@@ -168,7 +170,7 @@ bool GPURenderPass::bindIndexBuffer(GPUBuffer const &buffer, SDL_GPUIndexElement
 //! @param sampler The sampler
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
-bool GPURenderPass::bindVertexSampler(Uint32 slot, GPUTexture const &texture, GPUSampler const &sampler) {
+bool GPURenderPass::bindVertexSampler(std::uint32_t slot, GPUTexture const &texture, GPUSampler const &sampler) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("render_pass");
     }
@@ -190,7 +192,7 @@ bool GPURenderPass::bindVertexSampler(Uint32 slot, GPUTexture const &texture, GP
 //! @param texture The texture, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
-bool GPURenderPass::bindVertexStorageTexture(Uint32 slot, GPUTexture const &texture) {
+bool GPURenderPass::bindVertexStorageTexture(std::uint32_t slot, GPUTexture const &texture) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("render_pass");
     }
@@ -209,7 +211,7 @@ bool GPURenderPass::bindVertexStorageTexture(Uint32 slot, GPUTexture const &text
 //! @param buffer The buffer, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
-bool GPURenderPass::bindVertexStorageBuffer(Uint32 slot, GPUBuffer const &buffer) {
+bool GPURenderPass::bindVertexStorageBuffer(std::uint32_t slot, GPUBuffer const &buffer) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("render_pass");
     }
@@ -229,7 +231,7 @@ bool GPURenderPass::bindVertexStorageBuffer(Uint32 slot, GPUBuffer const &buffer
 //! @param sampler The sampler
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
-bool GPURenderPass::bindFragmentSampler(Uint32 slot, GPUTexture const &texture, GPUSampler const &sampler) {
+bool GPURenderPass::bindFragmentSampler(std::uint32_t slot, GPUTexture const &texture, GPUSampler const &sampler) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("render_pass");
     }
@@ -251,7 +253,7 @@ bool GPURenderPass::bindFragmentSampler(Uint32 slot, GPUTexture const &texture, 
 //! @param texture The texture, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
-bool GPURenderPass::bindFragmentStorageTexture(Uint32 slot, GPUTexture const &texture) {
+bool GPURenderPass::bindFragmentStorageTexture(std::uint32_t slot, GPUTexture const &texture) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("render_pass");
     }
@@ -270,7 +272,7 @@ bool GPURenderPass::bindFragmentStorageTexture(Uint32 slot, GPUTexture const &te
 //! @param buffer The buffer, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
-bool GPURenderPass::bindFragmentStorageBuffer(Uint32 slot, GPUBuffer const &buffer) {
+bool GPURenderPass::bindFragmentStorageBuffer(std::uint32_t slot, GPUBuffer const &buffer) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("render_pass");
     }

@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -38,12 +39,12 @@ class Clipboard {
     //!
     //! @code{.cpp}
     //! std::string const text = "Hello";
-    //! Clipboard::setData([text](std::string const &) { return std::vector<Uint8>(text.begin(), text.end()); },
+    //! Clipboard::setData([text](std::string const &) { return std::vector<std::uint8_t>(text.begin(), text.end()); },
     //!                    {"text/plain", "text/plain;charset=utf-8"});
     //! @endcode
     //!
     //! @warning The provider must not set or clear the clipboard while it runs.
-    using DataProvider = std::function<std::vector<Uint8>(std::string const &mimeType)>;
+    using DataProvider = std::function<std::vector<std::uint8_t>(std::string const &mimeType)>;
 
     Clipboard() = delete;
 
@@ -90,7 +91,7 @@ class Clipboard {
     //! Returns the clipboard data of a MIME type.
     //!
     //! @see SDL_GetClipboardData
-    [[nodiscard]] static SdlPtr<Uint8[]> getData(char const *mimeType, std::size_t &size) noexcept;
+    [[nodiscard]] static SdlPtr<std::uint8_t[]> getData(char const *mimeType, std::size_t &size) noexcept;
 
     //! Tests whether the clipboard offers a MIME type.
     //!

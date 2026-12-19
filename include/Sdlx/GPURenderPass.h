@@ -44,7 +44,7 @@ class GPURenderPass {
     //! Begins a render pass on a command buffer.
     //!
     //! @see SDL_BeginGPURenderPass
-    GPURenderPass(GPUCommandBuffer &commandBuffer, SDL_GPUColorTargetInfo const *colorTargets, Uint32 count,
+    GPURenderPass(GPUCommandBuffer &commandBuffer, SDL_GPUColorTargetInfo const *colorTargets, std::uint32_t count,
                   SDL_GPUDepthStencilTargetInfo const *depthStencilTarget = nullptr);
 
     //! Takes over a render pass that was begun elsewhere.
@@ -150,7 +150,7 @@ class GPURenderPass {
     //!
     //! @param reference The reference value
     //! @see SDL_SetGPUStencilReference
-    void setStencilReference(Uint8 reference) { SDL_SetGPUStencilReference(get(), reference); }
+    void setStencilReference(std::uint8_t reference) { SDL_SetGPUStencilReference(get(), reference); }
 
     //! @}
 
@@ -168,7 +168,7 @@ class GPURenderPass {
     //! @param bindings The buffers and offsets
     //! @param count The number of bindings
     //! @see SDL_BindGPUVertexBuffers
-    void bindVertexBuffers(Uint32 firstSlot, SDL_GPUBufferBinding const *bindings, Uint32 count) {
+    void bindVertexBuffers(std::uint32_t firstSlot, SDL_GPUBufferBinding const *bindings, std::uint32_t count) {
         SDL_BindGPUVertexBuffers(get(), firstSlot, bindings, count);
     }
 
@@ -191,7 +191,8 @@ class GPURenderPass {
     //! @param bindings The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
     //! @param count The number of bindings
     //! @see SDL_BindGPUVertexSamplers
-    void bindVertexSamplers(Uint32 firstSlot, SDL_GPUTextureSamplerBinding const *bindings, Uint32 count) {
+    void bindVertexSamplers(std::uint32_t firstSlot, SDL_GPUTextureSamplerBinding const *bindings,
+                            std::uint32_t count) {
         SDL_BindGPUVertexSamplers(get(), firstSlot, bindings, count);
     }
 
@@ -203,7 +204,7 @@ class GPURenderPass {
     //! @param textures The textures, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
     //! @param count The number of textures
     //! @see SDL_BindGPUVertexStorageTextures
-    void bindVertexStorageTextures(Uint32 firstSlot, SDL_GPUTexture *const *textures, Uint32 count) {
+    void bindVertexStorageTextures(std::uint32_t firstSlot, SDL_GPUTexture *const *textures, std::uint32_t count) {
         SDL_BindGPUVertexStorageTextures(get(), firstSlot, textures, count);
     }
 
@@ -215,7 +216,7 @@ class GPURenderPass {
     //! @param buffers The buffers, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
     //! @param count The number of buffers
     //! @see SDL_BindGPUVertexStorageBuffers
-    void bindVertexStorageBuffers(Uint32 firstSlot, SDL_GPUBuffer *const *buffers, Uint32 count) {
+    void bindVertexStorageBuffers(std::uint32_t firstSlot, SDL_GPUBuffer *const *buffers, std::uint32_t count) {
         SDL_BindGPUVertexStorageBuffers(get(), firstSlot, buffers, count);
     }
 
@@ -227,7 +228,8 @@ class GPURenderPass {
     //! @param bindings The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
     //! @param count The number of bindings
     //! @see SDL_BindGPUFragmentSamplers
-    void bindFragmentSamplers(Uint32 firstSlot, SDL_GPUTextureSamplerBinding const *bindings, Uint32 count) {
+    void bindFragmentSamplers(std::uint32_t firstSlot, SDL_GPUTextureSamplerBinding const *bindings,
+                              std::uint32_t count) {
         SDL_BindGPUFragmentSamplers(get(), firstSlot, bindings, count);
     }
 
@@ -239,7 +241,7 @@ class GPURenderPass {
     //! @param textures The textures, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
     //! @param count The number of textures
     //! @see SDL_BindGPUFragmentStorageTextures
-    void bindFragmentStorageTextures(Uint32 firstSlot, SDL_GPUTexture *const *textures, Uint32 count) {
+    void bindFragmentStorageTextures(std::uint32_t firstSlot, SDL_GPUTexture *const *textures, std::uint32_t count) {
         SDL_BindGPUFragmentStorageTextures(get(), firstSlot, textures, count);
     }
 
@@ -251,49 +253,49 @@ class GPURenderPass {
     //! @param buffers The buffers, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
     //! @param count The number of buffers
     //! @see SDL_BindGPUFragmentStorageBuffers
-    void bindFragmentStorageBuffers(Uint32 firstSlot, SDL_GPUBuffer *const *buffers, Uint32 count) {
+    void bindFragmentStorageBuffers(std::uint32_t firstSlot, SDL_GPUBuffer *const *buffers, std::uint32_t count) {
         SDL_BindGPUFragmentStorageBuffers(get(), firstSlot, buffers, count);
     }
 
     //! Binds a vertex buffer.
     //!
     //! @see SDL_BindGPUVertexBuffers
-    bool bindVertexBuffer(Uint32 slot, GPUBuffer const &buffer, Uint32 offset = 0);
+    bool bindVertexBuffer(std::uint32_t slot, GPUBuffer const &buffer, std::uint32_t offset = 0);
 
     //! Binds an index buffer.
     //!
     //! @see SDL_BindGPUIndexBuffer
-    bool bindIndexBuffer(GPUBuffer const &buffer, SDL_GPUIndexElementSize elementSize, Uint32 offset = 0);
+    bool bindIndexBuffer(GPUBuffer const &buffer, SDL_GPUIndexElementSize elementSize, std::uint32_t offset = 0);
 
     //! Binds a texture and sampler to the vertex shader.
     //!
     //! @see SDL_BindGPUVertexSamplers
-    bool bindVertexSampler(Uint32 slot, GPUTexture const &texture, GPUSampler const &sampler);
+    bool bindVertexSampler(std::uint32_t slot, GPUTexture const &texture, GPUSampler const &sampler);
 
     //! Binds a read-only storage texture to the vertex shader.
     //!
     //! @see SDL_BindGPUVertexStorageTextures
-    bool bindVertexStorageTexture(Uint32 slot, GPUTexture const &texture);
+    bool bindVertexStorageTexture(std::uint32_t slot, GPUTexture const &texture);
 
     //! Binds a read-only storage buffer to the vertex shader.
     //!
     //! @see SDL_BindGPUVertexStorageBuffers
-    bool bindVertexStorageBuffer(Uint32 slot, GPUBuffer const &buffer);
+    bool bindVertexStorageBuffer(std::uint32_t slot, GPUBuffer const &buffer);
 
     //! Binds a texture and sampler to the fragment shader.
     //!
     //! @see SDL_BindGPUFragmentSamplers
-    bool bindFragmentSampler(Uint32 slot, GPUTexture const &texture, GPUSampler const &sampler);
+    bool bindFragmentSampler(std::uint32_t slot, GPUTexture const &texture, GPUSampler const &sampler);
 
     //! Binds a read-only storage texture to the fragment shader.
     //!
     //! @see SDL_BindGPUFragmentStorageTextures
-    bool bindFragmentStorageTexture(Uint32 slot, GPUTexture const &texture);
+    bool bindFragmentStorageTexture(std::uint32_t slot, GPUTexture const &texture);
 
     //! Binds a read-only storage buffer to the fragment shader.
     //!
     //! @see SDL_BindGPUFragmentStorageBuffers
-    bool bindFragmentStorageBuffer(Uint32 slot, GPUBuffer const &buffer);
+    bool bindFragmentStorageBuffer(std::uint32_t slot, GPUBuffer const &buffer);
 
     //! @}
 
@@ -313,8 +315,8 @@ class GPURenderPass {
     //! @param firstVertex The index of the first vertex
     //! @param firstInstance The index of the first instance
     //! @see SDL_DrawGPUPrimitives
-    void drawPrimitives(Uint32 vertexCount, Uint32 instanceCount = 1, Uint32 firstVertex = 0,
-                        Uint32 firstInstance = 0) {
+    void drawPrimitives(std::uint32_t vertexCount, std::uint32_t instanceCount = 1, std::uint32_t firstVertex = 0,
+                        std::uint32_t firstInstance = 0) {
         SDL_DrawGPUPrimitives(get(), vertexCount, instanceCount, firstVertex, firstInstance);
     }
 
@@ -330,8 +332,8 @@ class GPURenderPass {
     //! @param vertexOffset The value added to each index
     //! @param firstInstance The index of the first instance
     //! @see SDL_DrawGPUIndexedPrimitives
-    void drawIndexedPrimitives(Uint32 indexCount, Uint32 instanceCount = 1, Uint32 firstIndex = 0,
-                               Sint32 vertexOffset = 0, Uint32 firstInstance = 0) {
+    void drawIndexedPrimitives(std::uint32_t indexCount, std::uint32_t instanceCount = 1, std::uint32_t firstIndex = 0,
+                               std::int32_t vertexOffset = 0, std::uint32_t firstInstance = 0) {
         SDL_DrawGPUIndexedPrimitives(get(), indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
     }
 
@@ -344,7 +346,7 @@ class GPURenderPass {
     //! @param offset The offset of the first command in the buffer, in bytes
     //! @param drawCount The number of commands
     //! @see SDL_DrawGPUPrimitivesIndirect
-    void drawPrimitivesIndirect(GPUBuffer const &buffer, Uint32 offset, Uint32 drawCount) {
+    void drawPrimitivesIndirect(GPUBuffer const &buffer, std::uint32_t offset, std::uint32_t drawCount) {
         SDL_DrawGPUPrimitivesIndirect(get(), buffer.get(), offset, drawCount);
     }
 
@@ -357,7 +359,7 @@ class GPURenderPass {
     //! @param offset The offset of the first command in the buffer, in bytes
     //! @param drawCount The number of commands
     //! @see SDL_DrawGPUIndexedPrimitivesIndirect
-    void drawIndexedPrimitivesIndirect(GPUBuffer const &buffer, Uint32 offset, Uint32 drawCount) {
+    void drawIndexedPrimitivesIndirect(GPUBuffer const &buffer, std::uint32_t offset, std::uint32_t drawCount) {
         SDL_DrawGPUIndexedPrimitivesIndirect(get(), buffer.get(), offset, drawCount);
     }
 

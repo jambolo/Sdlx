@@ -12,6 +12,8 @@
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -58,7 +60,9 @@ class TexturesApp : public Sdlx::Application {
     Result iterate() override {
         const float w = static_cast<float>(textureWidth_);
         const float h = static_cast<float>(textureHeight_);
-        const Uint64 now = SDL_GetTicks();
+        const std::int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_)
+                .count(); /* milliseconds since the program started. */
 
         /* we'll have some textures move around over a few seconds. */
         const float direction = ((now % 2000) >= 1000) ? 1.0f : -1.0f;
@@ -95,6 +99,7 @@ class TexturesApp : public Sdlx::Application {
     Sdlx::Texture texture_;
     int textureWidth_ = 0;
     int textureHeight_ = 0;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(TexturesApp)

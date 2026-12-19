@@ -2,6 +2,7 @@
 
 #include "Lifetime.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace Sdlx {
@@ -98,14 +99,14 @@ Cursor::Cursor(SDL_SystemCursor id) {
 //! // An 8x8 arrow: X is black, . is white and a space is transparent.
 //! static char const *const rows[8] = {"X       ", "XX      ", "X.X     ", "X..X    ",
 //!                                     "X...X   ", "X....X  ", "X.....X ", "XXXXXXXX"};
-//! Uint8 data[8] = {};
-//! Uint8 mask[8] = {};
+//! std::uint8_t data[8] = {};
+//! std::uint8_t mask[8] = {};
 //! for (int row = 0; row < 8; ++row)
 //! {
 //!     for (int col = 0; col < 8; ++col)
 //!     {
-//!         data[row] = static_cast<Uint8>(data[row] << 1);
-//!         mask[row] = static_cast<Uint8>(mask[row] << 1);
+//!         data[row] = static_cast<std::uint8_t>(data[row] << 1);
+//!         mask[row] = static_cast<std::uint8_t>(mask[row] << 1);
 //!         if (rows[row][col] == 'X')
 //!         {
 //!             data[row] |= 1;
@@ -124,7 +125,7 @@ Cursor::Cursor(SDL_SystemCursor id) {
 //! }
 //! @endcode
 // SDL_CreateCursor reads the bitmaps without checking them, so it crashes on nullptr.
-Cursor::Cursor(Uint8 const *data, Uint8 const *mask, int width, int height, int hotX, int hotY) {
+Cursor::Cursor(std::uint8_t const *data, std::uint8_t const *mask, int width, int height, int hotX, int hotY) {
     if (data == nullptr) {
         SDL_InvalidParamError("data");
         return;

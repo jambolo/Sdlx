@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -39,10 +40,11 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
                                             SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
 
-constexpr Uint32 SIZE = 64;
+constexpr std::uint32_t SIZE = 64;
 
 // Returns the description of a small buffer
-SDL_GPUBufferCreateInfo bufferInfo(SDL_GPUBufferUsageFlags usage = SDL_GPU_BUFFERUSAGE_VERTEX, Uint32 size = SIZE) {
+SDL_GPUBufferCreateInfo bufferInfo(SDL_GPUBufferUsageFlags usage = SDL_GPU_BUFFERUSAGE_VERTEX,
+                                   std::uint32_t size = SIZE) {
     SDL_GPUBufferCreateInfo info{};
     info.usage = usage;
     info.size = size;
@@ -267,9 +269,9 @@ TEST_F(GPUBufferWithDeviceTest, UploadAndDownload) {
     ASSERT_NE(upload, nullptr) << SDL_GetError();
     ASSERT_NE(download, nullptr) << SDL_GetError();
 
-    Uint8 bytes[SIZE];
-    for (Uint32 i = 0; i < SIZE; ++i) {
-        bytes[i] = static_cast<Uint8>(i * 3 + 1);
+    std::uint8_t bytes[SIZE];
+    for (std::uint32_t i = 0; i < SIZE; ++i) {
+        bytes[i] = static_cast<std::uint8_t>(i * 3 + 1);
     }
     void *mapped = SDL_MapGPUTransferBuffer(device_.get(), upload, false);
     ASSERT_NE(mapped, nullptr) << SDL_GetError();

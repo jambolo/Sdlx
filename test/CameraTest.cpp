@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <type_traits>
@@ -56,7 +57,7 @@ SDL_CameraID CameraFixture::firstCamera() {
 }
 
 Sdlx::Camera::Frame CameraFixture::waitForFrame(Sdlx::Camera const &camera) {
-    Uint64 const start = SDL_GetTicks();
+    std::uint64_t const start = SDL_GetTicks();
     while (SDL_GetTicks() - start < 5000) {
         SDL_PumpEvents();
         Sdlx::Camera::Frame frame = camera.acquireFrame();
@@ -264,7 +265,7 @@ TEST_F(CameraTest, PermissionReal) {
 
     Sdlx::Camera c = Sdlx::Camera::open(id);
     ASSERT_TRUE(c);
-    Uint64 const start = SDL_GetTicks();
+    std::uint64_t const start = SDL_GetTicks();
     while (c.getPermissionState() == SDL_CAMERA_PERMISSION_STATE_PENDING && SDL_GetTicks() - start < 5000) {
         SDL_PumpEvents();
         SDL_Delay(10);

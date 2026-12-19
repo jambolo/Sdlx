@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -42,10 +43,11 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
                                             SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
 
-constexpr Uint32 SIZE = 4;
+constexpr std::uint32_t SIZE = 4;
 
 // Returns the description of a small 2D RGBA texture
-SDL_GPUTextureCreateInfo textureInfo(SDL_GPUTextureUsageFlags usage = SDL_GPU_TEXTUREUSAGE_SAMPLER, Uint32 levels = 1) {
+SDL_GPUTextureCreateInfo textureInfo(SDL_GPUTextureUsageFlags usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                     std::uint32_t levels = 1) {
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
     info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -269,7 +271,7 @@ TEST_F(GPUTextureWithDeviceTest, SetName) {
 TEST_F(GPUTextureWithDeviceTest, UploadAndDownload) {
     GPUTexture t = device_.createTexture(textureInfo());
     ASSERT_TRUE(t) << SDL_GetError();
-    Uint32 const byteCount = SIZE * SIZE * 4;
+    std::uint32_t const byteCount = SIZE * SIZE * 4;
 
     SDL_GPUTransferBufferCreateInfo uploadInfo{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, byteCount, 0};
     SDL_GPUTransferBuffer *upload = SDL_CreateGPUTransferBuffer(device_.get(), &uploadInfo);
@@ -278,9 +280,9 @@ TEST_F(GPUTextureWithDeviceTest, UploadAndDownload) {
     ASSERT_NE(upload, nullptr) << SDL_GetError();
     ASSERT_NE(download, nullptr) << SDL_GetError();
 
-    Uint8 pixels[byteCount];
-    for (Uint32 i = 0; i < byteCount; ++i) {
-        pixels[i] = static_cast<Uint8>(i * 7);
+    std::uint8_t pixels[byteCount];
+    for (std::uint32_t i = 0; i < byteCount; ++i) {
+        pixels[i] = static_cast<std::uint8_t>(i * 7);
     }
     void *mapped = SDL_MapGPUTransferBuffer(device_.get(), upload, false);
     ASSERT_NE(mapped, nullptr) << SDL_GetError();

@@ -13,6 +13,7 @@
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -46,7 +47,7 @@ class CliprectApp : public Sdlx::Application {
         }
         renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
-        lastTime_ = SDL_GetTicks();
+        lastTime_ = std::chrono::steady_clock::now();
 
         /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D engines refer to
            these as "sprites." We'll do a static texture (upload once, draw many times) with data from a bitmap file. */
@@ -67,8 +68,8 @@ class CliprectApp : public Sdlx::Application {
 
         const SDL_Rect cliprect{static_cast<int>(SDL_roundf(position.x)), static_cast<int>(SDL_roundf(position.y)),
                                 CLIPRECT_SIZE, CLIPRECT_SIZE};
-        const Uint64 now = SDL_GetTicks();
-        const float elapsed = static_cast<float>(now - lastTime_) / 1000.0f; /* seconds since last iteration */
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        const float elapsed = std::chrono::duration<float>(now - lastTime_).count(); /* seconds since last iteration */
         const float distance = elapsed * CLIPRECT_SPEED;
 
         /* Set a new clipping rectangle position */
@@ -116,7 +117,7 @@ class CliprectApp : public Sdlx::Application {
     Sdlx::Texture texture_;
     SDL_FPoint cliprectPosition_{0.0f, 0.0f};
     SDL_FPoint cliprectDirection_{1.0f, 1.0f};
-    Uint64 lastTime_ = 0;
+    std::chrono::steady_clock::time_point lastTime_;
 };
 
 SDLX_APPLICATION_MAIN(CliprectApp)

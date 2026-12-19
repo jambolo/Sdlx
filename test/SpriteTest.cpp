@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <string>
 
@@ -35,7 +36,7 @@ class SpriteTest : public ::testing::Test {
         clearTarget(renderer);
     }
 
-    void fill(int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b) {
+    void fill(int x, int y, int w, int h, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
         SDL_Rect const rect{x, y, w, h};
         pixels.fillRect(&rect, pixels.mapRGBA(r, g, b, 255));
     }
@@ -46,10 +47,10 @@ class SpriteTest : public ::testing::Test {
     }
 
     void expectPixel(Sdlx::Surface const &surface, int x, int y, int r, int g, int b, int tolerance = 0) const {
-        Uint8 pr = 0;
-        Uint8 pg = 0;
-        Uint8 pb = 0;
-        Uint8 pa = 0;
+        std::uint8_t pr = 0;
+        std::uint8_t pg = 0;
+        std::uint8_t pb = 0;
+        std::uint8_t pa = 0;
         ASSERT_TRUE(surface.readPixel(x, y, pr, pg, pb, pa));
         EXPECT_NEAR(pr, r, tolerance) << "red at " << x << "," << y;
         EXPECT_NEAR(pg, g, tolerance) << "green at " << x << "," << y;

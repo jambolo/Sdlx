@@ -166,7 +166,7 @@ class GPUTransferBuffer {
         void *data() const noexcept;
 
         //! Returns the size of the mapped memory, in bytes.
-        Uint32 size() const noexcept;
+        std::uint32_t size() const noexcept;
 
       private:
         friend class GPUTransferBuffer;
@@ -181,7 +181,7 @@ class GPUTransferBuffer {
         std::uint64_t token_ = 0;                         // The token of this mapping
         SDL_GPUTransferBuffer *transferBuffer_ = nullptr; // The mapped transfer buffer
         void *data_ = nullptr;                            // The mapped memory, or nullptr if the Map is not valid
-        Uint32 size_ = 0;                                 // The size of the mapped memory, if known
+        std::uint32_t size_ = 0;                          // The size of the mapped memory, if known
     };
 
     //! Maps the transfer buffer's memory.

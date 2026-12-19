@@ -3,6 +3,7 @@
 #include "Lifetime.h"
 #include "Take.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace Sdlx {
@@ -251,19 +252,21 @@ SDL_GUID Joystick::getGUIDForID(SDL_JoystickID id) noexcept { return SDL_GetJoys
 //!
 //! @param id The instance ID of the joystick
 //! @return The vendor ID, or 0 if it is not available.
-Uint16 Joystick::getVendorForID(SDL_JoystickID id) noexcept { return SDL_GetJoystickVendorForID(id); }
+std::uint16_t Joystick::getVendorForID(SDL_JoystickID id) noexcept { return SDL_GetJoystickVendorForID(id); }
 
 //! @details The joystick subsystem must be initialized; the joystick need not be open.
 //!
 //! @param id The instance ID of the joystick
 //! @return The product ID, or 0 if it is not available.
-Uint16 Joystick::getProductForID(SDL_JoystickID id) noexcept { return SDL_GetJoystickProductForID(id); }
+std::uint16_t Joystick::getProductForID(SDL_JoystickID id) noexcept { return SDL_GetJoystickProductForID(id); }
 
 //! @details The joystick subsystem must be initialized; the joystick need not be open.
 //!
 //! @param id The instance ID of the joystick
 //! @return The product version, or 0 if it is not available.
-Uint16 Joystick::getProductVersionForID(SDL_JoystickID id) noexcept { return SDL_GetJoystickProductVersionForID(id); }
+std::uint16_t Joystick::getProductVersionForID(SDL_JoystickID id) noexcept {
+    return SDL_GetJoystickProductVersionForID(id);
+}
 
 //! @details The joystick subsystem must be initialized; the joystick need not be open.
 //!
@@ -285,7 +288,8 @@ bool Joystick::isVirtual(SDL_JoystickID id) noexcept { return SDL_IsJoystickVirt
 //! @param product Receives the USB product ID, or nullptr
 //! @param version Receives the product version, or nullptr
 //! @param crc16 Receives a CRC that tells apart products with the same vendor and product IDs, or nullptr
-void Joystick::getGUIDInfo(SDL_GUID guid, Uint16 *vendor, Uint16 *product, Uint16 *version, Uint16 *crc16) noexcept {
+void Joystick::getGUIDInfo(SDL_GUID guid, std::uint16_t *vendor, std::uint16_t *product, std::uint16_t *version,
+                           std::uint16_t *crc16) noexcept {
     SDL_GetJoystickGUIDInfo(guid, vendor, product, version, crc16);
 }
 
@@ -392,7 +396,7 @@ SDL_GUID Joystick::getGUID() const noexcept {
 //! @details Not every device reports one.
 //!
 //! @return The vendor ID, or 0 if it is not available.
-Uint16 Joystick::getVendor() const noexcept {
+std::uint16_t Joystick::getVendor() const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         SDL_InvalidParamError("joystick");
@@ -404,7 +408,7 @@ Uint16 Joystick::getVendor() const noexcept {
 //! @details Not every device reports one.
 //!
 //! @return The product ID, or 0 if it is not available.
-Uint16 Joystick::getProduct() const noexcept {
+std::uint16_t Joystick::getProduct() const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         SDL_InvalidParamError("joystick");
@@ -416,7 +420,7 @@ Uint16 Joystick::getProduct() const noexcept {
 //! @details Not every device reports one.
 //!
 //! @return The product version, or 0 if it is not available.
-Uint16 Joystick::getProductVersion() const noexcept {
+std::uint16_t Joystick::getProductVersion() const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         SDL_InvalidParamError("joystick");
@@ -428,7 +432,7 @@ Uint16 Joystick::getProductVersion() const noexcept {
 //! @details Not every device reports one.
 //!
 //! @return The firmware version, or 0 if it is not available.
-Uint16 Joystick::getFirmwareVersion() const noexcept {
+std::uint16_t Joystick::getFirmwareVersion() const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         SDL_InvalidParamError("joystick");
@@ -526,7 +530,7 @@ int Joystick::getNumButtons() const noexcept {
 //!
 //! @param axis The index of the axis, from 0 to getNumAxes minus 1
 //! @return The position, or 0 on failure.
-Sint16 Joystick::getAxis(int axis) const noexcept {
+std::int16_t Joystick::getAxis(int axis) const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         SDL_InvalidParamError("joystick");
@@ -543,7 +547,7 @@ Sint16 Joystick::getAxis(int axis) const noexcept {
 //! @param axis The index of the axis, from 0 to getNumAxes minus 1
 //! @param state Receives the initial position, or nullptr
 //! @return true if the axis has an initial position, false if it has none or on failure.
-bool Joystick::getAxisInitialState(int axis, Sint16 *state) const noexcept {
+bool Joystick::getAxisInitialState(int axis, std::int16_t *state) const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");
@@ -575,7 +579,7 @@ bool Joystick::getBall(int ball, int *dx, int *dy) noexcept {
 //!
 //! @param hat The index of the hat, from 0 to getNumHats minus 1
 //! @return The position, or 0 (SDL_HAT_CENTERED) on failure.
-Uint8 Joystick::getHat(int hat) const noexcept {
+std::uint8_t Joystick::getHat(int hat) const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         SDL_InvalidParamError("joystick");
@@ -609,7 +613,7 @@ bool Joystick::getButton(int button) const noexcept {
 //! @param highFrequency The intensity of the high-frequency (right) motor, from 0 to 0xFFFF
 //! @param durationMs The duration, in milliseconds
 //! @return true on success, false if the joystick can't rumble or on failure; call SDL_GetError for the reason.
-bool Joystick::rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 durationMs) noexcept {
+bool Joystick::rumble(std::uint16_t lowFrequency, std::uint16_t highFrequency, std::uint32_t durationMs) noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");
@@ -625,7 +629,7 @@ bool Joystick::rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 duration
 //! @param right The intensity of the right trigger motor, from 0 to 0xFFFF
 //! @param durationMs The duration, in milliseconds
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool Joystick::rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noexcept {
+bool Joystick::rumbleTriggers(std::uint16_t left, std::uint16_t right, std::uint32_t durationMs) noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");
@@ -637,7 +641,7 @@ bool Joystick::rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noex
 //!
 //! @param red,green,blue The intensities of the red, green and blue LEDs
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool Joystick::setLED(Uint8 red, Uint8 green, Uint8 blue) noexcept {
+bool Joystick::setLED(std::uint8_t red, std::uint8_t green, std::uint8_t blue) noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");

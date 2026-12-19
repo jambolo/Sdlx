@@ -53,7 +53,7 @@ class Cursor {
     //! Creates a black and white cursor from bitmaps.
     //!
     //! @see SDL_CreateCursor
-    Cursor(Uint8 const *data, Uint8 const *mask, int width, int height, int hotX, int hotY);
+    Cursor(std::uint8_t const *data, std::uint8_t const *mask, int width, int height, int hotX, int hotY);
 
     //! Takes ownership of a cursor.
     //!

@@ -14,8 +14,10 @@
 #include <Sdlx/Window.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -162,16 +164,16 @@ class ClipboardApp : public Sdlx::Application {
 
   private:
     void calculateCurrentTimeString() {
-        SDL_Time ticks = 0;
-        SDL_DateTime dt;
-        if (!SDL_GetCurrentTime(&ticks) || !SDL_TimeToDateTime(ticks, &dt, true)) {
+        std::time_t const now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+        std::tm const *dt = std::localtime(&now);
+        if (!dt) {
             std::snprintf(currentTime_, sizeof(currentTime_), "(Don't know the current time, sorry.)");
         } else {
             static char const *month[12] = {"January", "February", "March",     "April",   "May",      "June",
                                             "July",    "August",   "September", "October", "November", "December"};
             static char const *day[7] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-            std::snprintf(currentTime_, sizeof(currentTime_), "%s, %s %d, %d   %02d:%02d:%02d", day[dt.day_of_week],
-                          month[dt.month - 1], dt.day, dt.year, dt.hour, dt.minute, dt.second);
+            std::snprintf(currentTime_, sizeof(currentTime_), "%s, %s %d, %d   %02d:%02d:%02d", day[dt->tm_wday],
+                          month[dt->tm_mon], dt->tm_mday, dt->tm_year + 1900, dt->tm_hour, dt->tm_min, dt->tm_sec);
         }
     }
 

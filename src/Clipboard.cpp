@@ -3,6 +3,7 @@
 #include "Callbacks.h"
 #include "Take.h"
 
+#include <cstdint>
 #include <memory>
 #include <new>
 #include <string>
@@ -15,7 +16,7 @@ namespace {
 
 struct ProviderRecord {
     Clipboard::DataProvider provider;
-    std::vector<Uint8> last;
+    std::vector<std::uint8_t> last;
 };
 
 const void *SDLCALL s_provide(void *userdata, char const *mime_type, size_t *size) noexcept {
@@ -127,13 +128,13 @@ bool Clipboard::clear() noexcept { return SDL_ClearClipboardData(); }
 //! @param mimeType The MIME type; must not be nullptr
 //! @param size Receives the size of the data, in bytes; 0 on failure
 //! @return The data; empty on failure or if the type is not offered.
-SdlPtr<Uint8[]> Clipboard::getData(char const *mimeType, std::size_t &size) noexcept {
+SdlPtr<std::uint8_t[]> Clipboard::getData(char const *mimeType, std::size_t &size) noexcept {
     size = 0;
     if (mimeType == nullptr) {
         SDL_InvalidParamError("mime_type");
-        return SdlPtr<Uint8[]>();
+        return SdlPtr<std::uint8_t[]>();
     }
-    return SdlPtr<Uint8[]>(static_cast<Uint8 *>(SDL_GetClipboardData(mimeType, &size)));
+    return SdlPtr<std::uint8_t[]>(static_cast<std::uint8_t *>(SDL_GetClipboardData(mimeType, &size)));
 }
 
 //! @details Use it before getData to choose a type the clipboard can provide.

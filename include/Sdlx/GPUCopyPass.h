@@ -161,7 +161,7 @@ class GPUCopyPass {
     //! @param cycle true to cycle the destination texture if it is in use
     //! @see SDL_CopyGPUTextureToTexture
     void copyTextureToTexture(SDL_GPUTextureLocation const &source, SDL_GPUTextureLocation const &destination,
-                              Uint32 width, Uint32 height, Uint32 depth, bool cycle) {
+                              std::uint32_t width, std::uint32_t height, std::uint32_t depth, bool cycle) {
         SDL_CopyGPUTextureToTexture(get(), &source, &destination, width, height, depth, cycle);
     }
 
@@ -174,8 +174,8 @@ class GPUCopyPass {
     //! @param size The number of bytes to copy
     //! @param cycle true to cycle the destination buffer if it is in use
     //! @see SDL_CopyGPUBufferToBuffer
-    void copyBufferToBuffer(SDL_GPUBufferLocation const &source, SDL_GPUBufferLocation const &destination, Uint32 size,
-                            bool cycle) {
+    void copyBufferToBuffer(SDL_GPUBufferLocation const &source, SDL_GPUBufferLocation const &destination,
+                            std::uint32_t size, bool cycle) {
         SDL_CopyGPUBufferToBuffer(get(), &source, &destination, size, cycle);
     }
 
@@ -208,8 +208,8 @@ class GPUCopyPass {
     //! Uploads data from a transfer buffer to a buffer.
     //!
     //! @see SDL_UploadToGPUBuffer
-    bool uploadToBuffer(GPUTransferBuffer const &source, Uint32 sourceOffset, GPUBuffer const &destination,
-                        Uint32 destinationOffset, Uint32 size, bool cycle);
+    bool uploadToBuffer(GPUTransferBuffer const &source, std::uint32_t sourceOffset, GPUBuffer const &destination,
+                        std::uint32_t destinationOffset, std::uint32_t size, bool cycle);
 
     //! Uploads data from a transfer buffer to a texture.
     //!
@@ -220,8 +220,8 @@ class GPUCopyPass {
     //! Downloads a region of a buffer to a transfer buffer.
     //!
     //! @see SDL_DownloadFromGPUBuffer
-    bool downloadFromBuffer(GPUBuffer const &source, Uint32 sourceOffset, Uint32 size,
-                            GPUTransferBuffer const &destination, Uint32 destinationOffset);
+    bool downloadFromBuffer(GPUBuffer const &source, std::uint32_t sourceOffset, std::uint32_t size,
+                            GPUTransferBuffer const &destination, std::uint32_t destinationOffset);
 
     //! Downloads a region of a texture to a transfer buffer.
     //!

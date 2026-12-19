@@ -17,6 +17,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -51,8 +52,8 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
                                             SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
 
-constexpr Uint32 SIZE = 4;                     // The width and height of the textures
-constexpr Uint32 BYTE_COUNT = SIZE * SIZE * 4; // The size of the buffers, and of an RGBA texture's data
+constexpr std::uint32_t SIZE = 4;                     // The width and height of the textures
+constexpr std::uint32_t BYTE_COUNT = SIZE * SIZE * 4; // The size of the buffers, and of an RGBA texture's data
 
 } // namespace
 
@@ -115,9 +116,9 @@ class GPUCommandBufferWithDeviceTest : public ::testing::Test {
 
         patternA_.resize(BYTE_COUNT);
         patternB_.resize(BYTE_COUNT);
-        for (Uint32 i = 0; i < BYTE_COUNT; ++i) {
-            patternA_[i] = static_cast<Uint8>(i);
-            patternB_[i] = static_cast<Uint8>(255 - i);
+        for (std::uint32_t i = 0; i < BYTE_COUNT; ++i) {
+            patternA_[i] = static_cast<std::uint8_t>(i);
+            patternB_[i] = static_cast<std::uint8_t>(255 - i);
         }
         fill(uploadA_, patternA_);
         fill(uploadB_, patternB_);
@@ -142,7 +143,7 @@ class GPUCommandBufferWithDeviceTest : public ::testing::Test {
     }
 
     // Writes data to a transfer buffer
-    static void fill(GPUTransferBuffer &transferBuffer, std::vector<Uint8> const &data) {
+    static void fill(GPUTransferBuffer &transferBuffer, std::vector<std::uint8_t> const &data) {
         auto map = transferBuffer.map(false);
         ASSERT_TRUE(map) << SDL_GetError();
         std::memcpy(map.data(), data.data(), data.size());
@@ -157,8 +158,8 @@ class GPUCommandBufferWithDeviceTest : public ::testing::Test {
     }
 
     // Downloads the GPU buffer, in a command buffer of its own, and returns its contents
-    std::vector<Uint8> contents() {
-        std::vector<Uint8> bytes;
+    std::vector<std::uint8_t> contents() {
+        std::vector<std::uint8_t> bytes;
         GPUCommandBuffer commands = device_.acquireCommandBuffer();
         if (!commands) {
             ADD_FAILURE() << SDL_GetError();
@@ -173,8 +174,8 @@ class GPUCommandBufferWithDeviceTest : public ::testing::Test {
     }
 
     // Waits for a fence, and returns the contents of the download transfer buffer
-    std::vector<Uint8> wait(Sdlx::GPUFence fence) {
-        std::vector<Uint8> bytes;
+    std::vector<std::uint8_t> wait(Sdlx::GPUFence fence) {
+        std::vector<std::uint8_t> bytes;
         if (!fence) {
             ADD_FAILURE() << SDL_GetError();
             return bytes;
@@ -185,7 +186,7 @@ class GPUCommandBufferWithDeviceTest : public ::testing::Test {
             ADD_FAILURE() << SDL_GetError();
             return bytes;
         }
-        Uint8 const *data = static_cast<Uint8 const *>(map.data());
+        std::uint8_t const *data = static_cast<std::uint8_t const *>(map.data());
         bytes.assign(data, data + BYTE_COUNT);
         return bytes;
     }
@@ -195,8 +196,8 @@ class GPUCommandBufferWithDeviceTest : public ::testing::Test {
     GPUTransferBuffer uploadB_;  // Holds pattern B
     GPUTransferBuffer download_; // Receives the downloads
     GPUBuffer buffer_;           // Holds pattern A, unless a test's commands ran
-    std::vector<Uint8> patternA_;
-    std::vector<Uint8> patternB_;
+    std::vector<std::uint8_t> patternA_;
+    std::vector<std::uint8_t> patternB_;
 
   private:
     bool videoInitialized_ = false;
@@ -347,9 +348,9 @@ TEST_F(GPUCommandBufferWithDeviceTest, BeginsARenderPass) {
         region.d = 1;
         pass.downloadFromTexture(region, SDL_GPUTextureTransferInfo{download_.get(), 0, SIZE, SIZE});
     }
-    std::vector<Uint8> const pixels = wait(commands.submitAndAcquireFence());
+    std::vector<std::uint8_t> const pixels = wait(commands.submitAndAcquireFence());
     ASSERT_EQ(pixels.size(), BYTE_COUNT);
-    for (Uint32 i = 0; i < SIZE * SIZE; ++i) {
+    for (std::uint32_t i = 0; i < SIZE * SIZE; ++i) {
         EXPECT_EQ(pixels[i * 4 + 0], 0);
         EXPECT_EQ(pixels[i * 4 + 1], 255);
     }
@@ -511,7 +512,7 @@ class GPUCommandBufferLifetime : public ::testing::Test {
         SDL_Quit();
     }
 
-    GPUTexture makeTexture(SDL_GPUTextureUsageFlags usage, Uint32 levels) {
+    GPUTexture makeTexture(SDL_GPUTextureUsageFlags usage, std::uint32_t levels) {
         SDL_GPUTextureCreateInfo info{};
         info.type = SDL_GPU_TEXTURETYPE_2D;
         info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;

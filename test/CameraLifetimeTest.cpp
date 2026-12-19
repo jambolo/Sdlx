@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <cstdint>
 #include <string>
 
 namespace {
@@ -43,7 +44,7 @@ class CameraFixture : public ::testing::Test {
     }
     // Waits up to 5 s for a frame; returns an empty Frame on timeout.
     static Sdlx::Camera::Frame waitForFrame(Sdlx::Camera const &camera) {
-        Uint64 const start = SDL_GetTicks();
+        std::uint64_t const start = SDL_GetTicks();
         while (SDL_GetTicks() - start < 5000) {
             SDL_PumpEvents();
             Sdlx::Camera::Frame frame = camera.acquireFrame();
@@ -55,10 +56,10 @@ class CameraFixture : public ::testing::Test {
     }
     // Waits up to 5 s for a raw frame; returns nullptr on timeout.
     static SDL_Surface *waitForRawFrame(SDL_Camera *camera) {
-        Uint64 const start = SDL_GetTicks();
+        std::uint64_t const start = SDL_GetTicks();
         while (SDL_GetTicks() - start < 5000) {
             SDL_PumpEvents();
-            Uint64 timestamp = 0;
+            std::uint64_t timestamp = 0;
             SDL_Surface *frame = SDL_AcquireCameraFrame(camera, &timestamp);
             if (frame != nullptr)
                 return frame;

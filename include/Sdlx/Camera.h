@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -239,7 +240,7 @@ class Camera::Frame {
     Surface surface() const noexcept;
 
     //! Returns the time the frame was captured.
-    Uint64 getTimestamp() const noexcept;
+    std::uint64_t getTimestamp() const noexcept;
 
     //! Copies the frame's image into a Surface of its own.
     [[nodiscard]] Surface copy() const;
@@ -253,11 +254,11 @@ class Camera::Frame {
     friend class Camera;
 
     // Makes a Frame from its camera, its borrowed frame surface and its capture time in nanoseconds.
-    Frame(Camera camera, Surface surface, Uint64 timestamp) noexcept;
+    Frame(Camera camera, Surface surface, std::uint64_t timestamp) noexcept;
 
-    Camera camera_;        // A share that keeps the camera open.
-    Surface surface_;      // The borrowed frame surface.
-    Uint64 timestamp_ = 0; // The capture time in nanoseconds.
+    Camera camera_;               // A share that keeps the camera open.
+    Surface surface_;             // The borrowed frame surface.
+    std::uint64_t timestamp_ = 0; // The capture time in nanoseconds.
 };
 
 } // namespace Sdlx

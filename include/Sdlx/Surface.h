@@ -166,7 +166,7 @@ class Surface {
     //! @param key The color key, a pixel value in the surface's format (see mapRGB)
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetSurfaceColorKey
-    bool setColorKey(bool enabled, Uint32 key) { return SDL_SetSurfaceColorKey(get(), enabled, key); }
+    bool setColorKey(bool enabled, std::uint32_t key) { return SDL_SetSurfaceColorKey(get(), enabled, key); }
 
     //! Tests whether the surface has a color key.
     //!
@@ -184,7 +184,7 @@ class Surface {
     //! @return true on success; false if the surface has no color key, or on failure; call SDL_GetError for the
     //!         reason.
     //! @see SDL_GetSurfaceColorKey
-    bool getColorKey(Uint32 &key) const { return SDL_GetSurfaceColorKey(get(), &key); }
+    bool getColorKey(std::uint32_t &key) const { return SDL_GetSurfaceColorKey(get(), &key); }
 
     //! Sets the color modulation used in blits.
     //!
@@ -194,7 +194,7 @@ class Surface {
     //! @param r,g,b The values multiplied into each color component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetSurfaceColorMod
-    bool setColorMod(Uint8 r, Uint8 g, Uint8 b) { return SDL_SetSurfaceColorMod(get(), r, g, b); }
+    bool setColorMod(std::uint8_t r, std::uint8_t g, std::uint8_t b) { return SDL_SetSurfaceColorMod(get(), r, g, b); }
 
     //! Gets the color modulation used in blits.
     //!
@@ -204,7 +204,9 @@ class Surface {
     //! @param r,g,b Receive the values multiplied into each color component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetSurfaceColorMod
-    bool getColorMod(Uint8 &r, Uint8 &g, Uint8 &b) const { return SDL_GetSurfaceColorMod(get(), &r, &g, &b); }
+    bool getColorMod(std::uint8_t &r, std::uint8_t &g, std::uint8_t &b) const {
+        return SDL_GetSurfaceColorMod(get(), &r, &g, &b);
+    }
 
     //! Sets the alpha modulation used in blits.
     //!
@@ -214,7 +216,7 @@ class Surface {
     //! @param alpha The value multiplied into the alpha component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetSurfaceAlphaMod
-    bool setAlphaMod(Uint8 alpha) { return SDL_SetSurfaceAlphaMod(get(), alpha); }
+    bool setAlphaMod(std::uint8_t alpha) { return SDL_SetSurfaceAlphaMod(get(), alpha); }
 
     //! Gets the alpha modulation used in blits.
     //!
@@ -223,7 +225,7 @@ class Surface {
     //! @param alpha Receives the value multiplied into the alpha component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetSurfaceAlphaMod
-    bool getAlphaMod(Uint8 &alpha) const { return SDL_GetSurfaceAlphaMod(get(), &alpha); }
+    bool getAlphaMod(std::uint8_t &alpha) const { return SDL_GetSurfaceAlphaMod(get(), &alpha); }
 
     //! Sets the blend mode used in blits.
     //!
@@ -399,7 +401,9 @@ class Surface {
     //! @return The pixel value.
     //! @note   On a paletted surface, the value is the index of the nearest palette entry.
     //! @see SDL_MapSurfaceRGB
-    Uint32 mapRGB(Uint8 r, Uint8 g, Uint8 b) const { return SDL_MapSurfaceRGB(get(), r, g, b); }
+    std::uint32_t mapRGB(std::uint8_t r, std::uint8_t g, std::uint8_t b) const {
+        return SDL_MapSurfaceRGB(get(), r, g, b);
+    }
 
     //! Returns the pixel value of a color in the surface's format.
     //!
@@ -409,7 +413,9 @@ class Surface {
     //! @return The pixel value.
     //! @note   On a paletted surface, the value is the index of the nearest palette entry.
     //! @see SDL_MapSurfaceRGBA
-    Uint32 mapRGBA(Uint8 r, Uint8 g, Uint8 b, Uint8 a) const { return SDL_MapSurfaceRGBA(get(), r, g, b, a); }
+    std::uint32_t mapRGBA(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a) const {
+        return SDL_MapSurfaceRGBA(get(), r, g, b, a);
+    }
 
     //! Reads the color of a pixel.
     //!
@@ -419,7 +425,7 @@ class Surface {
     //! @param r,g,b,a Receive the color components
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_ReadSurfacePixel
-    bool readPixel(int x, int y, Uint8 &r, Uint8 &g, Uint8 &b, Uint8 &a) const {
+    bool readPixel(int x, int y, std::uint8_t &r, std::uint8_t &g, std::uint8_t &b, std::uint8_t &a) const {
         return SDL_ReadSurfacePixel(get(), x, y, &r, &g, &b, &a);
     }
 
@@ -443,7 +449,7 @@ class Surface {
     //! @param r,g,b,a The color components
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_WriteSurfacePixel
-    bool writePixel(int x, int y, Uint8 r, Uint8 g, Uint8 b, Uint8 a) {
+    bool writePixel(int x, int y, std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a) {
         return SDL_WriteSurfacePixel(get(), x, y, r, g, b, a);
     }
 
@@ -474,7 +480,7 @@ class Surface {
     //! @param color The color, a pixel value in the surface's format (see mapRGB)
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_FillSurfaceRect
-    bool fillRect(SDL_Rect const *rect, Uint32 color) { return SDL_FillSurfaceRect(get(), rect, color); }
+    bool fillRect(SDL_Rect const *rect, std::uint32_t color) { return SDL_FillSurfaceRect(get(), rect, color); }
 
     //! Fills rectangles with a color, clipped to the clip rectangle.
     //!
@@ -485,7 +491,7 @@ class Surface {
     //! @param color The color, a pixel value in the surface's format (see mapRGB)
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_FillSurfaceRects
-    bool fillRects(SDL_Rect const *rects, int count, Uint32 color) {
+    bool fillRects(SDL_Rect const *rects, int count, std::uint32_t color) {
         return SDL_FillSurfaceRects(get(), rects, count, color);
     }
 
@@ -887,7 +893,7 @@ class Surface {
 //!     Surface::Lock lock(surface);
 //!     if (lock)
 //!     {
-//!         auto *pixels = static_cast<Uint32 *>(surface->pixels); // a 32-bit format
+//!         auto *pixels = static_cast<std::uint32_t *>(surface->pixels); // a 32-bit format
 //!         pixels[0] = surface.mapRGB(0xFF, 0x00, 0x00);
 //!     }
 //! } // the surface is unlocked here

@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -181,7 +182,7 @@ class Properties {
     //! Sets a number property.
     //!
     //! @see SDL_SetNumberProperty
-    bool setNumber(char const *name, Sint64 value) noexcept;
+    bool setNumber(char const *name, std::int64_t value) noexcept;
 
     //! Sets a float property.
     //!
@@ -216,7 +217,7 @@ class Properties {
     //! Returns the value of a number property.
     //!
     //! @see SDL_GetNumberProperty
-    Sint64 getNumber(char const *name, Sint64 defaultValue = 0) const noexcept;
+    std::int64_t getNumber(char const *name, std::int64_t defaultValue = 0) const noexcept;
 
     //! Returns the value of a float property.
     //!

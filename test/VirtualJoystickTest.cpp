@@ -48,10 +48,10 @@ bool contains(std::vector<SDL_JoystickID> const &ids, SDL_JoystickID id) {
 struct Record {
     int updates = 0;
     std::vector<int> playerIndexes;
-    std::vector<std::pair<Uint16, Uint16>> rumbles;
-    std::vector<std::pair<Uint16, Uint16>> triggerRumbles;
-    std::vector<std::vector<Uint8>> leds;
-    std::vector<std::vector<Uint8>> effects;
+    std::vector<std::pair<std::uint16_t, std::uint16_t>> rumbles;
+    std::vector<std::pair<std::uint16_t, std::uint16_t>> triggerRumbles;
+    std::vector<std::vector<std::uint8_t>> leds;
+    std::vector<std::vector<std::uint8_t>> effects;
     std::vector<bool> sensors;
 };
 
@@ -59,20 +59,20 @@ Sdlx::VirtualJoystick::Callbacks recordingCallbacks(Record &record) {
     Sdlx::VirtualJoystick::Callbacks callbacks;
     callbacks.update = [&record] { ++record.updates; };
     callbacks.setPlayerIndex = [&record](int index) { record.playerIndexes.push_back(index); };
-    callbacks.rumble = [&record](Uint16 low, Uint16 high) {
+    callbacks.rumble = [&record](std::uint16_t low, std::uint16_t high) {
         record.rumbles.emplace_back(low, high);
         return true;
     };
-    callbacks.rumbleTriggers = [&record](Uint16 left, Uint16 right) {
+    callbacks.rumbleTriggers = [&record](std::uint16_t left, std::uint16_t right) {
         record.triggerRumbles.emplace_back(left, right);
         return true;
     };
-    callbacks.setLED = [&record](Uint8 r, Uint8 g, Uint8 b) {
+    callbacks.setLED = [&record](std::uint8_t r, std::uint8_t g, std::uint8_t b) {
         record.leds.push_back({r, g, b});
         return true;
     };
     callbacks.sendEffect = [&record](void const *data, int size) {
-        auto const *bytes = static_cast<Uint8 const *>(data);
+        auto const *bytes = static_cast<std::uint8_t const *>(data);
         record.effects.emplace_back(bytes, bytes + size);
         return true;
     };
@@ -117,8 +117,8 @@ TEST_F(VirtualJoystickTest, AttachMakesAnOpenVirtualDevice) {
     EXPECT_TRUE(Sdlx::Joystick::isVirtual(id));
     EXPECT_EQ(Sdlx::Joystick::getNameForID(id), "Sdlx Test Pad");
     EXPECT_EQ(Sdlx::Joystick::getTypeForID(id), SDL_JOYSTICK_TYPE_WHEEL);
-    Uint16 vendor = 0;
-    Uint16 product = 0;
+    std::uint16_t vendor = 0;
+    std::uint16_t product = 0;
     Sdlx::Joystick::getGUIDInfo(Sdlx::Joystick::getGUIDForID(id), &vendor, &product, nullptr, nullptr);
     EXPECT_EQ(vendor, 0x1234);
     EXPECT_EQ(product, 0x5678);
@@ -337,28 +337,28 @@ TEST_F(VirtualJoystickTest, CallbacksReceiveSdlArguments) {
     EXPECT_TRUE(joystick.rumble(100, 200, 10)) << SDL_GetError();
     EXPECT_TRUE(joystick.rumble(300, 400, 10)) << SDL_GetError();
     ASSERT_EQ(record.rumbles.size(), 2u);
-    EXPECT_EQ(record.rumbles[0], std::make_pair(Uint16(100), Uint16(200)));
-    EXPECT_EQ(record.rumbles[1], std::make_pair(Uint16(300), Uint16(400)));
+    EXPECT_EQ(record.rumbles[0], std::make_pair(std::uint16_t(100), std::uint16_t(200)));
+    EXPECT_EQ(record.rumbles[1], std::make_pair(std::uint16_t(300), std::uint16_t(400)));
 
     EXPECT_TRUE(joystick.rumbleTriggers(500, 600, 10)) << SDL_GetError();
     EXPECT_TRUE(joystick.rumbleTriggers(700, 800, 10)) << SDL_GetError();
     ASSERT_EQ(record.triggerRumbles.size(), 2u);
-    EXPECT_EQ(record.triggerRumbles[0], std::make_pair(Uint16(500), Uint16(600)));
-    EXPECT_EQ(record.triggerRumbles[1], std::make_pair(Uint16(700), Uint16(800)));
+    EXPECT_EQ(record.triggerRumbles[0], std::make_pair(std::uint16_t(500), std::uint16_t(600)));
+    EXPECT_EQ(record.triggerRumbles[1], std::make_pair(std::uint16_t(700), std::uint16_t(800)));
 
     EXPECT_TRUE(joystick.setLED(1, 2, 3)) << SDL_GetError();
     EXPECT_TRUE(joystick.setLED(10, 20, 30)) << SDL_GetError();
     ASSERT_EQ(record.leds.size(), 2u);
-    EXPECT_EQ(record.leds[0], (std::vector<Uint8>{1, 2, 3}));
-    EXPECT_EQ(record.leds[1], (std::vector<Uint8>{10, 20, 30}));
+    EXPECT_EQ(record.leds[0], (std::vector<std::uint8_t>{1, 2, 3}));
+    EXPECT_EQ(record.leds[1], (std::vector<std::uint8_t>{10, 20, 30}));
 
-    Uint8 first[3] = {9, 8, 7};
-    Uint8 second[2] = {6, 5};
+    std::uint8_t first[3] = {9, 8, 7};
+    std::uint8_t second[2] = {6, 5};
     EXPECT_TRUE(joystick.sendEffect(first, 3)) << SDL_GetError();
     EXPECT_TRUE(joystick.sendEffect(second, 2)) << SDL_GetError();
     ASSERT_EQ(record.effects.size(), 2u);
-    EXPECT_EQ(record.effects[0], (std::vector<Uint8>{9, 8, 7}));
-    EXPECT_EQ(record.effects[1], (std::vector<Uint8>{6, 5}));
+    EXPECT_EQ(record.effects[0], (std::vector<std::uint8_t>{9, 8, 7}));
+    EXPECT_EQ(record.effects[1], (std::vector<std::uint8_t>{6, 5}));
 }
 
 TEST_F(VirtualJoystickTest, SetSensorsEnabledCallbackRuns) {
@@ -391,7 +391,7 @@ TEST_F(VirtualJoystickTest, AbsentCallablesAreNotSupported) {
     ASSERT_TRUE(vj);
     Sdlx::Joystick joystick = vj.getJoystick();
     ASSERT_TRUE(joystick);
-    Uint8 bytes[1] = {1};
+    std::uint8_t bytes[1] = {1};
     EXPECT_FALSE(joystick.rumble(1, 2, 10));
     EXPECT_STREQ(SDL_GetError(), g_unsupported);
     SDL_ClearError();
@@ -416,7 +416,7 @@ TEST_F(VirtualJoystickTest, CapabilitiesFollowThePresentCallables) {
     }
     {
         Sdlx::VirtualJoystick::Callbacks callbacks;
-        callbacks.rumble = [](Uint16, Uint16) { return true; };
+        callbacks.rumble = [](std::uint16_t, std::uint16_t) { return true; };
         Sdlx::VirtualJoystick vj(makeDesc(), std::move(callbacks));
         ASSERT_TRUE(vj);
         Sdlx::Properties props = vj.getJoystick().getProperties();
@@ -426,8 +426,8 @@ TEST_F(VirtualJoystickTest, CapabilitiesFollowThePresentCallables) {
     }
     {
         Sdlx::VirtualJoystick::Callbacks callbacks;
-        callbacks.rumbleTriggers = [](Uint16, Uint16) { return true; };
-        callbacks.setLED = [](Uint8, Uint8, Uint8) { return true; };
+        callbacks.rumbleTriggers = [](std::uint16_t, std::uint16_t) { return true; };
+        callbacks.setLED = [](std::uint8_t, std::uint8_t, std::uint8_t) { return true; };
         Sdlx::VirtualJoystick vj(makeDesc(), std::move(callbacks));
         ASSERT_TRUE(vj);
         Sdlx::Properties props = vj.getJoystick().getProperties();

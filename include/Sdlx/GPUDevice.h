@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <memory>
 
 namespace Sdlx {
@@ -318,7 +319,7 @@ class GPUDevice {
     //! debug mode it fails an SDL assertion first.
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetGPUAllowedFramesInFlight
-    bool setAllowedFramesInFlight(Uint32 count) { return SDL_SetGPUAllowedFramesInFlight(get(), count); }
+    bool setAllowedFramesInFlight(std::uint32_t count) { return SDL_SetGPUAllowedFramesInFlight(get(), count); }
 
     //! @}
 
@@ -367,7 +368,7 @@ class GPUDevice {
     bool waitForIdle() { return SDL_WaitForGPUIdle(get()); }
 
     //! Waits until all, or any, of a set of fences are signaled.
-    bool waitForFences(bool waitAll, GPUFence const *fences, Uint32 count);
+    bool waitForFences(bool waitAll, GPUFence const *fences, std::uint32_t count);
 
     //! Tests whether a fence is signaled.
     bool queryFence(GPUFence const &fence) const;

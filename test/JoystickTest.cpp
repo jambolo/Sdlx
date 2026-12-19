@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -48,23 +49,23 @@ struct Calls {
     int triggers = 0;
     int led = 0;
     int effect = 0;
-    Uint16 lastLow = 0;
+    std::uint16_t lastLow = 0;
     int lastEffectSize = 0;
 };
 
-bool SDLCALL onRumble(void *userdata, Uint16 low, Uint16) {
+bool SDLCALL onRumble(void *userdata, std::uint16_t low, std::uint16_t) {
     auto *calls = static_cast<Calls *>(userdata);
     ++calls->rumble;
     calls->lastLow = low;
     return true;
 }
 
-bool SDLCALL onTriggers(void *userdata, Uint16, Uint16) {
+bool SDLCALL onTriggers(void *userdata, std::uint16_t, std::uint16_t) {
     ++static_cast<Calls *>(userdata)->triggers;
     return true;
 }
 
-bool SDLCALL onLED(void *userdata, Uint8, Uint8, Uint8) {
+bool SDLCALL onLED(void *userdata, std::uint8_t, std::uint8_t, std::uint8_t) {
     ++static_cast<Calls *>(userdata)->led;
     return true;
 }
@@ -449,10 +450,10 @@ TEST_F(JoystickTest, StaticsByID) {
     EXPECT_TRUE(Sdlx::Joystick::isVirtual(id));
 
     SDL_GUID guid = Sdlx::Joystick::getGUIDForID(id);
-    Uint16 vendor = 0;
-    Uint16 product = 0;
-    Uint16 version = 0;
-    Uint16 crc = 0;
+    std::uint16_t vendor = 0;
+    std::uint16_t product = 0;
+    std::uint16_t version = 0;
+    std::uint16_t crc = 0;
     Sdlx::Joystick::getGUIDInfo(guid, &vendor, &product, &version, &crc);
     EXPECT_EQ(vendor, 0x1234);
     EXPECT_EQ(product, 0x5678);
@@ -494,7 +495,7 @@ TEST_F(JoystickTest, MembersReportDeviceValues) {
     EXPECT_EQ(j.getNumButtons(), 4);
 
     SDL_GUID guid = j.getGUID();
-    Uint16 vendor = 0;
+    std::uint16_t vendor = 0;
     Sdlx::Joystick::getGUIDInfo(guid, &vendor, nullptr, nullptr, nullptr);
     EXPECT_EQ(vendor, 0x1234);
 
@@ -542,7 +543,7 @@ TEST_F(JoystickTest, InputsAfterUpdate) {
     EXPECT_EQ(dx, 0);
     EXPECT_EQ(dy, 0);
 
-    Sint16 state = 77;
+    std::int16_t state = 77;
     (void)j.getAxisInitialState(1, &state);
     EXPECT_FALSE(j.getAxisInitialState(9, &state));
 
@@ -620,7 +621,7 @@ TEST_F(JoystickTest, EmptyHandleMembersFail) {
     EXPECT_FALSE(j.setPlayerIndex(1));
     expectMessage();
     SDL_GUID guid = j.getGUID();
-    for (Uint8 byte : guid.data) {
+    for (std::uint8_t byte : guid.data) {
         EXPECT_EQ(byte, 0);
     }
     expectMessage();
@@ -648,7 +649,7 @@ TEST_F(JoystickTest, EmptyHandleMembersFail) {
     expectMessage();
     EXPECT_EQ(j.getAxis(0), 0);
     expectMessage();
-    Sint16 state = 0;
+    std::int16_t state = 0;
     EXPECT_FALSE(j.getAxisInitialState(0, &state));
     expectMessage();
     int dx = 0;
@@ -684,7 +685,7 @@ TEST_F(JoystickTest, NegativeIndexAndEffectArgumentMessages) {
 
     EXPECT_EQ(j.getAxis(-1), 0);
     EXPECT_STREQ(SDL_GetError(), "Joystick only has 3 axes");
-    Sint16 state = 0;
+    std::int16_t state = 0;
     EXPECT_FALSE(j.getAxisInitialState(-1, &state));
     EXPECT_STREQ(SDL_GetError(), "Joystick only has 3 axes");
     int dx = 0;

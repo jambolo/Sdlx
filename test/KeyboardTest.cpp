@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -118,7 +119,7 @@ TEST(KeyboardTest, UnknownNamesFail) {
     EXPECT_EQ(Keyboard::getScancodeName(static_cast<SDL_Scancode>(SDL_SCANCODE_COUNT)), "");
     EXPECT_STREQ(SDL_GetError(), "Parameter 'scancode' is invalid");
     SDL_SetError("unchanged");
-    EXPECT_EQ(Keyboard::getKeyName(SDL_SCANCODE_TO_KEYCODE(static_cast<Uint32>(SDL_SCANCODE_COUNT))), "");
+    EXPECT_EQ(Keyboard::getKeyName(SDL_SCANCODE_TO_KEYCODE(static_cast<std::uint32_t>(SDL_SCANCODE_COUNT))), "");
     EXPECT_STREQ(SDL_GetError(), "Parameter 'scancode' is invalid");
 }
 

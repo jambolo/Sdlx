@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <type_traits>
@@ -15,13 +16,13 @@ using Sdlx::Mouse;
 
 static_assert(!std::is_default_constructible_v<Sdlx::Mouse>);
 static_assert(std::is_same_v<Sdlx::Mouse::TransformFunction,
-                             std::function<void(Uint64, SDL_Window *, SDL_MouseID, float *, float *)>>);
+                             std::function<void(std::uint64_t, SDL_Window *, SDL_MouseID, float *, float *)>>);
 
 namespace {
 
 // A transform that keeps a token alive, so a test can see when the callable is released
 Sdlx::Mouse::TransformFunction holding(std::shared_ptr<int> token) {
-    return [token](Uint64, SDL_Window *, SDL_MouseID, float *, float *) {};
+    return [token](std::uint64_t, SDL_Window *, SDL_MouseID, float *, float *) {};
 }
 
 // Initializes the video subsystem with the dummy driver for each test
@@ -107,8 +108,8 @@ TEST(MouseTest, WarpAndCaptureAreUnsupportedWithoutVideo) {
 }
 
 TEST(MouseTest, RelativeTransformCanBeSetAndCleared) {
-    SDL_MouseMotionTransformCallback cb =
-        Sdlx::detail::CallbackRegistration<void(Uint64, SDL_Window *, SDL_MouseID, float *, float *)>::trampoline;
+    SDL_MouseMotionTransformCallback cb = Sdlx::detail::CallbackRegistration<void(
+        std::uint64_t, SDL_Window *, SDL_MouseID, float *, float *)>::trampoline;
     EXPECT_NE(cb, nullptr);
 
     auto t1 = std::make_shared<int>(1);

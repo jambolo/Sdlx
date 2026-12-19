@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -55,8 +56,8 @@ class Joystick {
     //! @code{.cpp}
     //! {
     //!     Joystick::Lock lock;
-    //!     Sint16 x = stick.getAxis(0);
-    //!     Sint16 y = stick.getAxis(1); // from the same state as x
+    //!     std::int16_t x = stick.getAxis(0);
+    //!     std::int16_t y = stick.getAxis(1); // from the same state as x
     //! } // other threads can use the joysticks again
     //! @endcode
     //!
@@ -197,17 +198,17 @@ class Joystick {
     //! Returns the USB vendor ID of a joystick, by instance ID.
     //!
     //! @see SDL_GetJoystickVendorForID
-    static Uint16 getVendorForID(SDL_JoystickID id) noexcept;
+    static std::uint16_t getVendorForID(SDL_JoystickID id) noexcept;
 
     //! Returns the USB product ID of a joystick, by instance ID.
     //!
     //! @see SDL_GetJoystickProductForID
-    static Uint16 getProductForID(SDL_JoystickID id) noexcept;
+    static std::uint16_t getProductForID(SDL_JoystickID id) noexcept;
 
     //! Returns the product version of a joystick, by instance ID.
     //!
     //! @see SDL_GetJoystickProductVersionForID
-    static Uint16 getProductVersionForID(SDL_JoystickID id) noexcept;
+    static std::uint16_t getProductVersionForID(SDL_JoystickID id) noexcept;
 
     //! Returns the type of a joystick, by instance ID.
     //!
@@ -222,7 +223,8 @@ class Joystick {
     //! Decodes the vendor, product, version and CRC16 of a joystick from its GUID.
     //!
     //! @see SDL_GetJoystickGUIDInfo
-    static void getGUIDInfo(SDL_GUID guid, Uint16 *vendor, Uint16 *product, Uint16 *version, Uint16 *crc16) noexcept;
+    static void getGUIDInfo(SDL_GUID guid, std::uint16_t *vendor, std::uint16_t *product, std::uint16_t *version,
+                            std::uint16_t *crc16) noexcept;
 
     //! Turns joystick events on or off.
     //!
@@ -277,22 +279,22 @@ class Joystick {
     //! Returns the USB vendor ID of the joystick.
     //!
     //! @see SDL_GetJoystickVendor
-    Uint16 getVendor() const noexcept;
+    std::uint16_t getVendor() const noexcept;
 
     //! Returns the USB product ID of the joystick.
     //!
     //! @see SDL_GetJoystickProduct
-    Uint16 getProduct() const noexcept;
+    std::uint16_t getProduct() const noexcept;
 
     //! Returns the product version of the joystick.
     //!
     //! @see SDL_GetJoystickProductVersion
-    Uint16 getProductVersion() const noexcept;
+    std::uint16_t getProductVersion() const noexcept;
 
     //! Returns the firmware version of the joystick.
     //!
     //! @see SDL_GetJoystickFirmwareVersion
-    Uint16 getFirmwareVersion() const noexcept;
+    std::uint16_t getFirmwareVersion() const noexcept;
 
     //! Returns the type of the joystick.
     //!
@@ -332,12 +334,12 @@ class Joystick {
     //! Returns the current position of an axis.
     //!
     //! @see SDL_GetJoystickAxis
-    Sint16 getAxis(int axis) const noexcept;
+    std::int16_t getAxis(int axis) const noexcept;
 
     //! Gets the position an axis had when the joystick was opened.
     //!
     //! @see SDL_GetJoystickAxisInitialState
-    bool getAxisInitialState(int axis, Sint16 *state) const noexcept;
+    bool getAxisInitialState(int axis, std::int16_t *state) const noexcept;
 
     //! Gets the motion of a trackball since the last call.
     //!
@@ -347,7 +349,7 @@ class Joystick {
     //! Returns the position of a hat.
     //!
     //! @see SDL_GetJoystickHat
-    Uint8 getHat(int hat) const noexcept;
+    std::uint8_t getHat(int hat) const noexcept;
 
     //! Tests whether a button is pressed.
     //!
@@ -357,17 +359,17 @@ class Joystick {
     //! Starts a rumble effect.
     //!
     //! @see SDL_RumbleJoystick
-    bool rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 durationMs) noexcept;
+    bool rumble(std::uint16_t lowFrequency, std::uint16_t highFrequency, std::uint32_t durationMs) noexcept;
 
     //! Starts a rumble effect in the triggers.
     //!
     //! @see SDL_RumbleJoystickTriggers
-    bool rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noexcept;
+    bool rumbleTriggers(std::uint16_t left, std::uint16_t right, std::uint32_t durationMs) noexcept;
 
     //! Sets the color of the LED.
     //!
     //! @see SDL_SetJoystickLED
-    bool setLED(Uint8 red, Uint8 green, Uint8 blue) noexcept;
+    bool setLED(std::uint8_t red, std::uint8_t green, std::uint8_t blue) noexcept;
 
     //! Sends a device-specific effect packet.
     //!

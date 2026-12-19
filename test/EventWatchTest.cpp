@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <thread>
@@ -75,8 +76,8 @@ TEST(EventWatchTest, RefusesAnEmptyFunction) {
 }
 
 TEST_F(EventWatchWithEventsTest, SeesPushedEvents) {
-    std::vector<Uint32> types;
-    std::vector<Sint32> codes;
+    std::vector<std::uint32_t> types;
+    std::vector<std::int32_t> codes;
     EventWatch w([&](Event const &e) {
         types.push_back(e.type());
         if (e.type() == SDL_EVENT_USER) {
@@ -91,8 +92,8 @@ TEST_F(EventWatchWithEventsTest, SeesPushedEvents) {
     EXPECT_TRUE(Event(raw).push());
     EXPECT_TRUE(Event(SDL_EVENT_QUIT).push());
 
-    EXPECT_EQ(types, (std::vector<Uint32>{SDL_EVENT_USER, SDL_EVENT_QUIT}));
-    EXPECT_EQ(codes, (std::vector<Sint32>{7}));
+    EXPECT_EQ(types, (std::vector<std::uint32_t>{SDL_EVENT_USER, SDL_EVENT_QUIT}));
+    EXPECT_EQ(codes, (std::vector<std::int32_t>{7}));
     EXPECT_TRUE(Event::has(SDL_EVENT_USER));
 }
 

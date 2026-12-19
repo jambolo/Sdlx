@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <type_traits>
 #include <utility>
 
@@ -41,11 +42,11 @@ void expectRect(SDL_Rect const &expected, SDL_Rect const &actual) {
     EXPECT_EQ(expected.h, actual.h);
 }
 
-Uint8 redAt(Surface const &s, int x, int y) {
-    Uint8 r = 0;
-    Uint8 g = 0;
-    Uint8 b = 0;
-    Uint8 a = 0;
+std::uint8_t redAt(Surface const &s, int x, int y) {
+    std::uint8_t r = 0;
+    std::uint8_t g = 0;
+    std::uint8_t b = 0;
+    std::uint8_t a = 0;
     EXPECT_TRUE(s.readPixel(x, y, r, g, b, a));
     return r;
 }
@@ -91,9 +92,9 @@ TEST(SurfaceClipGuardTest, ARectOutsideTheSurfaceLeavesAnEmptyClipRectAndRestore
 
 TEST(SurfaceClipGuardTest, ClipsFillingInsideAndRestoresItAfter) {
     Surface s = newSurface();
-    Uint32 black = s.mapRGBA(0, 0, 0, 255);
-    Uint32 white = s.mapRGBA(255, 255, 255, 255);
-    Uint32 gray = s.mapRGBA(128, 128, 128, 255);
+    std::uint32_t black = s.mapRGBA(0, 0, 0, 255);
+    std::uint32_t white = s.mapRGBA(255, 255, 255, 255);
+    std::uint32_t gray = s.mapRGBA(128, 128, 128, 255);
     ASSERT_TRUE(s.fillRect(nullptr, black));
     SDL_Rect rect{2, 2, 4, 4};
     {

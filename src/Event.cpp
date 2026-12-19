@@ -1,5 +1,7 @@
 #include "Event.h"
 
+#include <cstdint>
+
 namespace Sdlx {
 
 // SDL_PollEvent, SDL_WaitEvent and SDL_WaitEventTimeout can overwrite the event even when they return false (with
@@ -41,7 +43,7 @@ bool Event::wait() {
 //! @return true if there was an event; false if no event arrived in time, or on failure. If false, this Event is
 //!         unchanged.
 //! @note   This pumps events first, which frees the strings of the last event returned (see the class warning).
-bool Event::waitTimeout(Sint32 timeoutMS) {
+bool Event::waitTimeout(std::int32_t timeoutMS) {
     SDL_Event event;
     if (!SDL_WaitEventTimeout(&event, timeoutMS)) {
         return false;

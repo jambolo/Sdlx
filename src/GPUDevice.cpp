@@ -425,7 +425,7 @@ GPUCommandBuffer GPUDevice::acquireCommandBuffer() { return GPUCommandBuffer(*th
 //! @param count The number of fences
 //! @return true on success, false on failure; call SDL_GetError for the reason.
 //! @see SDL_WaitForGPUFences
-bool GPUDevice::waitForFences(bool waitAll, GPUFence const *fences, Uint32 count) {
+bool GPUDevice::waitForFences(bool waitAll, GPUFence const *fences, std::uint32_t count) {
     SDL_GPUDevice *device = get();
     if (count == 0) {
         return SDL_WaitForGPUFences(device, waitAll, nullptr, 0);
@@ -433,7 +433,7 @@ bool GPUDevice::waitForFences(bool waitAll, GPUFence const *fences, Uint32 count
     if (fences == nullptr) {
         return SDL_InvalidParamError("fences");
     }
-    for (Uint32 i = 0; i < count; ++i) {
+    for (std::uint32_t i = 0; i < count; ++i) {
         if (fences[i].get() == nullptr || fences[i].getDevice().get() != device) {
             return SDL_InvalidParamError("fences");
         }
@@ -441,7 +441,7 @@ bool GPUDevice::waitForFences(bool waitAll, GPUFence const *fences, Uint32 count
     std::vector<SDL_GPUFence *> raw;
     try {
         raw.reserve(count);
-        for (Uint32 i = 0; i < count; ++i) {
+        for (std::uint32_t i = 0; i < count; ++i) {
             raw.push_back(fences[i].get());
         }
     } catch (std::bad_alloc const &) {

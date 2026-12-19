@@ -6,6 +6,7 @@
 #include "Take.h"
 
 #include <cmath>
+#include <cstdint>
 #include <new>
 #include <utility>
 
@@ -375,7 +376,7 @@ std::string Haptic::getName() const noexcept {
 //! supports (such as SDL_HAPTIC_GAIN, SDL_HAPTIC_PAUSE and SDL_HAPTIC_STATUS).
 //!
 //! @return The SDL_HAPTIC_* flags, combined with |, or 0 on failure.
-Uint32 Haptic::getFeatures() const noexcept {
+std::uint32_t Haptic::getFeatures() const noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
         SDL_InvalidParamError("haptic");
@@ -518,7 +519,7 @@ bool Haptic::initRumble() noexcept {
 //! @param strength The strength, from 0 to 1
 //! @param lengthMs The length, in milliseconds
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool Haptic::playRumble(float strength, Uint32 lengthMs) noexcept {
+bool Haptic::playRumble(float strength, std::uint32_t lengthMs) noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
         return SDL_InvalidParamError("haptic");

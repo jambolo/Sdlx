@@ -40,7 +40,7 @@ struct Record {
     bool innerConstructed = false;
     int innerResult = -1;
     std::string innerError;
-    Uint32 userType = 0;
+    std::uint32_t userType = 0;
     std::uint64_t session = 0;
     std::vector<std::uint64_t> sessions;
     SDL_WindowID windowId = 0;
@@ -49,8 +49,8 @@ struct Record {
     int stepCount = 0;
     bool stepSession = false;
     bool aliveInInit = false;
-    Uint32 initEvents = 1;
-    Uint32 iterateEvents = 0;
+    std::uint32_t initEvents = 1;
+    std::uint32_t iterateEvents = 0;
     std::shared_ptr<kernel::ObjectState> block;
     std::weak_ptr<kernel::ObjectState> weak;
 };
@@ -218,7 +218,7 @@ class QuitEventApp : public TestApp {
     Result step(int n) override {
         if (n == 1) {
             SDL_Event ev{};
-            ev.type = static_cast<Uint32>(SDL_EVENT_QUIT);
+            ev.type = static_cast<std::uint32_t>(SDL_EVENT_QUIT);
             SDL_PushEvent(&ev);
         }
         return Result::CONTINUE;
@@ -409,8 +409,8 @@ TEST_F(ApplicationTest, DefaultVirtuals) {
     auto app = Sdlx::Application::create<IdleApp>();
     ASSERT_NE(app, nullptr);
     EXPECT_EQ(app->init({}), Result::CONTINUE);
-    EXPECT_EQ(app->event(Sdlx::Event(static_cast<Uint32>(SDL_EVENT_QUIT))), Result::SUCCESS);
-    EXPECT_EQ(app->event(Sdlx::Event(static_cast<Uint32>(SDL_EVENT_KEY_DOWN))), Result::CONTINUE);
+    EXPECT_EQ(app->event(Sdlx::Event(static_cast<std::uint32_t>(SDL_EVENT_QUIT))), Result::SUCCESS);
+    EXPECT_EQ(app->event(Sdlx::Event(static_cast<std::uint32_t>(SDL_EVENT_KEY_DOWN))), Result::CONTINUE);
     app->Sdlx::Application::quit(Result::SUCCESS);
 }
 

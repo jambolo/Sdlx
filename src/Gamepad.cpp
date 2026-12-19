@@ -4,6 +4,7 @@
 #include "StdStreamIO.h"
 #include "Take.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace Sdlx {
@@ -22,7 +23,7 @@ bool valid(SDL_Gamepad *gamepad) {
 }
 
 bool isZero(SDL_GUID const &guid) {
-    for (Uint8 byte : guid.data) {
+    for (std::uint8_t byte : guid.data) {
         if (byte != 0) {
             return false;
         }
@@ -360,41 +361,41 @@ bool Gamepad::setPlayerIndex(int playerIndex) noexcept {
 //! @details Not every device reports one.
 //!
 //! @return The vendor ID, or 0 if it is not available.
-Uint16 Gamepad::getVendor() const noexcept {
+std::uint16_t Gamepad::getVendor() const noexcept {
     SDL_Gamepad *g = get();
-    return valid(g) ? SDL_GetGamepadVendor(g) : Uint16(0);
+    return valid(g) ? SDL_GetGamepadVendor(g) : std::uint16_t(0);
 }
 
 //! @details Not every device reports one.
 //!
 //! @return The product ID, or 0 if it is not available.
-Uint16 Gamepad::getProduct() const noexcept {
+std::uint16_t Gamepad::getProduct() const noexcept {
     SDL_Gamepad *g = get();
-    return valid(g) ? SDL_GetGamepadProduct(g) : Uint16(0);
+    return valid(g) ? SDL_GetGamepadProduct(g) : std::uint16_t(0);
 }
 
 //! @details Not every device reports one.
 //!
 //! @return The product version, or 0 if it is not available.
-Uint16 Gamepad::getProductVersion() const noexcept {
+std::uint16_t Gamepad::getProductVersion() const noexcept {
     SDL_Gamepad *g = get();
-    return valid(g) ? SDL_GetGamepadProductVersion(g) : Uint16(0);
+    return valid(g) ? SDL_GetGamepadProductVersion(g) : std::uint16_t(0);
 }
 
 //! @details Not every device reports one.
 //!
 //! @return The firmware version, or 0 if it is not available.
-Uint16 Gamepad::getFirmwareVersion() const noexcept {
+std::uint16_t Gamepad::getFirmwareVersion() const noexcept {
     SDL_Gamepad *g = get();
-    return valid(g) ? SDL_GetGamepadFirmwareVersion(g) : Uint16(0);
+    return valid(g) ? SDL_GetGamepadFirmwareVersion(g) : std::uint16_t(0);
 }
 
 //! @details The handle is an InputHandle_t for the Steam Input API, for a gamepad that Steam Input manages.
 //!
 //! @return The handle, or 0 if it is not available.
-Uint64 Gamepad::getSteamHandle() const noexcept {
+std::uint64_t Gamepad::getSteamHandle() const noexcept {
     SDL_Gamepad *g = get();
-    return valid(g) ? SDL_GetGamepadSteamHandle(g) : Uint64(0);
+    return valid(g) ? SDL_GetGamepadSteamHandle(g) : std::uint64_t(0);
 }
 
 //! @details The state tells whether the gamepad is wired or wireless, if that is known.
@@ -464,9 +465,9 @@ bool Gamepad::hasAxis(SDL_GamepadAxis axis) const noexcept {
 //!
 //! @param axis The axis
 //! @return The position, or 0 on failure. 0 is also a normal position, such as a centered stick.
-Sint16 Gamepad::getAxis(SDL_GamepadAxis axis) const noexcept {
+std::int16_t Gamepad::getAxis(SDL_GamepadAxis axis) const noexcept {
     SDL_Gamepad *g = get();
-    return valid(g) ? SDL_GetGamepadAxis(g, axis) : Sint16(0);
+    return valid(g) ? SDL_GetGamepadAxis(g, axis) : std::int16_t(0);
 }
 
 //! @details This tells only whether the mapping of the gamepad defines the button; nothing more is known about the
@@ -611,7 +612,7 @@ bool Gamepad::getSensorData(SDL_SensorType type, float *data, int numValues) con
 //! @param highFrequency The intensity of the high-frequency (right) motor, from 0 to 0xFFFF
 //! @param durationMs The duration, in milliseconds
 //! @return true on success, false if the gamepad can't rumble or on failure; call SDL_GetError for the reason.
-bool Gamepad::rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 durationMs) noexcept {
+bool Gamepad::rumble(std::uint16_t lowFrequency, std::uint16_t highFrequency, std::uint32_t durationMs) noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_RumbleGamepad(g, lowFrequency, highFrequency, durationMs);
 }
@@ -624,7 +625,7 @@ bool Gamepad::rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 durationM
 //! @param right The intensity of the right trigger motor, from 0 to 0xFFFF
 //! @param durationMs The duration, in milliseconds
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool Gamepad::rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noexcept {
+bool Gamepad::rumbleTriggers(std::uint16_t left, std::uint16_t right, std::uint32_t durationMs) noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_RumbleGamepadTriggers(g, left, right, durationMs);
 }
@@ -633,7 +634,7 @@ bool Gamepad::rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noexc
 //!
 //! @param red,green,blue The intensities of the red, green and blue LEDs
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool Gamepad::setLED(Uint8 red, Uint8 green, Uint8 blue) noexcept {
+bool Gamepad::setLED(std::uint8_t red, std::uint8_t green, std::uint8_t blue) noexcept {
     SDL_Gamepad *g = get();
     return valid(g) && SDL_SetGamepadLED(g, red, green, blue);
 }
@@ -706,19 +707,21 @@ SDL_GUID Gamepad::getGUIDForID(SDL_JoystickID id) noexcept { return SDL_GetGamep
 //!
 //! @param id The instance ID of the gamepad
 //! @return The vendor ID, or 0 if it is not available.
-Uint16 Gamepad::getVendorForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadVendorForID(id); }
+std::uint16_t Gamepad::getVendorForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadVendorForID(id); }
 
 //! @details The gamepad subsystem must be initialized; the gamepad need not be open.
 //!
 //! @param id The instance ID of the gamepad
 //! @return The product ID, or 0 if it is not available.
-Uint16 Gamepad::getProductForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadProductForID(id); }
+std::uint16_t Gamepad::getProductForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadProductForID(id); }
 
 //! @details The gamepad subsystem must be initialized; the gamepad need not be open.
 //!
 //! @param id The instance ID of the gamepad
 //! @return The product version, or 0 if it is not available.
-Uint16 Gamepad::getProductVersionForID(SDL_JoystickID id) noexcept { return SDL_GetGamepadProductVersionForID(id); }
+std::uint16_t Gamepad::getProductVersionForID(SDL_JoystickID id) noexcept {
+    return SDL_GetGamepadProductVersionForID(id);
+}
 
 //! @details A mapping can set the type; getRealTypeForID ignores that. The gamepad subsystem must be initialized; the
 //! gamepad need not be open.

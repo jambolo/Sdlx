@@ -6,7 +6,9 @@
 #include "GPUTexture.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
+#include <limits>
 #include <numeric>
 #include <utility>
 
@@ -14,9 +16,13 @@ namespace Sdlx {
 
 namespace {
 
-Uint64 alignUp(Uint64 value, Uint64 alignment) noexcept { return (value + alignment - 1) / alignment * alignment; }
+std::uint64_t alignUp(std::uint64_t value, std::uint64_t alignment) noexcept {
+    return (value + alignment - 1) / alignment * alignment;
+}
 
-Uint32 shifted(Uint32 value, Uint32 level) noexcept { return level >= 32 ? 1u : std::max(1u, value >> level); }
+std::uint32_t shifted(std::uint32_t value, std::uint32_t level) noexcept {
+    return level >= 32 ? 1u : std::max(1u, value >> level);
+}
 
 } // anonymous namespace
 
@@ -25,7 +31,7 @@ Uint32 shifted(Uint32 value, Uint32 level) noexcept { return level >= 32 ? 1u : 
 //!
 //! @param device The device that the destinations belong to. If it is empty, so is the uploader.
 //! @param chunkSize The size of each transfer buffer, in bytes; 0 sizes each to its first upload
-GPUUploader::GPUUploader(GPUDevice const &device, Uint32 chunkSize) : device_(device), chunkSize_(chunkSize) {}
+GPUUploader::GPUUploader(GPUDevice const &device, std::uint32_t chunkSize) : device_(device), chunkSize_(chunkSize) {}
 
 GPUUploader::GPUUploader() noexcept = default;
 
@@ -65,20 +71,21 @@ GPUUploader &GPUUploader::operator=(GPUUploader &&other) noexcept {
     return *this;
 }
 
-bool GPUUploader::reserve(Uint64 size, Uint32 alignment, std::size_t &index, Uint32 &offset, bool &created) {
+bool GPUUploader::reserve(std::uint64_t size, std::uint32_t alignment, std::size_t &index, std::uint32_t &offset,
+                          bool &created) {
     created = false;
     if (!transferBuffers_.empty()) {
-        Uint64 const aligned = alignUp(used_, alignment);
-        if (aligned + size <= Uint64(transferBuffers_.back().getInfo().size)) {
+        std::uint64_t const aligned = alignUp(used_, alignment);
+        if (aligned + size <= std::uint64_t(transferBuffers_.back().getInfo().size)) {
             index = transferBuffers_.size() - 1;
-            offset = static_cast<Uint32>(aligned);
-            used_ = static_cast<Uint32>(aligned + size);
+            offset = static_cast<std::uint32_t>(aligned);
+            used_ = static_cast<std::uint32_t>(aligned + size);
             return true;
         }
     }
     SDL_GPUTransferBufferCreateInfo info{};
     info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    info.size = static_cast<Uint32>(std::max<Uint64>(chunkSize_, size));
+    info.size = static_cast<std::uint32_t>(std::max<std::uint64_t>(chunkSize_, size));
     GPUTransferBuffer transferBuffer(device_, info);
     if (!transferBuffer) {
         return false;
@@ -87,23 +94,24 @@ bool GPUUploader::reserve(Uint64 size, Uint32 alignment, std::size_t &index, Uin
     created = true;
     index = transferBuffers_.size() - 1;
     offset = 0;
-    used_ = static_cast<Uint32>(size);
+    used_ = static_cast<std::uint32_t>(size);
     return true;
 }
 
-bool GPUUploader::write(std::size_t index, Uint32 offset, bool created, Uint32 previousUsed, void const *source,
-                        Uint32 size, Uint32 srcPitch, Uint32 rowBytes, Uint32 rows) {
+bool GPUUploader::write(std::size_t index, std::uint32_t offset, bool created, std::uint32_t previousUsed,
+                        void const *source, std::uint32_t size, std::uint32_t srcPitch, std::uint32_t rowBytes,
+                        std::uint32_t rows) {
     bool ok = false;
     {
         auto map = transferBuffers_[index].map(false);
         if (map) {
-            Uint8 *destination = static_cast<Uint8 *>(map.data()) + offset;
+            std::uint8_t *destination = static_cast<std::uint8_t *>(map.data()) + offset;
             if (rows == 0) {
                 std::memcpy(destination, source, size);
             } else {
-                for (Uint32 r = 0; r < rows; ++r) {
+                for (std::uint32_t r = 0; r < rows; ++r) {
                     std::memcpy(destination + std::size_t(r) * rowBytes,
-                                static_cast<Uint8 const *>(source) + std::size_t(r) * srcPitch, rowBytes);
+                                static_cast<std::uint8_t const *>(source) + std::size_t(r) * srcPitch, rowBytes);
                 }
             }
             ok = true;
@@ -133,8 +141,8 @@ bool GPUUploader::write(std::size_t index, Uint32 offset, bool created, Uint32 p
 //! contents; the parts of the buffer that the upload doesn't cover are then undefined
 //! @return true if the upload was queued (or size is 0), false on failure; call SDL_GetError for the reason.
 //! @see SDL_MapGPUTransferBuffer
-bool GPUUploader::queueBuffer(GPUBuffer const &destination, Uint32 destinationOffset, void const *data, Uint32 size,
-                              bool cycle) {
+bool GPUUploader::queueBuffer(GPUBuffer const &destination, std::uint32_t destinationOffset, void const *data,
+                              std::uint32_t size, bool cycle) {
     if (!device_) {
         return SDL_SetError("Invalid GPU device");
     }
@@ -151,12 +159,12 @@ bool GPUUploader::queueBuffer(GPUBuffer const &destination, Uint32 destinationOf
         return SDL_InvalidParamError("data");
     }
     SDL_GPUBufferCreateInfo const info = destination.getInfo();
-    if (info.size != 0 && Uint64(destinationOffset) + size > info.size) {
+    if (info.size != 0 && std::uint64_t(destinationOffset) + size > info.size) {
         return SDL_SetError("The upload doesn't fit in the buffer");
     }
-    Uint32 const previousUsed = used_;
+    std::uint32_t const previousUsed = used_;
     std::size_t index = 0;
-    Uint32 offset = 0;
+    std::uint32_t offset = 0;
     bool created = false;
     if (!reserve(size, 16, index, offset, created)) {
         return false;
@@ -187,7 +195,7 @@ bool GPUUploader::queueBuffer(GPUBuffer const &destination, Uint32 destinationOf
 //! @return true if the upload was queued, false on failure; call SDL_GetError for the reason.
 //! @see SDL_MapGPUTransferBuffer
 bool GPUUploader::queueTexture(GPUTexture const &destination, SDL_GPUTextureRegion const &region, void const *pixels,
-                               Uint32 pitch, bool cycle) {
+                               std::uint32_t pitch, bool cycle) {
     if (!device_) {
         return SDL_SetError("Invalid GPU device");
     }
@@ -208,11 +216,12 @@ bool GPUUploader::queueTexture(GPUTexture const &destination, SDL_GPUTextureRegi
     if (pixels == nullptr) {
         return SDL_InvalidParamError("pixels");
     }
-    Uint32 const mipW = shifted(info.width, region.mip_level);
-    Uint32 const mipH = shifted(info.height, region.mip_level);
-    Uint32 const mipD = info.type == SDL_GPU_TEXTURETYPE_3D ? shifted(info.layer_count_or_depth, region.mip_level) : 1u;
-    bool outside = region.mip_level >= info.num_levels || Uint64(region.x) + region.w > mipW ||
-                   Uint64(region.y) + region.h > mipH || Uint64(region.z) + region.d > mipD;
+    std::uint32_t const mipW = shifted(info.width, region.mip_level);
+    std::uint32_t const mipH = shifted(info.height, region.mip_level);
+    std::uint32_t const mipD =
+        info.type == SDL_GPU_TEXTURETYPE_3D ? shifted(info.layer_count_or_depth, region.mip_level) : 1u;
+    bool outside = region.mip_level >= info.num_levels || std::uint64_t(region.x) + region.w > mipW ||
+                   std::uint64_t(region.y) + region.h > mipH || std::uint64_t(region.z) + region.d > mipD;
     if (info.type == SDL_GPU_TEXTURETYPE_2D_ARRAY || info.type == SDL_GPU_TEXTURETYPE_CUBE ||
         info.type == SDL_GPU_TEXTURETYPE_CUBE_ARRAY) {
         outside = outside || region.layer >= info.layer_count_or_depth;
@@ -222,34 +231,34 @@ bool GPUUploader::queueTexture(GPUTexture const &destination, SDL_GPUTextureRegi
     if (outside) {
         return SDL_SetError("The region is outside the texture");
     }
-    Uint32 const rowBytes = GPUTexture::calculateFormatSize(format, region.w, 1, 1);
-    // Block rows, computed from one column of blocks so that the product can not overflow Uint32
-    Uint32 const rows =
+    std::uint32_t const rowBytes = GPUTexture::calculateFormatSize(format, region.w, 1, 1);
+    // Block rows, computed from one column of blocks so that the product can not overflow std::uint32_t
+    std::uint32_t const rows =
         GPUTexture::calculateFormatSize(format, 1, region.h, 1) / GPUTexture::getFormatTexelBlockSize(format);
-    Uint64 const size = Uint64(rowBytes) * rows * region.d;
-    if (size > SDL_MAX_UINT32) {
+    std::uint64_t const size = std::uint64_t(rowBytes) * rows * region.d;
+    if (size > std::numeric_limits<std::uint32_t>::max()) {
         return SDL_SetError("The upload is too large");
     }
-    Uint32 const srcPitch = pitch ? pitch : rowBytes;
+    std::uint32_t const srcPitch = pitch ? pitch : rowBytes;
     if (pitch != 0 && pitch < rowBytes) {
         return SDL_InvalidParamError("pitch");
     }
-    Uint32 const alignment = std::lcm(GPUTexture::getFormatTexelBlockSize(format), 512u);
-    Uint32 const previousUsed = used_;
+    std::uint32_t const alignment = std::lcm(GPUTexture::getFormatTexelBlockSize(format), 512u);
+    std::uint32_t const previousUsed = used_;
     std::size_t index = 0;
-    Uint32 offset = 0;
+    std::uint32_t offset = 0;
     bool created = false;
     if (!reserve(size, alignment, index, offset, created)) {
         return false;
     }
-    if (!write(index, offset, created, previousUsed, pixels, static_cast<Uint32>(size), srcPitch, rowBytes,
+    if (!write(index, offset, created, previousUsed, pixels, static_cast<std::uint32_t>(size), srcPitch, rowBytes,
                rows * region.d)) {
         return false;
     }
     SDL_GPUTextureRegion stored = region;
     stored.texture = destination.get();
     uploads_.push_back(
-        Upload{true, index, offset, nullptr, 0, static_cast<Uint32>(size), destination.get(), stored, cycle});
+        Upload{true, index, offset, nullptr, 0, static_cast<std::uint32_t>(size), destination.get(), stored, cycle});
     return true;
 }
 

@@ -2,6 +2,7 @@
 
 #include "GPUShaderLoad.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace {
@@ -81,8 +82,8 @@ GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShad
 //! @return The shader, or an empty GPUShader on failure; call SDL_GetError for the reason.
 //! @see SDL_CreateGPUShader
 GPUShader GPUShader::load(GPUDevice const &device, std::string const &directory, std::string const &name,
-                          SDL_GPUShaderStage stage, Uint32 numSamplers, Uint32 numStorageTextures,
-                          Uint32 numStorageBuffers, Uint32 numUniformBuffers) {
+                          SDL_GPUShaderStage stage, std::uint32_t numSamplers, std::uint32_t numStorageTextures,
+                          std::uint32_t numStorageBuffers, std::uint32_t numUniformBuffers) {
     detail::ShaderCode code;
     if (!detail::loadShaderCode(device, directory, name, code)) {
         return GPUShader();
@@ -123,8 +124,8 @@ GPUShader GPUShader::load(GPUDevice const &device, std::string const &directory,
 //! @return The shader, or an empty GPUShader on failure; call SDL_GetError for the reason.
 //! @see SDL_CreateGPUShader
 GPUShader GPUShader::load(GPUDevice const &device, GPUShaderBlobs const &blobs, SDL_GPUShaderStage stage,
-                          Uint32 numSamplers, Uint32 numStorageTextures, Uint32 numStorageBuffers,
-                          Uint32 numUniformBuffers) {
+                          std::uint32_t numSamplers, std::uint32_t numStorageTextures, std::uint32_t numStorageBuffers,
+                          std::uint32_t numUniformBuffers) {
     detail::ShaderCode code;
     if (!detail::selectShaderCode(device, blobs, code)) {
         return GPUShader();

@@ -2,6 +2,7 @@
 
 #include "Callbacks.h"
 
+#include <cstdint>
 #include <memory>
 #include <new>
 #include <utility>
@@ -58,7 +59,7 @@ bool SDLCALL EventFilter::trampoline(void *userdata, SDL_Event *event) noexcept 
 //!
 //!   private:
 //!     Window window_;
-//!     Uint8 blue_ = 0;
+//!     std::uint8_t blue_ = 0;
 //!     EventFilter filter_; // Removed first, before anything it uses is destroyed.
 //! };
 //!

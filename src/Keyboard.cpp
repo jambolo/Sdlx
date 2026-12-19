@@ -2,6 +2,7 @@
 
 #include "Take.h"
 
+#include <cstdint>
 #include <mutex>
 #include <new>
 #include <set>
@@ -122,7 +123,8 @@ SDL_Scancode Keyboard::getScancodeFromName(char const *name) noexcept {
 //! @return The name; empty if the key has none or the keycode is invalid.
 std::string Keyboard::getKeyName(SDL_Keycode key) noexcept {
     // CHECK_PARAM in SDL is compiled out by SDL_DISABLE_INVALID_PARAMS, and SDL would read past its name table
-    if ((key & SDLK_SCANCODE_MASK) != 0 && (key & ~SDLK_SCANCODE_MASK) >= static_cast<Uint32>(SDL_SCANCODE_COUNT)) {
+    if ((key & SDLK_SCANCODE_MASK) != 0 &&
+        (key & ~SDLK_SCANCODE_MASK) >= static_cast<std::uint32_t>(SDL_SCANCODE_COUNT)) {
         SDL_InvalidParamError("scancode");
         return std::string();
     }

@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <sstream>
 #include <string>
@@ -57,29 +58,29 @@ struct GamepadCalls {
     int triggers = 0;
     int led = 0;
     int effect = 0;
-    Uint16 lastLow = 0;
-    Uint16 lastHigh = 0;
-    Uint16 lastLeft = 0;
-    Uint16 lastRight = 0;
-    Uint8 lastRed = 0;
+    std::uint16_t lastLow = 0;
+    std::uint16_t lastHigh = 0;
+    std::uint16_t lastLeft = 0;
+    std::uint16_t lastRight = 0;
+    std::uint8_t lastRed = 0;
     int lastEffectSize = 0;
 };
 
 Sdlx::VirtualJoystick::Callbacks gamepadCallbacks(GamepadCalls *calls) {
     Sdlx::VirtualJoystick::Callbacks callbacks;
-    callbacks.rumble = [calls](Uint16 low, Uint16 high) {
+    callbacks.rumble = [calls](std::uint16_t low, std::uint16_t high) {
         ++calls->rumble;
         calls->lastLow = low;
         calls->lastHigh = high;
         return true;
     };
-    callbacks.rumbleTriggers = [calls](Uint16 left, Uint16 right) {
+    callbacks.rumbleTriggers = [calls](std::uint16_t left, std::uint16_t right) {
         ++calls->triggers;
         calls->lastLeft = left;
         calls->lastRight = right;
         return true;
     };
-    callbacks.setLED = [calls](Uint8 red, Uint8, Uint8) {
+    callbacks.setLED = [calls](std::uint8_t red, std::uint8_t, std::uint8_t) {
         ++calls->led;
         calls->lastRed = red;
         return true;

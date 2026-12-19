@@ -33,6 +33,7 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -222,7 +223,7 @@ class BlendingApp : public Sdlx::Application {
     Sdlx::Texture greenRectTexture_;
     Sdlx::Texture blueRectTexture_;
     std::array<SDL_FRect, ROWS * COLS> panels_{};
-    Uint8 alpha_ = 255;
+    std::uint8_t alpha_ = 255;
     std::array<SDL_BlendMode, ROWS * COLS> blendModes_{/* The default no blending: dstRGB := srcRGB
                                                                                    dstA   := srcA   */
                                                        SDL_BLENDMODE_NONE,

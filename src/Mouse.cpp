@@ -3,6 +3,7 @@
 #include "Callbacks.h"
 #include "Take.h"
 
+#include <cstdint>
 #include <mutex>
 #include <new>
 #include <string>
@@ -12,7 +13,8 @@ namespace Sdlx {
 
 namespace {
 
-using TransformRegistration = detail::CallbackRegistration<void(Uint64, SDL_Window *, SDL_MouseID, float *, float *)>;
+using TransformRegistration =
+    detail::CallbackRegistration<void(std::uint64_t, SDL_Window *, SDL_MouseID, float *, float *)>;
 
 } // namespace
 
@@ -43,7 +45,7 @@ std::string Mouse::getName(SDL_MouseID id) noexcept {
 //! transform. Set it before turning relative mode on:
 //!
 //! @code{.cpp}
-//! Mouse::setRelativeTransform([](Uint64, SDL_Window *, SDL_MouseID, float *x, float *y) {
+//! Mouse::setRelativeTransform([](std::uint64_t, SDL_Window *, SDL_MouseID, float *x, float *y) {
 //!     *x *= 0.5f;
 //!     *y *= 0.5f;
 //! });

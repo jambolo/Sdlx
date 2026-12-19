@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -38,7 +39,7 @@ class Mouse {
     //!             and synchronize anything it shares beyond x and y.
     //! @note       A transform that throws terminates the program.
     using TransformFunction =
-        std::function<void(Uint64 timestamp, SDL_Window *window, SDL_MouseID mouseID, float *x, float *y)>;
+        std::function<void(std::uint64_t timestamp, SDL_Window *window, SDL_MouseID mouseID, float *x, float *y)>;
 
     Mouse() = delete;
 

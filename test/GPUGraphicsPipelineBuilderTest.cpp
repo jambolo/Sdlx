@@ -15,6 +15,7 @@
 
 #include "GPUTestShaders.h"
 
+#include <cstdint>
 #include <type_traits>
 #include <utility>
 
@@ -35,7 +36,7 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
                                             SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
 
 constexpr SDL_GPUTextureFormat TARGET_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-constexpr Uint32 SIZE = 8;
+constexpr std::uint32_t SIZE = 8;
 
 } // namespace
 
@@ -325,8 +326,8 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuiltPipelineDraws) {
 
     auto map = download.map(false);
     ASSERT_TRUE(map) << SDL_GetError();
-    Uint8 const *pixels = static_cast<Uint8 const *>(map.data());
-    for (Uint32 i = 0; i < SIZE * SIZE; ++i) {
+    std::uint8_t const *pixels = static_cast<std::uint8_t const *>(map.data());
+    for (std::uint32_t i = 0; i < SIZE * SIZE; ++i) {
         EXPECT_EQ(pixels[i * 4 + 0], 255) << "pixel " << i;
         EXPECT_EQ(pixels[i * 4 + 1], 0) << "pixel " << i;
         EXPECT_EQ(pixels[i * 4 + 2], 0) << "pixel " << i;

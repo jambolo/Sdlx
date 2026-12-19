@@ -10,8 +10,10 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <future>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -318,11 +320,11 @@ TEST_F(PropertiesValues, StringRoundTripCopiesString) {
 TEST_F(PropertiesValues, NumberRoundTrip) {
     Sdlx::Properties p = Sdlx::Properties::create();
     EXPECT_TRUE(p.setNumber("n", 1234));
-    EXPECT_TRUE(p.setNumber("min", SDL_MIN_SINT64));
-    EXPECT_TRUE(p.setNumber("max", SDL_MAX_SINT64));
-    EXPECT_EQ(p.getNumber("n"), static_cast<Sint64>(1234));
-    EXPECT_EQ(p.getNumber("min"), SDL_MIN_SINT64);
-    EXPECT_EQ(p.getNumber("max"), SDL_MAX_SINT64);
+    EXPECT_TRUE(p.setNumber("min", std::numeric_limits<std::int64_t>::min()));
+    EXPECT_TRUE(p.setNumber("max", std::numeric_limits<std::int64_t>::max()));
+    EXPECT_EQ(p.getNumber("n"), static_cast<std::int64_t>(1234));
+    EXPECT_EQ(p.getNumber("min"), std::numeric_limits<std::int64_t>::min());
+    EXPECT_EQ(p.getNumber("max"), std::numeric_limits<std::int64_t>::max());
 }
 
 TEST_F(PropertiesValues, FloatRoundTrip) {
@@ -365,8 +367,8 @@ TEST_F(PropertiesValues, DefaultsForMissingNames) {
     EXPECT_EQ(p.getString("m"), "");
     EXPECT_EQ(p.getString("m", "dflt"), "dflt");
     EXPECT_EQ(p.getString("m", nullptr), "");
-    EXPECT_EQ(p.getNumber("m"), static_cast<Sint64>(0));
-    EXPECT_EQ(p.getNumber("m", 9), static_cast<Sint64>(9));
+    EXPECT_EQ(p.getNumber("m"), static_cast<std::int64_t>(0));
+    EXPECT_EQ(p.getNumber("m", 9), static_cast<std::int64_t>(9));
     EXPECT_FLOAT_EQ(p.getFloat("m"), 0.0f);
     EXPECT_FLOAT_EQ(p.getFloat("m", 2.0f), 2.0f);
     EXPECT_FALSE(p.getBoolean("m"));
@@ -377,8 +379,8 @@ TEST_F(PropertiesValues, StringToNumberConversions) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setString("dec", "42");
     p.setString("hex", "0x10");
-    EXPECT_EQ(p.getNumber("dec"), static_cast<Sint64>(42));
-    EXPECT_EQ(p.getNumber("hex"), static_cast<Sint64>(16));
+    EXPECT_EQ(p.getNumber("dec"), static_cast<std::int64_t>(42));
+    EXPECT_EQ(p.getNumber("hex"), static_cast<std::int64_t>(16));
 }
 
 TEST_F(PropertiesValues, NumberAndFloatToString) {
@@ -393,8 +395,8 @@ TEST_F(PropertiesValues, FloatToNumberRoundsAwayFromZero) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setFloat("pos", 2.5f);
     p.setFloat("neg", -2.5f);
-    EXPECT_EQ(p.getNumber("pos"), static_cast<Sint64>(3));
-    EXPECT_EQ(p.getNumber("neg"), static_cast<Sint64>(-3));
+    EXPECT_EQ(p.getNumber("pos"), static_cast<std::int64_t>(3));
+    EXPECT_EQ(p.getNumber("neg"), static_cast<std::int64_t>(-3));
 }
 
 TEST_F(PropertiesValues, BooleanConversions) {
@@ -403,7 +405,7 @@ TEST_F(PropertiesValues, BooleanConversions) {
     p.setBoolean("f", false);
     EXPECT_EQ(p.getString("t"), "true");
     EXPECT_EQ(p.getString("f"), "false");
-    EXPECT_EQ(p.getNumber("t"), static_cast<Sint64>(1));
+    EXPECT_EQ(p.getNumber("t"), static_cast<std::int64_t>(1));
     EXPECT_FLOAT_EQ(p.getFloat("t"), 1.0f);
 }
 
@@ -483,7 +485,7 @@ TEST_F(PropertiesValues, EmptyPropertiesFailAndGiveDefaults) {
 
     EXPECT_EQ(empty.getPointer("a", &local), static_cast<void *>(&local));
     EXPECT_EQ(empty.getString("a", "d"), "d");
-    EXPECT_EQ(empty.getNumber("a", 4), static_cast<Sint64>(4));
+    EXPECT_EQ(empty.getNumber("a", 4), static_cast<std::int64_t>(4));
     EXPECT_FLOAT_EQ(empty.getFloat("a", 4.0f), 4.0f);
     EXPECT_TRUE(empty.getBoolean("a", true));
     EXPECT_FALSE(empty.has("a"));
@@ -526,7 +528,7 @@ TEST_F(PropertiesValues, NullAndEmptyNames) {
 
         EXPECT_EQ(p.getPointer(name, &local), static_cast<void *>(&local));
         EXPECT_EQ(p.getString(name, "d"), "d");
-        EXPECT_EQ(p.getNumber(name, 4), static_cast<Sint64>(4));
+        EXPECT_EQ(p.getNumber(name, 4), static_cast<std::int64_t>(4));
         EXPECT_FLOAT_EQ(p.getFloat(name, 4.0f), 4.0f);
         EXPECT_TRUE(p.getBoolean(name, true));
         EXPECT_FALSE(p.has(name));
@@ -563,13 +565,13 @@ TEST_F(PropertiesValues, CopyToCopiesAndMerges) {
 
     EXPECT_TRUE(src.copyTo(dst));
     EXPECT_EQ(dst.getString("s"), "text");
-    EXPECT_EQ(dst.getNumber("n"), static_cast<Sint64>(12));
+    EXPECT_EQ(dst.getNumber("n"), static_cast<std::int64_t>(12));
     EXPECT_FLOAT_EQ(dst.getFloat("f"), 0.5f);
     EXPECT_TRUE(dst.getBoolean("b"));
     EXPECT_EQ(dst.getPointer("p"), static_cast<void *>(&plain));
     EXPECT_EQ(dst.getType("same"), SDL_PROPERTY_TYPE_NUMBER);
-    EXPECT_EQ(dst.getNumber("same"), static_cast<Sint64>(1));
-    EXPECT_EQ(dst.getNumber("only"), static_cast<Sint64>(77));
+    EXPECT_EQ(dst.getNumber("same"), static_cast<std::int64_t>(1));
+    EXPECT_EQ(dst.getNumber("only"), static_cast<std::int64_t>(77));
     EXPECT_FALSE(dst.has("cl"));
     EXPECT_EQ(cleanupCount, 0);
     src.reset();
@@ -581,7 +583,7 @@ TEST_F(PropertiesValues, CopyToItself) {
     p.setNumber("n", 3);
     p.setString("s", "x");
     EXPECT_TRUE(p.copyTo(p));
-    EXPECT_EQ(p.getNumber("n"), static_cast<Sint64>(3));
+    EXPECT_EQ(p.getNumber("n"), static_cast<std::int64_t>(3));
     EXPECT_EQ(p.getString("s"), "x");
 }
 
@@ -595,7 +597,7 @@ TEST_F(PropertiesValues, GetStringThenCopyDoesNotDoubleFree) {
     EXPECT_TRUE(src.copyTo(dst));
     EXPECT_EQ(dst.getString("n"), "7");
     EXPECT_EQ(dst.getString("f"), "1.500000");
-    EXPECT_EQ(dst.getNumber("n"), static_cast<Sint64>(7));
+    EXPECT_EQ(dst.getNumber("n"), static_cast<std::int64_t>(7));
     EXPECT_FLOAT_EQ(dst.getFloat("f"), 1.5f);
     dst.reset();
     src.reset();
@@ -814,10 +816,10 @@ TEST_F(PropertiesLock, NestedAndRecursive) {
         Sdlx::Properties::Lock inner(p);
         EXPECT_TRUE(inner);
         EXPECT_TRUE(p.setNumber("n", 5));
-        EXPECT_EQ(p.getNumber("n"), static_cast<Sint64>(5));
+        EXPECT_EQ(p.getNumber("n"), static_cast<std::int64_t>(5));
     }
     EXPECT_TRUE(outer);
-    EXPECT_EQ(p.getNumber("n"), static_cast<Sint64>(5));
+    EXPECT_EQ(p.getNumber("n"), static_cast<std::int64_t>(5));
 }
 
 TEST_F(PropertiesLock, OtherThreadWaits) {
@@ -832,7 +834,7 @@ TEST_F(PropertiesLock, OtherThreadWaits) {
     EXPECT_TRUE(waited);
     ASSERT_EQ(f.wait_for(std::chrono::seconds(5)), std::future_status::ready);
     EXPECT_TRUE(f.get());
-    EXPECT_EQ(p.getNumber("n"), static_cast<Sint64>(9));
+    EXPECT_EQ(p.getNumber("n"), static_cast<std::int64_t>(9));
 }
 
 TEST_F(PropertiesLock, OwnerResetEndsLock) {
@@ -909,7 +911,7 @@ TEST_F(PropertiesLifetime, StaleAfterQuit) {
     EXPECT_EQ(p.get(), id);
     EXPECT_FALSE(p.has("n"));
     EXPECT_FALSE(p.setNumber("n", 1));
-    EXPECT_EQ(p.getNumber("n", 5), static_cast<Sint64>(5));
+    EXPECT_EQ(p.getNumber("n", 5), static_cast<std::int64_t>(5));
     EXPECT_TRUE(p.names().empty());
     Sdlx::Properties::Lock l(p);
     EXPECT_FALSE(l);
@@ -941,7 +943,7 @@ TEST_F(PropertiesLifetime, BorrowedHandleOfDestroyedSet) {
     EXPECT_FALSE(b.has("n"));
     EXPECT_FALSE(b.setNumber("n", 3));
     EXPECT_FALSE(b.setString("s", "x"));
-    EXPECT_EQ(b.getNumber("n", 7), static_cast<Sint64>(7));
+    EXPECT_EQ(b.getNumber("n", 7), static_cast<std::int64_t>(7));
     EXPECT_EQ(b.getString("s", "d"), "d");
     EXPECT_TRUE(b.names().empty());
 }
@@ -951,9 +953,9 @@ TEST_F(PropertiesLifetime, SurfacePropertiesDieWithSurface) {
     ASSERT_NE(s, nullptr);
     Sdlx::Properties b = Sdlx::Properties::borrow(SDL_GetSurfaceProperties(s));
     EXPECT_TRUE(b.setNumber("n", 3));
-    EXPECT_EQ(b.getNumber("n", 8), static_cast<Sint64>(3));
+    EXPECT_EQ(b.getNumber("n", 8), static_cast<std::int64_t>(3));
     SDL_DestroySurface(s);
-    EXPECT_EQ(b.getNumber("n", 8), static_cast<Sint64>(8));
+    EXPECT_EQ(b.getNumber("n", 8), static_cast<std::int64_t>(8));
 }
 
 TEST_F(PropertiesLifetime, StaticPropertiesSurvivesExit) {

@@ -4,6 +4,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
+
 namespace Sdlx {
 
 //! A block of data on the GPU, such as vertices or indices.
@@ -41,7 +43,7 @@ class GPUBuffer {
 
     //! Creates a buffer and fills it with data.
     [[nodiscard]] static GPUBuffer createWithData(GPUDevice const &device, SDL_GPUBufferUsageFlags usage,
-                                                  void const *data, Uint32 size);
+                                                  void const *data, std::uint32_t size);
 
     //! Creates an empty GPUBuffer.
     GPUBuffer() noexcept;

@@ -13,6 +13,7 @@
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -52,9 +53,9 @@ class DialogApp : public Sdlx::Application {
             Sdlx::MessageDialog::showSimple(SDL_MESSAGEBOX_ERROR, "Couldn't create texture!", SDL_GetError());
             return Result::FAILURE;
         }
-        std::vector<Uint32> const blank(static_cast<std::size_t>(IMAGE_RECT.w) * IMAGE_RECT.h);
+        std::vector<std::uint32_t> const blank(static_cast<std::size_t>(IMAGE_RECT.w) * IMAGE_RECT.h);
         const SDL_Rect rect = {0, 0, IMAGE_RECT.w, IMAGE_RECT.h};
-        texture_.update(&rect, blank.data(), IMAGE_RECT.w * static_cast<int>(sizeof(Uint32)));
+        texture_.update(&rect, blank.data(), IMAGE_RECT.w * static_cast<int>(sizeof(std::uint32_t)));
 
         return Result::CONTINUE; /* carry on with the program! */
     }

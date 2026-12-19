@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 
@@ -46,7 +47,7 @@ class VirtualJoystick {
     //! SDL_INIT_INTERFACE(&desc);
     //! desc.naxes = 2;
     //! VirtualJoystick::Callbacks callbacks;
-    //! callbacks.rumble = [](Uint16 low, Uint16 high) {
+    //! callbacks.rumble = [](std::uint16_t low, std::uint16_t high) {
     //!     SDL_Log("rumble %d %d", low, high); // runs inside the rumble call below
     //!     return true;
     //! };
@@ -79,19 +80,19 @@ class VirtualJoystick {
         //! It runs on the thread that calls Joystick::rumble or Gamepad::rumble. When the duration of the rumble ends,
         //! it is called with 0 and 0 to stop it, on the thread that updates the joysticks (or that closes the joystick,
         //! if that comes first).
-        std::function<bool(Uint16 lowFrequency, Uint16 highFrequency)> rumble;
+        std::function<bool(std::uint16_t lowFrequency, std::uint16_t highFrequency)> rumble;
 
         //! Called to start a rumble effect in the triggers; returns true on success.
         //!
         //! It runs on the thread that calls Joystick::rumbleTriggers or Gamepad::rumbleTriggers. When the duration of
         //! the rumble ends, it is called with 0 and 0 to stop it, on the thread that updates the joysticks (or that
         //! closes the joystick, if that comes first).
-        std::function<bool(Uint16 left, Uint16 right)> rumbleTriggers;
+        std::function<bool(std::uint16_t left, std::uint16_t right)> rumbleTriggers;
 
         //! Called to set the color of the LED; returns true on success.
         //!
         //! It runs on the thread that calls Joystick::setLED or Gamepad::setLED.
-        std::function<bool(Uint8 red, Uint8 green, Uint8 blue)> setLED;
+        std::function<bool(std::uint8_t red, std::uint8_t green, std::uint8_t blue)> setLED;
 
         //! Called with a device-specific effect packet; returns true on success.
         //!
@@ -157,12 +158,12 @@ class VirtualJoystick {
     //! Sets the position of an axis.
     //!
     //! @see SDL_SetJoystickVirtualAxis
-    bool setAxis(int axis, Sint16 value) noexcept;
+    bool setAxis(int axis, std::int16_t value) noexcept;
 
     //! Sets the motion of a trackball.
     //!
     //! @see SDL_SetJoystickVirtualBall
-    bool setBall(int ball, Sint16 xrel, Sint16 yrel) noexcept;
+    bool setBall(int ball, std::int16_t xrel, std::int16_t yrel) noexcept;
 
     //! Sets the state of a button.
     //!
@@ -172,7 +173,7 @@ class VirtualJoystick {
     //! Sets the position of a hat.
     //!
     //! @see SDL_SetJoystickVirtualHat
-    bool setHat(int hat, Uint8 value) noexcept;
+    bool setHat(int hat, std::uint8_t value) noexcept;
 
     //! Sets the state of a finger on a touchpad.
     //!
@@ -182,7 +183,7 @@ class VirtualJoystick {
     //! Sends a sample of sensor data.
     //!
     //! @see SDL_SendJoystickVirtualSensorData
-    bool sendSensorData(SDL_SensorType type, Uint64 sensorTimestamp, float const *data, int numValues) noexcept;
+    bool sendSensorData(SDL_SensorType type, std::uint64_t sensorTimestamp, float const *data, int numValues) noexcept;
 
   private:
     SDL_JoystickID id_ = 0;

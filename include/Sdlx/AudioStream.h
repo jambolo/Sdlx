@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <functional>
 #include <iosfwd>
 #include <memory>
@@ -265,7 +266,7 @@ class AudioStream {
     //! Adds a vector of audio to the stream without copying it.
     //!
     //! @see SDL_PutAudioStreamDataNoCopy
-    bool putDataNoCopy(std::vector<Uint8> data) noexcept;
+    bool putDataNoCopy(std::vector<std::uint8_t> data) noexcept;
 
     //! Takes converted audio from the stream.
     //!
@@ -341,23 +342,27 @@ class AudioStream {
     //! Loads a WAV file.
     //!
     //! @see SDL_LoadWAV
-    [[nodiscard]] static SdlPtr<Uint8[]> loadWAV(char const *path, SDL_AudioSpec &spec, Uint32 &length) noexcept;
+    [[nodiscard]] static SdlPtr<std::uint8_t[]> loadWAV(char const *path, SDL_AudioSpec &spec,
+                                                        std::uint32_t &length) noexcept;
 
     //! Loads WAV data from a standard input stream.
     //!
     //! @see SDL_LoadWAV_IO
-    [[nodiscard]] static SdlPtr<Uint8[]> loadWAV(std::istream &src, SDL_AudioSpec &spec, Uint32 &length) noexcept;
+    [[nodiscard]] static SdlPtr<std::uint8_t[]> loadWAV(std::istream &src, SDL_AudioSpec &spec,
+                                                        std::uint32_t &length) noexcept;
 
     //! Mixes audio into a buffer.
     //!
     //! @see SDL_MixAudio
-    static bool mix(Uint8 *dst, Uint8 const *src, SDL_AudioFormat format, Uint32 len, float volume) noexcept;
+    static bool mix(std::uint8_t *dst, std::uint8_t const *src, SDL_AudioFormat format, std::uint32_t len,
+                    float volume) noexcept;
 
     //! Converts a buffer of audio to another format.
     //!
     //! @see SDL_ConvertAudioSamples
-    [[nodiscard]] static SdlPtr<Uint8[]> convertSamples(SDL_AudioSpec const &srcSpec, Uint8 const *srcData, int srcLen,
-                                                        SDL_AudioSpec const &dstSpec, int &dstLen) noexcept;
+    [[nodiscard]] static SdlPtr<std::uint8_t[]> convertSamples(SDL_AudioSpec const &srcSpec,
+                                                               std::uint8_t const *srcData, int srcLen,
+                                                               SDL_AudioSpec const &dstSpec, int &dstLen) noexcept;
 
     //! Returns the name of a sample format.
     //!

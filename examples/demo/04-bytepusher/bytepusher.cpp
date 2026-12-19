@@ -18,7 +18,9 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
 #include <cstdarg>
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -28,16 +30,16 @@
 
 constexpr int SCREEN_W = 256;
 constexpr int SCREEN_H = 256;
-constexpr Uint32 RAM_SIZE = 0x1000000;
+constexpr std::uint32_t RAM_SIZE = 0x1000000;
 constexpr int FRAMES_PER_SECOND = 60;
 constexpr int SAMPLES_PER_FRAME = 256;
-constexpr Uint64 NS_PER_SECOND = SDL_NS_PER_SECOND;
+constexpr std::chrono::seconds ONE_SECOND{1};
 constexpr int MAX_AUDIO_LATENCY_FRAMES = 5;
 
-constexpr Uint32 IO_KEYBOARD = 0;
-constexpr Uint32 IO_PC = 2;
-constexpr Uint32 IO_SCREEN_PAGE = 5;
-constexpr Uint32 IO_AUDIO_BANK = 6;
+constexpr std::uint32_t IO_KEYBOARD = 0;
+constexpr std::uint32_t IO_PC = 2;
+constexpr std::uint32_t IO_SCREEN_PAGE = 5;
+constexpr std::uint32_t IO_AUDIO_BANK = 6;
 
 static const struct {
     const char *key;
@@ -58,7 +60,7 @@ static const char *filename(const char *path) {
     return path;
 }
 
-static Uint16 keycode_mask(SDL_Keycode key) {
+static std::uint16_t keycode_mask(SDL_Keycode key) {
     int index;
     if (key >= SDLK_0 && key <= SDLK_9) {
         index = static_cast<int>(key - SDLK_0);
@@ -71,10 +73,10 @@ static Uint16 keycode_mask(SDL_Keycode key) {
     } else {
         return 0;
     }
-    return static_cast<Uint16>(1 << index);
+    return static_cast<std::uint16_t>(1 << index);
 }
 
-static Uint16 scancode_mask(SDL_Scancode scancode) {
+static std::uint16_t scancode_mask(SDL_Scancode scancode) {
     int index;
     switch (scancode) {
     case SDL_SCANCODE_1:
@@ -128,7 +130,7 @@ static Uint16 scancode_mask(SDL_Scancode scancode) {
     default:
         return 0;
     }
-    return static_cast<Uint16>(1 << index);
+    return static_cast<std::uint16_t>(1 << index);
 }
 
 /* Everything the program needs lives in the application, which is created at startup and destroyed at shutdown. The
@@ -178,8 +180,8 @@ class BytePusherApp : public Sdlx::Application {
         for (int r = 0; r < 6; ++r) {
             for (int g = 0; g < 6; ++g) {
                 for (int b = 0; b < 6; ++b, ++i) {
-                    colors[i] = {static_cast<Uint8>(r * 0x33), static_cast<Uint8>(g * 0x33),
-                                 static_cast<Uint8>(b * 0x33), SDL_ALPHA_OPAQUE};
+                    colors[i] = {static_cast<std::uint8_t>(r * 0x33), static_cast<std::uint8_t>(g * 0x33),
+                                 static_cast<std::uint8_t>(b * 0x33), SDL_ALPHA_OPAQUE};
                 }
             }
         }
@@ -207,8 +209,8 @@ class BytePusherApp : public Sdlx::Application {
 
         setStatus("renderer: %s", renderer_.getName());
 
-        lastTick_ = SDL_GetTicksNS();
-        tickAcc_ = NS_PER_SECOND;
+        lastTick_ = std::chrono::steady_clock::now();
+        tickAcc_ = ONE_SECOND;
 
         if (args.size() > 1) {
             loadFile(args[1].c_str());
@@ -218,42 +220,42 @@ class BytePusherApp : public Sdlx::Application {
     }
 
     Result iterate() override {
-        Uint64 tick = SDL_GetTicksNS();
-        Uint64 delta = tick - lastTick_;
+        const std::chrono::steady_clock::time_point tick = std::chrono::steady_clock::now();
+        const std::chrono::steady_clock::duration delta = tick - lastTick_;
         bool updated, skip_audio;
 
         lastTick_ = tick;
 
         tickAcc_ += delta * FRAMES_PER_SECOND;
-        updated = tickAcc_ >= NS_PER_SECOND;
-        skip_audio = tickAcc_ >= MAX_AUDIO_LATENCY_FRAMES * NS_PER_SECOND;
+        updated = tickAcc_ >= ONE_SECOND;
+        skip_audio = tickAcc_ >= MAX_AUDIO_LATENCY_FRAMES * ONE_SECOND;
 
         if (skip_audio) {
             // don't let audio fall too far behind
             audiostream_.clear();
         }
 
-        while (tickAcc_ >= NS_PER_SECOND) {
-            tickAcc_ -= NS_PER_SECOND;
+        while (tickAcc_ >= ONE_SECOND) {
+            tickAcc_ -= ONE_SECOND;
 
-            ram_[IO_KEYBOARD] = static_cast<Uint8>(keystate_ >> 8);
-            ram_[IO_KEYBOARD + 1] = static_cast<Uint8>(keystate_);
+            ram_[IO_KEYBOARD] = static_cast<std::uint8_t>(keystate_ >> 8);
+            ram_[IO_KEYBOARD + 1] = static_cast<std::uint8_t>(keystate_);
 
-            Uint32 pc = readU24(IO_PC);
+            std::uint32_t pc = readU24(IO_PC);
             for (int i = 0; i < SCREEN_W * SCREEN_H; ++i) {
-                Uint32 src = readU24(pc);
-                Uint32 dst = readU24(pc + 3);
+                std::uint32_t src = readU24(pc);
+                std::uint32_t dst = readU24(pc + 3);
                 ram_[dst] = ram_[src];
                 pc = readU24(pc + 6);
             }
 
-            if (!skip_audio || tickAcc_ < NS_PER_SECOND) {
-                audiostream_.putData(&ram_[static_cast<Uint32>(readU16(IO_AUDIO_BANK)) << 8], SAMPLES_PER_FRAME);
+            if (!skip_audio || tickAcc_ < ONE_SECOND) {
+                audiostream_.putData(&ram_[static_cast<std::uint32_t>(readU16(IO_AUDIO_BANK)) << 8], SAMPLES_PER_FRAME);
             }
         }
 
         if (updated) {
-            const void *pixels = &ram_[static_cast<Uint32>(ram_[IO_SCREEN_PAGE]) << 16];
+            const void *pixels = &ram_[static_cast<std::uint32_t>(ram_[IO_SCREEN_PAGE]) << 16];
             texture_.update(nullptr, pixels, SCREEN_W);
         }
 
@@ -313,9 +315,9 @@ class BytePusherApp : public Sdlx::Application {
 
         case SDL_EVENT_KEY_UP:
             if (positionalInput_) {
-                keystate_ &= static_cast<Uint16>(~scancode_mask(event->key.scancode));
+                keystate_ &= static_cast<std::uint16_t>(~scancode_mask(event->key.scancode));
             } else {
-                keystate_ &= static_cast<Uint16>(~keycode_mask(event->key.key));
+                keystate_ &= static_cast<std::uint16_t>(~keycode_mask(event->key.key));
             }
             break;
 
@@ -333,14 +335,15 @@ class BytePusherApp : public Sdlx::Application {
     }
 
   private:
-    Uint16 readU16(Uint32 addr) const {
-        const Uint8 *ptr = &ram_[addr];
-        return static_cast<Uint16>((ptr[0] << 8) | ptr[1]);
+    std::uint16_t readU16(std::uint32_t addr) const {
+        const std::uint8_t *ptr = &ram_[addr];
+        return static_cast<std::uint16_t>((ptr[0] << 8) | ptr[1]);
     }
 
-    Uint32 readU24(Uint32 addr) const {
-        const Uint8 *ptr = &ram_[addr];
-        return (static_cast<Uint32>(ptr[0]) << 16) | (static_cast<Uint32>(ptr[1]) << 8) | static_cast<Uint32>(ptr[2]);
+    std::uint32_t readU24(std::uint32_t addr) const {
+        const std::uint8_t *ptr = &ram_[addr];
+        return (static_cast<std::uint32_t>(ptr[0]) << 16) | (static_cast<std::uint32_t>(ptr[1]) << 8) |
+               static_cast<std::uint32_t>(ptr[2]);
     }
 
     /* The format attribute leads because GCC rejects one after the declarator of a definition. this is argument 1. */
@@ -397,12 +400,12 @@ class BytePusherApp : public Sdlx::Application {
     Sdlx::Palette palette_;
     Sdlx::Texture texture_;
     Sdlx::AudioStream audiostream_;
-    std::vector<Uint8> ram_ = std::vector<Uint8>(RAM_SIZE + 8);
-    Uint64 lastTick_ = 0;
-    Uint64 tickAcc_ = 0;
+    std::vector<std::uint8_t> ram_ = std::vector<std::uint8_t>(RAM_SIZE + 8);
+    std::chrono::steady_clock::time_point lastTick_;
+    std::chrono::steady_clock::duration tickAcc_{};
     char status_[SCREEN_W / 8] = {};
     int statusTicks_ = 0;
-    Uint16 keystate_ = 0;
+    std::uint16_t keystate_ = 0;
     bool displayHelp_ = true;
     bool positionalInput_ = false;
 };

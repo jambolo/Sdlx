@@ -184,7 +184,7 @@ class GPUCommandBuffer {
     //! @param depthStencilTarget The depth-stencil target, or nullptr if there is none
     //! @return The pass, or an empty GPURenderPass on failure.
     //! @see SDL_BeginGPURenderPass
-    [[nodiscard]] GPURenderPass beginRenderPass(SDL_GPUColorTargetInfo const *colorTargets, Uint32 count,
+    [[nodiscard]] GPURenderPass beginRenderPass(SDL_GPUColorTargetInfo const *colorTargets, std::uint32_t count,
                                                 SDL_GPUDepthStencilTargetInfo const *depthStencilTarget = nullptr) {
         return GPURenderPass(*this, colorTargets, count, depthStencilTarget);
     }
@@ -214,7 +214,7 @@ class GPUCommandBuffer {
     //! @param data The data. It is copied, so the memory can be reused afterward.
     //! @param length The length of the data, in bytes
     //! @see SDL_PushGPUVertexUniformData
-    void pushVertexUniformData(Uint32 slot, void const *data, Uint32 length) {
+    void pushVertexUniformData(std::uint32_t slot, void const *data, std::uint32_t length) {
         SDL_PushGPUVertexUniformData(get(), slot, data, length);
     }
 
@@ -228,7 +228,7 @@ class GPUCommandBuffer {
     //! @param data The data. It is copied, so the memory can be reused afterward.
     //! @param length The length of the data, in bytes
     //! @see SDL_PushGPUFragmentUniformData
-    void pushFragmentUniformData(Uint32 slot, void const *data, Uint32 length) {
+    void pushFragmentUniformData(std::uint32_t slot, void const *data, std::uint32_t length) {
         SDL_PushGPUFragmentUniformData(get(), slot, data, length);
     }
 
@@ -281,14 +281,14 @@ class GPUCommandBuffer {
     //! Acquires a window's next swapchain texture, if one is available now.
     //!
     //! @see SDL_AcquireGPUSwapchainTexture
-    bool acquireSwapchainTexture(Window const &window, GPUTexture &texture, Uint32 *width = nullptr,
-                                 Uint32 *height = nullptr);
+    bool acquireSwapchainTexture(Window const &window, GPUTexture &texture, std::uint32_t *width = nullptr,
+                                 std::uint32_t *height = nullptr);
 
     //! Acquires a window's next swapchain texture, waiting until one is available.
     //!
     //! @see SDL_WaitAndAcquireGPUSwapchainTexture
-    bool waitAndAcquireSwapchainTexture(Window const &window, GPUTexture &texture, Uint32 *width = nullptr,
-                                        Uint32 *height = nullptr);
+    bool waitAndAcquireSwapchainTexture(Window const &window, GPUTexture &texture, std::uint32_t *width = nullptr,
+                                        std::uint32_t *height = nullptr);
 
     //! @}
 

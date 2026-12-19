@@ -11,6 +11,7 @@
 #include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -42,7 +43,8 @@ class ClearApp : public Sdlx::Application {
 
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
-        const double now = static_cast<double>(SDL_GetTicks()) / 1000.0; /* convert from milliseconds to seconds. */
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_)
+                               .count(); /* seconds since the program started. */
         /* choose the color for the frame we will draw. The sine wave trick makes it fade between colors smoothly. */
         const float red = static_cast<float>(0.5 + 0.5 * std::sin(now));
         const float green = static_cast<float>(0.5 + 0.5 * std::sin(now + SDL_PI_D * 2 / 3));
@@ -62,6 +64,7 @@ class ClearApp : public Sdlx::Application {
     Sdlx::Subsystem video_;
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(ClearApp)

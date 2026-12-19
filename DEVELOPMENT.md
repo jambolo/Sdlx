@@ -132,8 +132,8 @@ The kernel follows these rules, and so does every class that uses it. Each comes
 4. Observation is installed only where something other than the owner can destroy the object. The sole owner of an
    object that SDL never destroys needs none.
 5. Sdlx makes exactly one `SDL_InitSubSystem` call per subsystem flag and shares it, because SDL's own count is a
-   non-atomic `Uint8` that wraps at 255. The matching quit call is skipped if the session changed, or it would take
-   down a later session.
+   non-atomic `std::uint8_t` that wraps at 255. The matching quit call is skipped if the session changed, or it would
+   take down a later session.
 6. A software renderer takes no video hold, so it keeps working with video uninitialized.
 7. Kernel statics are never destroyed, so handles with static storage duration can still use them at exit.
 8. Every member function reaches SDL through `get()`. An SDL call that crashes on `nullptr` gets a guard.

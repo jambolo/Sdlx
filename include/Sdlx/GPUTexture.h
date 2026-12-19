@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <memory>
 
 namespace Sdlx {
@@ -134,11 +135,11 @@ class GPUTexture {
     //! @{
 
     //! Returns the size of a format's texel block, in bytes.
-    static Uint32 getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept;
+    static std::uint32_t getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept;
 
     //! Returns the size of the texels of a given format and size, in bytes.
-    static Uint32 calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width, Uint32 height,
-                                      Uint32 depthOrLayerCount) noexcept;
+    static std::uint32_t calculateFormatSize(SDL_GPUTextureFormat format, std::uint32_t width, std::uint32_t height,
+                                             std::uint32_t depthOrLayerCount) noexcept;
 
     //! Returns the texture format that matches a pixel format.
     //!

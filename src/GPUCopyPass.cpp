@@ -3,6 +3,7 @@
 #include "GPUCommandBuffer.h"
 #include "GPUCommandBufferState.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace Sdlx {
@@ -123,8 +124,9 @@ void GPUCopyPass::swap(GPUCopyPass &other) noexcept {
 //! @param size The number of bytes to copy
 //! @param cycle true to cycle the buffer if it is in use
 //! @return true if the copy was recorded, false on failure; call SDL_GetError for the reason.
-bool GPUCopyPass::uploadToBuffer(GPUTransferBuffer const &source, Uint32 sourceOffset, GPUBuffer const &destination,
-                                 Uint32 destinationOffset, Uint32 size, bool cycle) {
+bool GPUCopyPass::uploadToBuffer(GPUTransferBuffer const &source, std::uint32_t sourceOffset,
+                                 GPUBuffer const &destination, std::uint32_t destinationOffset, std::uint32_t size,
+                                 bool cycle) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("copy_pass");
     }
@@ -185,8 +187,8 @@ bool GPUCopyPass::uploadToTexture(GPUTransferBuffer const &source, SDL_GPUTextur
 //! @param destination The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD)
 //! @param destinationOffset The offset in the transfer buffer to write at, in bytes
 //! @return true if the copy was recorded, false on failure; call SDL_GetError for the reason.
-bool GPUCopyPass::downloadFromBuffer(GPUBuffer const &source, Uint32 sourceOffset, Uint32 size,
-                                     GPUTransferBuffer const &destination, Uint32 destinationOffset) {
+bool GPUCopyPass::downloadFromBuffer(GPUBuffer const &source, std::uint32_t sourceOffset, std::uint32_t size,
+                                     GPUTransferBuffer const &destination, std::uint32_t destinationOffset) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("copy_pass");
     }

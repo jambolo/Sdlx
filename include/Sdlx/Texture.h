@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <memory>
 
 namespace Sdlx {
@@ -142,7 +143,7 @@ class Texture {
     //! @param r,g,b The values multiplied into each color component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTextureColorMod
-    bool setColorMod(Uint8 r, Uint8 g, Uint8 b) { return SDL_SetTextureColorMod(get(), r, g, b); }
+    bool setColorMod(std::uint8_t r, std::uint8_t g, std::uint8_t b) { return SDL_SetTextureColorMod(get(), r, g, b); }
 
     //! Sets the color modulation, as values from 0 to 1.
     //!
@@ -161,7 +162,9 @@ class Texture {
     //! @param r,g,b Receive the values multiplied into each color component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureColorMod
-    bool getColorMod(Uint8 &r, Uint8 &g, Uint8 &b) const { return SDL_GetTextureColorMod(get(), &r, &g, &b); }
+    bool getColorMod(std::uint8_t &r, std::uint8_t &g, std::uint8_t &b) const {
+        return SDL_GetTextureColorMod(get(), &r, &g, &b);
+    }
 
     //! Gets the color modulation, as values from 0 to 1.
     //!
@@ -181,7 +184,7 @@ class Texture {
     //! @param alpha The value multiplied into the alpha component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTextureAlphaMod
-    bool setAlphaMod(Uint8 alpha) { return SDL_SetTextureAlphaMod(get(), alpha); }
+    bool setAlphaMod(std::uint8_t alpha) { return SDL_SetTextureAlphaMod(get(), alpha); }
 
     //! Sets the alpha modulation, as a value from 0 to 1.
     //!
@@ -200,7 +203,7 @@ class Texture {
     //! @param alpha Receives the value multiplied into the alpha component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureAlphaMod
-    bool getAlphaMod(Uint8 &alpha) const { return SDL_GetTextureAlphaMod(get(), &alpha); }
+    bool getAlphaMod(std::uint8_t &alpha) const { return SDL_GetTextureAlphaMod(get(), &alpha); }
 
     //! Gets the alpha modulation, as a value from 0 to 1.
     //!
@@ -305,8 +308,8 @@ class Texture {
     //! @param vPlane,vPitch The V plane and the distance in bytes between its rows
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_UpdateYUVTexture
-    bool updateYUV(SDL_Rect const *rect, Uint8 const *yPlane, int yPitch, Uint8 const *uPlane, int uPitch,
-                   Uint8 const *vPlane, int vPitch) {
+    bool updateYUV(SDL_Rect const *rect, std::uint8_t const *yPlane, int yPitch, std::uint8_t const *uPlane, int uPitch,
+                   std::uint8_t const *vPlane, int vPitch) {
         return SDL_UpdateYUVTexture(get(), rect, yPlane, yPitch, uPlane, uPitch, vPlane, vPitch);
     }
 
@@ -319,7 +322,8 @@ class Texture {
     //! @param uvPlane,uvPitch The UV plane and the distance in bytes between its rows
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_UpdateNVTexture
-    bool updateNV(SDL_Rect const *rect, Uint8 const *yPlane, int yPitch, Uint8 const *uvPlane, int uvPitch) {
+    bool updateNV(SDL_Rect const *rect, std::uint8_t const *yPlane, int yPitch, std::uint8_t const *uvPlane,
+                  int uvPitch) {
         return SDL_UpdateNVTexture(get(), rect, yPlane, yPitch, uvPlane, uvPitch);
     }
 
@@ -380,7 +384,7 @@ class Texture {
 //!     auto lock = texture.lock();
 //!     if (lock)
 //!     {
-//!         auto *row = static_cast<Uint8 *>(lock.pixels());
+//!         auto *row = static_cast<std::uint8_t *>(lock.pixels());
 //!         for (int y = 0; y < height; ++y, row += lock.pitch())
 //!             SDL_memset(row, 0xFF, width * 4); // 4 bytes per pixel: white
 //!     }

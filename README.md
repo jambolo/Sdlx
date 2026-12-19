@@ -106,7 +106,7 @@ class Game : public Sdlx::Application
 
     Result iterate() override
     {
-        Uint64 const now = SDL_GetTicksNS();
+        std::uint64_t const now = SDL_GetTicksNS();
         hero_.advance(static_cast<double>(now - last_) / SDL_NS_PER_SECOND);
         last_ = now;
 
@@ -121,7 +121,7 @@ class Game : public Sdlx::Application
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
     Sdlx::AnimatedSprite hero_;
-    Uint64 last_ = 0;
+    std::uint64_t last_ = 0;
 };
 
 int main(int argc, char *argv[])

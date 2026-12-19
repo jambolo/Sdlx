@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -21,8 +22,8 @@ namespace Sdlx::detail {
 
 //! The shader code chosen for a device, with its size, format and entry point.
 struct ShaderCode {
-    std::vector<Uint8> data;                                   //!< The file contents when loaded from disk, else empty.
-    Uint8 const *code = nullptr;                               //!< The chosen code.
+    std::vector<std::uint8_t> data;                            //!< The file contents when loaded from disk, else empty.
+    std::uint8_t const *code = nullptr;                        //!< The chosen code.
     std::size_t size = 0;                                      //!< The size of the code in bytes.
     SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID; //!< The format of the code.
     char const *entrypoint = nullptr;                          //!< The entry point: "main", or "main0" for MSL.
@@ -33,7 +34,7 @@ struct ShaderCode {
 //! @param path The path of the file, in UTF-8
 //! @param bytes Receives the contents
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-inline bool readFile(std::string const &path, std::vector<Uint8> &bytes) {
+inline bool readFile(std::string const &path, std::vector<std::uint8_t> &bytes) {
     try {
         std::ifstream file(std::filesystem::u8path(path), std::ios::binary);
         if (!file) {

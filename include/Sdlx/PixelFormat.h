@@ -6,6 +6,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
+
 namespace Sdlx {
 
 //! The format of the pixels in an image.
@@ -31,8 +33,8 @@ class PixelFormat {
     //! Returns the pixel format for a bit depth and color masks.
     //!
     //! @see SDL_GetPixelFormatForMasks
-    [[nodiscard]] static PixelFormat forMasks(int bitsPerPixel, Uint32 redMask, Uint32 greenMask, Uint32 blueMask,
-                                              Uint32 alphaMask) noexcept;
+    [[nodiscard]] static PixelFormat forMasks(int bitsPerPixel, std::uint32_t redMask, std::uint32_t greenMask,
+                                              std::uint32_t blueMask, std::uint32_t alphaMask) noexcept;
 
     //! Returns the format as an SDL_PixelFormat.
     //!
@@ -76,8 +78,8 @@ class PixelFormat {
     //! Gets the bits per pixel and the color masks of the format.
     //!
     //! @see SDL_GetMasksForPixelFormat
-    bool getMasks(int &bitsPerPixel, Uint32 &redMask, Uint32 &greenMask, Uint32 &blueMask,
-                  Uint32 &alphaMask) const noexcept;
+    bool getMasks(int &bitsPerPixel, std::uint32_t &redMask, std::uint32_t &greenMask, std::uint32_t &blueMask,
+                  std::uint32_t &alphaMask) const noexcept;
 
     //! Copies the details of the format.
     //!
@@ -87,22 +89,25 @@ class PixelFormat {
     //! Returns the pixel value for an opaque color.
     //!
     //! @see SDL_MapRGB
-    Uint32 mapRGB(Uint8 r, Uint8 g, Uint8 b, Palette const &palette = Palette()) const noexcept;
+    std::uint32_t mapRGB(std::uint8_t r, std::uint8_t g, std::uint8_t b,
+                         Palette const &palette = Palette()) const noexcept;
 
     //! Returns the pixel value for a color with alpha.
     //!
     //! @see SDL_MapRGBA
-    Uint32 mapRGBA(Uint8 r, Uint8 g, Uint8 b, Uint8 a, Palette const &palette = Palette()) const noexcept;
+    std::uint32_t mapRGBA(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a,
+                          Palette const &palette = Palette()) const noexcept;
 
     //! Gets the color of a pixel value.
     //!
     //! @see SDL_GetRGB
-    void getRGB(Uint32 pixel, Uint8 &r, Uint8 &g, Uint8 &b, Palette const &palette = Palette()) const noexcept;
+    void getRGB(std::uint32_t pixel, std::uint8_t &r, std::uint8_t &g, std::uint8_t &b,
+                Palette const &palette = Palette()) const noexcept;
 
     //! Gets the color and alpha of a pixel value.
     //!
     //! @see SDL_GetRGBA
-    void getRGBA(Uint32 pixel, Uint8 &r, Uint8 &g, Uint8 &b, Uint8 &a,
+    void getRGBA(std::uint32_t pixel, std::uint8_t &r, std::uint8_t &g, std::uint8_t &b, std::uint8_t &a,
                  Palette const &palette = Palette()) const noexcept;
 
   private:

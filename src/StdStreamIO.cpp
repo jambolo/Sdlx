@@ -1,5 +1,6 @@
 #include "StdStreamIO.h"
 
+#include <cstdint>
 #include <istream>
 #include <limits>
 #include <new>
@@ -14,7 +15,7 @@ struct InputAdapter {
     std::istream &stream;
 };
 
-Sint64 SDLCALL seekInput(void *userdata, Sint64 offset, SDL_IOWhence whence) noexcept {
+std::int64_t SDLCALL seekInput(void *userdata, std::int64_t offset, SDL_IOWhence whence) noexcept {
     std::istream &stream = static_cast<InputAdapter *>(userdata)->stream;
     std::ios_base::seekdir direction;
     switch (whence) {
@@ -45,7 +46,7 @@ Sint64 SDLCALL seekInput(void *userdata, Sint64 offset, SDL_IOWhence whence) noe
             SDL_SetError("The stream cannot seek there");
             return -1;
         }
-        return static_cast<Sint64>(static_cast<std::streamoff>(position));
+        return static_cast<std::int64_t>(static_cast<std::streamoff>(position));
     } catch (...) {
         SDL_SetError("The stream threw an exception");
         return -1;
@@ -109,7 +110,7 @@ IOHandle openInput(std::istream &stream) noexcept {
 IOHandle openCollector() noexcept { return IOHandle(SDL_IOFromDynamicMem()); }
 
 bool drainCollector(SDL_IOStream *collector, std::ostream &destination) noexcept {
-    Sint64 const size = SDL_GetIOSize(collector);
+    std::int64_t const size = SDL_GetIOSize(collector);
     void const *data =
         SDL_GetPointerProperty(SDL_GetIOProperties(collector), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER, nullptr);
     if (size < 0 || (size > 0 && data == nullptr)) {

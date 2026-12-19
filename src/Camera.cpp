@@ -4,6 +4,7 @@
 #include "Lifetime.h"
 #include "Take.h"
 
+#include <cstdint>
 #include <new>
 #include <utility>
 
@@ -227,7 +228,7 @@ Camera::Frame Camera::acquireFrame() const & {
         return Frame();
     }
     SDL_ClearError();
-    Uint64 timestamp = 0;
+    std::uint64_t timestamp = 0;
     SDL_Surface *frame = SDL_AcquireCameraFrame(camera, &timestamp);
     if (!frame) {
         return Frame();
@@ -324,7 +325,7 @@ std::string Camera::getNameForID(SDL_CameraID id) noexcept {
 //! @return The position; SDL_CAMERA_POSITION_UNKNOWN if the camera has no known position, or on failure.
 SDL_CameraPosition Camera::getPositionForID(SDL_CameraID id) noexcept { return SDL_GetCameraPosition(id); }
 
-Camera::Frame::Frame(Camera camera, Surface surface, Uint64 timestamp) noexcept
+Camera::Frame::Frame(Camera camera, Surface surface, std::uint64_t timestamp) noexcept
     : camera_(std::move(camera)), surface_(std::move(surface)), timestamp_(timestamp) {}
 
 //! @details If the Frame holds a frame, it gives the frame back to the camera, as reset does, and the Surface from
@@ -369,7 +370,7 @@ Surface Camera::Frame::surface() const noexcept { return surface_; }
 //! @details Compare the timestamps of frames to learn the real frame rate, or to pace or synchronize the frames.
 //!
 //! @return The capture time, in nanoseconds, or 0 if the Frame is empty.
-Uint64 Camera::Frame::getTimestamp() const noexcept { return timestamp_; }
+std::uint64_t Camera::Frame::getTimestamp() const noexcept { return timestamp_; }
 
 //! @details The new Surface has pixels of its own, and stays valid after the Frame ends.
 //!

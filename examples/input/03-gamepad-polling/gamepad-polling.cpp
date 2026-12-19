@@ -24,6 +24,8 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -95,7 +97,7 @@ class GamepadPollingApp : public Sdlx::Application {
         auto &renderer = renderer_;
         auto &gamepad = gamepad_;
         std::string text = "Plug in a gamepad, please.";
-        const Uint64 now = SDL_GetTicks();
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
 
         if (gamepad) { /* we have a stick opened? */
             text = gamepad.getName();
@@ -146,13 +148,14 @@ class GamepadPollingApp : public Sdlx::Application {
             renderer.setDrawColor(0x00, 0x00, 0xFF, 0xFF); /* blue */
 
             /* left thumb axis. */
-            Sint16 axisX = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFTX);
-            Sint16 axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFTY);
+            std::int16_t axisX = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFTX);
+            std::int16_t axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFTY);
             if ((std::abs(axisX) > 1000) ||
                 (std::abs(axisY) > 1000)) { /* zero means centered, but it might be a little off zero... */
                 leftThumbLast_ = now;       /* keep drawing, we're still moving. */
             }
-            if ((now - leftThumbLast_) < 500) { /* draw if there was movement in the last half-second. */
+            if ((now - leftThumbLast_) <
+                std::chrono::milliseconds{500}) { /* draw if there was movement in the last half-second. */
                 const SDL_FRect box = {107 + ((axisX / 32767.0f) * 30.0f), 252 + ((axisY / 32767.0f) * 30.0f), 30, 30};
                 renderer.fillRect(&box);
             }
@@ -164,7 +167,8 @@ class GamepadPollingApp : public Sdlx::Application {
                 (std::abs(axisY) > 1000)) { /* zero means centered, but it might be a little off zero... */
                 rightThumbLast_ = now;      /* keep drawing, we're still moving. */
             }
-            if ((now - rightThumbLast_) < 500) { /* draw if there was movement in the last half-second. */
+            if ((now - rightThumbLast_) <
+                std::chrono::milliseconds{500}) { /* draw if there was movement in the last half-second. */
                 const SDL_FRect box = {397 + ((axisX / 32767.0f) * 30.0f), 370 + ((axisY / 32767.0f) * 30.0f), 30, 30};
                 renderer.fillRect(&box);
             }
@@ -206,8 +210,8 @@ class GamepadPollingApp : public Sdlx::Application {
     Sdlx::Renderer renderer_;
     Sdlx::Texture texture_;
     Sdlx::Gamepad gamepad_;
-    Uint64 leftThumbLast_ = 0xFFFFFFFF;
-    Uint64 rightThumbLast_ = 0xFFFFFFFF;
+    std::chrono::steady_clock::time_point leftThumbLast_;
+    std::chrono::steady_clock::time_point rightThumbLast_;
 };
 
 SDLX_APPLICATION_MAIN(GamepadPollingApp)

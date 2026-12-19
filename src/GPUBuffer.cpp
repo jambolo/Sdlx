@@ -2,6 +2,7 @@
 
 #include "GPUUploader.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace {
@@ -27,7 +28,7 @@ namespace Sdlx {
 //! @return The buffer, or an empty GPUBuffer on failure; call SDL_GetError for the reason.
 //! @see SDL_CreateGPUBuffer, SDL_UploadToGPUBuffer
 GPUBuffer GPUBuffer::createWithData(GPUDevice const &device, SDL_GPUBufferUsageFlags usage, void const *data,
-                                    Uint32 size) {
+                                    std::uint32_t size) {
     if (!device) {
         SDL_SetError("Invalid GPU device");
         return GPUBuffer();

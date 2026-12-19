@@ -12,6 +12,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -80,8 +81,8 @@ class LinesApp : public Sdlx::Application {
             const float x = 320.0f;
             const float y = 95.0f - (size / 2.0f);
             const float r = static_cast<float>(i) * (SDL_PI_F / 180.0f);
-            renderer_.setDrawColor(static_cast<Uint8>(SDL_rand(256)), static_cast<Uint8>(SDL_rand(256)),
-                                   static_cast<Uint8>(SDL_rand(256)), SDL_ALPHA_OPAQUE);
+            renderer_.setDrawColor(static_cast<std::uint8_t>(SDL_rand(256)), static_cast<std::uint8_t>(SDL_rand(256)),
+                                   static_cast<std::uint8_t>(SDL_rand(256)), SDL_ALPHA_OPAQUE);
             renderer_.drawLine(x, y, x + std::cos(r) * size, y + std::sin(r) * size);
         }
 

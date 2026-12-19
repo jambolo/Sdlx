@@ -10,6 +10,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <memory>
 
 namespace Sdlx {
@@ -513,7 +514,9 @@ class Renderer {
     //! @param r,g,b,a The color components, from 0 to 255
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetRenderDrawColor
-    bool setDrawColor(Uint8 r, Uint8 g, Uint8 b, Uint8 a) { return SDL_SetRenderDrawColor(get(), r, g, b, a); }
+    bool setDrawColor(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a) {
+        return SDL_SetRenderDrawColor(get(), r, g, b, a);
+    }
 
     //! Sets the draw color, as components from 0 to 1.
     //!
@@ -533,7 +536,7 @@ class Renderer {
     //! @param r,g,b,a Receive the color components
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetRenderDrawColor
-    bool getDrawColor(Uint8 &r, Uint8 &g, Uint8 &b, Uint8 &a) const {
+    bool getDrawColor(std::uint8_t &r, std::uint8_t &g, std::uint8_t &b, std::uint8_t &a) const {
         return SDL_GetRenderDrawColor(get(), &r, &g, &b, &a);
     }
 
@@ -683,12 +686,12 @@ class Renderer {
     //! number needed. It fails if this isn't a Vulkan renderer.
     //!
     //! @param waitStageMask The VkPipelineStageFlags of the wait
-    //! @param waitSemaphore A VkSemaphore (as Sint64) to wait on before rendering, or 0 for none
-    //! @param signalSemaphore A VkSemaphore (as Sint64) to signal after rendering, or 0 for none
+    //! @param waitSemaphore A VkSemaphore (as std::int64_t) to wait on before rendering, or 0 for none
+    //! @param signalSemaphore A VkSemaphore (as std::int64_t) to signal after rendering, or 0 for none
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @warning    This is not safe to call from two threads at once.
     //! @see SDL_AddVulkanRenderSemaphores
-    bool addVulkanSemaphores(Uint32 waitStageMask, Sint64 waitSemaphore, Sint64 signalSemaphore) {
+    bool addVulkanSemaphores(std::uint32_t waitStageMask, std::int64_t waitSemaphore, std::int64_t signalSemaphore) {
         return SDL_AddVulkanRenderSemaphores(get(), waitStageMask, waitSemaphore, signalSemaphore);
     }
 
@@ -1164,7 +1167,7 @@ class Renderer::DrawColorGuard {
     DrawColorGuard() noexcept;
 
     //! Sets a new draw color from components from 0 to 255, and saves the previous one.
-    DrawColorGuard(Renderer &renderer, Uint8 r, Uint8 g, Uint8 b, Uint8 a) noexcept;
+    DrawColorGuard(Renderer &renderer, std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a) noexcept;
 
     //! Sets a new draw color from components from 0 to 1, and saves the previous one.
     DrawColorGuard(Renderer &renderer, SDL_FColor const &color) noexcept;

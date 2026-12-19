@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <string>
 #include <type_traits>
 
@@ -16,7 +17,7 @@ using Sdlx::Event;
 
 static_assert(std::is_trivially_copyable_v<Event>, "Event must be a plain value");
 static_assert(std::is_nothrow_default_constructible_v<Event>, "Event must be nothrow constructible");
-static_assert(!std::is_convertible_v<Uint32, Event>, "Creating an event from a type must be explicit");
+static_assert(!std::is_convertible_v<std::uint32_t, Event>, "Creating an event from a type must be explicit");
 static_assert(!std::is_convertible_v<SDL_Event, Event>, "Wrapping an SDL_Event must be explicit");
 static_assert(!std::is_convertible_v<Event, SDL_Event>, "Event must not convert implicitly");
 
@@ -24,15 +25,15 @@ static_assert(!std::is_convertible_v<Event, SDL_Event>, "Event must not convert 
 
 TEST(EventTest, DefaultIsZero) {
     Event e;
-    EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_FIRST));
+    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_FIRST));
     EXPECT_EQ(e.timestamp(), 0u);
     EXPECT_EQ(e->common.reserved, 0u);
 }
 
 TEST(EventTest, CreatesAnEventOfAType) {
     Event e(SDL_EVENT_QUIT);
-    EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_QUIT));
-    EXPECT_EQ(e->type, static_cast<Uint32>(SDL_EVENT_QUIT));
+    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_QUIT));
+    EXPECT_EQ(e->type, static_cast<std::uint32_t>(SDL_EVENT_QUIT));
     EXPECT_EQ(e.timestamp(), 0u);
 }
 
@@ -41,7 +42,7 @@ TEST(EventTest, CopiesAnSDLEvent) {
     raw.type = SDL_EVENT_KEY_DOWN;
     raw.key.key = SDLK_A;
     Event e(raw);
-    EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_KEY_DOWN));
+    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_KEY_DOWN));
     EXPECT_EQ(e->key.key, SDLK_A);
     EXPECT_NE(e.get(), &raw);
 }
@@ -102,7 +103,7 @@ TEST_F(EventWithQueueTest, PushThenPoll) {
 
     Event received;
     ASSERT_TRUE(received.poll());
-    EXPECT_EQ(received.type(), static_cast<Uint32>(SDL_EVENT_USER));
+    EXPECT_EQ(received.type(), static_cast<std::uint32_t>(SDL_EVENT_USER));
     EXPECT_EQ(received->user.code, 42);
     EXPECT_EQ(received.timestamp(), sent.timestamp());
 }
@@ -112,7 +113,7 @@ TEST_F(EventWithQueueTest, PollWithoutAnEventLeavesItUnchanged) {
     Event e(SDL_EVENT_USER);
     e->user.code = 7;
     EXPECT_FALSE(e.poll());
-    EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_USER));
+    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_USER));
     EXPECT_EQ(e->user.code, 7);
 }
 
@@ -121,7 +122,7 @@ TEST_F(EventWithQueueTest, Wait) {
     ASSERT_TRUE(sent.push());
     Event received;
     EXPECT_TRUE(received.wait());
-    EXPECT_EQ(received.type(), static_cast<Uint32>(SDL_EVENT_USER));
+    EXPECT_EQ(received.type(), static_cast<std::uint32_t>(SDL_EVENT_USER));
 }
 
 TEST_F(EventWithQueueTest, WaitTimeout) {
@@ -131,7 +132,7 @@ TEST_F(EventWithQueueTest, WaitTimeout) {
     Event sent(SDL_EVENT_USER);
     ASSERT_TRUE(sent.push());
     EXPECT_TRUE(e.waitTimeout(100));
-    EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_USER));
+    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_USER));
 }
 
 TEST_F(EventWithQueueTest, HasAndFlush) {
@@ -183,14 +184,14 @@ TEST_F(EventWithQueueTest, FailedWaitLeavesItUnchanged) {
     Event e(SDL_EVENT_USER);
     e->user.code = 7;
     EXPECT_FALSE(e.waitTimeout(0));
-    EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_USER));
+    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_USER));
     EXPECT_EQ(e->user.code, 7);
 }
 
 TEST_F(EventWithQueueTest, RegisteredEvents) {
-    Uint32 const type = Event::registerEvents(2);
+    std::uint32_t const type = Event::registerEvents(2);
     ASSERT_NE(type, 0u);
-    EXPECT_GE(type, static_cast<Uint32>(SDL_EVENT_USER));
+    EXPECT_GE(type, static_cast<std::uint32_t>(SDL_EVENT_USER));
     Event sent(type + 1);
     ASSERT_TRUE(sent.push());
     Event received;
@@ -253,7 +254,7 @@ TEST_F(EventWithQueueTest, RendererConvertsAnEvent) {
     ASSERT_TRUE(renderer);
     Event e(SDL_EVENT_QUIT);
     EXPECT_TRUE(renderer.convertEventToRenderCoordinates(e));
-    EXPECT_EQ(e.type(), static_cast<Uint32>(SDL_EVENT_QUIT));
+    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_QUIT));
 }
 
 namespace {

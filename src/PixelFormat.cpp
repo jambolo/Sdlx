@@ -1,5 +1,7 @@
 #include "PixelFormat.h"
 
+#include <cstdint>
+
 namespace Sdlx {
 
 //! @details It finds the format whose pixels have the given number of bits, with each color component in the bits of
@@ -8,8 +10,8 @@ namespace Sdlx {
 //! @param bitsPerPixel The bits per pixel
 //! @param redMask,greenMask,blueMask,alphaMask The color masks
 //! @return The matching format, or an empty PixelFormat (SDL_PIXELFORMAT_UNKNOWN) if none matches.
-PixelFormat PixelFormat::forMasks(int bitsPerPixel, Uint32 redMask, Uint32 greenMask, Uint32 blueMask,
-                                  Uint32 alphaMask) noexcept {
+PixelFormat PixelFormat::forMasks(int bitsPerPixel, std::uint32_t redMask, std::uint32_t greenMask,
+                                  std::uint32_t blueMask, std::uint32_t alphaMask) noexcept {
     return PixelFormat(SDL_GetPixelFormatForMasks(bitsPerPixel, redMask, greenMask, blueMask, alphaMask));
 }
 
@@ -27,8 +29,8 @@ char const *PixelFormat::getName() const noexcept { return SDL_GetPixelFormatNam
 //! @return true on success (with zero masks for non-packed formats), false on failure; call SDL_GetError for the
 //!         reason.
 //! @note On failure the outputs may have been changed.
-bool PixelFormat::getMasks(int &bitsPerPixel, Uint32 &redMask, Uint32 &greenMask, Uint32 &blueMask,
-                           Uint32 &alphaMask) const noexcept {
+bool PixelFormat::getMasks(int &bitsPerPixel, std::uint32_t &redMask, std::uint32_t &greenMask, std::uint32_t &blueMask,
+                           std::uint32_t &alphaMask) const noexcept {
     return SDL_GetMasksForPixelFormat(get(), &bitsPerPixel, &redMask, &greenMask, &blueMask, &alphaMask);
 }
 
@@ -52,7 +54,8 @@ bool PixelFormat::getDetails(SDL_PixelFormatDetails &details) const noexcept {
 //! @param r,g,b The color
 //! @param palette The palette for an indexed format, else an empty Palette
 //! @return The pixel value, or 0 on failure.
-Uint32 PixelFormat::mapRGB(Uint8 r, Uint8 g, Uint8 b, Palette const &palette) const noexcept {
+std::uint32_t PixelFormat::mapRGB(std::uint8_t r, std::uint8_t g, std::uint8_t b,
+                                  Palette const &palette) const noexcept {
     return SDL_MapRGB(SDL_GetPixelFormatDetails(get()), palette.get(), r, g, b);
 }
 
@@ -62,7 +65,8 @@ Uint32 PixelFormat::mapRGB(Uint8 r, Uint8 g, Uint8 b, Palette const &palette) co
 //! @param r,g,b,a The color
 //! @param palette The palette for an indexed format, else an empty Palette
 //! @return The pixel value, or 0 on failure.
-Uint32 PixelFormat::mapRGBA(Uint8 r, Uint8 g, Uint8 b, Uint8 a, Palette const &palette) const noexcept {
+std::uint32_t PixelFormat::mapRGBA(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a,
+                                   Palette const &palette) const noexcept {
     return SDL_MapRGBA(SDL_GetPixelFormatDetails(get()), palette.get(), r, g, b, a);
 }
 
@@ -72,7 +76,8 @@ Uint32 PixelFormat::mapRGBA(Uint8 r, Uint8 g, Uint8 b, Uint8 a, Palette const &p
 //! @param pixel The pixel value
 //! @param r,g,b Receive the color
 //! @param palette The palette for an indexed format, else an empty Palette
-void PixelFormat::getRGB(Uint32 pixel, Uint8 &r, Uint8 &g, Uint8 &b, Palette const &palette) const noexcept {
+void PixelFormat::getRGB(std::uint32_t pixel, std::uint8_t &r, std::uint8_t &g, std::uint8_t &b,
+                         Palette const &palette) const noexcept {
     SDL_GetRGB(pixel, SDL_GetPixelFormatDetails(get()), palette.get(), &r, &g, &b);
 }
 
@@ -82,7 +87,8 @@ void PixelFormat::getRGB(Uint32 pixel, Uint8 &r, Uint8 &g, Uint8 &b, Palette con
 //! @param pixel The pixel value
 //! @param r,g,b,a Receive the color
 //! @param palette The palette for an indexed format, else an empty Palette
-void PixelFormat::getRGBA(Uint32 pixel, Uint8 &r, Uint8 &g, Uint8 &b, Uint8 &a, Palette const &palette) const noexcept {
+void PixelFormat::getRGBA(std::uint32_t pixel, std::uint8_t &r, std::uint8_t &g, std::uint8_t &b, std::uint8_t &a,
+                          Palette const &palette) const noexcept {
     SDL_GetRGBA(pixel, SDL_GetPixelFormatDetails(get()), palette.get(), &r, &g, &b, &a);
 }
 

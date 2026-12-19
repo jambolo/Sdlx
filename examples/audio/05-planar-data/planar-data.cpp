@@ -12,14 +12,15 @@
 #include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
+#include <cstdint>
 #include <cstring>
 #include <iterator>
 #include <string>
 #include <vector>
 
 /* Raw audio data. These arrays are at the end of the source file. */
-extern const Uint8 LEFT[1870];
-extern const Uint8 RIGHT[1777];
+extern const std::uint8_t LEFT[1870];
+extern const std::uint8_t RIGHT[1777];
 
 /* location of buttons on the screen. */
 constexpr SDL_FRect RECT_LEFT_BUTTON = {100, 170, 100, 100};
@@ -31,7 +32,7 @@ class PlanarDataApp : public Sdlx::Application {
   public:
     /* This function runs once at startup. */
     Result init(std::vector<std::string> const &) override {
-        const SDL_AudioSpec spec = {SDL_AUDIO_U8, 2, 4000}; /* Uint8 data, stereo, 4000Hz. */
+        const SDL_AudioSpec spec = {SDL_AUDIO_U8, 2, 4000}; /* std::uint8_t data, stereo, 4000Hz. */
 
         Sdlx::Session::setAppMetadata("Example Audio Planar Data", "1.0", "com.example.audio-planar-data");
 
@@ -72,14 +73,14 @@ class PlanarDataApp : public Sdlx::Application {
                 const SDL_FPoint point = {converted->button.x, converted->button.y};
                 if (SDL_PointInRectFloat(&point, &RECT_LEFT_BUTTON)) { /* clicked left button? */
                     /* specify nullptr to say "this specific channel is silent" */
-                    const Uint8 *planes[] = {LEFT, nullptr};
+                    const std::uint8_t *planes[] = {LEFT, nullptr};
                     stream_.putPlanarData(reinterpret_cast<const void *const *>(planes), -1,
                                           static_cast<int>(std::size(LEFT)));
                     stream_.flush();    /* that's all we're playing until it completes. */
                     playingSound_ = -1; /* left is playing */
                 } else if (SDL_PointInRectFloat(&point, &RECT_RIGHT_BUTTON)) { /* clicked right button? */
                     /* specify nullptr to say "this specific channel is silent" */
-                    const Uint8 *planes[] = {nullptr, RIGHT};
+                    const std::uint8_t *planes[] = {nullptr, RIGHT};
                     stream_.putPlanarData(reinterpret_cast<const void *const *>(planes), -1,
                                           static_cast<int>(std::size(RIGHT)));
                     stream_.flush();   /* that's all we're playing until it completes. */
@@ -131,9 +132,10 @@ class PlanarDataApp : public Sdlx::Application {
     int playingSound_ = 0; /* -1 if we're currently playing left, 1 if playing right, 0 if not playing. */
 };
 
-/* This is the audio data, as raw PCM samples (Uint8, 1 channel, 4000Hz) packed into byte arrays for convenience. */
+/* This is the audio data, as raw PCM samples (std::uint8_t, 1 channel, 4000Hz) packed into byte arrays for convenience.
+ */
 
-const Uint8 LEFT[1870] = {
+const std::uint8_t LEFT[1870] = {
     0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x80, 0x80, 0x81, 0x80, 0x81, 0x82, 0x82, 0x83, 0x83, 0x83,
     0x83, 0x83, 0x82, 0x82, 0x81, 0x80, 0x80, 0x80, 0x7f, 0x7e, 0x7e, 0x7e, 0x7d, 0x7b, 0x7b, 0x7b, 0x7b, 0x7c, 0x7d,
     0x7d, 0x7e, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x85, 0x84, 0x84, 0x83, 0x81, 0x7f, 0x7d, 0x7c, 0x7a, 0x7a, 0x7a,
@@ -234,7 +236,7 @@ const Uint8 LEFT[1870] = {
     0x7f, 0x80, 0x80, 0x81, 0x80, 0x80, 0x7f, 0x7e, 0x7f, 0x7e, 0x7e, 0x7e, 0x7e, 0x7f, 0x7f, 0x7f, 0x7f, 0x7f, 0x80,
     0x7f, 0x80, 0x80, 0x7f, 0x80, 0x7e, 0x7f, 0x7e};
 
-const Uint8 RIGHT[1777] = {
+const std::uint8_t RIGHT[1777] = {
     0x7f, 0x7e, 0x7e, 0x7f, 0x80, 0x80, 0x80, 0x7f, 0x80, 0x81, 0x82, 0x83, 0x82, 0x83, 0x83, 0x83, 0x82, 0x81, 0x81,
     0x80, 0x7f, 0x7e, 0x7c, 0x7b, 0x7a, 0x7a, 0x79, 0x79, 0x79, 0x7a, 0x7a, 0x7b, 0x7c, 0x7e, 0x80, 0x82, 0x84, 0x86,
     0x88, 0x89, 0x89, 0x89, 0x88, 0x87, 0x84, 0x82, 0x80, 0x7e, 0x7c, 0x7b, 0x7a, 0x7a, 0x79, 0x78, 0x77, 0x75, 0x76,

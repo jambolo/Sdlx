@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <string>
 
@@ -169,7 +170,7 @@ class AudioStreamDeviceTest : public ::testing::Test {
 namespace {
 
 template <typename Pred> bool pollUntil(Pred pred) {
-    Uint64 const deadline = SDL_GetTicks() + 5000;
+    std::uint64_t const deadline = SDL_GetTicks() + 5000;
     while (!pred()) {
         if (SDL_GetTicks() > deadline) {
             return false;

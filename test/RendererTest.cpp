@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -45,10 +46,10 @@ TEST(RendererTest, AccessorsFailWithoutARenderer) {
     Renderer r;
     int width = 0;
     int height = 0;
-    Uint8 red = 0;
-    Uint8 green = 0;
-    Uint8 blue = 0;
-    Uint8 alpha = 0;
+    std::uint8_t red = 0;
+    std::uint8_t green = 0;
+    std::uint8_t blue = 0;
+    std::uint8_t alpha = 0;
     EXPECT_EQ(r.getName(), nullptr);
     EXPECT_FALSE(r.getProperties());
     EXPECT_FALSE(r.getWindow());
@@ -99,7 +100,7 @@ class RendererWithSurfaceTest : public ::testing::Test {
     Surface target_{SIZE, SIZE, SDL_PIXELFORMAT_RGBA32};
 };
 
-void expectColor(SDL_Color actual, Uint8 r, Uint8 g, Uint8 b) {
+void expectColor(SDL_Color actual, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
     EXPECT_EQ(actual.r, r);
     EXPECT_EQ(actual.g, g);
     EXPECT_EQ(actual.b, b);
@@ -243,10 +244,10 @@ TEST_F(RendererWithSurfaceTest, SwapExchangesRenderers) {
 TEST_F(RendererWithSurfaceTest, DrawColor) {
     Renderer r(target_);
     ASSERT_TRUE(r);
-    Uint8 red = 0;
-    Uint8 green = 0;
-    Uint8 blue = 0;
-    Uint8 alpha = 0;
+    std::uint8_t red = 0;
+    std::uint8_t green = 0;
+    std::uint8_t blue = 0;
+    std::uint8_t alpha = 0;
     EXPECT_TRUE(r.setDrawColor(10, 20, 30, 40));
     EXPECT_TRUE(r.getDrawColor(red, green, blue, alpha));
     EXPECT_EQ(red, 10);
@@ -842,7 +843,7 @@ TEST_F(RendererLifetime, SoftwareRendererHoldsItsSurface) {
     EXPECT_TRUE(r.setDrawColor(255, 0, 0, 255));
     EXPECT_TRUE(r.clear());
     EXPECT_TRUE(r.flush());
-    Uint8 red = 0, green = 0, blue = 0, alpha = 0;
+    std::uint8_t red = 0, green = 0, blue = 0, alpha = 0;
     EXPECT_TRUE(SDL_ReadSurfacePixel(raw, 0, 0, &red, &green, &blue, &alpha));
     EXPECT_EQ(red, 255);
     EXPECT_EQ(green, 0);
@@ -1029,7 +1030,7 @@ TEST_F(RendererWithSurfaceTest, DrawsFormattedDebugText) {
     bool anyLit = false;
     for (int y = 0; y < SIZE; ++y) {
         for (int x = 0; x < SIZE; ++x) {
-            Uint8 ar = 0, ag = 0, ab = 0, aa = 0, br = 0, bg = 0, bb = 0, ba = 0;
+            std::uint8_t ar = 0, ag = 0, ab = 0, aa = 0, br = 0, bg = 0, bb = 0, ba = 0;
             ASSERT_TRUE(a.readPixel(x, y, ar, ag, ab, aa));
             ASSERT_TRUE(b.readPixel(x, y, br, bg, bb, ba));
             EXPECT_EQ(ar, br);

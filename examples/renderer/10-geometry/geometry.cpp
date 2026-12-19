@@ -14,6 +14,8 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -57,7 +59,9 @@ class GeometryApp : public Sdlx::Application {
 
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
-        const Uint64 now = SDL_GetTicks();
+        const std::int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_)
+                .count(); /* milliseconds since the program started. */
 
         /* we'll have the triangle grow and shrink over a few seconds. */
         const float direction = ((now % 2000) >= 1000) ? 1.0f : -1.0f;
@@ -139,6 +143,7 @@ class GeometryApp : public Sdlx::Application {
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
     Sdlx::Texture texture_;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(GeometryApp)

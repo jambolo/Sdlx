@@ -4,6 +4,7 @@
 #include "Take.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <new>
 #include <utility>
@@ -271,8 +272,8 @@ Window Window::createPopup(int offsetX, int offsetY, int width, int height, SDL_
 //!
 //! @return The ICC profile, or an empty vector on failure; call SDL_GetError for the reason.
 // SDL_GetWindowICCProfile checks neither the window nor the video subsystem, so it crashes on nullptr.
-std::vector<Uint8> Window::getICCProfile() const {
-    std::vector<Uint8> profile;
+std::vector<std::uint8_t> Window::getICCProfile() const {
+    std::vector<std::uint8_t> profile;
     if (get() == nullptr) {
         SDL_InvalidParamError("window");
         return profile;
@@ -280,7 +281,7 @@ std::vector<Uint8> Window::getICCProfile() const {
     std::size_t size = 0;
     void *data = SDL_GetWindowICCProfile(get(), &size);
     if (data != nullptr) {
-        Uint8 const *bytes = static_cast<Uint8 const *>(data);
+        std::uint8_t const *bytes = static_cast<std::uint8_t const *>(data);
         profile.assign(bytes, bytes + size);
         SDL_free(data);
     }

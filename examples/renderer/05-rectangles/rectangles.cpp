@@ -11,6 +11,8 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -45,7 +47,9 @@ class RectanglesApp : public Sdlx::Application {
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
         std::array<SDL_FRect, 16> rects;
-        const Uint64 now = SDL_GetTicks();
+        const std::int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_)
+                .count(); /* milliseconds since the program started. */
 
         /* we'll have the rectangles grow and shrink over a few seconds. */
         const float direction = ((now % 2000) >= 1000) ? 1.0f : -1.0f;
@@ -105,6 +109,7 @@ class RectanglesApp : public Sdlx::Application {
     Sdlx::Subsystem video_;
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(RectanglesApp)

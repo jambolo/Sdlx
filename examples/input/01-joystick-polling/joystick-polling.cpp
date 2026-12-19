@@ -22,6 +22,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -48,9 +49,9 @@ class JoystickPollingApp : public Sdlx::Application {
         }
 
         for (SDL_Color &color : colors_) {
-            color.r = static_cast<Uint8>(SDL_rand(255));
-            color.g = static_cast<Uint8>(SDL_rand(255));
-            color.b = static_cast<Uint8>(SDL_rand(255));
+            color.r = static_cast<std::uint8_t>(SDL_rand(255));
+            color.g = static_cast<std::uint8_t>(SDL_rand(255));
+            color.b = static_cast<std::uint8_t>(SDL_rand(255));
             color.a = 255;
         }
 
@@ -146,7 +147,7 @@ class JoystickPollingApp : public Sdlx::Application {
                 const float thirdsize = size / 3.0f;
                 const std::array<SDL_FRect, 2> cross = {
                     {{x, y + thirdsize, size, thirdsize}, {x + thirdsize, y, thirdsize, size}}};
-                const Uint8 hat = joystick.getHat(i);
+                const std::uint8_t hat = joystick.getHat(i);
 
                 renderer.setDrawColor(90, 90, 90, 255);
                 renderer.fillRects(cross.data(), static_cast<int>(cross.size()));

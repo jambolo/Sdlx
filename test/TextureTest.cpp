@@ -12,6 +12,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -68,9 +69,9 @@ TEST(TextureTest, AccessorsFailWithoutATexture) {
     Texture t;
     float width = 1.0f;
     float height = 1.0f;
-    Uint8 alpha = 0;
+    std::uint8_t alpha = 0;
     SDL_BlendMode blendMode = SDL_BLENDMODE_NONE;
-    Uint32 pixel = 0;
+    std::uint32_t pixel = 0;
     EXPECT_FALSE(t.getProperties());
     EXPECT_FALSE(t.getRenderer());
     EXPECT_FALSE(t.getSize(width, height));
@@ -150,7 +151,7 @@ class TextureWithRendererTest : public ::testing::Test {
     SDL_Renderer *renderer_ = nullptr;
 };
 
-void expectColor(SDL_Color actual, Uint8 r, Uint8 g, Uint8 b) {
+void expectColor(SDL_Color actual, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
     EXPECT_EQ(actual.r, r);
     EXPECT_EQ(actual.g, g);
     EXPECT_EQ(actual.b, b);
@@ -383,9 +384,9 @@ TEST_F(TextureWithRendererTest, SwapExchangesTextures) {
 TEST_F(TextureWithRendererTest, ColorMod) {
     Texture t(newTexture());
     ASSERT_TRUE(t);
-    Uint8 r = 0;
-    Uint8 g = 0;
-    Uint8 b = 0;
+    std::uint8_t r = 0;
+    std::uint8_t g = 0;
+    std::uint8_t b = 0;
     EXPECT_TRUE(t.setColorMod(10, 20, 30));
     EXPECT_TRUE(t.getColorMod(r, g, b));
     EXPECT_EQ(r, 10);
@@ -404,7 +405,7 @@ TEST_F(TextureWithRendererTest, ColorMod) {
 TEST_F(TextureWithRendererTest, AlphaMod) {
     Texture t(newTexture());
     ASSERT_TRUE(t);
-    Uint8 alpha = 0;
+    std::uint8_t alpha = 0;
     EXPECT_TRUE(t.setAlphaMod(128));
     EXPECT_TRUE(t.getAlphaMod(alpha));
     EXPECT_EQ(alpha, 128);
@@ -452,7 +453,7 @@ TEST_F(TextureWithRendererTest, ChangesAreSharedByCopies) {
     ASSERT_TRUE(a);
     Texture b(a);
     EXPECT_TRUE(a.setAlphaMod(7));
-    Uint8 alpha = 0;
+    std::uint8_t alpha = 0;
     EXPECT_TRUE(b.getAlphaMod(alpha));
     EXPECT_EQ(alpha, 7);
 }
@@ -460,7 +461,7 @@ TEST_F(TextureWithRendererTest, ChangesAreSharedByCopies) {
 TEST_F(TextureWithRendererTest, Update) {
     Texture t(newTexture());
     ASSERT_TRUE(t);
-    Uint8 pixels[SIZE * SIZE * 4];
+    std::uint8_t pixels[SIZE * SIZE * 4];
     for (int i = 0; i < SIZE * SIZE; ++i) {
         pixels[i * 4 + 0] = 255;
         pixels[i * 4 + 1] = 0;
@@ -481,7 +482,7 @@ TEST_F(TextureWithRendererTest, LockWritesPixels) {
         EXPECT_GE(lock.pitch(), SIZE * 4);
         EXPECT_FALSE(lock.surface());
         for (int y = 0; y < SIZE; ++y) {
-            Uint8 *row = static_cast<Uint8 *>(lock.pixels()) + y * lock.pitch();
+            std::uint8_t *row = static_cast<std::uint8_t *>(lock.pixels()) + y * lock.pitch();
             for (int x = 0; x < SIZE; ++x) {
                 row[x * 4 + 0] = 0;
                 row[x * 4 + 1] = 0;

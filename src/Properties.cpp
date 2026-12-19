@@ -2,6 +2,7 @@
 
 #include "Callbacks.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <new>
 #include <utility>
@@ -273,7 +274,7 @@ bool Properties::setString(char const *name, char const *value) noexcept {
 //! @param name The name; nullptr or an empty name fails
 //! @param value The number
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool Properties::setNumber(char const *name, Sint64 value) noexcept {
+bool Properties::setNumber(char const *name, std::int64_t value) noexcept {
     if (props_ == 0) {
         return SDL_InvalidParamError("props");
     }
@@ -407,7 +408,7 @@ std::string Properties::getString(char const *name, char const *defaultValue) co
 //! @param name The name
 //! @param defaultValue The value to return if the property is missing or a pointer
 //! @return The number, or defaultValue.
-Sint64 Properties::getNumber(char const *name, Sint64 defaultValue) const noexcept {
+std::int64_t Properties::getNumber(char const *name, std::int64_t defaultValue) const noexcept {
     if (props_ == 0 || name == nullptr) {
         return defaultValue;
     }

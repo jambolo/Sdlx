@@ -19,19 +19,21 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <deque>
 #include <map>
 #include <string>
 #include <vector>
 
-constexpr Uint64 MOTION_EVENT_COOLDOWN = 40;
+constexpr std::chrono::milliseconds MOTION_EVENT_COOLDOWN{40};
 
 struct EventMessage {
     std::string str;
     SDL_Color color;
-    Uint64 startTicks;
+    std::chrono::steady_clock::time_point startTime;
 };
 
 static char const *batteryStateString(SDL_PowerState state) {
@@ -78,9 +80,9 @@ class GamepadEventsApp : public Sdlx::Application {
 
         colors_[0] = {255, 255, 255, 255};
         for (size_t i = 1; i < colors_.size(); i++) {
-            colors_[i].r = static_cast<Uint8>(SDL_rand(255));
-            colors_[i].g = static_cast<Uint8>(SDL_rand(255));
-            colors_[i].b = static_cast<Uint8>(SDL_rand(255));
+            colors_[i].r = static_cast<std::uint8_t>(SDL_rand(255));
+            colors_[i].g = static_cast<std::uint8_t>(SDL_rand(255));
+            colors_[i].b = static_cast<std::uint8_t>(SDL_rand(255));
             colors_[i].a = 255;
         }
 
@@ -115,7 +117,7 @@ class GamepadEventsApp : public Sdlx::Application {
             gamepads_.erase(which); /* the gamepad was unplugged, so close it. */
             addMessage(which, "Gamepad #%u removed", static_cast<unsigned int>(which));
         } else if (event.type() == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
-            const Uint64 now = SDL_GetTicks();
+            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             if (now >= axisMotionCooldownTime_) {
                 const SDL_JoystickID which = event->gaxis.which;
                 axisMotionCooldownTime_ = now + MOTION_EVENT_COOLDOWN;
@@ -142,8 +144,9 @@ class GamepadEventsApp : public Sdlx::Application {
 
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
-        const Uint64 now = SDL_GetTicks();
-        const float msgLifetime = 3500.0f; /* milliseconds a message lives for. */
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        const std::chrono::duration<float> msgLifetime =
+            std::chrono::milliseconds{3500}; /* how long a message lives. */
         float prevY = 0.0f;
         int winw = 640, winh = 480;
 
@@ -154,7 +157,7 @@ class GamepadEventsApp : public Sdlx::Application {
         auto &messages = messages_;
         for (size_t i = 0; i < messages.size();) {
             EventMessage &msg = messages[i];
-            const float lifePercent = static_cast<float>(now - msg.startTicks) / msgLifetime;
+            const float lifePercent = std::chrono::duration<float>(now - msg.startTime) / msgLifetime;
             if (lifePercent >= 1.0f) { /* msg is done. */
                 messages.erase(messages.begin() + static_cast<std::ptrdiff_t>(i));
                 continue;
@@ -163,12 +166,12 @@ class GamepadEventsApp : public Sdlx::Application {
             const float x = (static_cast<float>(winw) - (msg.str.size() * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE)) / 2.0f;
             const float y = static_cast<float>(winh) * lifePercent;
             if ((prevY != 0.0f) && ((prevY - y) < static_cast<float>(SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE))) {
-                msg.startTicks = now;
+                msg.startTime = now;
                 break; // wait for the previous message to tick up a little.
             }
 
             renderer_.setDrawColor(msg.color.r, msg.color.g, msg.color.b,
-                                   static_cast<Uint8>(static_cast<float>(msg.color.a) * (1.0f - lifePercent)));
+                                   static_cast<std::uint8_t>(static_cast<float>(msg.color.a) * (1.0f - lifePercent)));
             renderer_.drawDebugText(x, y, msg.str.c_str());
 
             prevY = y;
@@ -189,7 +192,8 @@ class GamepadEventsApp : public Sdlx::Application {
     std::map<SDL_JoystickID, Sdlx::Gamepad> gamepads_; /* the opened gamepads, which close with the app. */
     std::array<SDL_Color, 64> colors_;
     std::deque<EventMessage> messages_;
-    Uint64 axisMotionCooldownTime_ = 0; /* these are spammy, only show every X milliseconds. */
+    std::chrono::steady_clock::time_point
+        axisMotionCooldownTime_; /* these are spammy, only show every X milliseconds. */
 };
 
 void GamepadEventsApp::addMessage(SDL_JoystickID jid, char const *fmt, ...) {
@@ -199,7 +203,7 @@ void GamepadEventsApp::addMessage(SDL_JoystickID jid, char const *fmt, ...) {
     std::vsnprintf(str, sizeof(str), fmt, ap);
     va_end(ap);
 
-    messages_.push_back({str, colors_[static_cast<size_t>(jid) % colors_.size()], SDL_GetTicks()});
+    messages_.push_back({str, colors_[static_cast<size_t>(jid) % colors_.size()], std::chrono::steady_clock::now()});
 }
 
 SDLX_APPLICATION_MAIN(GamepadEventsApp)

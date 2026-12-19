@@ -6,6 +6,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <vector>
 
 namespace Sdlx {
@@ -71,15 +72,15 @@ class GPUGraphicsPipelineBuilder {
     GPUGraphicsPipelineBuilder &vertexBuffer(SDL_GPUVertexBufferDescription const &description);
 
     //! Appends a vertex buffer description made from a slot, pitch and input rate.
-    GPUGraphicsPipelineBuilder &vertexBuffer(Uint32 slot, Uint32 pitch,
+    GPUGraphicsPipelineBuilder &vertexBuffer(std::uint32_t slot, std::uint32_t pitch,
                                              SDL_GPUVertexInputRate inputRate = SDL_GPU_VERTEXINPUTRATE_VERTEX);
 
     //! Appends a vertex attribute.
     GPUGraphicsPipelineBuilder &vertexAttribute(SDL_GPUVertexAttribute const &attribute);
 
     //! Appends a vertex attribute made from a location, buffer slot, format and offset.
-    GPUGraphicsPipelineBuilder &vertexAttribute(Uint32 location, Uint32 bufferSlot, SDL_GPUVertexElementFormat format,
-                                                Uint32 offset);
+    GPUGraphicsPipelineBuilder &vertexAttribute(std::uint32_t location, std::uint32_t bufferSlot,
+                                                SDL_GPUVertexElementFormat format, std::uint32_t offset);
 
     //! Sets the rasterizer state.
     GPUGraphicsPipelineBuilder &rasterizer(SDL_GPURasterizerState const &state);

@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <string>
 
 namespace Sdlx {
@@ -42,7 +43,7 @@ class Event {
     //! Set its fields with operator->, then send it with push.
     //!
     //! @param type The event type: an SDL_EventType, or a type from registerEvents
-    explicit Event(Uint32 type) noexcept : event_{} { event_.type = type; }
+    explicit Event(std::uint32_t type) noexcept : event_{} { event_.type = type; }
 
     //! Creates a copy of an SDL_Event.
     //!
@@ -87,14 +88,14 @@ class Event {
     //! The type tells what happened and which fields hold the event's data.
     //!
     //! @return An SDL_EventType, or a type from registerEvents.
-    Uint32 type() const noexcept { return event_.type; }
+    std::uint32_t type() const noexcept { return event_.type; }
 
     //! Returns the time the event happened.
     //!
     //! The time is on the clock of SDL_GetTicksNS, so it can be compared with that and with other events' times.
     //!
     //! @return The time, in nanoseconds since SDL was initialized.
-    Uint64 timestamp() const noexcept { return event_.common.timestamp; }
+    std::uint64_t timestamp() const noexcept { return event_.common.timestamp; }
 
     //! @name Getting and sending events
     //! These move an event between this Event and the event queue. The events subsystem must be initialized.
@@ -113,7 +114,7 @@ class Event {
     //! Takes the next event from the queue, waiting up to a time for one if necessary.
     //!
     //! @see SDL_WaitEventTimeout
-    bool waitTimeout(Sint32 timeoutMS);
+    bool waitTimeout(std::int32_t timeoutMS);
 
     //! Adds a copy of the event to the queue.
     //!
@@ -178,7 +179,8 @@ class Event {
     //! @return The number of events added, peeked at or taken, or -1 on failure; call SDL_GetError for the reason.
     //! @note   This doesn't pump events. Call pump first to gather new events.
     //! @see SDL_PeepEvents
-    static int peep(SDL_Event *events, int count, SDL_EventAction action, Uint32 minType, Uint32 maxType) {
+    static int peep(SDL_Event *events, int count, SDL_EventAction action, std::uint32_t minType,
+                    std::uint32_t maxType) {
         return SDL_PeepEvents(events, count, action, minType, maxType);
     }
 
@@ -190,7 +192,7 @@ class Event {
     //! @param type The event type
     //! @return true if the queue holds such an event.
     //! @see SDL_HasEvent
-    static bool has(Uint32 type) { return SDL_HasEvent(type); }
+    static bool has(std::uint32_t type) { return SDL_HasEvent(type); }
 
     //! Tests whether the queue holds an event of a range of types.
     //!
@@ -200,7 +202,7 @@ class Event {
     //! @param minType,maxType The lowest and highest types
     //! @return true if the queue holds such an event.
     //! @see SDL_HasEvents
-    static bool has(Uint32 minType, Uint32 maxType) { return SDL_HasEvents(minType, maxType); }
+    static bool has(std::uint32_t minType, std::uint32_t maxType) { return SDL_HasEvents(minType, maxType); }
 
     //! Removes the events of a type from the queue.
     //!
@@ -211,7 +213,7 @@ class Event {
     //! @note   This doesn't pump events, so events that haven't been gathered yet stay. Call pump first to remove
     //!         those too.
     //! @see SDL_FlushEvent
-    static void flush(Uint32 type) { SDL_FlushEvent(type); }
+    static void flush(std::uint32_t type) { SDL_FlushEvent(type); }
 
     //! Removes the events of a range of types from the queue.
     //!
@@ -221,7 +223,7 @@ class Event {
     //! @note   This doesn't pump events, so events that haven't been gathered yet stay. Call pump first to remove
     //!         those too.
     //! @see SDL_FlushEvents
-    static void flush(Uint32 minType, Uint32 maxType) { SDL_FlushEvents(minType, maxType); }
+    static void flush(std::uint32_t minType, std::uint32_t maxType) { SDL_FlushEvents(minType, maxType); }
 
     //! Enables or disables a type of event.
     //!
@@ -233,7 +235,7 @@ class Event {
     //! @note   A disabled type only stops the events that are generated for the application. Events sent by push or
     //!         added by peep are still queued.
     //! @see SDL_SetEventEnabled
-    static void setEnabled(Uint32 type, bool enabled) { SDL_SetEventEnabled(type, enabled); }
+    static void setEnabled(std::uint32_t type, bool enabled) { SDL_SetEventEnabled(type, enabled); }
 
     //! Tests whether a type of event is enabled.
     //!
@@ -242,7 +244,7 @@ class Event {
     //! @param type The event type
     //! @return true if events of the type are processed.
     //! @see SDL_EventEnabled
-    static bool isEnabled(Uint32 type) { return SDL_EventEnabled(type); }
+    static bool isEnabled(std::uint32_t type) { return SDL_EventEnabled(type); }
 
     //! Allocates consecutive event types for the application's own events.
     //!
@@ -254,7 +256,7 @@ class Event {
     //!
     //! @par Example
     //! @code{.cpp}
-    //! Uint32 const myEventType = Event::registerEvents(1);
+    //! std::uint32_t const myEventType = Event::registerEvents(1);
     //! if (myEventType != 0)
     //! {
     //!     Event event(myEventType);
@@ -265,7 +267,7 @@ class Event {
     //! }
     //! @endcode
     //! @see SDL_RegisterEvents
-    static Uint32 registerEvents(int count) { return SDL_RegisterEvents(count); }
+    static std::uint32_t registerEvents(int count) { return SDL_RegisterEvents(count); }
 
     //! @}
 

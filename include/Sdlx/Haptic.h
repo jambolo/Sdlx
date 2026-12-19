@@ -175,7 +175,7 @@ class Haptic {
     //! Returns the features the haptic device supports.
     //!
     //! @see SDL_GetHapticFeatures
-    Uint32 getFeatures() const noexcept;
+    std::uint32_t getFeatures() const noexcept;
 
     //! Returns the number of effects the haptic device can store.
     //!
@@ -235,7 +235,7 @@ class Haptic {
     //! Plays a simple rumble.
     //!
     //! @see SDL_PlayHapticRumble
-    bool playRumble(float strength, Uint32 lengthMs) noexcept;
+    bool playRumble(float strength, std::uint32_t lengthMs) noexcept;
 
     //! Stops a simple rumble.
     //!
@@ -357,7 +357,7 @@ class HapticEffect {
     //! Plays the effect.
     //!
     //! @see SDL_RunHapticEffect
-    bool run(Uint32 iterations = 1) noexcept;
+    bool run(std::uint32_t iterations = 1) noexcept;
 
     //! Stops the effect.
     //!

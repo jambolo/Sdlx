@@ -17,6 +17,8 @@
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -61,7 +63,9 @@ class ReadPixelsApp : public Sdlx::Application {
 
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
-        const Uint64 now = SDL_GetTicks();
+        const std::int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_)
+                .count(); /* milliseconds since the program started. */
 
         /* we'll have a texture rotate around over 2 seconds (2000 milliseconds). 360 degrees in a circle! */
         const float rotation = (static_cast<float>(static_cast<int>(now % 2000)) / 2000.0f) * 360.0f;
@@ -106,11 +110,13 @@ class ReadPixelsApp : public Sdlx::Application {
                something like Floyd-Steinberg dithering might work better:
                https://en.wikipedia.org/wiki/Floyd%E2%80%93Steinberg_dithering*/
             for (int y = 0; y < surface->h; y++) {
-                auto *pixels = reinterpret_cast<Uint32 *>(static_cast<Uint8 *>(surface->pixels) + (y * surface->pitch));
+                auto *pixels = reinterpret_cast<std::uint32_t *>(static_cast<std::uint8_t *>(surface->pixels) +
+                                                                 (y * surface->pitch));
                 for (int x = 0; x < surface->w; x++) {
-                    auto *p = reinterpret_cast<Uint8 *>(&pixels[x]);
-                    const Uint32 average =
-                        (static_cast<Uint32>(p[1]) + static_cast<Uint32>(p[2]) + static_cast<Uint32>(p[3])) / 3;
+                    auto *p = reinterpret_cast<std::uint8_t *>(&pixels[x]);
+                    const std::uint32_t average = (static_cast<std::uint32_t>(p[1]) + static_cast<std::uint32_t>(p[2]) +
+                                                   static_cast<std::uint32_t>(p[3])) /
+                                                  3;
                     if (average == 0) {
                         p[0] = p[3] = 0xFF; /* make pure black pixels red. */
                         p[1] = p[2] = 0;
@@ -144,6 +150,7 @@ class ReadPixelsApp : public Sdlx::Application {
     Sdlx::Texture convertedTexture_;
     int convertedTextureWidth_ = 0;
     int convertedTextureHeight_ = 0;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(ReadPixelsApp)

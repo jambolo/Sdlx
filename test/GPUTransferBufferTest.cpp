@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <type_traits>
@@ -59,11 +60,11 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
                                             SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
                                             SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
 
-constexpr Uint32 SIZE = 64;
+constexpr std::uint32_t SIZE = 64;
 
 // Returns the description of a small transfer buffer
 SDL_GPUTransferBufferCreateInfo transferInfo(SDL_GPUTransferBufferUsage usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
-                                             Uint32 size = SIZE) {
+                                             std::uint32_t size = SIZE) {
     SDL_GPUTransferBufferCreateInfo info{};
     info.usage = usage;
     info.size = size;
@@ -304,9 +305,9 @@ TEST_F(GPUTransferBufferWithDeviceTest, RoundTripThroughABuffer) {
     ASSERT_TRUE(download) << SDL_GetError();
     ASSERT_TRUE(buffer) << SDL_GetError();
 
-    Uint8 bytes[SIZE];
-    for (Uint32 i = 0; i < SIZE; ++i) {
-        bytes[i] = static_cast<Uint8>(255 - i);
+    std::uint8_t bytes[SIZE];
+    for (std::uint32_t i = 0; i < SIZE; ++i) {
+        bytes[i] = static_cast<std::uint8_t>(255 - i);
     }
     {
         auto map = upload.map(false);

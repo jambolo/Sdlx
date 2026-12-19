@@ -15,13 +15,14 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
 /* things that are playing sound (the audiostream itself, plus the original data, so we can refill to loop. */
 struct Sound {
-    Sdlx::SdlPtr<Uint8[]> wavData;
-    Uint32 wavDataLen = 0;
+    Sdlx::SdlPtr<std::uint8_t[]> wavData;
+    std::uint32_t wavDataLen = 0;
     Sdlx::AudioStream stream;
 };
 

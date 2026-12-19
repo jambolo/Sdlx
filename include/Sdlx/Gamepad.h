@@ -185,27 +185,27 @@ class Gamepad {
     //! Returns the USB vendor ID of the gamepad.
     //!
     //! @see SDL_GetGamepadVendor
-    Uint16 getVendor() const noexcept;
+    std::uint16_t getVendor() const noexcept;
 
     //! Returns the USB product ID of the gamepad.
     //!
     //! @see SDL_GetGamepadProduct
-    Uint16 getProduct() const noexcept;
+    std::uint16_t getProduct() const noexcept;
 
     //! Returns the product version of the gamepad.
     //!
     //! @see SDL_GetGamepadProductVersion
-    Uint16 getProductVersion() const noexcept;
+    std::uint16_t getProductVersion() const noexcept;
 
     //! Returns the firmware version of the gamepad.
     //!
     //! @see SDL_GetGamepadFirmwareVersion
-    Uint16 getFirmwareVersion() const noexcept;
+    std::uint16_t getFirmwareVersion() const noexcept;
 
     //! Returns the Steam Input handle of the gamepad.
     //!
     //! @see SDL_GetGamepadSteamHandle
-    Uint64 getSteamHandle() const noexcept;
+    std::uint64_t getSteamHandle() const noexcept;
 
     //! Returns how the gamepad is connected.
     //!
@@ -240,7 +240,7 @@ class Gamepad {
     //! Returns the position of an axis.
     //!
     //! @see SDL_GetGamepadAxis
-    Sint16 getAxis(SDL_GamepadAxis axis) const noexcept;
+    std::int16_t getAxis(SDL_GamepadAxis axis) const noexcept;
 
     //! Tests whether the gamepad has a button.
     //!
@@ -310,17 +310,17 @@ class Gamepad {
     //! Starts a rumble effect.
     //!
     //! @see SDL_RumbleGamepad
-    bool rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 durationMs) noexcept;
+    bool rumble(std::uint16_t lowFrequency, std::uint16_t highFrequency, std::uint32_t durationMs) noexcept;
 
     //! Starts a rumble effect in the triggers.
     //!
     //! @see SDL_RumbleGamepadTriggers
-    bool rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noexcept;
+    bool rumbleTriggers(std::uint16_t left, std::uint16_t right, std::uint32_t durationMs) noexcept;
 
     //! Sets the color of the LED.
     //!
     //! @see SDL_SetGamepadLED
-    bool setLED(Uint8 red, Uint8 green, Uint8 blue) noexcept;
+    bool setLED(std::uint8_t red, std::uint8_t green, std::uint8_t blue) noexcept;
 
     //! Sends a device-specific effect packet.
     //!
@@ -365,17 +365,17 @@ class Gamepad {
     //! Returns the USB vendor ID of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadVendorForID
-    static Uint16 getVendorForID(SDL_JoystickID id) noexcept;
+    static std::uint16_t getVendorForID(SDL_JoystickID id) noexcept;
 
     //! Returns the USB product ID of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadProductForID
-    static Uint16 getProductForID(SDL_JoystickID id) noexcept;
+    static std::uint16_t getProductForID(SDL_JoystickID id) noexcept;
 
     //! Returns the product version of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadProductVersionForID
-    static Uint16 getProductVersionForID(SDL_JoystickID id) noexcept;
+    static std::uint16_t getProductVersionForID(SDL_JoystickID id) noexcept;
 
     //! Returns the type of a gamepad, by instance ID.
     //!

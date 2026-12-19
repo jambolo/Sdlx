@@ -22,6 +22,7 @@
 #include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -95,8 +96,8 @@ class LoadWavApp : public Sdlx::Application {
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
     Sdlx::AudioStream stream_;
-    Sdlx::SdlPtr<Uint8[]> wavData_; /* freed when the application is destroyed. */
-    Uint32 wavDataLen_ = 0;
+    Sdlx::SdlPtr<std::uint8_t[]> wavData_; /* freed when the application is destroyed. */
+    std::uint32_t wavDataLen_ = 0;
 };
 
 SDLX_APPLICATION_MAIN(LoadWavApp)

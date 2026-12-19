@@ -13,6 +13,7 @@
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -61,7 +62,8 @@ class ColorModsApp : public Sdlx::Application {
     Result iterate() override {
         const float w = static_cast<float>(textureWidth_);
         const float h = static_cast<float>(textureHeight_);
-        const double now = static_cast<double>(SDL_GetTicks()) / 1000.0; /* convert from milliseconds to seconds. */
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_)
+                               .count(); /* seconds since the program started. */
 
         /* choose the modulation values for the center texture. The sine wave trick makes it fade between colors
          * smoothly. */
@@ -107,6 +109,7 @@ class ColorModsApp : public Sdlx::Application {
     Sdlx::Texture texture_;
     int textureWidth_ = 0;
     int textureHeight_ = 0;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(ColorModsApp)

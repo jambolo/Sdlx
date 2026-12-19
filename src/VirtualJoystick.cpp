@@ -3,6 +3,7 @@
 #include "Callbacks.h"
 #include "Lifetime.h"
 
+#include <cstdint>
 #include <new>
 #include <utility>
 
@@ -32,7 +33,7 @@ void s_setPlayerIndex(void *userdata, int playerIndex) noexcept {
     }
 }
 
-bool s_rumble(void *userdata, Uint16 low, Uint16 high) noexcept {
+bool s_rumble(void *userdata, std::uint16_t low, std::uint16_t high) noexcept {
     std::shared_ptr<void> record = detail::findCallback(userdata);
     if (record) {
         auto const &fn = static_cast<Callbacks *>(record.get())->rumble;
@@ -43,7 +44,7 @@ bool s_rumble(void *userdata, Uint16 low, Uint16 high) noexcept {
     return false;
 }
 
-bool s_rumbleTriggers(void *userdata, Uint16 left, Uint16 right) noexcept {
+bool s_rumbleTriggers(void *userdata, std::uint16_t left, std::uint16_t right) noexcept {
     std::shared_ptr<void> record = detail::findCallback(userdata);
     if (record) {
         auto const &fn = static_cast<Callbacks *>(record.get())->rumbleTriggers;
@@ -54,7 +55,7 @@ bool s_rumbleTriggers(void *userdata, Uint16 left, Uint16 right) noexcept {
     return false;
 }
 
-bool s_setLED(void *userdata, Uint8 red, Uint8 green, Uint8 blue) noexcept {
+bool s_setLED(void *userdata, std::uint8_t red, std::uint8_t green, std::uint8_t blue) noexcept {
     std::shared_ptr<void> record = detail::findCallback(userdata);
     if (record) {
         auto const &fn = static_cast<Callbacks *>(record.get())->setLED;
@@ -231,7 +232,7 @@ Joystick VirtualJoystick::getJoystick() const noexcept {
 //! @param axis The index of the axis
 //! @param value The position, from -32768 to 32767
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool VirtualJoystick::setAxis(int axis, Sint16 value) noexcept {
+bool VirtualJoystick::setAxis(int axis, std::int16_t value) noexcept {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");
@@ -245,7 +246,7 @@ bool VirtualJoystick::setAxis(int axis, Sint16 value) noexcept {
 //! @param ball The index of the trackball
 //! @param xrel,yrel The relative motion on the x and y axes
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool VirtualJoystick::setBall(int ball, Sint16 xrel, Sint16 yrel) noexcept {
+bool VirtualJoystick::setBall(int ball, std::int16_t xrel, std::int16_t yrel) noexcept {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");
@@ -273,7 +274,7 @@ bool VirtualJoystick::setButton(int button, bool down) noexcept {
 //! @param hat The index of the hat
 //! @param value The position, one of the SDL_HAT_* values
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool VirtualJoystick::setHat(int hat, Uint8 value) noexcept {
+bool VirtualJoystick::setHat(int hat, std::uint8_t value) noexcept {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");
@@ -306,7 +307,7 @@ bool VirtualJoystick::setTouchpad(int touchpad, int finger, bool down, float x, 
 //! @param data The values; it may be nullptr only when numValues is 0
 //! @param numValues The number of values; not negative
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool VirtualJoystick::sendSensorData(SDL_SensorType type, Uint64 sensorTimestamp, float const *data,
+bool VirtualJoystick::sendSensorData(SDL_SensorType type, std::uint64_t sensorTimestamp, float const *data,
                                      int numValues) noexcept {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
     if (j == nullptr) {

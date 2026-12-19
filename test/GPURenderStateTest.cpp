@@ -24,6 +24,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <type_traits>
 #include <utility>
 
@@ -60,7 +61,7 @@ constexpr int SIZE = 4;
 //
 // compiled with the Windows SDK's dxc (which signs it with dxil.dll):
 // dxc -nologo -T ps_6_0 -E main -Qstrip_reflect -Qstrip_debug -Fo renderer_red.dxil renderer_red.hlsl
-Uint8 const RENDERER_RED_DXIL[] = {
+std::uint8_t const RENDERER_RED_DXIL[] = {
     0x44, 0x58, 0x42, 0x43, 0x25, 0x65, 0xb4, 0x34, 0x81, 0xb6, 0xb2, 0x8b, 0x50, 0xe8, 0xbf, 0x2f, 0xb4, 0x1f, 0x9b,
     0x1e, 0x01, 0x00, 0x00, 0x00, 0x7c, 0x05, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x38, 0x00, 0x00, 0x00, 0x48, 0x00,
     0x00, 0x00, 0x58, 0x00, 0x00, 0x00, 0x94, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x1c, 0x01, 0x00, 0x00, 0x53,
@@ -649,7 +650,7 @@ TEST_F(GPURenderStateLifetime, StateIsDroppedOnceSDLDestroysTheRenderer) {
     EXPECT_FALSE(a);
     EXPECT_EQ(a.get(), nullptr);
     float const value = 1.0f;
-    EXPECT_FALSE(a.setFragmentUniforms(0, &value, static_cast<Uint32>(sizeof(value))));
+    EXPECT_FALSE(a.setFragmentUniforms(0, &value, static_cast<std::uint32_t>(sizeof(value))));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'state' is invalid");
     SDL_SetError("unchanged");
     a.reset();

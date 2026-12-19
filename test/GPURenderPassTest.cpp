@@ -20,6 +20,7 @@
 
 #include "GPUTestShaders.h"
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -40,12 +41,15 @@ static_assert(std::is_nothrow_move_assignable_v<GPURenderPass>, "GPURenderPass m
 static_assert(std::is_nothrow_swappable_v<GPURenderPass>, "GPURenderPass must be nothrow swappable");
 static_assert(!std::is_convertible_v<SDL_GPURenderPass *, GPURenderPass>, "Taking over a pass must be explicit");
 static_assert(!std::is_convertible_v<GPURenderPass, bool>, "operator bool must be explicit");
-static_assert(std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer &, SDL_GPUColorTargetInfo const *, Uint32>,
-              "A render pass is begun from a GPUCommandBuffer");
-static_assert(!std::is_constructible_v<GPURenderPass, SDL_GPUCommandBuffer *, SDL_GPUColorTargetInfo const *, Uint32>,
-              "A render pass is not begun from a raw command buffer");
-static_assert(!std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer, SDL_GPUColorTargetInfo const *, Uint32>,
-              "A render pass is not begun from a temporary buffer");
+static_assert(
+    std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer &, SDL_GPUColorTargetInfo const *, std::uint32_t>,
+    "A render pass is begun from a GPUCommandBuffer");
+static_assert(
+    !std::is_constructible_v<GPURenderPass, SDL_GPUCommandBuffer *, SDL_GPUColorTargetInfo const *, std::uint32_t>,
+    "A render pass is not begun from a raw command buffer");
+static_assert(
+    !std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer, SDL_GPUColorTargetInfo const *, std::uint32_t>,
+    "A render pass is not begun from a temporary buffer");
 
 namespace {
 
@@ -54,10 +58,10 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
                                             SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
 
 constexpr SDL_GPUTextureFormat TARGET_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-constexpr Uint32 SIZE = 8;
+constexpr std::uint32_t SIZE = 8;
 
 struct Rgba {
-    Uint8 r, g, b, a;
+    std::uint8_t r, g, b, a;
 };
 
 constexpr Rgba RED{255, 0, 0, 255};
@@ -196,10 +200,10 @@ class GPURenderPassWithDeviceTest : public ::testing::Test {
     }
 
     // Expects every pixel in a range of columns of the target to have a color
-    static void expectColumns(std::vector<Rgba> const &pixels, Uint32 first, Uint32 last, Rgba color) {
+    static void expectColumns(std::vector<Rgba> const &pixels, std::uint32_t first, std::uint32_t last, Rgba color) {
         ASSERT_EQ(pixels.size(), SIZE * SIZE);
-        for (Uint32 y = 0; y < SIZE; ++y) {
-            for (Uint32 x = first; x < last; ++x) {
+        for (std::uint32_t y = 0; y < SIZE; ++y) {
+            for (std::uint32_t x = first; x < last; ++x) {
                 Rgba const p = pixels[y * SIZE + x];
                 EXPECT_TRUE(p.r == color.r && p.g == color.g && p.b == color.b && p.a == color.a)
                     << "pixel (" << x << ", " << y << ") is " << int(p.r) << ", " << int(p.g) << ", " << int(p.b)

@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <type_traits>
 #include <utility>
 
@@ -45,7 +46,7 @@ TEST(CursorTest, SetFailsWithoutACursor) {
 }
 
 TEST(CursorTest, MissingBitmapsFail) {
-    Uint8 const bits[8] = {};
+    std::uint8_t const bits[8] = {};
     Cursor noData(nullptr, bits, 8, 8, 0, 0);
     EXPECT_FALSE(noData);
     Cursor noMask(bits, nullptr, 8, 8, 0, 0);
@@ -120,8 +121,8 @@ TEST_F(CursorWithVideoTest, CreatingFromAnEmptySurfaceFails) {
 }
 
 TEST_F(CursorWithVideoTest, CreatesABlackAndWhiteCursor) {
-    Uint8 const data[8] = {0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF};
-    Uint8 const mask[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    std::uint8_t const data[8] = {0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF};
+    std::uint8_t const mask[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     Cursor c(data, mask, 8, 8, 4, 4);
     ASSERT_TRUE(c) << SDL_GetError();
     EXPECT_TRUE(exists(c.get()));
@@ -463,8 +464,8 @@ TEST_F(CursorLifetimeHold, CreatingHoldsVideo) {
 }
 
 TEST_F(CursorLifetimeHold, EveryCreatorHoldsVideo) {
-    Uint8 const data[8] = {0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF};
-    Uint8 const mask[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    std::uint8_t const data[8] = {0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF};
+    std::uint8_t const mask[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     Cursor b(data, mask, 8, 8, 0, 0);
     ASSERT_TRUE(b) << SDL_GetError();
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -507,7 +508,7 @@ TEST_F(CursorLifetimeHold, FailedCreationKeepsTheError) {
 }
 
 TEST_F(CursorLifetimeHold, MissingBitmapsTakeNoHold) {
-    Uint8 const bits[8] = {};
+    std::uint8_t const bits[8] = {};
     Cursor noData(nullptr, bits, 8, 8, 0, 0);
     EXPECT_FALSE(noData);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'data' is invalid");

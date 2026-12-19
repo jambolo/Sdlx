@@ -5,6 +5,7 @@
 #include "GPUUploader.h"
 #include "Surface.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace {
@@ -37,7 +38,7 @@ namespace Sdlx {
 //! @param format The texture format
 //! @return The size of a texel block in bytes, or 0 on failure; call SDL_GetError for the reason.
 //! @see SDL_GPUTextureFormatTexelBlockSize
-Uint32 GPUTexture::getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept {
+std::uint32_t GPUTexture::getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept {
     return knownFormat(format) ? SDL_GPUTextureFormatTexelBlockSize(format) : 0;
 }
 
@@ -51,10 +52,10 @@ Uint32 GPUTexture::getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept
 //! @param width,height The size, in texels
 //! @param depthOrLayerCount The depth of a 3D texture, or the number of layers
 //! @return The size in bytes, or 0 on failure; call SDL_GetError for the reason.
-//! @note   The size is computed as a Uint32 and can overflow for very large textures.
+//! @note   The size is computed as a std::uint32_t and can overflow for very large textures.
 //! @see SDL_CalculateGPUTextureFormatSize
-Uint32 GPUTexture::calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width, Uint32 height,
-                                       Uint32 depthOrLayerCount) noexcept {
+std::uint32_t GPUTexture::calculateFormatSize(SDL_GPUTextureFormat format, std::uint32_t width, std::uint32_t height,
+                                              std::uint32_t depthOrLayerCount) noexcept {
     return knownFormat(format) ? SDL_CalculateGPUTextureFormatSize(format, width, height, depthOrLayerCount) : 0;
 }
 
@@ -107,11 +108,11 @@ GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const 
         SDL_SetError("The device doesn't support the texture format for this usage");
         return GPUTexture();
     }
-    Uint32 const w = static_cast<Uint32>(surface.get()->w);
-    Uint32 const h = static_cast<Uint32>(surface.get()->h);
-    Uint32 levels = 1;
+    std::uint32_t const w = static_cast<std::uint32_t>(surface.get()->w);
+    std::uint32_t const h = static_cast<std::uint32_t>(surface.get()->h);
+    std::uint32_t levels = 1;
     if (mipmaps) {
-        for (Uint32 largest = (w > h ? w : h); largest > 1; largest /= 2) {
+        for (std::uint32_t largest = (w > h ? w : h); largest > 1; largest /= 2) {
             ++levels;
         }
     }
@@ -130,7 +131,7 @@ GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const 
     }
     GPUUploader uploader(device, calculateFormatSize(format, w, h, 1));
     if (!uploader.queueTexture(texture, SDL_GPUTextureRegion{nullptr, 0, 0, 0, 0, 0, w, h, 1}, source.get()->pixels,
-                               static_cast<Uint32>(source.get()->pitch))) {
+                               static_cast<std::uint32_t>(source.get()->pitch))) {
         return GPUTexture();
     }
     GPUDevice sharedDevice = device; // a share; acquireCommandBuffer isn't const

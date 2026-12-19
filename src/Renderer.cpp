@@ -6,6 +6,7 @@
 #include "Memory.h"
 
 #include <cstdarg>
+#include <cstdint>
 #include <utility>
 
 namespace Sdlx {
@@ -568,7 +569,8 @@ Renderer::DrawColorGuard::DrawColorGuard() noexcept = default;
 //! @param renderer The Renderer whose draw color to change
 //! @param r,g,b,a The new color components, from 0 to 255
 //! @see SDL_GetRenderDrawColorFloat, SDL_SetRenderDrawColor
-Renderer::DrawColorGuard::DrawColorGuard(Renderer &renderer, Uint8 r, Uint8 g, Uint8 b, Uint8 a) noexcept {
+Renderer::DrawColorGuard::DrawColorGuard(Renderer &renderer, std::uint8_t r, std::uint8_t g, std::uint8_t b,
+                                         std::uint8_t a) noexcept {
     SDL_Renderer *raw = renderer.get();
     if (raw == nullptr) {
         SDL_InvalidParamError("renderer");

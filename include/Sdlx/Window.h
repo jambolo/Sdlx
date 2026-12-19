@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -813,7 +814,7 @@ class Window {
     //! Returns the ICC profile of the window's display.
     //!
     //! @see SDL_GetWindowICCProfile
-    std::vector<Uint8> getICCProfile() const;
+    std::vector<std::uint8_t> getICCProfile() const;
 
     //! @}
 

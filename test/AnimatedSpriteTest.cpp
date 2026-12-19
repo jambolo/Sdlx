@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <string>
@@ -42,7 +43,7 @@ class AnimatedSpriteTest : public ::testing::Test {
         clearTarget();
     }
 
-    void fill(int x, Uint8 r, Uint8 g, Uint8 b) {
+    void fill(int x, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
         SDL_Rect const rect{x, 0, 8, 8};
         pixels.fillRect(&rect, pixels.mapRGBA(r, g, b, 255));
     }
@@ -53,10 +54,10 @@ class AnimatedSpriteTest : public ::testing::Test {
     }
 
     void expectPixel(int x, int y, int r, int g, int b) const {
-        Uint8 pr = 0;
-        Uint8 pg = 0;
-        Uint8 pb = 0;
-        Uint8 pa = 0;
+        std::uint8_t pr = 0;
+        std::uint8_t pg = 0;
+        std::uint8_t pb = 0;
+        std::uint8_t pa = 0;
         ASSERT_TRUE(target.readPixel(x, y, pr, pg, pb, pa));
         EXPECT_EQ(pr, r) << "red at " << x << "," << y;
         EXPECT_EQ(pg, g) << "green at " << x << "," << y;

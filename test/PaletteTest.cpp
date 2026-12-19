@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <type_traits>
 #include <utility>
 
@@ -273,7 +274,7 @@ TEST(PaletteTest, SwapExchangesPalettes) {
 TEST(PaletteTest, SetColors) {
     Palette p(4);
     ASSERT_TRUE(p);
-    Uint32 const oldVersion = p->version;
+    std::uint32_t const oldVersion = p->version;
     SDL_Color const colors[] = {RED, GREEN};
     EXPECT_TRUE(p.setColors(colors, 1, 2));
     EXPECT_NE(p->version, oldVersion);
@@ -348,10 +349,10 @@ TEST(PaletteTest, SurfaceKeepsItsOwnReference) {
     EXPECT_EQ(s.getPalette().get(), raw);
     EXPECT_EQ(raw->refcount, 1);
     ASSERT_TRUE(s.writePixel(0, 0, 0, 255, 0, 255));
-    Uint8 r = 0;
-    Uint8 g = 0;
-    Uint8 b = 0;
-    Uint8 a = 0;
+    std::uint8_t r = 0;
+    std::uint8_t g = 0;
+    std::uint8_t b = 0;
+    std::uint8_t a = 0;
     EXPECT_TRUE(s.readPixel(0, 0, r, g, b, a));
     EXPECT_EQ(r, 0);
     EXPECT_EQ(g, 255);

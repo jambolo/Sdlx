@@ -38,7 +38,8 @@ template <class G, class... Args> constexpr bool followsGuardRules() {
 }
 
 static_assert(followsGuardRules<Renderer::TargetGuard, Texture const &>(), "TargetGuard rules");
-static_assert(followsGuardRules<Renderer::DrawColorGuard, Uint8, Uint8, Uint8, Uint8>(), "DrawColorGuard rules");
+static_assert(followsGuardRules<Renderer::DrawColorGuard, std::uint8_t, std::uint8_t, std::uint8_t, std::uint8_t>(),
+              "DrawColorGuard rules");
 static_assert(followsGuardRules<Renderer::DrawColorGuard, SDL_FColor const &>(), "DrawColorGuard (float) rules");
 static_assert(followsGuardRules<Renderer::DrawBlendModeGuard, SDL_BlendMode>(), "DrawBlendModeGuard rules");
 static_assert(followsGuardRules<Renderer::ViewportGuard, SDL_Rect const *>(), "ViewportGuard rules");
@@ -79,7 +80,7 @@ struct World {
     }
 
     // Fills the current target's viewport, clipped by the clip rect, with a color
-    void fillAll(Uint8 r, Uint8 g, Uint8 b) {
+    void fillAll(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
         EXPECT_TRUE(renderer.setDrawColor(r, g, b, 255));
         EXPECT_TRUE(renderer.fillRect(nullptr));
     }
@@ -91,7 +92,7 @@ struct World {
     Texture tex2;
 };
 
-void expectColor(SDL_Color actual, Uint8 r, Uint8 g, Uint8 b) {
+void expectColor(SDL_Color actual, std::uint8_t r, std::uint8_t g, std::uint8_t b) {
     EXPECT_EQ(actual.r, r);
     EXPECT_EQ(actual.g, g);
     EXPECT_EQ(actual.b, b);

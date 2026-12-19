@@ -2,6 +2,7 @@
 
 #include "GPUCommandBufferState.h"
 
+#include <cstdint>
 #include <new>
 #include <utility>
 
@@ -239,8 +240,9 @@ bool GPUCommandBuffer::cancel() {
 //! @param height Receives the height of the texture, in pixels, or nullptr if it isn't needed
 //! @return true on success, false on failure; call SDL_GetError for the reason. An empty texture isn't a failure.
 //! @note   Call this on the thread that created the window.
-bool GPUCommandBuffer::acquireSwapchainTexture(Window const &window, GPUTexture &texture, Uint32 *width /* = nullptr */,
-                                               Uint32 *height /* = nullptr */) {
+bool GPUCommandBuffer::acquireSwapchainTexture(Window const &window, GPUTexture &texture,
+                                               std::uint32_t *width /* = nullptr */,
+                                               std::uint32_t *height /* = nullptr */) {
     texture.reset();
     endPass();
     std::shared_ptr<detail::GPUCommandBufferState> state = track();
@@ -290,7 +292,8 @@ bool GPUCommandBuffer::acquireSwapchainTexture(Window const &window, GPUTexture 
 //! @return true on success, false on failure; call SDL_GetError for the reason. An empty texture isn't a failure.
 //! @note   Call this on the thread that created the window.
 bool GPUCommandBuffer::waitAndAcquireSwapchainTexture(Window const &window, GPUTexture &texture,
-                                                      Uint32 *width /* = nullptr */, Uint32 *height /* = nullptr */) {
+                                                      std::uint32_t *width /* = nullptr */,
+                                                      std::uint32_t *height /* = nullptr */) {
     texture.reset();
     endPass();
     std::shared_ptr<detail::GPUCommandBufferState> state = track();

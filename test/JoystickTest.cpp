@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -446,7 +447,7 @@ TEST_F(JoystickTest, StaticsByID) {
     EXPECT_EQ(Sdlx::Joystick::getPlayerIndexForID(id), -1);
     EXPECT_EQ(Sdlx::Joystick::getVendorForID(id), 0x1234);
     EXPECT_EQ(Sdlx::Joystick::getProductForID(id), 0x5678);
-    EXPECT_EQ(Sdlx::Joystick::getTypeForID(id), SDL_JOYSTICK_TYPE_WHEEL);
+    EXPECT_EQ(Sdlx::Joystick::getTypeForID(id), Sdlx::Joystick::Type::WHEEL);
     EXPECT_TRUE(Sdlx::Joystick::isVirtual(id));
 
     SDL_GUID guid = Sdlx::Joystick::getGUIDForID(id);
@@ -467,7 +468,7 @@ TEST_F(JoystickTest, StaticsFailForUnknownID) {
     EXPECT_EQ(Sdlx::Joystick::getNameForID(0), "");
     EXPECT_EQ(Sdlx::Joystick::getPlayerIndexForID(0), -1);
     EXPECT_EQ(Sdlx::Joystick::getVendorForID(0), 0);
-    EXPECT_EQ(Sdlx::Joystick::getTypeForID(0), SDL_JOYSTICK_TYPE_UNKNOWN);
+    EXPECT_EQ(Sdlx::Joystick::getTypeForID(0), Sdlx::Joystick::Type::UNKNOWN);
     EXPECT_FALSE(Sdlx::Joystick::isVirtual(0));
 }
 
@@ -486,7 +487,7 @@ TEST_F(JoystickTest, MembersReportDeviceValues) {
     EXPECT_EQ(j.getProduct(), 0x5678);
     (void)j.getProductVersion();
     (void)j.getFirmwareVersion();
-    EXPECT_EQ(j.getType(), SDL_JOYSTICK_TYPE_WHEEL);
+    EXPECT_EQ(j.getType(), Sdlx::Joystick::Type::WHEEL);
     EXPECT_TRUE(j.isConnected());
     EXPECT_EQ(j.getID(), id);
     EXPECT_EQ(j.getNumAxes(), 3);
@@ -499,11 +500,11 @@ TEST_F(JoystickTest, MembersReportDeviceValues) {
     Sdlx::Joystick::getGUIDInfo(guid, &vendor, nullptr, nullptr, nullptr);
     EXPECT_EQ(vendor, 0x1234);
 
-    EXPECT_NE(j.getConnectionState(), SDL_JOYSTICK_CONNECTION_INVALID);
+    EXPECT_NE(j.getConnectionState(), Sdlx::Joystick::ConnectionState::INVALID);
     int percent = -5;
-    EXPECT_NE(j.getPowerInfo(&percent), SDL_POWERSTATE_ERROR);
+    EXPECT_NE(j.getPowerInfo(&percent), Sdlx::PowerState::ERROR_STATE);
     EXPECT_LE(percent, 100);
-    EXPECT_NE(j.getPowerInfo(), SDL_POWERSTATE_ERROR);
+    EXPECT_NE(j.getPowerInfo(), Sdlx::PowerState::ERROR_STATE);
 
     EXPECT_TRUE(j.setPlayerIndex(2));
     EXPECT_EQ(j.getPlayerIndex(), 2);
@@ -534,7 +535,7 @@ TEST_F(JoystickTest, InputsAfterUpdate) {
     EXPECT_EQ(j.getAxis(0), 0);
     EXPECT_TRUE(j.getButton(2));
     EXPECT_FALSE(j.getButton(3));
-    EXPECT_EQ(j.getHat(0), SDL_HAT_UP);
+    EXPECT_EQ(j.getHat(0), Sdlx::Joystick::Hat::UP);
     int dx = 0;
     int dy = 0;
     // FINDING: SDL 3.4.20 virtual joysticks never copy desc.nballs to the open joystick, so no ball is readable.
@@ -561,10 +562,10 @@ TEST_F(JoystickTest, OutputsSucceedWithCallbacks) {
     Sdlx::Joystick j = Sdlx::Joystick::open(id);
     ASSERT_TRUE(j);
 
-    EXPECT_TRUE(j.rumble(100, 200, 10)) << SDL_GetError();
+    EXPECT_TRUE(j.rumble(100, 200, std::chrono::milliseconds(10))) << SDL_GetError();
     EXPECT_EQ(calls.rumble, 1);
     EXPECT_EQ(calls.lastLow, 100);
-    EXPECT_TRUE(j.rumbleTriggers(300, 400, 10)) << SDL_GetError();
+    EXPECT_TRUE(j.rumbleTriggers(300, 400, std::chrono::milliseconds(10))) << SDL_GetError();
     EXPECT_EQ(calls.triggers, 1);
     EXPECT_TRUE(j.setLED(1, 2, 3)) << SDL_GetError();
     EXPECT_EQ(calls.led, 1);
@@ -572,6 +573,20 @@ TEST_F(JoystickTest, OutputsSucceedWithCallbacks) {
     EXPECT_TRUE(j.sendEffect(packet, 4)) << SDL_GetError();
     EXPECT_EQ(calls.effect, 1);
     EXPECT_EQ(calls.lastEffectSize, 4);
+
+    // A negative duration is refused before the device is asked; one too long to time is shortened, not refused
+    SDL_ClearError();
+    EXPECT_FALSE(j.rumble(100, 200, std::chrono::milliseconds(-1)));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'duration' is invalid");
+    EXPECT_EQ(calls.rumble, 1);
+    SDL_ClearError();
+    EXPECT_FALSE(j.rumbleTriggers(300, 400, std::chrono::milliseconds(-1)));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'duration' is invalid");
+    EXPECT_EQ(calls.triggers, 1);
+    EXPECT_TRUE(j.rumble(101, 201, std::chrono::hours(24 * 365))) << SDL_GetError();
+    EXPECT_EQ(calls.rumble, 2);
+    EXPECT_TRUE(j.rumbleTriggers(301, 401, std::chrono::hours(24 * 365))) << SDL_GetError();
+    EXPECT_EQ(calls.triggers, 2);
 
     j.reset();
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
@@ -584,10 +599,10 @@ TEST_F(JoystickTest, OutputsFailWithoutCallbacks) {
     ASSERT_TRUE(j);
     unsigned char packet[4] = {1, 2, 3, 4};
 
-    EXPECT_FALSE(j.rumble(10, 20, 10));
+    EXPECT_FALSE(j.rumble(10, 20, std::chrono::milliseconds(10)));
     EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
     SDL_ClearError();
-    EXPECT_FALSE(j.rumbleTriggers(10, 20, 10));
+    EXPECT_FALSE(j.rumbleTriggers(10, 20, std::chrono::milliseconds(10)));
     EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
     SDL_ClearError();
     EXPECT_FALSE(j.setLED(9, 8, 7));
@@ -633,7 +648,7 @@ TEST_F(JoystickTest, EmptyHandleMembersFail) {
     expectMessage();
     EXPECT_EQ(j.getFirmwareVersion(), 0);
     expectMessage();
-    EXPECT_EQ(j.getType(), SDL_JOYSTICK_TYPE_UNKNOWN);
+    EXPECT_EQ(j.getType(), Sdlx::Joystick::Type::UNKNOWN);
     expectMessage();
     EXPECT_FALSE(j.isConnected());
     expectMessage();
@@ -656,22 +671,22 @@ TEST_F(JoystickTest, EmptyHandleMembersFail) {
     int dy = 0;
     EXPECT_FALSE(j.getBall(0, &dx, &dy));
     expectMessage();
-    EXPECT_EQ(j.getHat(0), 0);
+    EXPECT_EQ(j.getHat(0), Sdlx::Joystick::Hat::CENTERED);
     expectMessage();
     EXPECT_FALSE(j.getButton(0));
     expectMessage();
-    EXPECT_FALSE(j.rumble(1, 2, 3));
+    EXPECT_FALSE(j.rumble(1, 2, std::chrono::milliseconds(3)));
     expectMessage();
-    EXPECT_FALSE(j.rumbleTriggers(1, 2, 3));
+    EXPECT_FALSE(j.rumbleTriggers(1, 2, std::chrono::milliseconds(3)));
     expectMessage();
     EXPECT_FALSE(j.setLED(1, 2, 3));
     expectMessage();
     EXPECT_FALSE(j.sendEffect("ab", 2));
     expectMessage();
-    EXPECT_EQ(j.getConnectionState(), SDL_JOYSTICK_CONNECTION_INVALID);
+    EXPECT_EQ(j.getConnectionState(), Sdlx::Joystick::ConnectionState::INVALID);
     expectMessage();
     int percent = 5;
-    EXPECT_EQ(j.getPowerInfo(&percent), SDL_POWERSTATE_ERROR);
+    EXPECT_EQ(j.getPowerInfo(&percent), Sdlx::PowerState::ERROR_STATE);
     EXPECT_EQ(percent, -1);
     expectMessage();
 }
@@ -692,7 +707,7 @@ TEST_F(JoystickTest, NegativeIndexAndEffectArgumentMessages) {
     int dy = 0;
     EXPECT_FALSE(j.getBall(-1, &dx, &dy));
     EXPECT_STREQ(SDL_GetError(), "Joystick only has 0 balls");
-    EXPECT_EQ(j.getHat(-1), 0);
+    EXPECT_EQ(j.getHat(-1), Sdlx::Joystick::Hat::CENTERED);
     EXPECT_STREQ(SDL_GetError(), "Joystick only has 1 hats");
     EXPECT_FALSE(j.getButton(-1));
     EXPECT_STREQ(SDL_GetError(), "Joystick only has 4 buttons");

@@ -328,12 +328,12 @@ bool Properties::has(char const *name) const noexcept {
 //! @details Use it to choose the function that reads the property. It sets no error.
 //!
 //! @param name The name
-//! @return The type; SDL_PROPERTY_TYPE_INVALID if the property is missing, the Properties is empty or name is nullptr.
-SDL_PropertyType Properties::getType(char const *name) const noexcept {
+//! @return The type; Properties::Type::INVALID if the property is missing, the Properties is empty or name is nullptr.
+Properties::Type Properties::getType(char const *name) const noexcept {
     if (props_ == 0 || name == nullptr) {
-        return SDL_PROPERTY_TYPE_INVALID;
+        return Properties::Type::INVALID;
     }
-    return SDL_GetPropertyType(props_, name);
+    return static_cast<Properties::Type>(SDL_GetPropertyType(props_, name));
 }
 
 //! @details Another thread may replace or clear the property and free what the pointer points to at any time, unless
@@ -483,7 +483,7 @@ bool Properties::copyTo(Properties const &destination) const noexcept {
 //!
 //! @par Example
 //! @code{.cpp}
-//! Subsystem video(SDL_INIT_VIDEO);
+//! Subsystem video(InitFlags::VIDEO);
 //! for (Display const &display : Display::getAll())
 //! {
 //!     Properties props = display.getProperties();
@@ -492,19 +492,19 @@ bool Properties::copyTo(Properties const &destination) const noexcept {
 //!         char const *n = name.c_str();
 //!         switch (props.getType(n))
 //!         {
-//!         case SDL_PROPERTY_TYPE_STRING:
+//!         case Properties::Type::STRING:
 //!             SDL_Log("%s is a string property with value %s", n, props.getString(n).c_str());
 //!             break;
-//!         case SDL_PROPERTY_TYPE_NUMBER:
+//!         case Properties::Type::NUMBER:
 //!             SDL_Log("%s is a number property with value %" SDL_PRIs64, n, props.getNumber(n));
 //!             break;
-//!         case SDL_PROPERTY_TYPE_FLOAT:
+//!         case Properties::Type::FLOAT:
 //!             SDL_Log("%s is a float property with value %f", n, props.getFloat(n));
 //!             break;
-//!         case SDL_PROPERTY_TYPE_BOOLEAN:
+//!         case Properties::Type::BOOLEAN:
 //!             SDL_Log("%s is a boolean property with value %d", n, props.getBoolean(n));
 //!             break;
-//!         case SDL_PROPERTY_TYPE_POINTER:
+//!         case Properties::Type::POINTER:
 //!             SDL_Log("%s is a pointer property", n);
 //!             break;
 //!         default:

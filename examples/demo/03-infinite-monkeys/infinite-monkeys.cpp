@@ -19,8 +19,8 @@
 #include <vector>
 
 /* The highest and lowest scancodes a monkey can hit */
-constexpr SDL_Scancode MIN_MONKEY_SCANCODE = SDL_SCANCODE_A;
-constexpr SDL_Scancode MAX_MONKEY_SCANCODE = SDL_SCANCODE_SLASH;
+constexpr Sdlx::Keyboard::Scancode MIN_MONKEY_SCANCODE = Sdlx::Keyboard::Scancode::A;
+constexpr Sdlx::Keyboard::Scancode MAX_MONKEY_SCANCODE = Sdlx::Keyboard::Scancode::SLASH;
 
 static char const *const DEFAULT_TEXT = "Jabberwocky, by Lewis Carroll\n"
                                         "\n"
@@ -75,22 +75,22 @@ static void DisplayLine(Sdlx::Renderer &renderer, float x, float y, Line const &
 }
 
 static bool CanMonkeyType(std::uint32_t ch) {
-    SDL_Keymod modstate;
-    SDL_Scancode scancode = Sdlx::Keyboard::getScancodeFromKey(ch, modstate);
+    Sdlx::Keyboard::Keymod modstate{};
+    Sdlx::Keyboard::Scancode scancode = Sdlx::Keyboard::getScancodeFromKey(ch, modstate);
     if (scancode < MIN_MONKEY_SCANCODE || scancode > MAX_MONKEY_SCANCODE) {
         return false;
     }
     /* Monkeys can hit the shift key, but nothing else */
-    if ((modstate & ~SDL_KMOD_SHIFT) != 0) {
+    if (Sdlx::hasAny(modstate, ~Sdlx::Keyboard::Keymod::SHIFT)) {
         return false;
     }
     return true;
 }
 
 static std::uint32_t MonkeyPlay() {
-    int count = (MAX_MONKEY_SCANCODE - MIN_MONKEY_SCANCODE + 1);
-    SDL_Scancode scancode = static_cast<SDL_Scancode>(MIN_MONKEY_SCANCODE + SDL_rand(count));
-    SDL_Keymod modstate = (SDL_rand(2) ? SDL_KMOD_SHIFT : 0);
+    int count = static_cast<int>(MAX_MONKEY_SCANCODE) - static_cast<int>(MIN_MONKEY_SCANCODE) + 1;
+    auto scancode = static_cast<Sdlx::Keyboard::Scancode>(static_cast<int>(MIN_MONKEY_SCANCODE) + SDL_rand(count));
+    Sdlx::Keyboard::Keymod const modstate = SDL_rand(2) ? Sdlx::Keyboard::Keymod::SHIFT : Sdlx::Keyboard::Keymod::NONE;
 
     return Sdlx::Keyboard::getKeyFromScancode(scancode, modstate, false);
 }
@@ -105,13 +105,14 @@ class InfiniteMonkeysApp : public Sdlx::Application {
 
         Sdlx::Session::setAppMetadata("Infinite Monkeys", "1.0", "com.example.infinite-monkeys");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/demo/infinite-monkeys", 640, 480, 0, window_, renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/demo/infinite-monkeys", 640, 480, Sdlx::Window::Flags{},
+                                              window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }

@@ -53,9 +53,10 @@ static_assert(
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 constexpr SDL_GPUTextureFormat TARGET_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 constexpr std::uint32_t SIZE = 8;
@@ -128,11 +129,11 @@ class GPURenderPassWithDeviceTest : public ::testing::Test {
         ASSERT_TRUE(target_) << SDL_GetError();
         ASSERT_TRUE(download_) << SDL_GetError();
 
-        SDL_GPUShaderFormat const formats = device_.getShaderFormats();
-        SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, SDL_GPU_SHADERSTAGE_VERTEX);
+        Sdlx::GPUDevice::ShaderFormat const formats = device_.getShaderFormats();
+        SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, Sdlx::GPUShader::Stage::VERTEX);
         if (vertexInfo.code != nullptr) {
             GPUShader vertexShader = device_.createShader(vertexInfo);
-            GPUShader fragmentShader = device_.createShader(shaderInfo(formats, SDL_GPU_SHADERSTAGE_FRAGMENT));
+            GPUShader fragmentShader = device_.createShader(shaderInfo(formats, Sdlx::GPUShader::Stage::FRAGMENT));
             ASSERT_TRUE(vertexShader) << SDL_GetError();
             ASSERT_TRUE(fragmentShader) << SDL_GetError();
             SDL_GPUColorTargetDescription colorTarget{};
@@ -496,6 +497,45 @@ TEST_F(GPUPassLifetime, RenderPassOnAnEmptyBufferBeginsNothing) {
     EXPECT_STREQ(SDL_GetError(), "Parameter 'command_buffer' is invalid");
 }
 
+TEST_F(GPUPassLifetime, TakenOverRenderPassIsEmptyAfterQuit) {
+    SDL_GPUColorTargetInfo const target = clearTarget();
+    SDL_GPURenderPass *raw = SDL_BeginGPURenderPass(commands_.get(), &target, 1, nullptr);
+    ASSERT_NE(raw, nullptr) << SDL_GetError();
+    GPURenderPass taken(raw);
+    EXPECT_EQ(taken.get(), raw);
+    GPURenderPass pass(std::move(taken)); // the session moves with the pass
+    EXPECT_EQ(pass.get(), raw);
+    SDL_Quit();
+    EXPECT_FALSE(pass);
+    EXPECT_EQ(pass.get(), nullptr);
+    EXPECT_EQ(pass.release(), nullptr);
+    SDL_SetError("unchanged");
+    pass.end();
+    commands_.reset();
+    target_.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUPassLifetime, RenderPassTakenOverBeforeQuitIsNotEndedAfterIt) {
+    SDL_GPUColorTargetInfo const target = clearTarget();
+    SDL_GPURenderPass *raw = SDL_BeginGPURenderPass(commands_.get(), &target, 1, nullptr);
+    ASSERT_NE(raw, nullptr) << SDL_GetError();
+    {
+        GPURenderPass pass(raw);
+        GPURenderPass other;
+        pass.swap(other); // the session is exchanged with the pass
+        EXPECT_EQ(other.get(), raw);
+        SDL_Quit();
+        EXPECT_FALSE(other);
+        SDL_SetError("unchanged");
+    }
+    commands_.reset();
+    target_.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
 // A 4x4 texture that can be sampled
 SDL_GPUTextureCreateInfo samplerTextureInfo() {
     SDL_GPUTextureCreateInfo info{};
@@ -557,7 +597,7 @@ TEST_F(GPURenderPassWithDeviceTest, BindsWrappers) {
 
     SDL_SetError("unchanged");
     EXPECT_TRUE(pass.bindVertexBuffer(0, vertex));
-    EXPECT_TRUE(pass.bindIndexBuffer(index, SDL_GPU_INDEXELEMENTSIZE_16BIT));
+    EXPECT_TRUE(pass.bindIndexBuffer(index, Sdlx::GPURenderPass::IndexElementSize::BITS_16));
     EXPECT_TRUE(pass.bindFragmentSampler(0, texture, sampler));
     EXPECT_TRUE(pass.bindFragmentStorageBuffer(0, storage));
     EXPECT_STREQ(SDL_GetError(), "unchanged");

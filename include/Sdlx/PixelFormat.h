@@ -19,6 +19,8 @@ namespace Sdlx {
 //!
 //! A PixelFormat is a plain value: it is trivially copyable and needs no subsystem. A default-constructed PixelFormat
 //! is empty (SDL_PIXELFORMAT_UNKNOWN) and tests false. Any other value tests true, whether or not it is a valid format.
+//!
+//! @see SDL_PixelFormat
 class PixelFormat {
   public:
     constexpr PixelFormat() noexcept = default;

@@ -60,7 +60,7 @@ TEST_F(HapticEffectTest, EmptyOperationsFail) {
     EXPECT_STREQ(SDL_GetError(), "Haptic: Invalid effect identifier.");
 
     SDL_ClearError();
-    EXPECT_FALSE(e.run(SDL_HAPTIC_INFINITY));
+    EXPECT_FALSE(e.run(Sdlx::HapticEffect::REPEAT_FOREVER));
     EXPECT_STREQ(SDL_GetError(), "Haptic: Invalid effect identifier.");
 
     SDL_ClearError();

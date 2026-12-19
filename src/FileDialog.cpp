@@ -75,7 +75,7 @@ void deliver(Request &request, const char *const *filelist, int filter) {
 }
 
 // The shared implementation; options is non-null only for show
-bool start(SDL_FileDialogType type, Window const *parent, FileDialog::Callback callback,
+bool start(FileDialog::Type type, Window const *parent, FileDialog::Callback callback,
            std::vector<FileDialog::Filter> const &filters, std::string const &defaultLocation, bool allowMany,
            FileDialog::Options const *options) noexcept {
     if (!callback) {
@@ -84,8 +84,8 @@ bool start(SDL_FileDialogType type, Window const *parent, FileDialog::Callback c
     if (parent != nullptr && !*parent) {
         return SDL_InvalidParamError("window");
     }
-    if (options != nullptr && type != SDL_FILEDIALOG_OPENFILE && type != SDL_FILEDIALOG_SAVEFILE &&
-        type != SDL_FILEDIALOG_OPENFOLDER) {
+    if (options != nullptr && type != FileDialog::Type::OPEN_FILE && type != FileDialog::Type::SAVE_FILE &&
+        type != FileDialog::Type::OPEN_FOLDER) {
         return SDL_SetError("Unsupported file dialog type: %d", static_cast<int>(type));
     }
     if (filters.size() > static_cast<size_t>(INT_MAX)) {
@@ -154,11 +154,11 @@ bool start(SDL_FileDialogType type, Window const *parent, FileDialog::Callback c
     // calls back, it leaks deliberately rather than risk a call into freed memory
     void *userdata = record.release();
     if (options != nullptr) {
-        SDL_ShowFileDialogWithProperties(type, Record::trampoline, userdata, props);
+        SDL_ShowFileDialogWithProperties(static_cast<SDL_FileDialogType>(type), Record::trampoline, userdata, props);
         SDL_DestroyProperties(props);
-    } else if (type == SDL_FILEDIALOG_OPENFILE) {
+    } else if (type == FileDialog::Type::OPEN_FILE) {
         SDL_ShowOpenFileDialog(Record::trampoline, userdata, window, sdlFilters, count, location, allowMany);
-    } else if (type == SDL_FILEDIALOG_SAVEFILE) {
+    } else if (type == FileDialog::Type::SAVE_FILE) {
         SDL_ShowSaveFileDialog(Record::trampoline, userdata, window, sdlFilters, count, location);
     } else {
         SDL_ShowOpenFolderDialog(Record::trampoline, userdata, window, location, allowMany);
@@ -181,7 +181,8 @@ bool start(SDL_FileDialogType type, Window const *parent, FileDialog::Callback c
 //!         for the reason).
 bool FileDialog::openFile(Callback callback, std::vector<Filter> const &filters, std::string const &defaultLocation,
                           bool allowMany) noexcept {
-    return start(SDL_FILEDIALOG_OPENFILE, nullptr, std::move(callback), filters, defaultLocation, allowMany, nullptr);
+    return start(FileDialog::Type::OPEN_FILE, nullptr, std::move(callback), filters, defaultLocation, allowMany,
+                 nullptr);
 }
 
 //! @details Works like the openFile that takes no parent, but the dialog is modal for the parent window, where the
@@ -197,7 +198,8 @@ bool FileDialog::openFile(Callback callback, std::vector<Filter> const &filters,
 //! @warning The parent window must not be destroyed until the callback has run.
 bool FileDialog::openFile(Window const &parent, Callback callback, std::vector<Filter> const &filters,
                           std::string const &defaultLocation, bool allowMany) noexcept {
-    return start(SDL_FILEDIALOG_OPENFILE, &parent, std::move(callback), filters, defaultLocation, allowMany, nullptr);
+    return start(FileDialog::Type::OPEN_FILE, &parent, std::move(callback), filters, defaultLocation, allowMany,
+                 nullptr);
 }
 
 //! @details The function returns at once; the callback receives the file chosen (see Callback for when and on which
@@ -211,7 +213,7 @@ bool FileDialog::openFile(Window const &parent, Callback callback, std::vector<F
 //!         for the reason).
 bool FileDialog::saveFile(Callback callback, std::vector<Filter> const &filters,
                           std::string const &defaultLocation) noexcept {
-    return start(SDL_FILEDIALOG_SAVEFILE, nullptr, std::move(callback), filters, defaultLocation, false, nullptr);
+    return start(FileDialog::Type::SAVE_FILE, nullptr, std::move(callback), filters, defaultLocation, false, nullptr);
 }
 
 //! @details Works like the saveFile that takes no parent, but the dialog is modal for the parent window, where the
@@ -226,7 +228,7 @@ bool FileDialog::saveFile(Callback callback, std::vector<Filter> const &filters,
 //! @warning The parent window must not be destroyed until the callback has run.
 bool FileDialog::saveFile(Window const &parent, Callback callback, std::vector<Filter> const &filters,
                           std::string const &defaultLocation) noexcept {
-    return start(SDL_FILEDIALOG_SAVEFILE, &parent, std::move(callback), filters, defaultLocation, false, nullptr);
+    return start(FileDialog::Type::SAVE_FILE, &parent, std::move(callback), filters, defaultLocation, false, nullptr);
 }
 
 //! @details The function returns at once; the callback receives the folders chosen (see Callback for when and on
@@ -240,7 +242,8 @@ bool FileDialog::saveFile(Window const &parent, Callback callback, std::vector<F
 //!         for the reason).
 bool FileDialog::openFolder(Callback callback, std::string const &defaultLocation, bool allowMany) noexcept {
     static std::vector<Filter> const none;
-    return start(SDL_FILEDIALOG_OPENFOLDER, nullptr, std::move(callback), none, defaultLocation, allowMany, nullptr);
+    return start(FileDialog::Type::OPEN_FOLDER, nullptr, std::move(callback), none, defaultLocation, allowMany,
+                 nullptr);
 }
 
 //! @details Works like the openFolder that takes no parent, but the dialog is modal for the parent window, where the
@@ -256,7 +259,8 @@ bool FileDialog::openFolder(Callback callback, std::string const &defaultLocatio
 bool FileDialog::openFolder(Window const &parent, Callback callback, std::string const &defaultLocation,
                             bool allowMany) noexcept {
     static std::vector<Filter> const none;
-    return start(SDL_FILEDIALOG_OPENFOLDER, &parent, std::move(callback), none, defaultLocation, allowMany, nullptr);
+    return start(FileDialog::Type::OPEN_FOLDER, &parent, std::move(callback), none, defaultLocation, allowMany,
+                 nullptr);
 }
 
 //! @details Besides what openFile, saveFile and openFolder take, the options can set the dialog's title and the
@@ -264,13 +268,13 @@ bool FileDialog::openFolder(Window const &parent, Callback callback, std::string
 //! when and on which thread). The options are copied, so they can be destroyed when the function returns. If the
 //! function returns false, the callback is destroyed without being called.
 //!
-//! @param type SDL_FILEDIALOG_OPENFILE, SDL_FILEDIALOG_SAVEFILE or SDL_FILEDIALOG_OPENFOLDER; any other value makes
-//!             the function fail
+//! @param type FileDialog::Type::OPEN_FILE, FileDialog::Type::SAVE_FILE or FileDialog::Type::OPEN_FOLDER; any other
+//!             value makes the function fail
 //! @param callback The function that receives the result; must not be empty
 //! @param options The options; `{}` for the defaults
 //! @return true if the dialog was started, and the callback will be called once; false on failure (call SDL_GetError
 //!         for the reason).
-bool FileDialog::show(SDL_FileDialogType type, Callback callback, Options const &options) noexcept {
+bool FileDialog::show(FileDialog::Type type, Callback callback, Options const &options) noexcept {
     return start(type, nullptr, std::move(callback), options.filters, options.defaultLocation, options.allowMany,
                  &options);
 }
@@ -278,16 +282,15 @@ bool FileDialog::show(SDL_FileDialogType type, Callback callback, Options const 
 //! @details Works like the show that takes no parent, but the dialog is modal for the parent window, where the
 //! platform supports it.
 //!
-//! @param type SDL_FILEDIALOG_OPENFILE, SDL_FILEDIALOG_SAVEFILE or SDL_FILEDIALOG_OPENFOLDER; any other value makes
-//!             the function fail
+//! @param type FileDialog::Type::OPEN_FILE, FileDialog::Type::SAVE_FILE or FileDialog::Type::OPEN_FOLDER; any other
+//!             value makes the function fail
 //! @param parent The parent window; must not be empty
 //! @param callback The function that receives the result; must not be empty
 //! @param options The options; `{}` for the defaults
 //! @return true if the dialog was started, and the callback will be called once; false on failure (call SDL_GetError
 //!         for the reason).
 //! @warning The parent window must not be destroyed until the callback has run.
-bool FileDialog::show(SDL_FileDialogType type, Window const &parent, Callback callback,
-                      Options const &options) noexcept {
+bool FileDialog::show(FileDialog::Type type, Window const &parent, Callback callback, Options const &options) noexcept {
     return start(type, &parent, std::move(callback), options.filters, options.defaultLocation, options.allowMany,
                  &options);
 }

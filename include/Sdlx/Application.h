@@ -25,7 +25,7 @@ namespace Sdlx {
 //!
 //! Queued events reach event on the main thread, between calls to iterate. The events subsystem is initialized after
 //! init returns CONTINUE, so events are not available during init unless the app initialized them itself (with a Window
-//! or a Subsystem, for example). SDL_EVENT_TERMINATING ends the app with SUCCESS.
+//! or a Subsystem, for example). Event::Type::TERMINATING ends the app with SUCCESS.
 //!
 //! @code{.cpp}
 //! class HelloApp : public Application
@@ -33,7 +33,7 @@ namespace Sdlx {
 //!   public:
 //!     Result init(std::vector<std::string> const &) override
 //!     {
-//!         if (!Renderer::createWithWindow("Hello", 640, 480, SDL_WINDOW_RESIZABLE, window_, renderer_))
+//!         if (!Renderer::createWithWindow("Hello", 640, 480, Window::Flags::RESIZABLE, window_, renderer_))
 //!         {
 //!             SDL_Log("Couldn't create the window and renderer: %s", SDL_GetError());
 //!             return Result::FAILURE;
@@ -49,7 +49,7 @@ namespace Sdlx {
 //!         return Result::CONTINUE;
 //!     }
 //!
-//!     // The default event ends the app with SUCCESS when the window is closed (SDL_EVENT_QUIT).
+//!     // The default event ends the app with SUCCESS when the window is closed (Event::Type::QUIT).
 //!
 //!   private:
 //!     Window window_; // Destroyed after renderer_, because members are destroyed in reverse order.
@@ -72,7 +72,7 @@ namespace Sdlx {
 //!   public:
 //!     Result init(std::vector<std::string> const &) override
 //!     {
-//!         video_ = Subsystem(SDL_INIT_VIDEO); // Video stays initialized until the app is destroyed.
+//!         video_ = Subsystem(InitFlags::VIDEO); // Video stays initialized until the app is destroyed.
 //!         return video_ ? Result::CONTINUE : Result::FAILURE;
 //!     }
 //!     // ...
@@ -88,8 +88,8 @@ namespace Sdlx {
 //! @warning An Application takes the place of a Session: do not keep a Session in one. SDL would quit when the Session
 //! is destroyed, and some resources of the members destroyed after it would leak.
 //!
-//! @warning SDL_EVENT_TERMINATING, SDL_EVENT_LOW_MEMORY and the four background and foreground events are passed to
-//! event as soon as they are sent, on the thread that sends them (on Android, not the main thread), possibly while
+//! @warning Event::Type::TERMINATING, Event::Type::LOW_MEMORY and the four background and foreground events are passed
+//! to event as soon as they are sent, on the thread that sends them (on Android, not the main thread), possibly while
 //! iterate runs.
 //!
 //! @warning Do not call eventLoop, Event::wait or Event::poll from the app: the application takes the events from the
@@ -215,7 +215,6 @@ class Application {
     static void appQuit(void *appstate, SDL_AppResult result) noexcept;
 
   protected:
-    //! Creates the application.
     Application() noexcept;
 };
 

@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace Sdlx {
@@ -29,6 +30,18 @@ namespace Sdlx {
 //! SDL_DialogFileCallback
 class FileDialog {
   public:
+    //! A kind of file dialog.
+    //!
+    //! @see SDL_FileDialogType
+    enum class Type : std::underlying_type_t<SDL_FileDialogType> {
+        //! A dialog that picks files to open.
+        OPEN_FILE = SDL_FILEDIALOG_OPENFILE,
+        //! A dialog that picks a file to save to.
+        SAVE_FILE = SDL_FILEDIALOG_SAVEFILE,
+        //! A dialog that picks folders.
+        OPEN_FOLDER = SDL_FILEDIALOG_OPENFOLDER,
+    };
+
     FileDialog() = delete;
 
     //! A type of file that a dialog can list.
@@ -83,9 +96,9 @@ class FileDialog {
 
     //! The options of a dialog shown with show.
     struct Options {
-        std::vector<Filter> filters; //!< The filters; checked, but not used, for SDL_FILEDIALOG_OPENFOLDER.
+        std::vector<Filter> filters; //!< The filters; checked, but not used, for FileDialog::Type::OPEN_FOLDER.
         std::string defaultLocation; //!< The folder or file the dialog starts at; empty for the platform's default.
-        bool allowMany = false;      //!< Lets the user choose several paths; not used for SDL_FILEDIALOG_SAVEFILE.
+        bool allowMany = false;      //!< Lets the user choose several paths; not used for FileDialog::Type::SAVE_FILE.
         std::string title;           //!< The title of the dialog; empty for the platform's default.
         std::string accept;          //!< The label of the accept button; empty for the platform's default.
         std::string cancel;          //!< The label of the cancel button; empty for the platform's default.
@@ -129,12 +142,12 @@ class FileDialog {
     //! Shows a dialog of any type, with every option.
     //!
     //! @see SDL_ShowFileDialogWithProperties
-    static bool show(SDL_FileDialogType type, Callback callback, Options const &options) noexcept;
+    static bool show(Type type, Callback callback, Options const &options) noexcept;
 
     //! Shows a dialog of any type over a window, with every option.
     //!
     //! @see SDL_ShowFileDialogWithProperties
-    static bool show(SDL_FileDialogType type, Window const &parent, Callback callback, Options const &options) noexcept;
+    static bool show(Type type, Window const &parent, Callback callback, Options const &options) noexcept;
 };
 
 } // namespace Sdlx

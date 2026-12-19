@@ -24,9 +24,10 @@ using Sdlx::GPUShaderBlobs;
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 constexpr SDL_GPUTextureFormat TARGET_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 
@@ -37,7 +38,7 @@ constexpr SDL_GPUTextureFormat TARGET_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UN
 TEST(GPUShaderLoadTest, DiskLoadWithoutADeviceFails) {
     GPUDevice none;
     SDL_ClearError();
-    GPUShader shader = GPUShader::load(none, "dir", "name", SDL_GPU_SHADERSTAGE_VERTEX);
+    GPUShader shader = GPUShader::load(none, "dir", "name", Sdlx::GPUShader::Stage::VERTEX);
     EXPECT_FALSE(shader);
     EXPECT_STREQ(SDL_GetError(), "Invalid GPU device");
 }
@@ -45,7 +46,7 @@ TEST(GPUShaderLoadTest, DiskLoadWithoutADeviceFails) {
 TEST(GPUShaderLoadTest, MemoryLoadWithoutADeviceFails) {
     GPUDevice none;
     SDL_ClearError();
-    GPUShader shader = GPUShader::load(none, GPUTestShaders::fullscreenBlobs(), SDL_GPU_SHADERSTAGE_VERTEX);
+    GPUShader shader = GPUShader::load(none, GPUTestShaders::fullscreenBlobs(), Sdlx::GPUShader::Stage::VERTEX);
     EXPECT_FALSE(shader);
     EXPECT_STREQ(SDL_GetError(), "Invalid GPU device");
 }
@@ -89,15 +90,16 @@ class GPUShaderLoadWithDeviceTest : public ::testing::Test {
 
     // Skips the test unless the shader files written by writeFiles suit this device
     bool diskSupported() const {
-        SDL_GPUShaderFormat const formats = device_.getShaderFormats();
-        return (formats & SDL_GPU_SHADERFORMAT_SPIRV) == 0 &&
-               (formats & (SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL)) != 0;
+        Sdlx::GPUDevice::ShaderFormat const formats = device_.getShaderFormats();
+        return !Sdlx::hasAny(formats, Sdlx::GPUDevice::ShaderFormat::SPIRV) &&
+               Sdlx::hasAny(formats, Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL);
     }
 
     // Skips the test unless the device accepts one of the in-memory test shaders
     bool memorySupported() const {
-        return (device_.getShaderFormats() &
-                (SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_DXBC)) != 0;
+        return Sdlx::hasAny(device_.getShaderFormats(), Sdlx::GPUDevice::ShaderFormat::DXIL |
+                                                            Sdlx::GPUDevice::ShaderFormat::MSL |
+                                                            Sdlx::GPUDevice::ShaderFormat::DXBC);
     }
 
     void writeFiles() {
@@ -114,7 +116,7 @@ class GPUShaderLoadWithDeviceTest : public ::testing::Test {
     // The expected format and code size of the red shader loaded from disk
     void expectRedFromDisk(GPUShader const &shader) const {
         ASSERT_TRUE(shader) << SDL_GetError();
-        if ((device_.getShaderFormats() & SDL_GPU_SHADERFORMAT_DXIL) != 0) {
+        if (Sdlx::hasAny(device_.getShaderFormats(), Sdlx::GPUDevice::ShaderFormat::DXIL)) {
             EXPECT_EQ(shader.getInfo().format, SDL_GPU_SHADERFORMAT_DXIL);
             EXPECT_EQ(shader.getInfo().code_size, sizeof(GPUTestShaders::RED_DXIL));
         } else {
@@ -141,7 +143,7 @@ TEST_F(GPUShaderLoadWithDeviceTest, MissingFileFails) {
         GTEST_SKIP() << "The device does not suit the disk tests";
     }
     SDL_ClearError();
-    GPUShader shader = GPUShader::load(device_, dir_.u8string(), "missing", SDL_GPU_SHADERSTAGE_VERTEX);
+    GPUShader shader = GPUShader::load(device_, dir_.u8string(), "missing", Sdlx::GPUShader::Stage::VERTEX);
     EXPECT_FALSE(shader);
     EXPECT_STRNE(SDL_GetError(), "");
 }
@@ -151,7 +153,7 @@ TEST_F(GPUShaderLoadWithDeviceTest, DiskLoadCreatesAShader) {
         GTEST_SKIP() << "The device does not suit the disk tests";
     }
     writeFiles();
-    GPUShader shader = GPUShader::load(device_, dir_.u8string(), "red", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0, 1);
+    GPUShader shader = GPUShader::load(device_, dir_.u8string(), "red", Sdlx::GPUShader::Stage::FRAGMENT, 0, 0, 0, 1);
     expectRedFromDisk(shader);
     EXPECT_EQ(shader.getInfo().stage, SDL_GPU_SHADERSTAGE_FRAGMENT);
     EXPECT_EQ(shader.getInfo().num_samplers, 0u);
@@ -167,7 +169,8 @@ TEST_F(GPUShaderLoadWithDeviceTest, DiskLoadAcceptsATrailingSlash) {
         GTEST_SKIP() << "The device does not suit the disk tests";
     }
     writeFiles();
-    GPUShader shader = GPUShader::load(device_, dir_.u8string() + "/", "red", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0, 1);
+    GPUShader shader =
+        GPUShader::load(device_, dir_.u8string() + "/", "red", Sdlx::GPUShader::Stage::FRAGMENT, 0, 0, 0, 1);
     expectRedFromDisk(shader);
 }
 
@@ -176,13 +179,13 @@ TEST_F(GPUShaderLoadWithDeviceTest, MemoryLoadPicksTheFirstAcceptedFormat) {
         GTEST_SKIP() << "The device accepts none of DXIL, MSL and DXBC";
     }
     GPUShaderBlobs const blobs = GPUTestShaders::fullscreenBlobs();
-    GPUShader shader = GPUShader::load(device_, blobs, SDL_GPU_SHADERSTAGE_VERTEX);
+    GPUShader shader = GPUShader::load(device_, blobs, Sdlx::GPUShader::Stage::VERTEX);
     ASSERT_TRUE(shader) << SDL_GetError();
-    SDL_GPUShaderFormat const formats = device_.getShaderFormats();
-    if ((formats & SDL_GPU_SHADERFORMAT_DXIL) != 0) {
+    Sdlx::GPUDevice::ShaderFormat const formats = device_.getShaderFormats();
+    if (Sdlx::hasAny(formats, Sdlx::GPUDevice::ShaderFormat::DXIL)) {
         EXPECT_EQ(shader.getInfo().format, SDL_GPU_SHADERFORMAT_DXIL);
         EXPECT_EQ(shader.getInfo().code_size, blobs.dxil.size);
-    } else if ((formats & SDL_GPU_SHADERFORMAT_MSL) != 0) {
+    } else if (Sdlx::hasAny(formats, Sdlx::GPUDevice::ShaderFormat::MSL)) {
         EXPECT_EQ(shader.getInfo().format, SDL_GPU_SHADERFORMAT_MSL);
         EXPECT_EQ(shader.getInfo().code_size, blobs.msl.size);
     } else {
@@ -198,8 +201,8 @@ TEST_F(GPUShaderLoadWithDeviceTest, MemoryLoadWithOnlyDxbc) {
     GPUShaderBlobs blobs;
     blobs.dxbc = GPUTestShaders::fullscreenBlobs().dxbc;
     SDL_ClearError();
-    GPUShader shader = GPUShader::load(device_, blobs, SDL_GPU_SHADERSTAGE_VERTEX);
-    if ((device_.getShaderFormats() & SDL_GPU_SHADERFORMAT_DXBC) != 0) {
+    GPUShader shader = GPUShader::load(device_, blobs, Sdlx::GPUShader::Stage::VERTEX);
+    if (Sdlx::hasAny(device_.getShaderFormats(), Sdlx::GPUDevice::ShaderFormat::DXBC)) {
         ASSERT_TRUE(shader) << SDL_GetError();
         EXPECT_EQ(shader.getInfo().format, SDL_GPU_SHADERFORMAT_DXBC);
     } else {
@@ -215,8 +218,8 @@ TEST_F(GPUShaderLoadWithDeviceTest, MemoryLoadWithOnlyMsl) {
     GPUShaderBlobs blobs;
     blobs.msl = GPUTestShaders::fullscreenBlobs().msl;
     SDL_ClearError();
-    GPUShader shader = GPUShader::load(device_, blobs, SDL_GPU_SHADERSTAGE_VERTEX);
-    if ((device_.getShaderFormats() & SDL_GPU_SHADERFORMAT_MSL) != 0) {
+    GPUShader shader = GPUShader::load(device_, blobs, Sdlx::GPUShader::Stage::VERTEX);
+    if (Sdlx::hasAny(device_.getShaderFormats(), Sdlx::GPUDevice::ShaderFormat::MSL)) {
         ASSERT_TRUE(shader) << SDL_GetError();
         EXPECT_EQ(shader.getInfo().format, SDL_GPU_SHADERFORMAT_MSL);
     } else {
@@ -228,7 +231,7 @@ TEST_F(GPUShaderLoadWithDeviceTest, MemoryLoadWithOnlyMsl) {
 TEST_F(GPUShaderLoadWithDeviceTest, MemoryLoadWithNoBlobsFails) {
     GPUShaderBlobs const blobs;
     SDL_ClearError();
-    GPUShader shader = GPUShader::load(device_, blobs, SDL_GPU_SHADERSTAGE_VERTEX);
+    GPUShader shader = GPUShader::load(device_, blobs, Sdlx::GPUShader::Stage::VERTEX);
     EXPECT_FALSE(shader);
     EXPECT_STREQ(SDL_GetError(), "The device accepts none of the given shader formats");
 }
@@ -238,8 +241,8 @@ TEST_F(GPUShaderLoadWithDeviceTest, LoadedShadersCreateAPipeline) {
         GTEST_SKIP() << "The device does not suit the disk tests";
     }
     writeFiles();
-    vertexShader_ = GPUShader::load(device_, dir_.u8string(), "fullscreen", SDL_GPU_SHADERSTAGE_VERTEX);
-    fragmentShader_ = GPUShader::load(device_, dir_.u8string(), "red", SDL_GPU_SHADERSTAGE_FRAGMENT);
+    vertexShader_ = GPUShader::load(device_, dir_.u8string(), "fullscreen", Sdlx::GPUShader::Stage::VERTEX);
+    fragmentShader_ = GPUShader::load(device_, dir_.u8string(), "red", Sdlx::GPUShader::Stage::FRAGMENT);
     ASSERT_TRUE(vertexShader_) << SDL_GetError();
     ASSERT_TRUE(fragmentShader_) << SDL_GetError();
 

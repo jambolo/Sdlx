@@ -33,21 +33,21 @@ class StreamingTexturesApp : public Sdlx::Application {
         Sdlx::Session::setAppMetadata("Example Renderer Streaming Textures", "1.0",
                                       "com.example.renderer-streaming-textures");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/streaming-textures", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
-        texture_ =
-            Sdlx::Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, TEXTURE_SIZE, TEXTURE_SIZE);
+        texture_ = Sdlx::Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, Sdlx::Texture::Access::STREAMING, TEXTURE_SIZE,
+                                 TEXTURE_SIZE);
         if (!texture_) {
             SDL_Log("Couldn't create streaming texture: %s", SDL_GetError());
             return Result::FAILURE;

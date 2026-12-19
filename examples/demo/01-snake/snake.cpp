@@ -303,17 +303,18 @@ class SnakeApp : public Sdlx::Application {
             }
         }
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::JOYSTICK);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/demo/snake", SDL_WINDOW_WIDTH, SDL_WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(SDL_WINDOW_WIDTH, SDL_WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(SDL_WINDOW_WIDTH, SDL_WINDOW_HEIGHT,
+                                         Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         snake_initialize(&snakeCtx_);
 

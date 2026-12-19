@@ -48,9 +48,10 @@ static_assert(!std::is_convertible_v<GPUCommandBuffer, bool>, "operator bool mus
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 constexpr std::uint32_t SIZE = 4;                     // The width and height of the textures
 constexpr std::uint32_t BYTE_COUNT = SIZE * SIZE * 4; // The size of the buffers, and of an RGBA texture's data
@@ -525,7 +526,7 @@ class GPUCommandBufferLifetime : public ::testing::Test {
     }
 
     void claimWindowOrSkip() {
-        window_ = Window("test", 8, 8, SDL_WINDOW_HIDDEN);
+        window_ = Window("test", 8, 8, Sdlx::Window::Flags::HIDDEN);
         ASSERT_TRUE(window_) << SDL_GetError();
         if (!device_.claimWindow(window_)) {
             GTEST_SKIP() << "The video driver can't give a GPU device a swapchain: " << SDL_GetError();

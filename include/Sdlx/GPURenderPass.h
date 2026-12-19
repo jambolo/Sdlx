@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <type_traits>
 
 namespace Sdlx {
 
@@ -41,6 +42,16 @@ struct GPUCommandBufferState;
 
 class GPURenderPass {
   public:
+    //! The size of an index in a GPU index buffer.
+    //!
+    //! @see SDL_GPUIndexElementSize
+    enum class IndexElementSize : std::underlying_type_t<SDL_GPUIndexElementSize> {
+        //! The index elements are 16-bit.
+        BITS_16 = SDL_GPU_INDEXELEMENTSIZE_16BIT,
+        //! The index elements are 32-bit.
+        BITS_32 = SDL_GPU_INDEXELEMENTSIZE_32BIT,
+    };
+
     //! Begins a render pass on a command buffer.
     //!
     //! @see SDL_BeginGPURenderPass
@@ -49,13 +60,8 @@ class GPURenderPass {
 
     //! Takes over a render pass that was begun elsewhere.
     //!
-    //! Use it for a pass begun with SDL_BeginGPURenderPass. The GPURenderPass ends the pass when it is destroyed, but
-    //! the command buffer does not end this pass for it: end it before another pass begins on the buffer or the buffer
-    //! is finished. With nullptr, which is the default, the GPURenderPass is empty.
-    //!
-    //! @param renderPass The render pass to end. It may be nullptr.
-    //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPURenderPass on it afterward.
-    explicit GPURenderPass(SDL_GPURenderPass *renderPass = nullptr) noexcept : renderPass_(renderPass) {}
+    //! @see SDL_EndGPURenderPass
+    explicit GPURenderPass(SDL_GPURenderPass *renderPass = nullptr) noexcept;
 
     //! Destroys the GPURenderPass.
     //!
@@ -85,6 +91,8 @@ class GPURenderPass {
     //!
     //! The same as reset(): the pass ends now, if it is still open, and the GPURenderPass is empty afterward. It does
     //! nothing if the GPURenderPass is empty.
+    //!
+    //! @see SDL_EndGPURenderPass
     void end() noexcept { reset(); }
 
     //! Exchanges the contents of two GPURenderPasses.
@@ -179,8 +187,8 @@ class GPURenderPass {
     //! @param binding The buffer and offset
     //! @param elementSize The size of each index, 16 or 32 bits
     //! @see SDL_BindGPUIndexBuffer
-    void bindIndexBuffer(SDL_GPUBufferBinding const &binding, SDL_GPUIndexElementSize elementSize) {
-        SDL_BindGPUIndexBuffer(get(), &binding, elementSize);
+    void bindIndexBuffer(SDL_GPUBufferBinding const &binding, IndexElementSize elementSize) {
+        SDL_BindGPUIndexBuffer(get(), &binding, static_cast<SDL_GPUIndexElementSize>(elementSize));
     }
 
     //! Binds textures and samplers to the vertex shader.
@@ -188,7 +196,7 @@ class GPURenderPass {
     //! Each texture is bound with the sampler that the shader reads it through.
     //!
     //! @param firstSlot The first slot to bind
-    //! @param bindings The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
+    //! @param bindings The textures, created with GPUTextureUsageFlags::SAMPLER, and their samplers
     //! @param count The number of bindings
     //! @see SDL_BindGPUVertexSamplers
     void bindVertexSamplers(std::uint32_t firstSlot, SDL_GPUTextureSamplerBinding const *bindings,
@@ -201,7 +209,7 @@ class GPURenderPass {
     //! The shader reads the textures directly, without a sampler.
     //!
     //! @param firstSlot The first slot to bind
-    //! @param textures The textures, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
+    //! @param textures The textures, created with GPUTextureUsageFlags::GRAPHICS_STORAGE_READ
     //! @param count The number of textures
     //! @see SDL_BindGPUVertexStorageTextures
     void bindVertexStorageTextures(std::uint32_t firstSlot, SDL_GPUTexture *const *textures, std::uint32_t count) {
@@ -213,7 +221,7 @@ class GPURenderPass {
     //! The shader reads the buffers as arrays of structured data.
     //!
     //! @param firstSlot The first slot to bind
-    //! @param buffers The buffers, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
+    //! @param buffers The buffers, created with GPUBuffer::UsageFlags::GRAPHICS_STORAGE_READ
     //! @param count The number of buffers
     //! @see SDL_BindGPUVertexStorageBuffers
     void bindVertexStorageBuffers(std::uint32_t firstSlot, SDL_GPUBuffer *const *buffers, std::uint32_t count) {
@@ -225,7 +233,7 @@ class GPURenderPass {
     //! Each texture is bound with the sampler that the shader reads it through.
     //!
     //! @param firstSlot The first slot to bind
-    //! @param bindings The textures, created with SDL_GPU_TEXTUREUSAGE_SAMPLER, and their samplers
+    //! @param bindings The textures, created with GPUTextureUsageFlags::SAMPLER, and their samplers
     //! @param count The number of bindings
     //! @see SDL_BindGPUFragmentSamplers
     void bindFragmentSamplers(std::uint32_t firstSlot, SDL_GPUTextureSamplerBinding const *bindings,
@@ -238,7 +246,7 @@ class GPURenderPass {
     //! The shader reads the textures directly, without a sampler.
     //!
     //! @param firstSlot The first slot to bind
-    //! @param textures The textures, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
+    //! @param textures The textures, created with GPUTextureUsageFlags::GRAPHICS_STORAGE_READ
     //! @param count The number of textures
     //! @see SDL_BindGPUFragmentStorageTextures
     void bindFragmentStorageTextures(std::uint32_t firstSlot, SDL_GPUTexture *const *textures, std::uint32_t count) {
@@ -250,7 +258,7 @@ class GPURenderPass {
     //! The shader reads the buffers as arrays of structured data.
     //!
     //! @param firstSlot The first slot to bind
-    //! @param buffers The buffers, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
+    //! @param buffers The buffers, created with GPUBuffer::UsageFlags::GRAPHICS_STORAGE_READ
     //! @param count The number of buffers
     //! @see SDL_BindGPUFragmentStorageBuffers
     void bindFragmentStorageBuffers(std::uint32_t firstSlot, SDL_GPUBuffer *const *buffers, std::uint32_t count) {
@@ -265,7 +273,7 @@ class GPURenderPass {
     //! Binds an index buffer.
     //!
     //! @see SDL_BindGPUIndexBuffer
-    bool bindIndexBuffer(GPUBuffer const &buffer, SDL_GPUIndexElementSize elementSize, std::uint32_t offset = 0);
+    bool bindIndexBuffer(GPUBuffer const &buffer, IndexElementSize elementSize, std::uint32_t offset = 0);
 
     //! Binds a texture and sampler to the vertex shader.
     //!
@@ -342,7 +350,7 @@ class GPURenderPass {
     //! The buffer holds tightly packed SDL_GPUIndirectDrawCommand structs, one for each draw. The GPU reads them when
     //! the command buffer runs, so they can be written by earlier GPU work.
     //!
-    //! @param buffer The buffer, created with SDL_GPU_BUFFERUSAGE_INDIRECT
+    //! @param buffer The buffer, created with GPUBuffer::UsageFlags::INDIRECT
     //! @param offset The offset of the first command in the buffer, in bytes
     //! @param drawCount The number of commands
     //! @see SDL_DrawGPUPrimitivesIndirect
@@ -355,7 +363,7 @@ class GPURenderPass {
     //! The buffer holds tightly packed SDL_GPUIndexedIndirectDrawCommand structs, one for each draw. The GPU reads
     //! them when the command buffer runs, so they can be written by earlier GPU work.
     //!
-    //! @param buffer The buffer, created with SDL_GPU_BUFFERUSAGE_INDIRECT
+    //! @param buffer The buffer, created with GPUBuffer::UsageFlags::INDIRECT
     //! @param offset The offset of the first command in the buffer, in bytes
     //! @param drawCount The number of commands
     //! @see SDL_DrawGPUIndexedPrimitivesIndirect
@@ -372,6 +380,7 @@ class GPURenderPass {
     std::shared_ptr<detail::GPUCommandBufferState> state_; // Shared with the command buffer while tracked
     std::uint64_t token_ = 0;                              // The token the command buffer gave this pass
     SDL_GPURenderPass *renderPass_ = nullptr;              // The pass to end
+    std::uint64_t session_ = 0;                            // The session an untracked pass was taken in
 };
 
 } // namespace Sdlx

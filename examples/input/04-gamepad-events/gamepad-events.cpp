@@ -66,14 +66,14 @@ class GamepadEventsApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Input Gamepad Events", "1.0", "com.example.input-gamepad-events");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::GAMEPAD);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/input/gamepad-events", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/input/gamepad-events", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -93,9 +93,9 @@ class GamepadEventsApp : public Sdlx::Application {
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
     Result event(Sdlx::Event const &event) override {
-        if (event.type() == SDL_EVENT_QUIT) {
+        if (event.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
-        } else if (event.type() == SDL_EVENT_GAMEPAD_ADDED) {
+        } else if (event.type() == Sdlx::Event::Type::GAMEPAD_ADDED) {
             /* this event is sent for each hotplugged stick, but also each already-connected gamepad when the gamepad
                subsystem starts. */
             const SDL_JoystickID which = event->gdevice.which;
@@ -112,25 +112,27 @@ class GamepadEventsApp : public Sdlx::Application {
                 }
                 gamepads_[which] = std::move(gamepad);
             }
-        } else if (event.type() == SDL_EVENT_GAMEPAD_REMOVED) {
+        } else if (event.type() == Sdlx::Event::Type::GAMEPAD_REMOVED) {
             const SDL_JoystickID which = event->gdevice.which;
             gamepads_.erase(which); /* the gamepad was unplugged, so close it. */
             addMessage(which, "Gamepad #%u removed", static_cast<unsigned int>(which));
-        } else if (event.type() == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
+        } else if (event.type() == Sdlx::Event::Type::GAMEPAD_AXIS_MOTION) {
             const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             if (now >= axisMotionCooldownTime_) {
                 const SDL_JoystickID which = event->gaxis.which;
                 axisMotionCooldownTime_ = now + MOTION_EVENT_COOLDOWN;
                 addMessage(which, "Gamepad #%u axis %s -> %d", static_cast<unsigned int>(which),
-                           Sdlx::Gamepad::getStringForAxis(static_cast<SDL_GamepadAxis>(event->gaxis.axis)).c_str(),
+                           Sdlx::Gamepad::getStringForAxis(static_cast<Sdlx::Gamepad::Axis>(event->gaxis.axis)).c_str(),
                            static_cast<int>(event->gaxis.value));
             }
-        } else if ((event.type() == SDL_EVENT_GAMEPAD_BUTTON_UP) || (event.type() == SDL_EVENT_GAMEPAD_BUTTON_DOWN)) {
+        } else if ((event.type() == Sdlx::Event::Type::GAMEPAD_BUTTON_UP) ||
+                   (event.type() == Sdlx::Event::Type::GAMEPAD_BUTTON_DOWN)) {
             const SDL_JoystickID which = event->gbutton.which;
-            addMessage(which, "Gamepad #%u button %s -> %s", static_cast<unsigned int>(which),
-                       Sdlx::Gamepad::getStringForButton(static_cast<SDL_GamepadButton>(event->gbutton.button)).c_str(),
-                       event->gbutton.down ? "PRESSED" : "RELEASED");
-        } else if (event.type() == SDL_EVENT_JOYSTICK_BATTERY_UPDATED) {
+            addMessage(
+                which, "Gamepad #%u button %s -> %s", static_cast<unsigned int>(which),
+                Sdlx::Gamepad::getStringForButton(static_cast<Sdlx::Gamepad::Button>(event->gbutton.button)).c_str(),
+                event->gbutton.down ? "PRESSED" : "RELEASED");
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_BATTERY_UPDATED) {
             const SDL_JoystickID which = event->jbattery.which;
             if (Sdlx::Gamepad::isGamepad(which)) { /* this is only reported for joysticks, so make sure this joystick is
                                                       _actually_ a gamepad. */

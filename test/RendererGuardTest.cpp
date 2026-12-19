@@ -41,7 +41,7 @@ static_assert(followsGuardRules<Renderer::TargetGuard, Texture const &>(), "Targ
 static_assert(followsGuardRules<Renderer::DrawColorGuard, std::uint8_t, std::uint8_t, std::uint8_t, std::uint8_t>(),
               "DrawColorGuard rules");
 static_assert(followsGuardRules<Renderer::DrawColorGuard, SDL_FColor const &>(), "DrawColorGuard (float) rules");
-static_assert(followsGuardRules<Renderer::DrawBlendModeGuard, SDL_BlendMode>(), "DrawBlendModeGuard rules");
+static_assert(followsGuardRules<Renderer::DrawBlendModeGuard, Sdlx::BlendMode>(), "DrawBlendModeGuard rules");
 static_assert(followsGuardRules<Renderer::ViewportGuard, SDL_Rect const *>(), "ViewportGuard rules");
 static_assert(followsGuardRules<Renderer::ClipRectGuard, SDL_Rect const *>(), "ClipRectGuard rules");
 static_assert(followsGuardRules<Renderer::ScaleGuard, float, float>(), "ScaleGuard rules");
@@ -54,13 +54,13 @@ constexpr int TEX_SIZE = 4;
 struct World {
     explicit World(bool useWindow = false) : surface(SIZE, SIZE, SDL_PIXELFORMAT_RGBA32) {
         if (useWindow) {
-            window = std::make_unique<Window>("w", 16, 16, SDL_WINDOW_HIDDEN);
+            window = std::make_unique<Window>("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
             renderer = Renderer(*window, SDL_SOFTWARE_RENDERER);
         } else {
             renderer = Renderer(surface);
         }
-        tex1 = renderer.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, TEX_SIZE, TEX_SIZE);
-        tex2 = renderer.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, TEX_SIZE, TEX_SIZE);
+        tex1 = renderer.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::TARGET, TEX_SIZE, TEX_SIZE);
+        tex2 = renderer.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::TARGET, TEX_SIZE, TEX_SIZE);
     }
 
     bool ready() const { return surface && renderer && tex1 && tex2 && (window == nullptr || *window); }
@@ -171,15 +171,15 @@ struct BlendModeKind {
     static constexpr char const *NAME = "DrawBlendModeGuard";
 
     static Guard make(Renderer &r, World &, int variant) {
-        return Guard(r, variant == 1 ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_MOD);
+        return Guard(r, variant == 1 ? Sdlx::BlendMode::ADD : Sdlx::BlendMode::MOD);
     }
 
     static void set(Renderer &r, World &, int variant) {
-        r.setDrawBlendMode(variant == 1 ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_MOD);
+        r.setDrawBlendMode(variant == 1 ? Sdlx::BlendMode::ADD : Sdlx::BlendMode::MOD);
     }
 
     static State state(Renderer &r) {
-        SDL_BlendMode mode = SDL_BLENDMODE_INVALID;
+        Sdlx::BlendMode mode = Sdlx::BlendMode::INVALID;
         EXPECT_TRUE(r.getDrawBlendMode(mode));
         return {static_cast<double>(mode)};
     }
@@ -472,16 +472,16 @@ TEST(RendererGuardTest, BlendModeGuardValues) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
-    ASSERT_TRUE(r.setDrawBlendMode(SDL_BLENDMODE_BLEND));
-    SDL_BlendMode mode = SDL_BLENDMODE_INVALID;
+    ASSERT_TRUE(r.setDrawBlendMode(Sdlx::BlendMode::BLEND));
+    Sdlx::BlendMode mode = Sdlx::BlendMode::INVALID;
     {
-        Renderer::DrawBlendModeGuard g(r, SDL_BLENDMODE_ADD);
+        Renderer::DrawBlendModeGuard g(r, Sdlx::BlendMode::ADD);
         ASSERT_TRUE(g) << SDL_GetError();
         EXPECT_TRUE(r.getDrawBlendMode(mode));
-        EXPECT_EQ(mode, SDL_BLENDMODE_ADD);
+        EXPECT_EQ(mode, Sdlx::BlendMode::ADD);
     }
     EXPECT_TRUE(r.getDrawBlendMode(mode));
-    EXPECT_EQ(mode, SDL_BLENDMODE_BLEND);
+    EXPECT_EQ(mode, Sdlx::BlendMode::BLEND);
 }
 
 TEST(RendererGuardTest, ViewportGuardValues) {
@@ -763,12 +763,12 @@ TEST(RendererGuardTest, BlendModeGuardInvalidMode) {
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
     SDL_SetError("unchanged");
-    Renderer::DrawBlendModeGuard g(r, SDL_BLENDMODE_INVALID);
+    Renderer::DrawBlendModeGuard g(r, Sdlx::BlendMode::INVALID);
     EXPECT_FALSE(g);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'blendMode' is invalid");
-    SDL_BlendMode mode = SDL_BLENDMODE_INVALID;
+    Sdlx::BlendMode mode = Sdlx::BlendMode::INVALID;
     EXPECT_TRUE(r.getDrawBlendMode(mode));
-    EXPECT_EQ(mode, SDL_BLENDMODE_NONE);
+    EXPECT_EQ(mode, Sdlx::BlendMode::NONE);
 }
 
 TEST(RendererGuardTest, TargetGuardTextureOfAnotherRenderer) {
@@ -787,7 +787,7 @@ TEST(RendererGuardTest, TargetGuardTextureOfAnotherRenderer) {
 TEST(RendererGuardTest, TargetGuardNonTargetTexture) {
     World w;
     ASSERT_TRUE(w.ready()) << SDL_GetError();
-    Texture staticTexture = w.renderer.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 4, 4);
+    Texture staticTexture = w.renderer.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STATIC, 4, 4);
     ASSERT_TRUE(staticTexture) << SDL_GetError();
     SDL_SetError("unchanged");
     Renderer::TargetGuard g(w.renderer, staticTexture);
@@ -892,7 +892,7 @@ TEST(RendererGuardSdlBehavior, DrawColorBlendModeAndColorScaleBelongToTheRendere
     ASSERT_TRUE(w.ready()) << SDL_GetError();
     Renderer &r = w.renderer;
     ASSERT_TRUE(r.setDrawColorFloat(0.25f, 0.5f, 0.75f, 1.0f));
-    ASSERT_TRUE(r.setDrawBlendMode(SDL_BLENDMODE_ADD));
+    ASSERT_TRUE(r.setDrawBlendMode(Sdlx::BlendMode::ADD));
     ASSERT_TRUE(r.setColorScale(0.5f));
     Renderer::TargetGuard target(r, w.tex1);
     ASSERT_TRUE(target) << SDL_GetError();
@@ -900,9 +900,9 @@ TEST(RendererGuardSdlBehavior, DrawColorBlendModeAndColorScaleBelongToTheRendere
     EXPECT_EQ(c[0], 0.25f);
     EXPECT_EQ(c[1], 0.5f);
     EXPECT_EQ(c[2], 0.75f);
-    SDL_BlendMode mode = SDL_BLENDMODE_INVALID;
+    Sdlx::BlendMode mode = Sdlx::BlendMode::INVALID;
     EXPECT_TRUE(r.getDrawBlendMode(mode));
-    EXPECT_EQ(mode, SDL_BLENDMODE_ADD);
+    EXPECT_EQ(mode, Sdlx::BlendMode::ADD);
     float s = 0.0f;
     EXPECT_TRUE(r.getColorScale(s));
     EXPECT_EQ(s, 0.5f);
@@ -995,7 +995,7 @@ class RendererGuardLifetime : public ::testing::Test {
         video_.reset();
         SDL_Quit();
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
     }
 
     Sdlx::Subsystem video_;

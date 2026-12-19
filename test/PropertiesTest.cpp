@@ -349,12 +349,12 @@ TEST_F(PropertiesValues, TypesAndHas) {
     p.setNumber("n", 1);
     p.setFloat("f", 1.0f);
     p.setBoolean("b", true);
-    EXPECT_EQ(p.getType("p"), SDL_PROPERTY_TYPE_POINTER);
-    EXPECT_EQ(p.getType("s"), SDL_PROPERTY_TYPE_STRING);
-    EXPECT_EQ(p.getType("n"), SDL_PROPERTY_TYPE_NUMBER);
-    EXPECT_EQ(p.getType("f"), SDL_PROPERTY_TYPE_FLOAT);
-    EXPECT_EQ(p.getType("b"), SDL_PROPERTY_TYPE_BOOLEAN);
-    EXPECT_EQ(p.getType("missing"), SDL_PROPERTY_TYPE_INVALID);
+    EXPECT_EQ(p.getType("p"), Sdlx::Properties::Type::POINTER);
+    EXPECT_EQ(p.getType("s"), Sdlx::Properties::Type::STRING);
+    EXPECT_EQ(p.getType("n"), Sdlx::Properties::Type::NUMBER);
+    EXPECT_EQ(p.getType("f"), Sdlx::Properties::Type::FLOAT);
+    EXPECT_EQ(p.getType("b"), Sdlx::Properties::Type::BOOLEAN);
+    EXPECT_EQ(p.getType("missing"), Sdlx::Properties::Type::INVALID);
     EXPECT_TRUE(p.has("p"));
     EXPECT_FALSE(p.has("missing"));
 }
@@ -438,7 +438,7 @@ TEST_F(PropertiesValues, SetReplacesOtherType) {
     Sdlx::Properties p = Sdlx::Properties::create();
     p.setNumber("x", 1);
     EXPECT_TRUE(p.setString("x", "one"));
-    EXPECT_EQ(p.getType("x"), SDL_PROPERTY_TYPE_STRING);
+    EXPECT_EQ(p.getType("x"), Sdlx::Properties::Type::STRING);
 }
 
 TEST_F(PropertiesValues, NullValueClears) {
@@ -489,7 +489,7 @@ TEST_F(PropertiesValues, EmptyPropertiesFailAndGiveDefaults) {
     EXPECT_FLOAT_EQ(empty.getFloat("a", 4.0f), 4.0f);
     EXPECT_TRUE(empty.getBoolean("a", true));
     EXPECT_FALSE(empty.has("a"));
-    EXPECT_EQ(empty.getType("a"), SDL_PROPERTY_TYPE_INVALID);
+    EXPECT_EQ(empty.getType("a"), Sdlx::Properties::Type::INVALID);
 
     SDL_ClearError();
     EXPECT_TRUE(empty.names().empty());
@@ -532,7 +532,7 @@ TEST_F(PropertiesValues, NullAndEmptyNames) {
         EXPECT_FLOAT_EQ(p.getFloat(name, 4.0f), 4.0f);
         EXPECT_TRUE(p.getBoolean(name, true));
         EXPECT_FALSE(p.has(name));
-        EXPECT_EQ(p.getType(name), SDL_PROPERTY_TYPE_INVALID);
+        EXPECT_EQ(p.getType(name), Sdlx::Properties::Type::INVALID);
     }
 }
 
@@ -569,7 +569,7 @@ TEST_F(PropertiesValues, CopyToCopiesAndMerges) {
     EXPECT_FLOAT_EQ(dst.getFloat("f"), 0.5f);
     EXPECT_TRUE(dst.getBoolean("b"));
     EXPECT_EQ(dst.getPointer("p"), static_cast<void *>(&plain));
-    EXPECT_EQ(dst.getType("same"), SDL_PROPERTY_TYPE_NUMBER);
+    EXPECT_EQ(dst.getType("same"), Sdlx::Properties::Type::NUMBER);
     EXPECT_EQ(dst.getNumber("same"), static_cast<std::int64_t>(1));
     EXPECT_EQ(dst.getNumber("only"), static_cast<std::int64_t>(77));
     EXPECT_FALSE(dst.has("cl"));
@@ -731,7 +731,7 @@ TEST_F(PropertiesCleanup, EmptyFunctionStoresPlainPointer) {
     Sdlx::Properties p = Sdlx::Properties::create();
     EXPECT_TRUE(p.setPointer("k", &a, std::function<void(void *)>()));
     EXPECT_EQ(p.getPointer("k"), static_cast<void *>(&a));
-    EXPECT_EQ(p.getType("k"), SDL_PROPERTY_TYPE_POINTER);
+    EXPECT_EQ(p.getType("k"), Sdlx::Properties::Type::POINTER);
 }
 
 TEST_F(PropertiesCleanup, GetPointerWhileStored) {

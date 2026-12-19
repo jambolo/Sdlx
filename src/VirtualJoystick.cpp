@@ -1,8 +1,10 @@
 #include "VirtualJoystick.h"
 
 #include "Callbacks.h"
+#include "Durations.h"
 #include "Lifetime.h"
 
+#include <chrono>
 #include <cstdint>
 #include <new>
 #include <utility>
@@ -272,14 +274,14 @@ bool VirtualJoystick::setButton(int button, bool down) noexcept {
 //! Joystick::update is called.
 //!
 //! @param hat The index of the hat
-//! @param value The position, one of the SDL_HAT_* values
+//! @param value The position, one of the Joystick::Hat values
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool VirtualJoystick::setHat(int hat, std::uint8_t value) noexcept {
+bool VirtualJoystick::setHat(int hat, Joystick::Hat value) noexcept {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");
     }
-    return SDL_SetJoystickVirtualHat(j, hat, value);
+    return SDL_SetJoystickVirtualHat(j, hat, static_cast<std::uint8_t>(value));
 }
 
 //! @details The new state takes effect at the next joystick update: when events are processed, or when
@@ -303,15 +305,19 @@ bool VirtualJoystick::setTouchpad(int touchpad, int finger, bool down, float x, 
 //! is called.
 //!
 //! @param type The type of sensor
-//! @param sensorTimestamp The time of the sample, in nanoseconds
+//! @param sensorTimestamp The time of the sample; not negative
 //! @param data The values; it may be nullptr only when numValues is 0
 //! @param numValues The number of values; not negative
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool VirtualJoystick::sendSensorData(SDL_SensorType type, std::uint64_t sensorTimestamp, float const *data,
+bool VirtualJoystick::sendSensorData(Sensor::Type type, std::chrono::nanoseconds sensorTimestamp, float const *data,
                                      int numValues) noexcept {
     SDL_Joystick *j = *this ? joystick_.get() : nullptr;
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");
+    }
+    std::uint64_t timestampNs = 0;
+    if (!detail::toNanoseconds(sensorTimestamp, "sensor_timestamp", timestampNs)) {
+        return false;
     }
     if (numValues < 0) {
         return SDL_InvalidParamError("num_values");
@@ -319,7 +325,7 @@ bool VirtualJoystick::sendSensorData(SDL_SensorType type, std::uint64_t sensorTi
     if (data == nullptr && numValues > 0) {
         return SDL_InvalidParamError("data");
     }
-    return SDL_SendJoystickVirtualSensorData(j, type, sensorTimestamp, data, numValues);
+    return SDL_SendJoystickVirtualSensorData(j, static_cast<SDL_SensorType>(type), timestampNs, data, numValues);
 }
 
 } // namespace Sdlx

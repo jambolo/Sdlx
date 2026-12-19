@@ -2,10 +2,12 @@
 
 #pragma once
 
+#include "Enums.h"
 #include "Joystick.h"
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -50,6 +52,52 @@ class HapticEffect;
 //! @see SDL_Haptic
 class Haptic {
   public:
+    //! A set of haptic effects and features.
+    //!
+    //! @see SDL_GetHapticFeatures
+    enum class Features : std::uint32_t {
+        //! Constant force effects.
+        CONSTANT = SDL_HAPTIC_CONSTANT,
+        //! Sine wave periodic effects.
+        SINE = SDL_HAPTIC_SINE,
+        //! Square wave periodic effects.
+        SQUARE = SDL_HAPTIC_SQUARE,
+        //! Triangle wave periodic effects.
+        TRIANGLE = SDL_HAPTIC_TRIANGLE,
+        //! Rising sawtooth wave periodic effects.
+        SAWTOOTH_UP = SDL_HAPTIC_SAWTOOTHUP,
+        //! Falling sawtooth wave periodic effects.
+        SAWTOOTH_DOWN = SDL_HAPTIC_SAWTOOTHDOWN,
+        //! Ramp effects.
+        RAMP = SDL_HAPTIC_RAMP,
+        //! Spring effects, based on the axis position.
+        SPRING = SDL_HAPTIC_SPRING,
+        //! Damper effects, based on the axis velocity.
+        DAMPER = SDL_HAPTIC_DAMPER,
+        //! Inertia effects, based on the axis acceleration.
+        INERTIA = SDL_HAPTIC_INERTIA,
+        //! Friction effects, based on the axis movement.
+        FRICTION = SDL_HAPTIC_FRICTION,
+        //! Left/right motor effects.
+        LEFT_RIGHT = SDL_HAPTIC_LEFTRIGHT,
+        //! Reserved for future use.
+        RESERVED_1 = SDL_HAPTIC_RESERVED1,
+        //! Reserved for future use.
+        RESERVED_2 = SDL_HAPTIC_RESERVED2,
+        //! Reserved for future use.
+        RESERVED_3 = SDL_HAPTIC_RESERVED3,
+        //! Custom effects.
+        CUSTOM = SDL_HAPTIC_CUSTOM,
+        //! The gain can be set.
+        GAIN = SDL_HAPTIC_GAIN,
+        //! Autocenter can be set.
+        AUTOCENTER = SDL_HAPTIC_AUTOCENTER,
+        //! The status of effects can be queried.
+        STATUS = SDL_HAPTIC_STATUS,
+        //! The device can be paused and resumed.
+        PAUSE = SDL_HAPTIC_PAUSE,
+    };
+
     Haptic() noexcept = default;
 
     //! Takes ownership of an open haptic device.
@@ -98,7 +146,7 @@ class Haptic {
     //!
     //! @param other The Haptic to move from
     //! @return This Haptic.
-    //! @see SDL_CloseHaptic
+    //! @see SDL_DestroyHapticEffect, SDL_CloseHaptic
     Haptic &operator=(Haptic &&other) noexcept {
         Haptic moved(std::move(other));
         swap(moved);
@@ -128,7 +176,7 @@ class Haptic {
 
     //! Replaces the haptic device with another, or with none.
     //!
-    //! @see SDL_CloseHaptic
+    //! @see SDL_DestroyHapticEffect, SDL_CloseHaptic
     void reset(SDL_Haptic *haptic = nullptr) noexcept;
 
     //! Exchanges the contents of two Haptics.
@@ -175,7 +223,7 @@ class Haptic {
     //! Returns the features the haptic device supports.
     //!
     //! @see SDL_GetHapticFeatures
-    std::uint32_t getFeatures() const noexcept;
+    Features getFeatures() const noexcept;
 
     //! Returns the number of effects the haptic device can store.
     //!
@@ -235,7 +283,7 @@ class Haptic {
     //! Plays a simple rumble.
     //!
     //! @see SDL_PlayHapticRumble
-    bool playRumble(float strength, std::uint32_t lengthMs) noexcept;
+    bool playRumble(float strength, std::chrono::milliseconds length) noexcept;
 
     //! Stops a simple rumble.
     //!
@@ -258,6 +306,9 @@ class Haptic {
     std::shared_ptr<detail::HapticState> state_;       // Shared with the effects, for an owner.
     Joystick joystick_;                                // The reference to the joystick of openFromJoystick.
 };
+
+//! Lets Haptic::Features values be combined with the bitwise operators.
+template <> struct IsBitmask<Haptic::Features> : std::true_type {};
 
 //! A force-feedback effect stored on a haptic device.
 //!
@@ -292,6 +343,11 @@ class Haptic {
 //! @see SDL_HapticEffectID
 class HapticEffect {
   public:
+    //! The number of iterations with which run repeats the effect until stop is called.
+    //!
+    //! @see SDL_HAPTIC_INFINITY
+    static constexpr std::uint32_t REPEAT_FOREVER = SDL_HAPTIC_INFINITY;
+
     HapticEffect() noexcept = default;
 
     //! Creates an effect on a haptic device.

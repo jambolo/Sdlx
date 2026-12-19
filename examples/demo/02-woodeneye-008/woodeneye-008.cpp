@@ -344,14 +344,14 @@ class WoodeneyeApp : public Sdlx::Application {
         }
 
         /* The hint must be set before video starts, because the Subsystem initializes it. */
-        Sdlx::Hints::set(SDL_HINT_WINDOWS_RAW_KEYBOARD, "1", SDL_HINT_OVERRIDE);
+        Sdlx::Hints::set(SDL_HINT_WINDOWS_RAW_KEYBOARD, "1", Sdlx::Hints::Priority::OVERRIDE);
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             return Result::FAILURE;
         }
-        if (!Sdlx::Renderer::createWithWindow("examples/demo/woodeneye-008", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/demo/woodeneye-008", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             return Result::FAILURE;
         }
 
@@ -360,7 +360,7 @@ class WoodeneyeApp : public Sdlx::Application {
         initEdges(MAP_BOX_SCALE, edges_);
         debugString_[0] = 0;
 
-        renderer_.setVSync(0);
+        renderer_.setVSync(Sdlx::Renderer::VSYNC_DISABLED);
         window_.setRelativeMouseMode(true);
 
         return Result::CONTINUE;

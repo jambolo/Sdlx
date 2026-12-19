@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <chrono>
 #include <cmath>
 #include <utility>
 
@@ -125,11 +126,11 @@ double Sprite::getRotation() const noexcept { return rotation_; }
 
 //! @details The image is mirrored about the pivot, so the pivot stays at the position.
 //! @param flip The flip mode
-void Sprite::setFlip(SDL_FlipMode flip) noexcept { flip_ = flip; }
+void Sprite::setFlip(FlipMode flip) noexcept { flip_ = flip; }
 
 //! @details The image is mirrored about the pivot.
-//! @return The flip, which is SDL_FLIP_NONE by default.
-SDL_FlipMode Sprite::getFlip() const noexcept { return flip_; }
+//! @return The flip, which is FlipMode::NONE by default.
+FlipMode Sprite::getFlip() const noexcept { return flip_; }
 
 //! @details Each color component of the image is multiplied by the matching value when the sprite is drawn. The values
 //! are stored as given, and are clamped when rendering. The texture's own modulation is not changed.
@@ -158,7 +159,6 @@ SDL_FColor Sprite::getColorMod() const noexcept { return color_; }
 //! with this renderer.
 //! @param renderer The renderer of the texture
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-//! @see SDL_SetTextureColorModFloat, SDL_SetTextureAlphaModFloat
 bool Sprite::draw(Renderer &renderer) const {
     if (!renderer.get()) {
         return SDL_InvalidParamError("renderer");
@@ -175,8 +175,10 @@ bool Sprite::draw(Renderer &renderer) const {
     } else if (!texture_.getSize(src.w, src.h)) {
         return false;
     }
-    float const ox = (flip_ & SDL_FLIP_HORIZONTAL) ? src.w - origin_.x : origin_.x;
-    float const oy = (flip_ & SDL_FLIP_VERTICAL) ? src.h - origin_.y : origin_.y;
+    bool const flipX = flip_ == FlipMode::HORIZONTAL || flip_ == FlipMode::HORIZONTAL_AND_VERTICAL;
+    bool const flipY = flip_ == FlipMode::VERTICAL || flip_ == FlipMode::HORIZONTAL_AND_VERTICAL;
+    float const ox = flipX ? src.w - origin_.x : origin_.x;
+    float const oy = flipY ? src.h - origin_.y : origin_.y;
     SDL_FPoint const pivot{ox * scale_.x, oy * scale_.y};
     SDL_FRect const dst{position_.x - pivot.x, position_.y - pivot.y, src.w * scale_.x, src.h * scale_.y};
 
@@ -203,11 +205,11 @@ SpriteAnimation::SpriteAnimation(TextureAtlas const &atlas, std::vector<Frame> c
     for (Frame const &frame : frames_) {
         regions_.push_back(*atlas.getRegion(frame.region));
         starts_.push_back(duration_);
-        duration_ += frame.duration;
+        duration_ += frame.duration.count();
     }
     cycle_ = duration_;
     if (mode_ == Mode::PING_PONG && frames_.size() >= 2) {
-        cycle_ = 2.0 * duration_ - frames_.front().duration - frames_.back().duration;
+        cycle_ = 2.0 * duration_ - frames_.front().duration.count() - frames_.back().duration.count();
     }
 }
 
@@ -228,7 +230,7 @@ std::shared_ptr<SpriteAnimation const> SpriteAnimation::create(TextureAtlas cons
             SDL_SetError("Invalid atlas region");
             return nullptr;
         }
-        if (!std::isfinite(frame.duration) || frame.duration < 0.0) {
+        if (!std::isfinite(frame.duration.count()) || frame.duration.count() < 0.0) {
             SDL_SetError("Invalid frame duration");
             return nullptr;
         }
@@ -261,20 +263,24 @@ TextureAtlas::Region const &SpriteAnimation::getFrameRegion(std::size_t index) c
 Texture const &SpriteAnimation::getTexture() const noexcept { return texture_; }
 
 //! @details It is the sum of the frame durations.
-//! @return The duration of one forward pass, in seconds.
-double SpriteAnimation::getDuration() const noexcept { return duration_; }
+//! @return The duration of one forward pass.
+std::chrono::duration<double> SpriteAnimation::getDuration() const noexcept {
+    return std::chrono::duration<double>(duration_);
+}
 
 //! @details It is the duration for LOOP and ONCE, and the forward and backward passes together for PING_PONG.
-//! @return The duration of one cycle, in seconds.
-double SpriteAnimation::getCycleDuration() const noexcept { return cycle_; }
+//! @return The duration of one cycle.
+std::chrono::duration<double> SpriteAnimation::getCycleDuration() const noexcept {
+    return std::chrono::duration<double>(cycle_);
+}
 
 //! @details The time wraps around the cycle for LOOP and PING_PONG; for ONCE, a time past the end gives the last
 //! frame. A time that is negative or not a number counts as 0.
-//! @param time The time, in seconds
+//! @param time The time from the start of the animation
 //! @return The index of the frame in the frames of the animation.
-std::size_t SpriteAnimation::frameAt(double time) const noexcept {
+std::size_t SpriteAnimation::frameAt(std::chrono::duration<double> time) const noexcept {
     std::size_t const n = frames_.size();
-    double t = time;
+    double t = time.count();
     if (!(t > 0.0)) {
         t = 0.0;
     }
@@ -314,7 +320,7 @@ void AnimatedSprite::setAnimation(std::shared_ptr<SpriteAnimation const> animati
         setTexture(Texture{});
         return;
     }
-    frame_ = animation_->frameAt(0.0);
+    frame_ = animation_->frameAt(std::chrono::duration<double>::zero());
     applyFrame();
 }
 
@@ -341,14 +347,17 @@ void AnimatedSprite::restart() {
     }
 }
 
-//! @details Call it with the time that has passed, usually once per frame of the main loop. The time wraps around the
+//! @details Call it with the time that has passed, usually once per frame of the main loop. Any std::chrono duration
+//! converts to the parameter, such as the difference of two std::chrono::steady_clock times. The time wraps around the
 //! cycle for LOOP and PING_PONG, and stops at the end for ONCE. The sprite then shows the frame at the new time.
 //!
 //! It does nothing if the sprite is paused, if it has no animation, if the duration of the animation is 0, or if the
 //! time is negative or not finite. The cost does not depend on the size of the step.
-//! @param seconds The time to advance, in seconds
-void AnimatedSprite::advance(double seconds) {
-    if (!playing_ || !animation_ || !std::isfinite(seconds) || seconds < 0.0 || animation_->getDuration() <= 0.0) {
+//! @param elapsed The time to advance
+void AnimatedSprite::advance(std::chrono::duration<double> elapsed) {
+    double const seconds = elapsed.count();
+    if (!playing_ || !animation_ || !std::isfinite(seconds) || seconds < 0.0 ||
+        animation_->getDuration().count() <= 0.0) {
         return;
     }
     setTime(time_ + seconds);
@@ -358,9 +367,10 @@ void AnimatedSprite::advance(double seconds) {
 //! the end for ONCE. It works also while the sprite is paused, and does not change whether it plays.
 //!
 //! It fails, changing nothing and setting no error, if there is no animation or the time is negative or not finite.
-//! @param seconds The time, in seconds from the start of the animation
+//! @param time The time from the start of the animation
 //! @return true on success, false on failure.
-bool AnimatedSprite::seekTime(double seconds) {
+bool AnimatedSprite::seekTime(std::chrono::duration<double> time) {
+    double const seconds = time.count();
     if (!animation_ || !std::isfinite(seconds) || seconds < 0.0) {
         return false;
     }
@@ -382,15 +392,15 @@ bool AnimatedSprite::seekFrame(std::size_t index) {
     double start = 0.0;
     std::vector<SpriteAnimation::Frame> const &frames = animation_->getFrames();
     for (std::size_t i = 0; i < index; ++i) {
-        start += frames[i].duration;
+        start += frames[i].duration.count();
     }
     setTime(start);
     return true;
 }
 
 //! @details For LOOP and PING_PONG it is less than the cycle duration; for ONCE it stops at the duration.
-//! @return The position within the cycle, in seconds.
-double AnimatedSprite::getTime() const noexcept { return time_; }
+//! @return The position within the cycle.
+std::chrono::duration<double> AnimatedSprite::getTime() const noexcept { return std::chrono::duration<double>(time_); }
 
 //! @details It is an index in the frames of the animation.
 //! @return The index of the current frame, or 0 without an animation.
@@ -399,7 +409,8 @@ std::size_t AnimatedSprite::getFrameIndex() const noexcept { return frame_; }
 //! @details It is false for LOOP and PING_PONG animations, and without an animation.
 //! @return true if the animation is ONCE and has reached its end.
 bool AnimatedSprite::isFinished() const noexcept {
-    return animation_ && animation_->getMode() == SpriteAnimation::Mode::ONCE && time_ >= animation_->getDuration();
+    return animation_ && animation_->getMode() == SpriteAnimation::Mode::ONCE &&
+           time_ >= animation_->getDuration().count();
 }
 
 // Copies the region of the current frame and the texture of the animation into the base Sprite.
@@ -411,13 +422,13 @@ void AnimatedSprite::applyFrame() {
 // Reduces the time to the cycle (fmod for LOOP and PING_PONG, a clamp to the duration for ONCE), so any step takes
 // constant time, then applies the frame shown at that time if it changed.
 void AnimatedSprite::setTime(double time) {
-    double const cycle = animation_->getCycleDuration();
+    double const cycle = animation_->getCycleDuration().count();
     if (animation_->getMode() == SpriteAnimation::Mode::ONCE) {
-        time_ = std::min(time, animation_->getDuration());
+        time_ = std::min(time, animation_->getDuration().count());
     } else {
         time_ = cycle > 0.0 ? std::fmod(time, cycle) : 0.0;
     }
-    std::size_t const frame = animation_->frameAt(time_);
+    std::size_t const frame = animation_->frameAt(std::chrono::duration<double>(time_));
     if (frame != frame_) {
         frame_ = frame;
         applyFrame();

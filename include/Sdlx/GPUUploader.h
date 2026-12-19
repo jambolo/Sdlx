@@ -22,8 +22,8 @@ class GPUCommandBuffer;
 //! into upload transfer buffers at once, so the caller's memory can be reused or freed as soon as they return. Nothing
 //! reaches the GPU until the uploads are recorded in a command buffer and that command buffer is submitted: record
 //! adds them to the caller's command buffer, and submit, submitAndAcquireFence and submitAndWait record them in a
-//! command buffer of their own and submit it. Command buffers acquired after that see
-//! the uploaded data. The uploader can then be used for the next batch.
+//! command buffer of their own and submit it. Command buffers acquired after that see the uploaded data. The uploader
+//! can then be used for the next batch.
 //!
 //! @code{.cpp}
 //! GPUUploader uploader(device);
@@ -57,7 +57,6 @@ class GPUUploader {
     //! Creates an uploader for a device.
     explicit GPUUploader(GPUDevice const &device, std::uint32_t chunkSize = DEFAULT_CHUNK_SIZE);
 
-    //! Creates an empty uploader.
     GPUUploader() noexcept;
 
     //! Destroys the uploader.

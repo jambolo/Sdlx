@@ -9,14 +9,17 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdint>
 #include <string>
 #include <type_traits>
+#include <utility>
 
 using Sdlx::Event;
 
 static_assert(std::is_trivially_copyable_v<Event>, "Event must be a plain value");
 static_assert(std::is_nothrow_default_constructible_v<Event>, "Event must be nothrow constructible");
+static_assert(noexcept(std::declval<Event const &>().getDescription()), "Event::getDescription must not throw");
 static_assert(!std::is_convertible_v<std::uint32_t, Event>, "Creating an event from a type must be explicit");
 static_assert(!std::is_convertible_v<SDL_Event, Event>, "Wrapping an SDL_Event must be explicit");
 static_assert(!std::is_convertible_v<Event, SDL_Event>, "Event must not convert implicitly");
@@ -25,16 +28,16 @@ static_assert(!std::is_convertible_v<Event, SDL_Event>, "Event must not convert 
 
 TEST(EventTest, DefaultIsZero) {
     Event e;
-    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_FIRST));
-    EXPECT_EQ(e.timestamp(), 0u);
+    EXPECT_EQ(e.type(), Sdlx::Event::Type::FIRST);
+    EXPECT_EQ(e.timestamp(), std::chrono::nanoseconds::zero());
     EXPECT_EQ(e->common.reserved, 0u);
 }
 
 TEST(EventTest, CreatesAnEventOfAType) {
-    Event e(SDL_EVENT_QUIT);
-    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_QUIT));
+    Event e(Sdlx::Event::Type::QUIT);
+    EXPECT_EQ(e.type(), Sdlx::Event::Type::QUIT);
     EXPECT_EQ(e->type, static_cast<std::uint32_t>(SDL_EVENT_QUIT));
-    EXPECT_EQ(e.timestamp(), 0u);
+    EXPECT_EQ(e.timestamp(), std::chrono::nanoseconds::zero());
 }
 
 TEST(EventTest, CopiesAnSDLEvent) {
@@ -42,13 +45,13 @@ TEST(EventTest, CopiesAnSDLEvent) {
     raw.type = SDL_EVENT_KEY_DOWN;
     raw.key.key = SDLK_A;
     Event e(raw);
-    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_KEY_DOWN));
+    EXPECT_EQ(e.type(), Sdlx::Event::Type::KEY_DOWN);
     EXPECT_EQ(e->key.key, SDLK_A);
     EXPECT_NE(e.get(), &raw);
 }
 
 TEST(EventTest, CopiesAreIndependent) {
-    Event a(SDL_EVENT_KEY_DOWN);
+    Event a(Sdlx::Event::Type::KEY_DOWN);
     a->key.key = SDLK_A;
     Event b = a;
     b->key.key = SDLK_B;
@@ -57,13 +60,13 @@ TEST(EventTest, CopiesAreIndependent) {
 }
 
 TEST(EventTest, Description) {
-    Event e(SDL_EVENT_QUIT);
+    Event e(Sdlx::Event::Type::QUIT);
     std::string const description = e.getDescription();
     EXPECT_NE(description.find("SDL_EVENT_QUIT"), std::string::npos) << description;
 }
 
 TEST(EventTest, NoWindow) {
-    Event e(SDL_EVENT_QUIT);
+    Event e(Sdlx::Event::Type::QUIT);
     EXPECT_FALSE(e.getWindow());
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
@@ -96,111 +99,131 @@ bool SDLCALL countAndDropUser(void *userdata, SDL_Event *event) {
 } // namespace
 
 TEST_F(EventWithQueueTest, PushThenPoll) {
-    Event sent(SDL_EVENT_USER);
+    Event sent(Sdlx::Event::Type::USER);
     sent->user.code = 42;
     EXPECT_TRUE(sent.push());
-    EXPECT_NE(sent.timestamp(), 0u); // push sets a missing timestamp
+    EXPECT_NE(sent.timestamp(), std::chrono::nanoseconds::zero()); // push sets a missing timestamp
 
     Event received;
     ASSERT_TRUE(received.poll());
-    EXPECT_EQ(received.type(), static_cast<std::uint32_t>(SDL_EVENT_USER));
+    EXPECT_EQ(received.type(), Sdlx::Event::Type::USER);
     EXPECT_EQ(received->user.code, 42);
     EXPECT_EQ(received.timestamp(), sent.timestamp());
 }
 
 TEST_F(EventWithQueueTest, PollWithoutAnEventLeavesItUnchanged) {
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
-    Event e(SDL_EVENT_USER);
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
+    Event e(Sdlx::Event::Type::USER);
     e->user.code = 7;
     EXPECT_FALSE(e.poll());
-    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_USER));
+    EXPECT_EQ(e.type(), Sdlx::Event::Type::USER);
     EXPECT_EQ(e->user.code, 7);
 }
 
 TEST_F(EventWithQueueTest, Wait) {
-    Event sent(SDL_EVENT_USER);
+    Event sent(Sdlx::Event::Type::USER);
     ASSERT_TRUE(sent.push());
     Event received;
     EXPECT_TRUE(received.wait());
-    EXPECT_EQ(received.type(), static_cast<std::uint32_t>(SDL_EVENT_USER));
+    EXPECT_EQ(received.type(), Sdlx::Event::Type::USER);
 }
 
 TEST_F(EventWithQueueTest, WaitTimeout) {
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     Event e;
-    EXPECT_FALSE(e.waitTimeout(0));
-    Event sent(SDL_EVENT_USER);
+    EXPECT_FALSE(e.waitTimeout(std::chrono::milliseconds(0)));
+    Event sent(Sdlx::Event::Type::USER);
     ASSERT_TRUE(sent.push());
-    EXPECT_TRUE(e.waitTimeout(100));
-    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_USER));
+    EXPECT_TRUE(e.waitTimeout(std::chrono::milliseconds(100)));
+    EXPECT_EQ(e.type(), Sdlx::Event::Type::USER);
+
+    // A negative time waits for as long as it takes, and a time too long to count is shortened; neither is refused
+    ASSERT_TRUE(sent.push());
+    EXPECT_TRUE(e.waitTimeout(std::chrono::milliseconds(-1)));
+    ASSERT_TRUE(sent.push());
+    EXPECT_TRUE(e.waitTimeout(std::chrono::hours(24 * 365)));
+    ASSERT_TRUE(sent.push());
+    EXPECT_TRUE(e.waitTimeout(std::chrono::seconds(1)));
+}
+
+static_assert(std::is_same_v<decltype(std::declval<Event const &>().timestamp()), std::chrono::nanoseconds>,
+              "An event's time is a std::chrono duration");
+
+TEST_F(EventWithQueueTest, TimestampIsTheEventsTime) {
+    Event e(Sdlx::Event::Type::USER);
+    e->common.timestamp = 1500000000u;
+    EXPECT_EQ(e.timestamp(), std::chrono::milliseconds(1500));
 }
 
 TEST_F(EventWithQueueTest, HasAndFlush) {
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
-    EXPECT_FALSE(Event::has(SDL_EVENT_USER));
-    Event e(SDL_EVENT_USER);
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
+    EXPECT_FALSE(Event::has(Sdlx::Event::Type::USER));
+    Event e(Sdlx::Event::Type::USER);
     ASSERT_TRUE(e.push());
-    EXPECT_TRUE(Event::has(SDL_EVENT_USER));
-    EXPECT_TRUE(Event::has(SDL_EVENT_USER, SDL_EVENT_LAST));
-    EXPECT_FALSE(Event::has(SDL_EVENT_QUIT));
-    Event::flush(SDL_EVENT_USER);
-    EXPECT_FALSE(Event::has(SDL_EVENT_USER));
+    EXPECT_TRUE(Event::has(Sdlx::Event::Type::USER));
+    EXPECT_TRUE(Event::has(Sdlx::Event::Type::USER, Sdlx::Event::Type::LAST));
+    EXPECT_FALSE(Event::has(Sdlx::Event::Type::QUIT));
+    Event::flush(Sdlx::Event::Type::USER);
+    EXPECT_FALSE(Event::has(Sdlx::Event::Type::USER));
 
     ASSERT_TRUE(e.push());
-    Event::flush(SDL_EVENT_USER, SDL_EVENT_LAST);
-    EXPECT_FALSE(Event::has(SDL_EVENT_USER));
+    Event::flush(Sdlx::Event::Type::USER, Sdlx::Event::Type::LAST);
+    EXPECT_FALSE(Event::has(Sdlx::Event::Type::USER));
 }
 
 TEST_F(EventWithQueueTest, Peep) {
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     SDL_Event events[2]{};
     events[0].type = SDL_EVENT_USER;
     events[1].type = SDL_EVENT_USER;
-    EXPECT_EQ(Event::peep(events, 2, SDL_ADDEVENT, 0, 0), 2);
-    EXPECT_EQ(Event::peep(nullptr, 0, SDL_PEEKEVENT, SDL_EVENT_USER, SDL_EVENT_USER), 2);
+    EXPECT_EQ(
+        Event::peep(events, 2, Sdlx::Event::Action::ADD_EVENT, Sdlx::Event::Type::FIRST, Sdlx::Event::Type::FIRST), 2);
+    EXPECT_EQ(
+        Event::peep(nullptr, 0, Sdlx::Event::Action::PEEK_EVENT, Sdlx::Event::Type::USER, Sdlx::Event::Type::USER), 2);
     SDL_Event taken[2]{};
-    EXPECT_EQ(Event::peep(taken, 2, SDL_GETEVENT, SDL_EVENT_USER, SDL_EVENT_USER), 2);
-    EXPECT_FALSE(Event::has(SDL_EVENT_USER));
+    EXPECT_EQ(Event::peep(taken, 2, Sdlx::Event::Action::GET_EVENT, Sdlx::Event::Type::USER, Sdlx::Event::Type::USER),
+              2);
+    EXPECT_FALSE(Event::has(Sdlx::Event::Type::USER));
 }
 
 TEST_F(EventWithQueueTest, DisablingATypeRemovesItsEvents) {
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
-    EXPECT_TRUE(Event::isEnabled(SDL_EVENT_USER));
-    Event e(SDL_EVENT_USER);
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
+    EXPECT_TRUE(Event::isEnabled(Sdlx::Event::Type::USER));
+    Event e(Sdlx::Event::Type::USER);
     ASSERT_TRUE(e.push());
-    Event::setEnabled(SDL_EVENT_USER, false);
-    EXPECT_FALSE(Event::isEnabled(SDL_EVENT_USER));
-    EXPECT_FALSE(Event::has(SDL_EVENT_USER));
+    Event::setEnabled(Sdlx::Event::Type::USER, false);
+    EXPECT_FALSE(Event::isEnabled(Sdlx::Event::Type::USER));
+    EXPECT_FALSE(Event::has(Sdlx::Event::Type::USER));
 
     // Disabling stops only SDL's own events. Pushed events are still queued.
     EXPECT_TRUE(e.push());
-    EXPECT_TRUE(Event::has(SDL_EVENT_USER));
-    Event::setEnabled(SDL_EVENT_USER, true);
-    EXPECT_TRUE(Event::isEnabled(SDL_EVENT_USER));
+    EXPECT_TRUE(Event::has(Sdlx::Event::Type::USER));
+    Event::setEnabled(Sdlx::Event::Type::USER, true);
+    EXPECT_TRUE(Event::isEnabled(Sdlx::Event::Type::USER));
 }
 
 TEST_F(EventWithQueueTest, FailedWaitLeavesItUnchanged) {
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
-    Event e(SDL_EVENT_USER);
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
+    Event e(Sdlx::Event::Type::USER);
     e->user.code = 7;
-    EXPECT_FALSE(e.waitTimeout(0));
-    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_USER));
+    EXPECT_FALSE(e.waitTimeout(std::chrono::milliseconds(0)));
+    EXPECT_EQ(e.type(), Sdlx::Event::Type::USER);
     EXPECT_EQ(e->user.code, 7);
 }
 
 TEST_F(EventWithQueueTest, RegisteredEvents) {
-    std::uint32_t const type = Event::registerEvents(2);
-    ASSERT_NE(type, 0u);
-    EXPECT_GE(type, static_cast<std::uint32_t>(SDL_EVENT_USER));
-    Event sent(type + 1);
+    Sdlx::Event::Type const type = Event::registerEvents(2);
+    ASSERT_NE(type, Sdlx::Event::Type::FIRST);
+    EXPECT_GE(type, Sdlx::Event::Type::USER);
+    Event sent(static_cast<Sdlx::Event::Type>(static_cast<std::uint32_t>(type) + 1));
     ASSERT_TRUE(sent.push());
     Event received;
     ASSERT_TRUE(received.poll());
-    EXPECT_EQ(received.type(), type + 1);
+    EXPECT_EQ(static_cast<std::uint32_t>(received.type()), static_cast<std::uint32_t>(type) + 1);
 }
 
 TEST_F(EventWithQueueTest, Filter) {
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     int count = 0;
     Event::setFilter(countAndDropUser, &count);
     SDL_EventFilter filter = nullptr;
@@ -209,12 +232,12 @@ TEST_F(EventWithQueueTest, Filter) {
     EXPECT_EQ(filter, &countAndDropUser);
     EXPECT_EQ(userdata, &count);
 
-    Event user(SDL_EVENT_USER);
+    Event user(Sdlx::Event::Type::USER);
     EXPECT_FALSE(user.push());
-    EXPECT_FALSE(Event::has(SDL_EVENT_USER));
-    Event quit(SDL_EVENT_QUIT);
+    EXPECT_FALSE(Event::has(Sdlx::Event::Type::USER));
+    Event quit(Sdlx::Event::Type::QUIT);
     EXPECT_TRUE(quit.push());
-    EXPECT_TRUE(Event::has(SDL_EVENT_QUIT));
+    EXPECT_TRUE(Event::has(Sdlx::Event::Type::QUIT));
     EXPECT_EQ(count, 2);
 
     Event::setFilter(nullptr, nullptr);
@@ -222,12 +245,12 @@ TEST_F(EventWithQueueTest, Filter) {
 }
 
 TEST_F(EventWithQueueTest, Watch) {
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     int count = 0;
     ASSERT_TRUE(Event::addWatch(countAndDropUser, &count));
-    Event user(SDL_EVENT_USER);
+    Event user(Sdlx::Event::Type::USER);
     EXPECT_TRUE(user.push()); // a watch can't drop events
-    EXPECT_TRUE(Event::has(SDL_EVENT_USER));
+    EXPECT_TRUE(Event::has(Sdlx::Event::Type::USER));
     EXPECT_EQ(count, 1);
     Event::removeWatch(countAndDropUser, &count);
     EXPECT_TRUE(user.push());
@@ -235,16 +258,16 @@ TEST_F(EventWithQueueTest, Watch) {
 }
 
 TEST_F(EventWithQueueTest, FilterQueue) {
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
-    Event user(SDL_EVENT_USER);
-    Event quit(SDL_EVENT_QUIT);
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
+    Event user(Sdlx::Event::Type::USER);
+    Event quit(Sdlx::Event::Type::QUIT);
     ASSERT_TRUE(user.push());
     ASSERT_TRUE(quit.push());
     int count = 0;
     Event::filterQueue(countAndDropUser, &count);
     EXPECT_EQ(count, 2);
-    EXPECT_FALSE(Event::has(SDL_EVENT_USER));
-    EXPECT_TRUE(Event::has(SDL_EVENT_QUIT));
+    EXPECT_FALSE(Event::has(Sdlx::Event::Type::USER));
+    EXPECT_TRUE(Event::has(Sdlx::Event::Type::QUIT));
 }
 
 TEST_F(EventWithQueueTest, RendererConvertsAnEvent) {
@@ -252,9 +275,9 @@ TEST_F(EventWithQueueTest, RendererConvertsAnEvent) {
     ASSERT_TRUE(target);
     Sdlx::Renderer renderer(target);
     ASSERT_TRUE(renderer);
-    Event e(SDL_EVENT_QUIT);
+    Event e(Sdlx::Event::Type::QUIT);
     EXPECT_TRUE(renderer.convertEventToRenderCoordinates(e));
-    EXPECT_EQ(e.type(), static_cast<std::uint32_t>(SDL_EVENT_QUIT));
+    EXPECT_EQ(e.type(), Sdlx::Event::Type::QUIT);
 }
 
 namespace {
@@ -264,7 +287,7 @@ class EventWindow : public ::testing::Test {
   protected:
     void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             GTEST_SKIP() << SDL_GetError();
         }
@@ -281,9 +304,9 @@ class EventWindow : public ::testing::Test {
 } // namespace
 
 TEST_F(EventWindow, WindowEventGivesBorrowedWindow) {
-    Sdlx::Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w) << SDL_GetError();
-    Event e(SDL_EVENT_WINDOW_SHOWN);
+    Event e(Sdlx::Event::Type::WINDOW_SHOWN);
     e->window.windowID = w.getID();
     Sdlx::Window b = e.getWindow();
     EXPECT_EQ(b.get(), w.get());
@@ -302,9 +325,9 @@ TEST_F(EventWindow, WindowEventGivesBorrowedWindow) {
 }
 
 TEST_F(EventWindow, KeyEventGivesItsWindow) {
-    Sdlx::Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w) << SDL_GetError();
-    Event e(SDL_EVENT_KEY_DOWN);
+    Event e(Sdlx::Event::Type::KEY_DOWN);
     e->key.windowID = w.getID();
     Sdlx::Window b = e.getWindow();
     EXPECT_EQ(b.get(), w.get());
@@ -312,9 +335,9 @@ TEST_F(EventWindow, KeyEventGivesItsWindow) {
 }
 
 TEST_F(EventWindow, ZeroWindowIdGivesEmptyWindow) {
-    Sdlx::Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w) << SDL_GetError();
-    Event e(SDL_EVENT_WINDOW_SHOWN);
+    Event e(Sdlx::Event::Type::WINDOW_SHOWN);
     e->window.windowID = 0;
     EXPECT_FALSE(e.getWindow());
     EXPECT_TRUE(w);

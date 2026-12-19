@@ -27,8 +27,8 @@ class SpriteTest : public ::testing::Test {
         fill(4, 4, 4, 4, 255, 255, 255);
         fill(8, 0, 8, 8, 255, 255, 0);
         texture = Sdlx::Texture(renderer, pixels);
-        texture.setScaleMode(SDL_SCALEMODE_NEAREST);
-        texture.setBlendMode(SDL_BLENDMODE_BLEND);
+        texture.setScaleMode(Sdlx::ScaleMode::NEAREST);
+        texture.setBlendMode(Sdlx::BlendMode::BLEND);
         atlas = TextureAtlas(texture);
         atlas.addRegion("a", SDL_FRect{0.0f, 0.0f, 8.0f, 8.0f});
         atlas.addRegion("b", SDL_FRect{8.0f, 0.0f, 8.0f, 8.0f});
@@ -170,7 +170,7 @@ TEST_F(SpriteTest, Rotation180AboutPivot) {
 TEST_F(SpriteTest, FlipHorizontal) {
     Sprite sprite(atlas, "a");
     sprite.setPosition(10.0f, 10.0f);
-    sprite.setFlip(SDL_FLIP_HORIZONTAL);
+    sprite.setFlip(Sdlx::FlipMode::HORIZONTAL);
     ASSERT_TRUE(drawAndFlush(sprite));
     // The pivot is the left edge of the source, which is now the right edge of the image, at the position.
     expectPixel(8, 12, 255, 0, 0);
@@ -183,7 +183,7 @@ TEST_F(SpriteTest, FlipHorizontal) {
 TEST_F(SpriteTest, FlipVertical) {
     Sprite sprite(atlas, "a");
     sprite.setPosition(10.0f, 10.0f);
-    sprite.setFlip(SDL_FLIP_VERTICAL);
+    sprite.setFlip(Sdlx::FlipMode::VERTICAL);
     ASSERT_TRUE(drawAndFlush(sprite));
     expectPixel(12, 8, 255, 0, 0);
     expectPixel(16, 8, 0, 255, 0);
@@ -195,7 +195,7 @@ TEST_F(SpriteTest, FlipVertical) {
 TEST_F(SpriteTest, FlipBoth) {
     Sprite sprite(atlas, "a");
     sprite.setPosition(10.0f, 10.0f);
-    sprite.setFlip(SDL_FLIP_HORIZONTAL_AND_VERTICAL);
+    sprite.setFlip(Sdlx::FlipMode::HORIZONTAL_AND_VERTICAL);
     ASSERT_TRUE(drawAndFlush(sprite));
     expectPixel(8, 8, 255, 0, 0);
     expectPixel(4, 8, 0, 255, 0);
@@ -323,7 +323,7 @@ TEST_F(SpriteTest, GettersReturnWhatSettersStored) {
     sprite.setOrigin(3.5f, 4.5f);
     EXPECT_TRUE(sprite.setScale(2.0f, 4.0f));
     sprite.setRotation(33.0);
-    sprite.setFlip(SDL_FLIP_VERTICAL);
+    sprite.setFlip(Sdlx::FlipMode::VERTICAL);
     sprite.setColorMod(0.1f, 0.2f, 0.3f);
     sprite.setAlphaMod(0.4f);
     EXPECT_EQ(sprite.getPosition().x, 1.5f);
@@ -333,7 +333,7 @@ TEST_F(SpriteTest, GettersReturnWhatSettersStored) {
     EXPECT_EQ(sprite.getScale().x, 2.0f);
     EXPECT_EQ(sprite.getScale().y, 4.0f);
     EXPECT_EQ(sprite.getRotation(), 33.0);
-    EXPECT_EQ(sprite.getFlip(), SDL_FLIP_VERTICAL);
+    EXPECT_EQ(sprite.getFlip(), Sdlx::FlipMode::VERTICAL);
     SDL_FColor const c = sprite.getColorMod();
     EXPECT_EQ(c.r, 0.1f);
     EXPECT_EQ(c.g, 0.2f);
@@ -348,7 +348,7 @@ TEST_F(SpriteTest, Defaults) {
     EXPECT_EQ(sprite.getScale().x, 1.0f);
     EXPECT_EQ(sprite.getScale().y, 1.0f);
     EXPECT_EQ(sprite.getRotation(), 0.0);
-    EXPECT_EQ(sprite.getFlip(), SDL_FLIP_NONE);
+    EXPECT_EQ(sprite.getFlip(), Sdlx::FlipMode::NONE);
     SDL_FColor const c = sprite.getColorMod();
     EXPECT_EQ(c.r, 1.0f);
     EXPECT_EQ(c.g, 1.0f);
@@ -388,7 +388,7 @@ TEST_F(SpriteLifetime, SpriteKeepsTextureAliveAfterAtlasAndCallerTextureAreGone)
     Sprite sprite;
     {
         Sdlx::Texture local(renderer, pixels);
-        local.setScaleMode(SDL_SCALEMODE_NEAREST);
+        local.setScaleMode(Sdlx::ScaleMode::NEAREST);
         TextureAtlas localAtlas(local);
         localAtlas.addRegion("a", SDL_FRect{0.0f, 0.0f, 8.0f, 8.0f});
         sprite = Sprite(localAtlas, "a");

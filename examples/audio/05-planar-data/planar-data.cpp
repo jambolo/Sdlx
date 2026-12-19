@@ -6,6 +6,7 @@
  */
 
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
+#include <Sdlx/AudioDevice.h>
 #include <Sdlx/AudioStream.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
@@ -36,20 +37,20 @@ class PlanarDataApp : public Sdlx::Application {
 
         Sdlx::Session::setAppMetadata("Example Audio Planar Data", "1.0", "com.example.audio-planar-data");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::AUDIO);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/audio/planar-data", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/audio/planar-data", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(640, 480, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
-        stream_ = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+        stream_ = Sdlx::AudioStream::openDevice(Sdlx::AudioDevice::DEFAULT_PLAYBACK, &spec);
         if (!stream_) {
             SDL_Log("Couldn't open audio device stream: %s", SDL_GetError());
             return Result::FAILURE;
@@ -66,9 +67,9 @@ class PlanarDataApp : public Sdlx::Application {
         Sdlx::Event converted = event;
         renderer_.convertEventToRenderCoordinates(converted);
 
-        if (converted.type() == SDL_EVENT_QUIT) {
+        if (converted.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
-        } else if (converted.type() == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+        } else if (converted.type() == Sdlx::Event::Type::MOUSE_BUTTON_DOWN) {
             if (playingSound_ == 0) { /* nothing currently playing? */
                 const SDL_FPoint point = {converted->button.x, converted->button.y};
                 if (SDL_PointInRectFloat(&point, &RECT_LEFT_BUTTON)) { /* clicked left button? */

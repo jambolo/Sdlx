@@ -29,14 +29,14 @@ class ReadAndDrawApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Camera Read and Draw", "1.0", "com.example.camera-read-and-draw");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_CAMERA);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::CAMERA);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/camera/read-and-draw", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/camera/read-and-draw", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -58,11 +58,11 @@ class ReadAndDrawApp : public Sdlx::Application {
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
     Result event(Sdlx::Event const &event) override {
-        if (event.type() == SDL_EVENT_QUIT) {
+        if (event.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
-        } else if (event.type() == SDL_EVENT_CAMERA_DEVICE_APPROVED) {
+        } else if (event.type() == Sdlx::Event::Type::CAMERA_DEVICE_APPROVED) {
             SDL_Log("Camera use approved by user!");
-        } else if (event.type() == SDL_EVENT_CAMERA_DEVICE_DENIED) {
+        } else if (event.type() == Sdlx::Event::Type::CAMERA_DEVICE_DENIED) {
             SDL_Log("Camera use denied by user!");
             return Result::FAILURE;
         }
@@ -81,8 +81,9 @@ class ReadAndDrawApp : public Sdlx::Application {
                we build the texture and resize the window when we get a first frame from the camera. */
             if (!texture_) {
                 window_.setSize(frame->w, frame->h); /* Resize the window to match */
-                renderer_.setLogicalPresentation(frame->w, frame->h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-                texture_ = Sdlx::Texture(renderer_, frame->format, SDL_TEXTUREACCESS_STREAMING, frame->w, frame->h);
+                renderer_.setLogicalPresentation(frame->w, frame->h, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
+                texture_ =
+                    Sdlx::Texture(renderer_, frame->format, Sdlx::Texture::Access::STREAMING, frame->w, frame->h);
             }
 
             if (texture_) {

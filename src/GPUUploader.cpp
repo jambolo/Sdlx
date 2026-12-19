@@ -140,7 +140,7 @@ bool GPUUploader::write(std::size_t index, std::uint32_t offset, bool created, s
 //! @param cycle true to give the buffer new memory if commands submitted earlier still use it, so they keep the old
 //! contents; the parts of the buffer that the upload doesn't cover are then undefined
 //! @return true if the upload was queued (or size is 0), false on failure; call SDL_GetError for the reason.
-//! @see SDL_MapGPUTransferBuffer
+//! @see SDL_CreateGPUTransferBuffer, SDL_MapGPUTransferBuffer
 bool GPUUploader::queueBuffer(GPUBuffer const &destination, std::uint32_t destinationOffset, void const *data,
                               std::uint32_t size, bool cycle) {
     if (!device_) {
@@ -181,9 +181,9 @@ bool GPUUploader::queueBuffer(GPUBuffer const &destination, std::uint32_t destin
 //! in the texture's format.
 //!
 //! It fails if the uploader or the destination is empty, if the texture belongs to another device, if its format isn't
-//! known (a texture that the GPUTexture was given without its description), if the region is empty or outside the
-//! texture, if pixels is nullptr, if the upload is 4 GiB or more, or if the pitch is smaller than a row. On failure,
-//! nothing is queued.
+//! known (a texture that the GPUTexture was given without its description, or with a format that SDL 3.4 doesn't
+//! define), if the region is empty or outside the texture, if pixels is nullptr, if the upload is 4 GiB or more, or if
+//! the pitch is smaller than a row. On failure, nothing is queued.
 //!
 //! @param destination The texture
 //! @param region The region to fill: the mip level, the layer, and the position and size in texels; its texture field
@@ -193,7 +193,7 @@ bool GPUUploader::queueBuffer(GPUBuffer const &destination, std::uint32_t destin
 //! @param cycle true to give the texture new memory if commands submitted earlier still use it, so they keep the old
 //! contents; the parts of the texture that the upload doesn't cover are then undefined
 //! @return true if the upload was queued, false on failure; call SDL_GetError for the reason.
-//! @see SDL_MapGPUTransferBuffer
+//! @see SDL_CreateGPUTransferBuffer, SDL_MapGPUTransferBuffer
 bool GPUUploader::queueTexture(GPUTexture const &destination, SDL_GPUTextureRegion const &region, void const *pixels,
                                std::uint32_t pitch, bool cycle) {
     if (!device_) {
@@ -206,8 +206,11 @@ bool GPUUploader::queueTexture(GPUTexture const &destination, SDL_GPUTextureRegi
         return SDL_SetError("The texture belongs to another GPU device");
     }
     SDL_GPUTextureCreateInfo const info = destination.getInfo();
-    SDL_GPUTextureFormat const format = info.format;
-    if (format == SDL_GPU_TEXTUREFORMAT_INVALID) {
+    GPUTextureFormat const format = static_cast<GPUTextureFormat>(info.format);
+    // 0 for GPUTextureFormat::INVALID and for a format that SDL doesn't define, which a texture that was taken over can
+    // have in its description
+    std::uint32_t const blockSize = GPUTexture::getFormatTexelBlockSize(format);
+    if (blockSize == 0) {
         return SDL_SetError("The texture's format is unknown");
     }
     if (region.w == 0 || region.h == 0 || region.d == 0) {
@@ -233,8 +236,7 @@ bool GPUUploader::queueTexture(GPUTexture const &destination, SDL_GPUTextureRegi
     }
     std::uint32_t const rowBytes = GPUTexture::calculateFormatSize(format, region.w, 1, 1);
     // Block rows, computed from one column of blocks so that the product can not overflow std::uint32_t
-    std::uint32_t const rows =
-        GPUTexture::calculateFormatSize(format, 1, region.h, 1) / GPUTexture::getFormatTexelBlockSize(format);
+    std::uint32_t const rows = GPUTexture::calculateFormatSize(format, 1, region.h, 1) / blockSize;
     std::uint64_t const size = std::uint64_t(rowBytes) * rows * region.d;
     if (size > std::numeric_limits<std::uint32_t>::max()) {
         return SDL_SetError("The upload is too large");
@@ -243,7 +245,7 @@ bool GPUUploader::queueTexture(GPUTexture const &destination, SDL_GPUTextureRegi
     if (pitch != 0 && pitch < rowBytes) {
         return SDL_InvalidParamError("pitch");
     }
-    std::uint32_t const alignment = std::lcm(GPUTexture::getFormatTexelBlockSize(format), 512u);
+    std::uint32_t const alignment = std::lcm(blockSize, 512u);
     std::uint32_t const previousUsed = used_;
     std::size_t index = 0;
     std::uint32_t offset = 0;

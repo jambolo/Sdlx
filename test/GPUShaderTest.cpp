@@ -38,9 +38,10 @@ static_assert(!std::is_constructible_v<GPUShader, SDL_GPUDevice *, SDL_GPUShader
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 // The test vertex shader, in HLSL:
 //
@@ -96,15 +97,15 @@ char const VERTEX_MSL[] = "#include <metal_stdlib>\n"
 
 // Returns the description of the test vertex shader in a format the device accepts, or one with a null code pointer
 // if the device accepts neither format
-SDL_GPUShaderCreateInfo vertexShaderInfo(SDL_GPUShaderFormat formats) {
+SDL_GPUShaderCreateInfo vertexShaderInfo(Sdlx::GPUDevice::ShaderFormat formats) {
     SDL_GPUShaderCreateInfo info{};
     info.stage = SDL_GPU_SHADERSTAGE_VERTEX;
-    if (formats & SDL_GPU_SHADERFORMAT_DXBC) {
+    if (Sdlx::hasAny(formats, Sdlx::GPUDevice::ShaderFormat::DXBC)) {
         info.format = SDL_GPU_SHADERFORMAT_DXBC;
         info.code = VERTEX_DXBC;
         info.code_size = sizeof(VERTEX_DXBC);
         info.entrypoint = "main";
-    } else if (formats & SDL_GPU_SHADERFORMAT_MSL) {
+    } else if (Sdlx::hasAny(formats, Sdlx::GPUDevice::ShaderFormat::MSL)) {
         info.format = SDL_GPU_SHADERFORMAT_MSL;
         info.code = reinterpret_cast<std::uint8_t const *>(VERTEX_MSL);
         info.code_size = std::strlen(VERTEX_MSL);
@@ -128,7 +129,7 @@ TEST(GPUShaderTest, DefaultOwnsNothing) {
 
 TEST(GPUShaderTest, CreatingWithoutADeviceFails) {
     GPUDevice none;
-    GPUShader s(none, vertexShaderInfo(SDL_GPU_SHADERFORMAT_DXBC));
+    GPUShader s(none, vertexShaderInfo(Sdlx::GPUDevice::ShaderFormat::DXBC));
     EXPECT_FALSE(s);
     EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().code_size, 0u);
@@ -136,7 +137,7 @@ TEST(GPUShaderTest, CreatingWithoutADeviceFails) {
 
 TEST(GPUShaderTest, TakingNothingOwnsNothing) {
     GPUDevice none;
-    GPUShader s(none, nullptr, vertexShaderInfo(SDL_GPU_SHADERFORMAT_DXBC));
+    GPUShader s(none, nullptr, vertexShaderInfo(Sdlx::GPUDevice::ShaderFormat::DXBC));
     EXPECT_FALSE(s);
     EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().code_size, 0u);

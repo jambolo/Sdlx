@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Display.h"
+#include "Enums.h"
 #include "Properties.h"
 #include "Surface.h"
 
@@ -8,7 +9,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 namespace Sdlx {
@@ -22,7 +25,7 @@ struct SubsystemHoldState;
 //! A window on the screen.
 //!
 //! A window shows what an application draws and receives the user's input. Create one with a title, a size and
-//! SDL_WINDOW_* flags, or from Properties for more options, then draw to it with a Renderer, a GPUDevice that claims
+//! Window::Flags, or from Properties for more options, then draw to it with a Renderer, a GPUDevice that claims
 //! it, or its surface (getSurface). Its functions get and set its size, position, title and other values, show, hide
 //! and arrange it, confine the keyboard and mouse to it, and start text input on it (TextInput). Events name a window
 //! by its ID (getID); fromID finds the Window for an ID.
@@ -32,7 +35,7 @@ struct SubsystemHoldState;
 //!
 //! @code{.cpp}
 //! Window parent("Editor", 800, 600);
-//! Window menu = parent.createPopup(20, 20, 160, 200, SDL_WINDOW_POPUP_MENU);
+//! Window menu = parent.createPopup(20, 20, 160, 200, Window::Flags::POPUP_MENU);
 //! parent.reset(); // destroys the popup too
 //! if (!menu)
 //! {
@@ -59,10 +62,153 @@ struct SubsystemHoldState;
 //! @see SDL_Window, SDL_DestroyWindow
 class Window {
   public:
+    //! The position that centers the window on the primary display.
+    //!
+    //! @see SDL_WINDOWPOS_CENTERED
+    static constexpr int POSITION_CENTERED = SDL_WINDOWPOS_CENTERED;
+
+    //! The position that lets the window system choose where the window goes.
+    //!
+    //! @see SDL_WINDOWPOS_UNDEFINED
+    static constexpr int POSITION_UNDEFINED = SDL_WINDOWPOS_UNDEFINED;
+
+    //! The surface vertical sync value with which updateSurface doesn't wait for the display's vertical refresh.
+    //!
+    //! @see SDL_WINDOW_SURFACE_VSYNC_DISABLED
+    static constexpr int SURFACE_VSYNC_DISABLED = SDL_WINDOW_SURFACE_VSYNC_DISABLED;
+
+    //! The surface vertical sync value with which updateSurface waits for the vertical refresh unless a frame is late.
+    //!
+    //! @see SDL_WINDOW_SURFACE_VSYNC_ADAPTIVE
+    static constexpr int SURFACE_VSYNC_ADAPTIVE = SDL_WINDOW_SURFACE_VSYNC_ADAPTIVE;
+
+    //! A set of window properties and states.
+    //!
+    //! @see SDL_WindowFlags
+    enum class Flags : SDL_WindowFlags {
+        //! The window is in fullscreen mode.
+        FULLSCREEN = SDL_WINDOW_FULLSCREEN,
+        //! The window can be used with an OpenGL context.
+        OPENGL = SDL_WINDOW_OPENGL,
+        //! The window is hidden behind other windows.
+        OCCLUDED = SDL_WINDOW_OCCLUDED,
+        //! The window is not shown on the desktop or in the taskbar.
+        HIDDEN = SDL_WINDOW_HIDDEN,
+        //! The window has no decorations.
+        BORDERLESS = SDL_WINDOW_BORDERLESS,
+        //! The user can resize the window.
+        RESIZABLE = SDL_WINDOW_RESIZABLE,
+        //! The window is minimized.
+        MINIMIZED = SDL_WINDOW_MINIMIZED,
+        //! The window is maximized.
+        MAXIMIZED = SDL_WINDOW_MAXIMIZED,
+        //! The window has grabbed the mouse.
+        MOUSE_GRABBED = SDL_WINDOW_MOUSE_GRABBED,
+        //! The window has input focus.
+        INPUT_FOCUS = SDL_WINDOW_INPUT_FOCUS,
+        //! The window has mouse focus.
+        MOUSE_FOCUS = SDL_WINDOW_MOUSE_FOCUS,
+        //! The window was not created by SDL.
+        EXTERNAL = SDL_WINDOW_EXTERNAL,
+        //! The window is modal.
+        MODAL = SDL_WINDOW_MODAL,
+        //! The window uses a high pixel density back buffer if possible.
+        HIGH_PIXEL_DENSITY = SDL_WINDOW_HIGH_PIXEL_DENSITY,
+        //! The window has captured the mouse, which is not the same as grabbing it.
+        MOUSE_CAPTURE = SDL_WINDOW_MOUSE_CAPTURE,
+        //! The window has relative mouse mode enabled.
+        MOUSE_RELATIVE_MODE = SDL_WINDOW_MOUSE_RELATIVE_MODE,
+        //! The window stays above other windows.
+        ALWAYS_ON_TOP = SDL_WINDOW_ALWAYS_ON_TOP,
+        //! The window is a utility window, not shown in the taskbar or window list.
+        UTILITY = SDL_WINDOW_UTILITY,
+        //! The window is a tooltip, which never gets focus; it needs a parent window.
+        TOOLTIP = SDL_WINDOW_TOOLTIP,
+        //! The window is a popup menu; it needs a parent window.
+        POPUP_MENU = SDL_WINDOW_POPUP_MENU,
+        //! The window has grabbed the keyboard.
+        KEYBOARD_GRABBED = SDL_WINDOW_KEYBOARD_GRABBED,
+        //! The window fills the web page (Emscripten only).
+        FILL_DOCUMENT = SDL_WINDOW_FILL_DOCUMENT,
+        //! The window can be used for a Vulkan surface.
+        VULKAN = SDL_WINDOW_VULKAN,
+        //! The window can be used for a Metal view.
+        METAL = SDL_WINDOW_METAL,
+        //! The window has a transparent buffer.
+        TRANSPARENT_BACKGROUND = SDL_WINDOW_TRANSPARENT,
+        //! The window can't get focus.
+        NOT_FOCUSABLE = SDL_WINDOW_NOT_FOCUSABLE,
+    };
+
+    //! How a window is flashed to get attention.
+    //!
+    //! @see SDL_FlashOperation
+    enum class FlashOperation : std::underlying_type_t<SDL_FlashOperation> {
+        //! Cancel any window flash state.
+        CANCEL = SDL_FLASH_CANCEL,
+        //! Flash the window briefly to get attention.
+        BRIEFLY = SDL_FLASH_BRIEFLY,
+        //! Flash the window until it gets focus.
+        UNTIL_FOCUSED = SDL_FLASH_UNTIL_FOCUSED,
+    };
+
+    //! What part of a window a point hits.
+    //!
+    //! @see SDL_HitTestResult
+    enum class HitTestResult : std::underlying_type_t<SDL_HitTestResult> {
+        //! Region is normal. No special properties.
+        NORMAL = SDL_HITTEST_NORMAL,
+        //! Region can drag entire window.
+        DRAGGABLE = SDL_HITTEST_DRAGGABLE,
+        //! Region is the resizable top-left corner border.
+        RESIZE_TOP_LEFT = SDL_HITTEST_RESIZE_TOPLEFT,
+        //! Region is the resizable top border.
+        RESIZE_TOP = SDL_HITTEST_RESIZE_TOP,
+        //! Region is the resizable top-right corner border.
+        RESIZE_TOP_RIGHT = SDL_HITTEST_RESIZE_TOPRIGHT,
+        //! Region is the resizable right border.
+        RESIZE_RIGHT = SDL_HITTEST_RESIZE_RIGHT,
+        //! Region is the resizable bottom-right corner border.
+        RESIZE_BOTTOM_RIGHT = SDL_HITTEST_RESIZE_BOTTOMRIGHT,
+        //! Region is the resizable bottom border.
+        RESIZE_BOTTOM = SDL_HITTEST_RESIZE_BOTTOM,
+        //! Region is the resizable bottom-left corner border.
+        RESIZE_BOTTOM_LEFT = SDL_HITTEST_RESIZE_BOTTOMLEFT,
+        //! Region is the resizable left border.
+        RESIZE_LEFT = SDL_HITTEST_RESIZE_LEFT,
+    };
+
+    //! The type of a hit-test callback.
+    //!
+    //! window is the window the callback was set on, as a Window that does not own it. area is the point to test, in
+    //! the window's coordinates. The result says what that point of the window acts as. setHitTest says when the
+    //! callback is called.
+    //!
+    //! @see SDL_HitTest
+    using HitTestCallback = std::function<HitTestResult(Window &window, SDL_Point const &area)>;
+
+    //! The state of a progress bar on a window icon.
+    //!
+    //! @see SDL_ProgressState
+    enum class ProgressState : std::underlying_type_t<SDL_ProgressState> {
+        //! An invalid state, returned on failure.
+        INVALID = SDL_PROGRESS_STATE_INVALID,
+        //! No progress bar is shown.
+        NONE = SDL_PROGRESS_STATE_NONE,
+        //! The progress bar is shown in an indeterminate state.
+        INDETERMINATE = SDL_PROGRESS_STATE_INDETERMINATE,
+        //! The progress bar is shown in a normal state.
+        NORMAL = SDL_PROGRESS_STATE_NORMAL,
+        //! The progress bar is shown in a paused state.
+        PAUSED = SDL_PROGRESS_STATE_PAUSED,
+        //! The progress bar is shown in a state indicating the application had an error.
+        ERROR_STATE = SDL_PROGRESS_STATE_ERROR,
+    };
+
     //! Creates a window.
     //!
     //! @see SDL_CreateWindow
-    Window(char const *title, int width, int height, SDL_WindowFlags flags = 0);
+    Window(char const *title, int width, int height, Flags flags = {});
 
     //! Creates a window from properties.
     //!
@@ -154,7 +300,7 @@ class Window {
     //! Creates a popup window, such as a tooltip or a menu, over this window.
     //!
     //! @see SDL_CreatePopupWindow
-    [[nodiscard]] Window createPopup(int offsetX, int offsetY, int width, int height, SDL_WindowFlags flags) const;
+    [[nodiscard]] Window createPopup(int offsetX, int offsetY, int width, int height, Flags flags) const;
 
     //! @name Window values
     //! These get and set a window's values. A function that returns bool returns false on failure, as when the Window
@@ -175,12 +321,12 @@ class Window {
 
     //! Returns the window's flags.
     //!
-    //! The SDL_WINDOW_* flags tell the window's current state, such as whether it is hidden, minimized, fullscreen or
-    //! has input focus.
+    //! The flags tell the window's current state, such as whether it is hidden, minimized, fullscreen or has input
+    //! focus.
     //!
-    //! @return The window's SDL_WINDOW_* flags, or 0 if the Window is empty.
+    //! @return The window's flags, or no flags if the Window is empty.
     //! @see SDL_GetWindowFlags
-    SDL_WindowFlags getFlags() const { return SDL_GetWindowFlags(get()); }
+    Flags getFlags() const { return static_cast<Flags>(SDL_GetWindowFlags(get())); }
 
     //! Returns the window's properties.
     //!
@@ -239,9 +385,9 @@ class Window {
     //! Requests a new position.
     //!
     //! The request does nothing while the window is maximized or in exclusive fullscreen. The window system may move
-    //! the window later or to another position; an SDL_EVENT_WINDOW_MOVED event reports where it went.
+    //! the window later or to another position; an Event::Type::WINDOW_MOVED event reports where it went.
     //!
-    //! @param x,y The position of the window's client area, or SDL_WINDOWPOS_CENTERED or SDL_WINDOWPOS_UNDEFINED
+    //! @param x,y The position of the window's client area, or POSITION_CENTERED or POSITION_UNDEFINED
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetWindowPosition
     bool setPosition(int x, int y) { return SDL_SetWindowPosition(get(), x, y); }
@@ -258,7 +404,7 @@ class Window {
     //! Requests a new size of the client area.
     //!
     //! The request does nothing while the window is maximized or fullscreen. The window system may resize the window
-    //! later or to another size; an SDL_EVENT_WINDOW_RESIZED event reports the new size.
+    //! later or to another size; an Event::Type::WINDOW_RESIZED event reports the new size.
     //!
     //! @param width,height The size; each must be greater than 0
     //! @return true on success, false on failure; call SDL_GetError for the reason.
@@ -444,8 +590,8 @@ class Window {
 
     //! Sets the shape of the window.
     //!
-    //! The window must have been created with SDL_WINDOW_TRANSPARENT. Pixels where the shape's alpha is 0 are
-    //! transparent to the user and to the mouse.
+    //! The window must have been created with Window::Flags::TRANSPARENT_BACKGROUND. Pixels where the shape's alpha is
+    //! 0 are transparent to the user and to the mouse.
     //!
     //! @param shape The shape, the size of the window, or an empty Surface to remove the shape. It is copied, so it can
     //!              be destroyed afterward.
@@ -455,27 +601,8 @@ class Window {
 
     //! Sets a function that decides which parts of the window act as a title bar or resize borders.
     //!
-    //! This lets the user move or resize a window from its client area, for example a borderless window with a title
-    //! bar of its own. The callback is called while events are processed, at any time and often, so keep it fast.
-    //! Mouse input in an area it marks may go to moving or resizing the window instead of to the application.
-    //! callbackData must stay valid while the callback is set.
-    //!
-    //! @code{.cpp}
-    //! static SDL_HitTestResult SDLCALL dragAnywhere(SDL_Window *, SDL_Point const *, void *)
-    //! {
-    //!     return SDL_HITTEST_DRAGGABLE;
-    //! }
-    //! window.setHitTest(dragAnywhere, nullptr);
-    //! @endcode
-    //!
-    //! @param callback The callback, or nullptr to remove it
-    //! @param callbackData The value passed to the callback
-    //! @return true on success, false on failure; call SDL_GetError for the reason. Platforms that don't support hit
-    //!         testing always fail.
     //! @see SDL_SetWindowHitTest
-    bool setHitTest(SDL_HitTest callback, void *callbackData) {
-        return SDL_SetWindowHitTest(get(), callback, callbackData);
-    }
+    bool setHitTest(HitTestCallback callback) noexcept;
 
     //! Sets the progress state shown on the window's taskbar button.
     //!
@@ -484,15 +611,17 @@ class Window {
     //! @param state The progress state
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetWindowProgressState
-    bool setProgressState(SDL_ProgressState state) { return SDL_SetWindowProgressState(get(), state); }
+    bool setProgressState(ProgressState state) {
+        return SDL_SetWindowProgressState(get(), static_cast<SDL_ProgressState>(state));
+    }
 
     //! Returns the progress state shown on the window's taskbar button.
     //!
     //! The state is the one set with setProgressState.
     //!
-    //! @return The progress state, or SDL_PROGRESS_STATE_INVALID on failure.
+    //! @return The progress state, or Window::ProgressState::INVALID on failure.
     //! @see SDL_GetWindowProgressState
-    SDL_ProgressState getProgressState() const { return SDL_GetWindowProgressState(get()); }
+    ProgressState getProgressState() const { return static_cast<ProgressState>(SDL_GetWindowProgressState(get())); }
 
     //! Sets the progress value shown on the window's taskbar button.
     //!
@@ -521,7 +650,7 @@ class Window {
 
     //! Shows the window.
     //!
-    //! A window created with SDL_WINDOW_HIDDEN, or hidden with hide, appears.
+    //! A window created with Window::Flags::HIDDEN, or hidden with hide, appears.
     //!
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_ShowWindow
@@ -538,7 +667,7 @@ class Window {
     //! Raises the window above other windows and asks for input focus.
     //!
     //! The window system may refuse, especially to take focus from another application. If the window gets focus, an
-    //! SDL_EVENT_WINDOW_FOCUS_GAINED event is sent.
+    //! Event::Type::WINDOW_FOCUS_GAINED event is sent.
     //!
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_RaiseWindow
@@ -546,7 +675,7 @@ class Window {
 
     //! Maximizes the window.
     //!
-    //! Nothing happens if the window isn't resizable. An SDL_EVENT_WINDOW_MAXIMIZED event is sent when the window is
+    //! It fails if the window isn't resizable. An Event::Type::WINDOW_MAXIMIZED event is sent when the window is
     //! maximized.
     //!
     //! @return true on success, false on failure; call SDL_GetError for the reason.
@@ -555,7 +684,7 @@ class Window {
 
     //! Minimizes the window.
     //!
-    //! An SDL_EVENT_WINDOW_MINIMIZED event is sent when the window is minimized.
+    //! An Event::Type::WINDOW_MINIMIZED event is sent when the window is minimized.
     //!
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_MinimizeWindow
@@ -563,7 +692,7 @@ class Window {
 
     //! Restores the size and position of a minimized or maximized window.
     //!
-    //! An SDL_EVENT_WINDOW_RESTORED event is sent when the window is restored.
+    //! An Event::Type::WINDOW_RESTORED event is sent when the window is restored.
     //!
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_RestoreWindow
@@ -571,7 +700,8 @@ class Window {
 
     //! Enters or leaves fullscreen.
     //!
-    //! An SDL_EVENT_WINDOW_ENTER_FULLSCREEN or SDL_EVENT_WINDOW_LEAVE_FULLSCREEN event is sent when the change is made.
+    //! An Event::Type::WINDOW_ENTER_FULLSCREEN or Event::Type::WINDOW_LEAVE_FULLSCREEN event is sent when the change is
+    //! made.
     //!
     //! @param fullscreen true to enter fullscreen, false to leave it
     //! @return true on success, false on failure; call SDL_GetError for the reason.
@@ -585,8 +715,8 @@ class Window {
     //! The changes are those to the window's state, position and size. Where the window system makes them at once,
     //! sync returns at once; otherwise it waits, possibly through an animation, but only up to a time limit.
     //!
-    //! @return true if the changes were made, false if they weren't all made before the time limit (see
-    //!         SDL_HINT_VIDEO_SYNC_WINDOW_OPERATIONS).
+    //! @return true if the changes were made; false if they weren't all made before the time limit, or if the Window
+    //!         is empty.
     //! @see SDL_SyncWindow
     bool sync() { return SDL_SyncWindow(get()); }
 
@@ -597,7 +727,7 @@ class Window {
     //! @param operation How to flash the window
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_FlashWindow
-    bool flash(SDL_FlashOperation operation) { return SDL_FlashWindow(get(), operation); }
+    bool flash(FlashOperation operation) { return SDL_FlashWindow(get(), static_cast<SDL_FlashOperation>(operation)); }
 
     //! Shows the system's window menu at a location.
     //!
@@ -757,7 +887,7 @@ class Window {
     //!
     //! @par Example
     //! @code{.cpp}
-    //! Subsystem video(SDL_INIT_VIDEO);
+    //! Subsystem video(InitFlags::VIDEO);
     //! Window window("My Window", 640, 480);
     //! if (window)
     //! {
@@ -797,7 +927,7 @@ class Window {
     //! It changes nothing while the window isn't fullscreen. If it is, the new mode is a request that the window system
     //! may carry out later; call sync to wait for it.
     //!
-    //! @param mode A mode from SDL_GetFullscreenDisplayModes or SDL_GetClosestFullscreenDisplayMode, or nullptr for
+    //! @param mode A mode from Display::getFullscreenModes or Display::getClosestFullscreenMode, or nullptr for
     //!             borderless fullscreen desktop
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetWindowFullscreenMode
@@ -814,7 +944,7 @@ class Window {
     //! Returns the ICC profile of the window's display.
     //!
     //! @see SDL_GetWindowICCProfile
-    std::vector<std::uint8_t> getICCProfile() const;
+    std::vector<std::uint8_t> getICCProfile() const noexcept;
 
     //! @}
 
@@ -878,7 +1008,7 @@ class Window {
     //! A new surface starts with vertical sync off. Not every value is supported by every driver.
     //!
     //! @param vsync The number of vertical refreshes per update (1 to sync with every refresh),
-    //!              SDL_WINDOW_SURFACE_VSYNC_DISABLED, or SDL_WINDOW_SURFACE_VSYNC_ADAPTIVE
+    //!              SURFACE_VSYNC_DISABLED, or SURFACE_VSYNC_ADAPTIVE
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetWindowSurfaceVSync
     bool setSurfaceVSync(int vsync) { return SDL_SetWindowSurfaceVSync(get(), vsync); }
@@ -906,10 +1036,13 @@ class Window {
     std::shared_ptr<detail::SubsystemHoldState> hold_; // Owner only: the video hold; empty for a borrowed handle.
 };
 
+//! Lets Window::Flags values be combined with the bitwise operators.
+template <> struct IsBitmask<Window::Flags> : std::true_type {};
+
 //! A scoped text input on a window.
 //!
-//! While a TextInput exists, the window receives text input: SDL_EVENT_TEXT_INPUT events with the text typed, and
-//! SDL_EVENT_TEXT_EDITING events while an input method composes text. On some platforms text input also shows the
+//! While a TextInput exists, the window receives text input: Event::Type::TEXT_INPUT events with the text typed, and
+//! Event::Type::TEXT_EDITING events while an input method composes text. On some platforms text input also shows the
 //! screen keyboard or turns on an input method, which can keep some key presses from arriving as key events. Make a
 //! TextInput while a text field has focus, and end it when the field loses focus:
 //!

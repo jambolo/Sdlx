@@ -3,9 +3,11 @@
 #pragma once
 
 #include "Joystick.h"
+#include "Sensor.h"
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -19,7 +21,7 @@ struct SubsystemHoldState;
 //! A joystick that the application attaches and feeds with input.
 //!
 //! A virtual joystick appears to the rest of the application like a real device: Joystick::getAll lists it, it sends
-//! joystick events, and it can be opened as a Joystick, or as a Gamepad if its type is SDL_JOYSTICK_TYPE_GAMEPAD.
+//! joystick events, and it can be opened as a Joystick, or as a Gamepad if its type is Joystick::Type::GAMEPAD.
 //! Describe it with an SDL_VirtualJoystickDesc (its type and its numbers of axes, buttons, hats, trackballs,
 //! touchpads and sensors), then set its controls with setAxis, setButton and the like. Callbacks receive what the
 //! application asks of the device, such as rumble or a change of LED color.
@@ -52,7 +54,7 @@ class VirtualJoystick {
     //!     return true;
     //! };
     //! VirtualJoystick device(desc, std::move(callbacks));
-    //! device.getJoystick().rumble(0xFFFF, 0, 100);
+    //! device.getJoystick().rumble(0xFFFF, 0, std::chrono::milliseconds(100));
     //! @endcode
     //!
     //! The VirtualJoystick keeps the functions until the device is detached, so whatever they refer to must stay
@@ -126,6 +128,8 @@ class VirtualJoystick {
     VirtualJoystick(VirtualJoystick &&other) noexcept;
 
     //! Move-assigns a VirtualJoystick.
+    //!
+    //! @see SDL_DetachVirtualJoystick
     VirtualJoystick &operator=(VirtualJoystick &&other) noexcept;
 
     //! Detaches the device.
@@ -173,7 +177,7 @@ class VirtualJoystick {
     //! Sets the position of a hat.
     //!
     //! @see SDL_SetJoystickVirtualHat
-    bool setHat(int hat, std::uint8_t value) noexcept;
+    bool setHat(int hat, Joystick::Hat value) noexcept;
 
     //! Sets the state of a finger on a touchpad.
     //!
@@ -183,7 +187,8 @@ class VirtualJoystick {
     //! Sends a sample of sensor data.
     //!
     //! @see SDL_SendJoystickVirtualSensorData
-    bool sendSensorData(SDL_SensorType type, std::uint64_t sensorTimestamp, float const *data, int numValues) noexcept;
+    bool sendSensorData(Sensor::Type type, std::chrono::nanoseconds sensorTimestamp, float const *data,
+                        int numValues) noexcept;
 
   private:
     SDL_JoystickID id_ = 0;

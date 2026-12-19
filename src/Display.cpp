@@ -19,7 +19,7 @@ std::vector<Display> Display::getAll() noexcept {
 //!
 //! @par Example
 //! @code{.cpp}
-//! Subsystem video(SDL_INIT_VIDEO);
+//! Subsystem video(InitFlags::VIDEO);
 //! for (Display const &display : Display::getAll())
 //! {
 //!     SDL_Log("Found display named '%s'", display.getName().c_str());

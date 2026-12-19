@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace Sdlx {
@@ -38,6 +39,25 @@ namespace Sdlx {
 //! @warning Do not call SDL_DestroyProperties on the ID that get returns while a Properties owns the set.
 //! @see SDL_PropertiesID
 class Properties {
+  public:
+    //! The type of a property value.
+    //!
+    //! @see SDL_PropertyType
+    enum class Type : std::underlying_type_t<SDL_PropertyType> {
+        //! No property.
+        INVALID = SDL_PROPERTY_TYPE_INVALID,
+        //! A pointer.
+        POINTER = SDL_PROPERTY_TYPE_POINTER,
+        //! A string.
+        STRING = SDL_PROPERTY_TYPE_STRING,
+        //! A 64-bit integer.
+        NUMBER = SDL_PROPERTY_TYPE_NUMBER,
+        //! A floating-point number.
+        FLOAT = SDL_PROPERTY_TYPE_FLOAT,
+        //! A boolean.
+        BOOLEAN = SDL_PROPERTY_TYPE_BOOLEAN,
+    };
+
   private:
     struct LockState;
 
@@ -202,7 +222,7 @@ class Properties {
     //! Returns the type of a property.
     //!
     //! @see SDL_GetPropertyType
-    SDL_PropertyType getType(char const *name) const noexcept;
+    Type getType(char const *name) const noexcept;
 
     //! Returns the value of a pointer property.
     //!

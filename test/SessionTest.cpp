@@ -50,7 +50,7 @@ constexpr auto DEADLINE = std::chrono::seconds(5);
 
 TEST_F(SessionTest, InitsAndQuits) {
     {
-        Sdlx::Session session(SDL_INIT_EVENTS);
+        Sdlx::Session session(Sdlx::InitFlags::EVENTS);
         EXPECT_TRUE(session);
         EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
     }
@@ -66,18 +66,18 @@ TEST_F(SessionTest, DefaultInitsNothing) {
 TEST_F(SessionTest, FailedInitIsEmpty) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
     SDL_ClearError();
-    Sdlx::Session session(SDL_INIT_VIDEO);
+    Sdlx::Session session(Sdlx::InitFlags::VIDEO);
     EXPECT_FALSE(session);
     EXPECT_STRNE(SDL_GetError(), "");
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
 TEST_F(SessionTest, FailedSessionQuitsNothing) {
-    Sdlx::Subsystem events(SDL_INIT_EVENTS);
+    Sdlx::Subsystem events(Sdlx::InitFlags::EVENTS);
     ASSERT_TRUE(events);
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
     {
-        Sdlx::Session session(SDL_INIT_VIDEO);
+        Sdlx::Session session(Sdlx::InitFlags::VIDEO);
         EXPECT_FALSE(session);
     }
     EXPECT_TRUE(events);
@@ -85,10 +85,10 @@ TEST_F(SessionTest, FailedSessionQuitsNothing) {
 }
 
 TEST_F(SessionTest, KeepsSubsystemUp) {
-    Sdlx::Session session(SDL_INIT_EVENTS);
+    Sdlx::Session session(Sdlx::InitFlags::EVENTS);
     ASSERT_TRUE(session);
     {
-        Sdlx::Subsystem events(SDL_INIT_EVENTS);
+        Sdlx::Subsystem events(Sdlx::InitFlags::EVENTS);
         EXPECT_TRUE(events);
         events.reset();
     }
@@ -99,9 +99,9 @@ TEST_F(SessionLifetime, EndingQuitsSdl) {
     Sdlx::Subsystem events;
     std::uint64_t number = 0;
     {
-        Sdlx::Session session(SDL_INIT_EVENTS);
+        Sdlx::Session session(Sdlx::InitFlags::EVENTS);
         ASSERT_TRUE(session);
-        events = Sdlx::Subsystem(SDL_INIT_EVENTS);
+        events = Sdlx::Subsystem(Sdlx::InitFlags::EVENTS);
         EXPECT_TRUE(events);
         number = Sdlx::detail::currentSession();
         EXPECT_TRUE(Sdlx::detail::isCurrentSession(number));
@@ -110,19 +110,19 @@ TEST_F(SessionLifetime, EndingQuitsSdl) {
     EXPECT_EQ(SDL_WasInit(0), 0u);
     EXPECT_FALSE(Sdlx::detail::isCurrentSession(number));
     {
-        Sdlx::Session again(SDL_INIT_EVENTS);
+        Sdlx::Session again(Sdlx::InitFlags::EVENTS);
         EXPECT_TRUE(again);
-        Sdlx::Subsystem fresh(SDL_INIT_EVENTS);
+        Sdlx::Subsystem fresh(Sdlx::InitFlags::EVENTS);
         EXPECT_TRUE(fresh);
     }
 }
 
 TEST_F(SessionLifetime, StaleSessionQuitsNothing) {
     std::optional<Sdlx::Session> session;
-    session.emplace(SDL_INIT_EVENTS);
+    session.emplace(Sdlx::InitFlags::EVENTS);
     SDL_Quit();
     EXPECT_FALSE(*session);
-    Sdlx::Subsystem fresh(SDL_INIT_EVENTS);
+    Sdlx::Subsystem fresh(Sdlx::InitFlags::EVENTS);
     ASSERT_TRUE(fresh);
     session.reset();
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
@@ -130,13 +130,13 @@ TEST_F(SessionLifetime, StaleSessionQuitsNothing) {
 
 TEST_F(SessionLifetime, NestedInnerEndsOuter) {
     std::optional<Sdlx::Session> outer;
-    outer.emplace(SDL_INIT_EVENTS);
+    outer.emplace(Sdlx::InitFlags::EVENTS);
     {
-        Sdlx::Session inner(SDL_INIT_EVENTS);
+        Sdlx::Session inner(Sdlx::InitFlags::EVENTS);
         EXPECT_TRUE(inner);
     }
     EXPECT_FALSE(*outer);
-    Sdlx::Subsystem fresh(SDL_INIT_EVENTS);
+    Sdlx::Subsystem fresh(Sdlx::InitFlags::EVENTS);
     ASSERT_TRUE(fresh);
     outer.reset();
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
@@ -147,7 +147,7 @@ TEST_F(SessionLifetime, PendingStepRunsBeforeQuit) {
     bool eventsUp = false;
     std::shared_ptr<Sdlx::detail::ObjectState> state;
     {
-        Sdlx::Session session(SDL_INIT_EVENTS);
+        Sdlx::Session session(Sdlx::InitFlags::EVENTS);
         ASSERT_TRUE(session);
         state = Sdlx::detail::getObjectState(SDL_CreateProperties());
         ASSERT_TRUE(state);
@@ -164,7 +164,7 @@ TEST_F(SessionLifetime, PendingStepRunsBeforeQuit) {
 TEST_F(SessionLifetime, StepOnDestroyedPropertiesDoesNotRun) {
     int runs = 0;
     {
-        Sdlx::Session session(SDL_INIT_EVENTS);
+        Sdlx::Session session(Sdlx::InitFlags::EVENTS);
         ASSERT_TRUE(session);
         SDL_PropertiesID props = SDL_CreateProperties();
         auto state = Sdlx::detail::getObjectState(props);
@@ -178,7 +178,7 @@ TEST_F(SessionLifetime, StepOnDestroyedPropertiesDoesNotRun) {
 TEST_F(SessionLifetime, RemovedStepDoesNotRun) {
     int runs = 0;
     {
-        Sdlx::Session session(SDL_INIT_EVENTS);
+        Sdlx::Session session(Sdlx::InitFlags::EVENTS);
         ASSERT_TRUE(session);
         auto state = Sdlx::detail::getObjectState(SDL_CreateProperties());
         ASSERT_TRUE(state);
@@ -232,7 +232,7 @@ TEST_F(SessionMetadata, QuitErasesMetadata) {
 }
 
 TEST_F(SessionMainThread, IsMainThreadOnlyOnTestThread) {
-    Sdlx::Session session(SDL_INIT_EVENTS);
+    Sdlx::Session session(Sdlx::InitFlags::EVENTS);
     ASSERT_TRUE(session);
     EXPECT_TRUE(Sdlx::Session::isMainThread());
     bool other = true;
@@ -242,7 +242,7 @@ TEST_F(SessionMainThread, IsMainThreadOnlyOnTestThread) {
 }
 
 TEST_F(SessionMainThread, RunsSynchronouslyOnMainThread) {
-    Sdlx::Session session(SDL_INIT_EVENTS);
+    Sdlx::Session session(Sdlx::InitFlags::EVENTS);
     ASSERT_TRUE(session);
     for (bool wait : {false, true}) {
         bool ran = false;
@@ -252,7 +252,7 @@ TEST_F(SessionMainThread, RunsSynchronouslyOnMainThread) {
 }
 
 TEST_F(SessionMainThread, EmptyCallbackFails) {
-    Sdlx::Session session(SDL_INIT_EVENTS);
+    Sdlx::Session session(Sdlx::InitFlags::EVENTS);
     ASSERT_TRUE(session);
     SDL_ClearError();
     EXPECT_FALSE(Sdlx::Session::runOnMainThread(std::function<void()>(), false));
@@ -260,7 +260,7 @@ TEST_F(SessionMainThread, EmptyCallbackFails) {
 }
 
 TEST_F(SessionMainThread, QueuedWithoutWaitRunsOnPump) {
-    Sdlx::Session session(SDL_INIT_EVENTS);
+    Sdlx::Session session(Sdlx::InitFlags::EVENTS);
     ASSERT_TRUE(session);
     std::atomic<bool> ran{false};
     std::thread::id ranOn;
@@ -282,7 +282,7 @@ TEST_F(SessionMainThread, QueuedWithoutWaitRunsOnPump) {
 }
 
 TEST_F(SessionMainThread, QueuedWithWaitRunsOnMainThread) {
-    Sdlx::Session session(SDL_INIT_EVENTS);
+    Sdlx::Session session(Sdlx::InitFlags::EVENTS);
     ASSERT_TRUE(session);
     std::atomic<bool> done{false};
     std::atomic<bool> ran{false};
@@ -338,7 +338,7 @@ TEST_F(SessionMainThread, UninitializedRunsOnCallingThread) {
 }
 
 TEST_F(SessionMainThread, CallableIsReleasedAfterRun) {
-    Sdlx::Session session(SDL_INIT_EVENTS);
+    Sdlx::Session session(Sdlx::InitFlags::EVENTS);
     ASSERT_TRUE(session);
     std::weak_ptr<int> weak;
     {

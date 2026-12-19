@@ -1,10 +1,12 @@
 // The mouse: devices, focus, button state and position, global warp, capture and the relative motion transform.
 #pragma once
 
+#include "Enums.h"
 #include "Window.h"
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -28,18 +30,35 @@ namespace Sdlx {
 //! @see SDL_mouse.h
 class Mouse {
   public:
+    //! A set of mouse buttons.
+    //!
+    //! @see SDL_MouseButtonFlags
+    enum class ButtonFlags : SDL_MouseButtonFlags {
+        //! The left button.
+        LEFT = SDL_BUTTON_LMASK,
+        //! The middle button.
+        MIDDLE = SDL_BUTTON_MMASK,
+        //! The right button.
+        RIGHT = SDL_BUTTON_RMASK,
+        //! The first extra button.
+        X1 = SDL_BUTTON_X1MASK,
+        //! The second extra button.
+        X2 = SDL_BUTTON_X2MASK,
+    };
+
     //! A function that changes relative mouse motion.
     //!
     //! While relative mouse mode is on (Window::setRelativeMouseMode), the transform is called for each relative
-    //! motion, with the time of the motion in nanoseconds, the window it is addressed to, the mouse it comes from,
-    //! and the motion, which it changes through x and y. It replaces the system and speed scaling of relative
-    //! motion. The window pointer is the raw SDL_Window, which the transform must not destroy.
+    //! motion, with the time of the motion (on the clock of Event::timestamp), the window it is addressed to, the
+    //! mouse it comes from, and the motion, which it changes through x and y. It replaces the system and speed scaling
+    //! of relative motion. The window pointer is the raw SDL_Window, which the transform must not destroy.
     //!
     //! @warning    The transform may run on a thread other than the main thread, at realtime priority. Keep it short,
     //!             and synchronize anything it shares beyond x and y.
     //! @note       A transform that throws terminates the program.
-    using TransformFunction =
-        std::function<void(std::uint64_t timestamp, SDL_Window *window, SDL_MouseID mouseID, float *x, float *y)>;
+    //! @see SDL_MouseMotionTransformCallback
+    using TransformFunction = std::function<void(std::chrono::nanoseconds timestamp, SDL_Window *window,
+                                                 SDL_MouseID mouseID, float *x, float *y)>;
 
     Mouse() = delete;
 
@@ -74,9 +93,11 @@ class Mouse {
     //!
     //! @param x Receives the x position
     //! @param y Receives the y position
-    //! @return The button state, as a mask of SDL_BUTTON_MASK values.
+    //! @return The buttons that are pressed.
     //! @see SDL_GetMouseState
-    static SDL_MouseButtonFlags getState(float &x, float &y) noexcept { return SDL_GetMouseState(&x, &y); }
+    static ButtonFlags getState(float &x, float &y) noexcept {
+        return static_cast<ButtonFlags>(SDL_GetMouseState(&x, &y));
+    }
 
     //! Returns the button state and the position of the mouse on the desktop.
     //!
@@ -85,9 +106,11 @@ class Mouse {
     //!
     //! @param x Receives the x position
     //! @param y Receives the y position
-    //! @return The button state, as a mask of SDL_BUTTON_MASK values.
+    //! @return The buttons that are pressed.
     //! @see SDL_GetGlobalMouseState
-    static SDL_MouseButtonFlags getGlobalState(float &x, float &y) noexcept { return SDL_GetGlobalMouseState(&x, &y); }
+    static ButtonFlags getGlobalState(float &x, float &y) noexcept {
+        return static_cast<ButtonFlags>(SDL_GetGlobalMouseState(&x, &y));
+    }
 
     //! Returns the button state and the motion since the last call.
     //!
@@ -96,10 +119,10 @@ class Mouse {
     //!
     //! @param x Receives the x motion
     //! @param y Receives the y motion
-    //! @return The button state, as a mask of SDL_BUTTON_MASK values.
+    //! @return The buttons that are pressed.
     //! @see SDL_GetRelativeMouseState
-    static SDL_MouseButtonFlags getRelativeState(float &x, float &y) noexcept {
-        return SDL_GetRelativeMouseState(&x, &y);
+    static ButtonFlags getRelativeState(float &x, float &y) noexcept {
+        return static_cast<ButtonFlags>(SDL_GetRelativeMouseState(&x, &y));
     }
 
     //! Moves the mouse to a position on the desktop.
@@ -130,5 +153,8 @@ class Mouse {
     //! @see SDL_SetRelativeMouseTransform
     static bool setRelativeTransform(TransformFunction transform) noexcept;
 };
+
+//! Lets Mouse::ButtonFlags values be combined with the bitwise operators.
+template <> struct IsBitmask<Mouse::ButtonFlags> : std::true_type {};
 
 } // namespace Sdlx

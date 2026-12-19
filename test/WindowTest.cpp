@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstring>
 #include <functional>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -24,6 +25,24 @@
 using Sdlx::Window;
 
 static_assert(!std::is_copy_constructible_v<Window>, "Window must not be copyable");
+static_assert(noexcept(std::declval<Window const &>().getICCProfile()), "Window::getICCProfile must not throw");
+static_assert(
+    std::is_same_v<Window::HitTestCallback, std::function<Window::HitTestResult(Window &, SDL_Point const &)>>,
+    "A hit-test callback takes the window and the point, and returns a Window::HitTestResult");
+static_assert(noexcept(std::declval<Window &>().setHitTest(Window::HitTestCallback())),
+              "Window::setHitTest must not throw");
+
+namespace {
+
+// True if T::setHitTest can be called with a raw SDL_HitTest and its userdata
+template <typename T, typename = void> struct TakesRawHitTest : std::false_type {};
+template <typename T>
+struct TakesRawHitTest<T, std::void_t<decltype(std::declval<T &>().setHitTest(std::declval<SDL_HitTest>(), nullptr))>>
+    : std::true_type {};
+
+} // namespace
+
+static_assert(!TakesRawHitTest<Window>::value, "Window::setHitTest must not take a raw SDL_HitTest");
 static_assert(!std::is_copy_assignable_v<Window>, "Window must not be copyable");
 static_assert(std::is_nothrow_move_constructible_v<Window>, "Window must be nothrow movable");
 static_assert(std::is_nothrow_move_assignable_v<Window>, "Window must be nothrow movable");
@@ -48,7 +67,7 @@ TEST(WindowTest, AccessorsFailWithoutAWindow) {
     int width = 0;
     int height = 0;
     EXPECT_EQ(w.getID(), 0u);
-    EXPECT_EQ(w.getFlags(), 0u);
+    EXPECT_EQ(w.getFlags(), Sdlx::Window::Flags{});
     EXPECT_FALSE(w.getProperties());
     EXPECT_FALSE(w.getParent());
     EXPECT_FALSE(w.setTitle("title"));
@@ -58,7 +77,7 @@ TEST(WindowTest, AccessorsFailWithoutAWindow) {
     EXPECT_FALSE(w.getSurface());
     EXPECT_FALSE(w.hasSurface());
     EXPECT_TRUE(w.getICCProfile().empty());
-    EXPECT_FALSE(w.createPopup(0, 0, 10, 10, SDL_WINDOW_TOOLTIP));
+    EXPECT_FALSE(w.createPopup(0, 0, 10, 10, Sdlx::Window::Flags::TOOLTIP));
 
     // SDL_CreatePopupWindow would initialize the video subsystem
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -105,7 +124,7 @@ class WindowWithVideoTest : public ::testing::Test {
 } // namespace
 
 TEST_F(WindowWithVideoTest, CreatesAWindow) {
-    Window w("title", 64, 48, SDL_WINDOW_HIDDEN);
+    Window w("title", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_STREQ(w.getTitle(), "title");
     int width = 0;
@@ -113,7 +132,7 @@ TEST_F(WindowWithVideoTest, CreatesAWindow) {
     EXPECT_TRUE(w.getSize(width, height));
     EXPECT_EQ(width, 64);
     EXPECT_EQ(height, 48);
-    EXPECT_NE(w.getFlags() & SDL_WINDOW_HIDDEN, 0u);
+    EXPECT_TRUE(Sdlx::hasAny(w.getFlags(), Sdlx::Window::Flags::HIDDEN));
 }
 
 TEST_F(WindowWithVideoTest, CreatesAWindowWithProperties) {
@@ -295,9 +314,9 @@ TEST_F(WindowWithVideoTest, ShowAndHide) {
     Window w(newWindow());
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.show());
-    EXPECT_EQ(w.getFlags() & SDL_WINDOW_HIDDEN, 0u);
+    EXPECT_FALSE(Sdlx::hasAny(w.getFlags(), Sdlx::Window::Flags::HIDDEN));
     EXPECT_TRUE(w.hide());
-    EXPECT_NE(w.getFlags() & SDL_WINDOW_HIDDEN, 0u);
+    EXPECT_TRUE(Sdlx::hasAny(w.getFlags(), Sdlx::Window::Flags::HIDDEN));
 }
 
 TEST_F(WindowWithVideoTest, Properties) {
@@ -318,6 +337,41 @@ TEST_F(WindowWithVideoTest, PropertiesOutliveABorrowedHandle) {
     Sdlx::Properties b = w.getProperties();
     EXPECT_EQ(b.getNumber("sdlx.test"), 42);
     EXPECT_FALSE(b.owns());
+}
+
+TEST(WindowTest, HitTestFailsWithoutAWindow) {
+    Window w;
+    int calls = 0;
+    SDL_ClearError();
+    EXPECT_FALSE(w.setHitTest([&calls](Window &, SDL_Point const &) {
+        ++calls;
+        return Window::HitTestResult::DRAGGABLE;
+    }));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'window' is invalid");
+    SDL_ClearError();
+    EXPECT_FALSE(w.setHitTest({}));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'window' is invalid");
+    EXPECT_EQ(calls, 0);
+}
+
+// The dummy driver has no hit testing, so only the refusal can be tested here: the callable must not stay with the
+// window when SDL turns it down.
+TEST_F(WindowWithVideoTest, HitTestRefusedByTheDriverKeepsNothing) {
+    Window w(newWindow());
+    ASSERT_TRUE(w);
+    auto marker = std::make_shared<int>(0);
+    SDL_ClearError();
+    EXPECT_FALSE(w.setHitTest([marker](Window &, SDL_Point const &) {
+        ++*marker;
+        return Window::HitTestResult::DRAGGABLE;
+    }));
+    EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
+    EXPECT_EQ(marker.use_count(), 1);
+    EXPECT_EQ(*marker, 0);
+    SDL_ClearError();
+    EXPECT_FALSE(w.setHitTest({}));
+    EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
+    EXPECT_TRUE(w);
 }
 
 TEST_F(WindowWithVideoTest, Surface) {
@@ -345,7 +399,7 @@ class WindowLifetime : public ::testing::Test {
   protected:
     void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             GTEST_SKIP() << SDL_GetError();
         }
@@ -366,7 +420,7 @@ class WindowLifetime : public ::testing::Test {
         return Window(p);
     }
 
-    static Window newTopLevel() { return Window("test", 64, 48, SDL_WINDOW_HIDDEN); }
+    static Window newTopLevel() { return Window("test", 64, 48, Sdlx::Window::Flags::HIDDEN); }
 
     Sdlx::Subsystem video_;
 };
@@ -404,7 +458,7 @@ TEST_F(WindowLifetime, DeadOwnerFailsLikeEmpty) {
     EXPECT_FALSE(c.getParent());
     EXPECT_FALSE(c.getSurface());
     EXPECT_TRUE(c.getICCProfile().empty());
-    Window popup = c.createPopup(0, 0, 8, 8, SDL_WINDOW_TOOLTIP);
+    Window popup = c.createPopup(0, 0, 8, 8, Sdlx::Window::Flags::TOOLTIP);
     EXPECT_FALSE(popup);
 }
 
@@ -581,7 +635,7 @@ TEST_F(WindowLifetime, PreDestroyStepRunsOnMoveAssignment) {
     ASSERT_TRUE(w);
     SDL_WindowID id = SDL_GetWindowID(w.get());
     addProbe(w.get(), probe);
-    w = Window("o", 16, 16, SDL_WINDOW_HIDDEN);
+    w = Window("o", 16, 16, Sdlx::Window::Flags::HIDDEN);
     EXPECT_EQ(probe.counter, 1);
     EXPECT_TRUE(probe.idResolved);
     EXPECT_TRUE(probe.borrowNonEmpty);
@@ -758,12 +812,12 @@ class WindowLifetimeHold : public ::testing::Test {
 } // namespace
 
 TEST_F(WindowLifetimeHold, CreatingConstructorHoldsVideo) {
-    Window a("a", 16, 16, SDL_WINDOW_HIDDEN);
+    Window a("a", 16, 16, Sdlx::Window::Flags::HIDDEN);
     if (!a) {
         GTEST_SKIP() << SDL_GetError();
     }
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
-    Window b("b", 16, 16, SDL_WINDOW_HIDDEN);
+    Window b("b", 16, 16, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(b);
     a.reset();
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -787,7 +841,7 @@ TEST_F(WindowLifetimeHold, PropertiesConstructorHoldsVideo) {
 }
 
 TEST_F(WindowLifetimeHold, AdoptingConstructorHoldsVideo) {
-    Sdlx::Subsystem video(SDL_INIT_VIDEO);
+    Sdlx::Subsystem video(Sdlx::InitFlags::VIDEO);
     if (!video) {
         GTEST_SKIP() << SDL_GetError();
     }
@@ -803,7 +857,7 @@ TEST_F(WindowLifetimeHold, AdoptingConstructorHoldsVideo) {
 
 TEST_F(WindowLifetimeHold, RawInitQuitPairKeepsWindow) {
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_VIDEO));
-    Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    Window w("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     EXPECT_TRUE(w);
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -812,7 +866,7 @@ TEST_F(WindowLifetimeHold, RawInitQuitPairKeepsWindow) {
 }
 
 TEST_F(WindowLifetimeHold, BorrowTakesNoHold) {
-    Sdlx::Subsystem video(SDL_INIT_VIDEO);
+    Sdlx::Subsystem video(Sdlx::InitFlags::VIDEO);
     if (!video) {
         GTEST_SKIP() << SDL_GetError();
     }
@@ -828,21 +882,21 @@ TEST_F(WindowLifetimeHold, BorrowTakesNoHold) {
 
 TEST_F(WindowLifetimeHold, FailedHoldCreatesNothing) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
-    Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    Window w("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
     EXPECT_FALSE(w);
     EXPECT_NE(SDL_GetError()[0], '\0');
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
 TEST_F(WindowLifetimeHold, FailedCreationKeepsError) {
-    Window w("w", 16, 16, SDL_WINDOW_HIDDEN | SDL_WINDOW_MODAL);
+    Window w("w", 16, 16, Sdlx::Window::Flags::HIDDEN | Sdlx::Window::Flags::MODAL);
     EXPECT_FALSE(w);
     EXPECT_NE(std::string(SDL_GetError()).find("Modal"), std::string::npos);
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
 TEST_F(WindowLifetimeHold, StaleHoldQuitsNothing) {
-    Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    Window w("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
     if (!w) {
         GTEST_SKIP() << SDL_GetError();
     }
@@ -859,11 +913,11 @@ TEST_F(WindowLifetimeHold, SessionRunsStepsBeforeQuit) {
     bool aliveInStep = false;
     Window w;
     {
-        Sdlx::Session session(SDL_INIT_VIDEO);
+        Sdlx::Session session(Sdlx::InitFlags::VIDEO);
         if (!session) {
             GTEST_SKIP() << SDL_GetError();
         }
-        w = Window("w", 16, 16, SDL_WINDOW_HIDDEN);
+        w = Window("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
         ASSERT_TRUE(w);
         SDL_WindowID id = w.getID();
         auto state = Sdlx::detail::getObjectState(SDL_GetWindowProperties(w.get()));
@@ -914,8 +968,8 @@ TEST(WindowLookupWithoutVideo, FailsWithoutVideo) {
 }
 
 TEST_F(WindowLookup, GetAllReturnsBorrowedWindows) {
-    Window a("test", 64, 48, SDL_WINDOW_HIDDEN);
-    Window b("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Window a("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
+    Window b("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(a);
     ASSERT_TRUE(b);
     std::vector<Window> all = Window::getAll();
@@ -930,7 +984,7 @@ TEST_F(WindowLookup, GetAllReturnsBorrowedWindows) {
 }
 
 TEST_F(WindowLookup, FromIDFindsTheWindow) {
-    Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     Window f = Window::fromID(w.getID());
     EXPECT_EQ(f.get(), w.get());
@@ -945,7 +999,7 @@ TEST_F(WindowLookup, FromIDFindsTheWindow) {
 
 TEST_F(WindowLookup, GetGrabbedReturnsTheGrabbingWindow) {
     EXPECT_FALSE(Window::getGrabbed());
-    Window w("test", 64, 48, 0);
+    Window w("test", 64, 48, {});
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.setKeyboardGrab(true));
     Window g = Window::getGrabbed();
@@ -956,7 +1010,7 @@ TEST_F(WindowLookup, GetGrabbedReturnsTheGrabbingWindow) {
 }
 
 TEST_F(WindowLookup, BorrowedLookupsEmptyWhenTheWindowIsDestroyed) {
-    Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     Window f = Window::fromID(w.getID());
     EXPECT_TRUE(f);

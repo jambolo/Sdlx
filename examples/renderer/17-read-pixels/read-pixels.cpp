@@ -34,18 +34,18 @@ class ReadPixelsApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Read Pixels", "1.0", "com.example.renderer-read-pixels");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/read-pixels", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D engines refer to
            these as "sprites." We'll do a static texture (upload once, draw many times) with data from a bitmap file. */
@@ -80,7 +80,7 @@ class ReadPixelsApp : public Sdlx::Application {
                           static_cast<float>(textureHeight_)};
         /* rotate it around the center of the texture; you can rotate it from a different point, too! */
         SDL_FPoint center{textureWidth_ / 2.0f, textureHeight_ / 2.0f};
-        renderer_.drawTextureRotated(texture_, nullptr, &dstRect, rotation, &center, SDL_FLIP_NONE);
+        renderer_.drawTextureRotated(texture_, nullptr, &dstRect, rotation, &center, Sdlx::FlipMode::NONE);
 
         /* this next whole thing is _super_ expensive. Seriously, don't do this in real life. */
 
@@ -96,7 +96,7 @@ class ReadPixelsApp : public Sdlx::Application {
         if (surface) {
             /* Rebuild convertedTexture_ if the dimensions have changed (window resized, etc). */
             if ((surface->w != convertedTextureWidth_) || (surface->h != convertedTextureHeight_)) {
-                convertedTexture_ = Sdlx::Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING,
+                convertedTexture_ = Sdlx::Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, Sdlx::Texture::Access::STREAMING,
                                                   surface->w, surface->h);
                 if (!convertedTexture_) {
                     SDL_Log("Couldn't (re)create conversion texture: %s", SDL_GetError());

@@ -52,6 +52,16 @@ struct SubsystemHoldState;
 //! @see SDL_AudioDeviceID, SDL_OpenAudioDevice
 class AudioDevice {
   public:
+    //! The ID that opens the system's default playback device and follows it when the default changes.
+    //!
+    //! @see SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK
+    static constexpr SDL_AudioDeviceID DEFAULT_PLAYBACK = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+
+    //! The ID that opens the system's default recording device and follows it when the default changes.
+    //!
+    //! @see SDL_AUDIO_DEVICE_DEFAULT_RECORDING
+    static constexpr SDL_AudioDeviceID DEFAULT_RECORDING = SDL_AUDIO_DEVICE_DEFAULT_RECORDING;
+
     //! The type of a postmix callback.
     //!
     //! spec is the format of the audio in buffer: its sample format is always SDL_AUDIO_F32, but its channel count and
@@ -62,7 +72,7 @@ class AudioDevice {
     //! Opens an audio device.
     //!
     //! @see SDL_OpenAudioDevice
-    [[nodiscard]] static AudioDevice open(SDL_AudioDeviceID device = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
+    [[nodiscard]] static AudioDevice open(SDL_AudioDeviceID device = DEFAULT_PLAYBACK,
                                           SDL_AudioSpec const *spec = nullptr) noexcept;
 
     //! Takes ownership of an open logical device.

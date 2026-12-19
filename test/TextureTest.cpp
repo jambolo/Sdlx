@@ -32,7 +32,8 @@ static_assert(!std::is_convertible_v<Texture, bool>, "operator bool must be expl
 static_assert(!std::is_copy_constructible_v<Texture::Lock>, "Lock must not be copyable");
 static_assert(!std::is_move_constructible_v<Texture::Lock>, "Lock must not be movable");
 static_assert(!std::is_constructible_v<Texture, SDL_Renderer *, SDL_PixelFormat, SDL_TextureAccess, int, int>);
-static_assert(std::is_constructible_v<Texture, Sdlx::Renderer const &, SDL_PixelFormat, SDL_TextureAccess, int, int>);
+static_assert(
+    std::is_constructible_v<Texture, Sdlx::Renderer const &, SDL_PixelFormat, Sdlx::Texture::Access, int, int>);
 static_assert(noexcept(Texture::share(nullptr)));
 static_assert(!std::is_constructible_v<Texture::Lock, Texture &>, "Locking must go through lock or lockToSurface");
 
@@ -70,7 +71,7 @@ TEST(TextureTest, AccessorsFailWithoutATexture) {
     float width = 1.0f;
     float height = 1.0f;
     std::uint8_t alpha = 0;
-    SDL_BlendMode blendMode = SDL_BLENDMODE_NONE;
+    Sdlx::BlendMode blendMode = Sdlx::BlendMode::NONE;
     std::uint32_t pixel = 0;
     EXPECT_FALSE(t.getProperties());
     EXPECT_FALSE(t.getRenderer());
@@ -160,7 +161,7 @@ void expectColor(SDL_Color actual, std::uint8_t r, std::uint8_t g, std::uint8_t 
 } // namespace
 
 TEST_F(TextureWithRendererTest, CreatesATexture) {
-    Texture t(Sdlx::Renderer::borrow(renderer_), SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, 3, 2);
+    Texture t(Sdlx::Renderer::borrow(renderer_), SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STREAMING, 3, 2);
     ASSERT_TRUE(t);
     EXPECT_EQ(t->format, SDL_PIXELFORMAT_RGBA32);
     EXPECT_EQ(t->w, 3);
@@ -418,14 +419,14 @@ TEST_F(TextureWithRendererTest, AlphaMod) {
 TEST_F(TextureWithRendererTest, BlendAndScaleModes) {
     Texture t(newTexture());
     ASSERT_TRUE(t);
-    SDL_BlendMode blendMode = SDL_BLENDMODE_NONE;
-    EXPECT_TRUE(t.setBlendMode(SDL_BLENDMODE_ADD));
+    Sdlx::BlendMode blendMode = Sdlx::BlendMode::NONE;
+    EXPECT_TRUE(t.setBlendMode(Sdlx::BlendMode::ADD));
     EXPECT_TRUE(t.getBlendMode(blendMode));
-    EXPECT_EQ(blendMode, SDL_BLENDMODE_ADD);
-    SDL_ScaleMode scaleMode = SDL_SCALEMODE_LINEAR;
-    EXPECT_TRUE(t.setScaleMode(SDL_SCALEMODE_NEAREST));
+    EXPECT_EQ(blendMode, Sdlx::BlendMode::ADD);
+    Sdlx::ScaleMode scaleMode = Sdlx::ScaleMode::LINEAR;
+    EXPECT_TRUE(t.setScaleMode(Sdlx::ScaleMode::NEAREST));
     EXPECT_TRUE(t.getScaleMode(scaleMode));
-    EXPECT_EQ(scaleMode, SDL_SCALEMODE_NEAREST);
+    EXPECT_EQ(scaleMode, Sdlx::ScaleMode::NEAREST);
 }
 
 TEST_F(TextureWithRendererTest, Properties) {
@@ -473,7 +474,7 @@ TEST_F(TextureWithRendererTest, Update) {
 }
 
 TEST_F(TextureWithRendererTest, LockWritesPixels) {
-    Texture t(Sdlx::Renderer::borrow(renderer_), SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, SIZE, SIZE);
+    Texture t(Sdlx::Renderer::borrow(renderer_), SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STREAMING, SIZE, SIZE);
     ASSERT_TRUE(t);
     {
         auto lock = t.lock();
@@ -495,7 +496,7 @@ TEST_F(TextureWithRendererTest, LockWritesPixels) {
 }
 
 TEST_F(TextureWithRendererTest, LockToSurfaceWritesPixels) {
-    Texture t(Sdlx::Renderer::borrow(renderer_), SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, SIZE, SIZE);
+    Texture t(Sdlx::Renderer::borrow(renderer_), SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STREAMING, SIZE, SIZE);
     ASSERT_TRUE(t);
     {
         auto lock = t.lockToSurface();
@@ -534,7 +535,7 @@ class TextureLifetimeWindow : public ::testing::Test {
   protected:
     void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             GTEST_SKIP() << SDL_GetError();
         }
@@ -560,7 +561,7 @@ TEST_F(TextureLifetime, EmptiesWhenItsRendererIsDestroyed) {
     Renderer r(target_);
     ASSERT_TRUE(r) << SDL_GetError();
     {
-        Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 2);
+        Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STATIC, 2, 2);
         Texture copy = t;
         r.reset();
         EXPECT_FALSE(t);
@@ -574,13 +575,13 @@ TEST_F(TextureLifetime, EmptiesWhenItsRendererIsDestroyed) {
 
 TEST_F(TextureLifetime, EmptyAfterQuit) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-    Sdlx::Subsystem video(SDL_INIT_VIDEO);
+    Sdlx::Subsystem video(Sdlx::InitFlags::VIDEO);
     if (!video) {
         GTEST_SKIP() << SDL_GetError();
     }
     Renderer r(target_);
     ASSERT_TRUE(r) << SDL_GetError();
-    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 2);
+    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STATIC, 2, 2);
     SDL_Quit();
     EXPECT_FALSE(t);
     EXPECT_FALSE(r);
@@ -593,7 +594,7 @@ TEST_F(TextureLifetime, EmptyAfterQuit) {
 TEST_F(TextureLifetime, ShareAddsAReference) {
     Renderer r(target_);
     ASSERT_TRUE(r) << SDL_GetError();
-    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 2);
+    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STATIC, 2, 2);
     ASSERT_TRUE(t);
     SDL_Texture *raw = t.get();
     {
@@ -628,7 +629,7 @@ TEST_F(TextureLifetime, AdoptedTextureObservesItsRenderer) {
 TEST_F(TextureLifetime, GetRendererIsBorrowed) {
     Renderer r(target_);
     ASSERT_TRUE(r) << SDL_GetError();
-    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 2);
+    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STATIC, 2, 2);
     ASSERT_TRUE(t);
     Renderer got = t.getRenderer();
     EXPECT_EQ(got.get(), r.get());
@@ -647,7 +648,7 @@ TEST_F(TextureLifetime, CreatingFromAnEmptyOrDeadRendererFails) {
     Renderer r(target_);
     ASSERT_TRUE(r) << SDL_GetError();
     Renderer empty;
-    Texture a(empty, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 2);
+    Texture a(empty, SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STATIC, 2, 2);
     EXPECT_FALSE(a);
     Texture b(empty, target_);
     EXPECT_FALSE(b);
@@ -655,18 +656,18 @@ TEST_F(TextureLifetime, CreatingFromAnEmptyOrDeadRendererFails) {
     ASSERT_TRUE(dead);
     r.reset();
     ASSERT_FALSE(dead);
-    Texture c(dead, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 2);
+    Texture c(dead, SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STATIC, 2, 2);
     EXPECT_FALSE(c);
     Texture d = dead.createTexture(target_);
     EXPECT_FALSE(d);
-    Texture e = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 2);
+    Texture e = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STATIC, 2, 2);
     EXPECT_FALSE(e);
 }
 
 TEST_F(TextureLifetime, LockHoldsAShare) {
     Renderer r(target_);
     ASSERT_TRUE(r) << SDL_GetError();
-    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, 2, 2);
+    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STREAMING, 2, 2);
     ASSERT_TRUE(t);
     SDL_Texture *raw = t.get();
     ++raw->refcount;
@@ -687,7 +688,7 @@ TEST_F(TextureLifetime, LockHoldsAShare) {
 TEST_F(TextureLifetime, LockEmptiesWithItsRenderer) {
     Renderer r(target_);
     ASSERT_TRUE(r) << SDL_GetError();
-    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, 2, 2);
+    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STREAMING, 2, 2);
     ASSERT_TRUE(t);
     {
         auto lock = t.lock();
@@ -705,7 +706,7 @@ TEST_F(TextureLifetime, LockEmptiesWithItsRenderer) {
 TEST_F(TextureLifetime, LockToSurfaceSurfaceIsBorrowed) {
     Renderer r(target_);
     ASSERT_TRUE(r) << SDL_GetError();
-    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, 2, 2);
+    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STREAMING, 2, 2);
     ASSERT_TRUE(t);
     Surface s;
     {
@@ -722,7 +723,7 @@ TEST_F(TextureLifetime, LockToSurfaceSurfaceIsBorrowed) {
 TEST_F(TextureLifetime, GetTargetSharesTheTarget) {
     Renderer r(target_);
     ASSERT_TRUE(r) << SDL_GetError();
-    Texture target = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 2, 2);
+    Texture target = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::TARGET, 2, 2);
     ASSERT_TRUE(target);
     Texture output = r.getTarget();
     EXPECT_FALSE(output);
@@ -741,14 +742,14 @@ TEST_F(TextureLifetime, GetTargetSharesTheTarget) {
 }
 
 TEST_F(TextureLifetimeWindow, EmptiesWhenTheWindowIsDestroyed) {
-    Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    Window w("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
     if (!w) {
         GTEST_SKIP() << SDL_GetError();
     }
     Renderer r(w, SDL_SOFTWARE_RENDERER);
     ASSERT_TRUE(r) << SDL_GetError();
     {
-        Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 2);
+        Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STATIC, 2, 2);
         ASSERT_TRUE(t);
         Texture copy = t;
         w.reset();
@@ -761,7 +762,7 @@ TEST_F(TextureLifetimeWindow, EmptiesWhenTheWindowIsDestroyed) {
 }
 
 TEST_F(TextureLifetimeWindow, EmptiesThroughAParentWindow) {
-    Window P("w", 16, 16, SDL_WINDOW_HIDDEN);
+    Window P("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
     if (!P) {
         GTEST_SKIP() << SDL_GetError();
     }
@@ -772,7 +773,7 @@ TEST_F(TextureLifetimeWindow, EmptiesThroughAParentWindow) {
     Renderer rc(C, SDL_SOFTWARE_RENDERER);
     ASSERT_TRUE(rc) << SDL_GetError();
     {
-        Texture t = rc.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 2, 2);
+        Texture t = rc.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STATIC, 2, 2);
         ASSERT_TRUE(t);
         Texture copy = t;
         P.reset();
@@ -786,13 +787,13 @@ TEST_F(TextureLifetimeWindow, EmptiesThroughAParentWindow) {
 }
 
 TEST_F(TextureLifetimeWindow, LockReadsFalseWhenTheWindowIsDestroyed) {
-    Window w("w", 16, 16, SDL_WINDOW_HIDDEN);
+    Window w("w", 16, 16, Sdlx::Window::Flags::HIDDEN);
     if (!w) {
         GTEST_SKIP() << SDL_GetError();
     }
     Renderer r(w, SDL_SOFTWARE_RENDERER);
     ASSERT_TRUE(r) << SDL_GetError();
-    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, 2, 2);
+    Texture t = r.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::STREAMING, 2, 2);
     ASSERT_TRUE(t);
     {
         auto lock = t.lock();

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Enums.h"
 #include "Palette.h"
 #include "Properties.h"
 #include "Surface.h"
@@ -8,6 +9,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <type_traits>
 
 namespace Sdlx {
 
@@ -37,10 +39,22 @@ class Renderer;
 //! @see SDL_Texture, SDL_DestroyTexture
 class Texture {
   public:
+    //! How a texture is accessed.
+    //!
+    //! @see SDL_TextureAccess
+    enum class Access : std::underlying_type_t<SDL_TextureAccess> {
+        //! Changes rarely, not lockable.
+        STATIC = SDL_TEXTUREACCESS_STATIC,
+        //! Changes frequently, lockable.
+        STREAMING = SDL_TEXTUREACCESS_STREAMING,
+        //! Texture can be used as a render target.
+        TARGET = SDL_TEXTUREACCESS_TARGET,
+    };
+
     //! Creates a texture of a given size and format.
     //!
     //! @see SDL_CreateTexture
-    Texture(Renderer const &renderer, SDL_PixelFormat format, SDL_TextureAccess access, int width, int height);
+    Texture(Renderer const &renderer, SDL_PixelFormat format, Access access, int width, int height);
 
     //! Creates a texture with a copy of a surface's pixels.
     //!
@@ -137,8 +151,7 @@ class Texture {
     //! Sets the color modulation.
     //!
     //! When the texture is drawn, each color component of its pixels is multiplied by the matching value divided by
-    //! 255. The default, 255 for each, leaves the colors unchanged. Some renderers don't support color modulation; this
-    //! then returns false.
+    //! 255. The default, 255 for each, leaves the colors unchanged.
     //!
     //! @param r,g,b The values multiplied into each color component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
@@ -148,7 +161,7 @@ class Texture {
     //! Sets the color modulation, as values from 0 to 1.
     //!
     //! When the texture is drawn, each color component of its pixels is multiplied by the matching value. The default,
-    //! 1 for each, leaves the colors unchanged. Some renderers don't support color modulation; this then returns false.
+    //! 1 for each, leaves the colors unchanged.
     //!
     //! @param r,g,b The values multiplied into each color component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
@@ -178,8 +191,7 @@ class Texture {
     //! Sets the alpha modulation.
     //!
     //! When the texture is drawn, the alpha component of its pixels is multiplied by the value divided by 255. The
-    //! default, 255, leaves the alpha unchanged. Some renderers don't support alpha modulation; this then returns
-    //! false.
+    //! default, 255, leaves the alpha unchanged.
     //!
     //! @param alpha The value multiplied into the alpha component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
@@ -189,7 +201,7 @@ class Texture {
     //! Sets the alpha modulation, as a value from 0 to 1.
     //!
     //! When the texture is drawn, the alpha component of its pixels is multiplied by the value. The default, 1, leaves
-    //! the alpha unchanged. Some renderers don't support alpha modulation; this then returns false.
+    //! the alpha unchanged.
     //!
     //! @param alpha The value multiplied into the alpha component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
@@ -217,13 +229,15 @@ class Texture {
     //! Sets the blend mode.
     //!
     //! The blend mode decides how the texture's pixels are combined with those of the render target when the texture
-    //! is drawn. If the renderer doesn't support the mode, it uses the closest mode it supports, and this returns
-    //! false.
+    //! is drawn. If the renderer doesn't support the mode, or the mode is BlendMode::INVALID, this returns false and
+    //! the blend mode is unchanged.
     //!
     //! @param blendMode The blend mode
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTextureBlendMode
-    bool setBlendMode(SDL_BlendMode blendMode) { return SDL_SetTextureBlendMode(get(), blendMode); }
+    bool setBlendMode(BlendMode blendMode) {
+        return SDL_SetTextureBlendMode(get(), static_cast<SDL_BlendMode>(blendMode));
+    }
 
     //! Gets the blend mode.
     //!
@@ -233,19 +247,25 @@ class Texture {
     //! @param blendMode Receives the blend mode
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureBlendMode
-    bool getBlendMode(SDL_BlendMode &blendMode) const { return SDL_GetTextureBlendMode(get(), &blendMode); }
+    bool getBlendMode(BlendMode &blendMode) const {
+        auto sdlMode = static_cast<SDL_BlendMode>(blendMode);
+        bool const result = SDL_GetTextureBlendMode(get(), &sdlMode);
+        blendMode = static_cast<BlendMode>(sdlMode);
+        return result;
+    }
 
     //! Sets the scale mode used when the texture is scaled.
     //!
     //! The scale mode decides how the texture's pixels are sampled when it is drawn at a size other than its own. A
     //! new texture has its renderer's default scale mode (see Renderer::setDefaultTextureScaleMode), which is
-    //! SDL_SCALEMODE_LINEAR unless it was changed. If the renderer doesn't support the mode, it uses the closest mode
-    //! it supports.
+    //! ScaleMode::LINEAR unless it was changed. ScaleMode::INVALID makes this fail.
     //!
     //! @param scaleMode The scale mode
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetTextureScaleMode
-    bool setScaleMode(SDL_ScaleMode scaleMode) { return SDL_SetTextureScaleMode(get(), scaleMode); }
+    bool setScaleMode(ScaleMode scaleMode) {
+        return SDL_SetTextureScaleMode(get(), static_cast<SDL_ScaleMode>(scaleMode));
+    }
 
     //! Gets the scale mode used when the texture is scaled.
     //!
@@ -254,7 +274,12 @@ class Texture {
     //! @param scaleMode Receives the scale mode
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetTextureScaleMode
-    bool getScaleMode(SDL_ScaleMode &scaleMode) const { return SDL_GetTextureScaleMode(get(), &scaleMode); }
+    bool getScaleMode(ScaleMode &scaleMode) const {
+        auto sdlMode = static_cast<SDL_ScaleMode>(scaleMode);
+        bool const result = SDL_GetTextureScaleMode(get(), &sdlMode);
+        scaleMode = static_cast<ScaleMode>(sdlMode);
+        return result;
+    }
 
     //! Sets the palette of a texture with an indexed format.
     //!
@@ -281,7 +306,7 @@ class Texture {
 
     //! @name Updating the pixels
     //! These copy new pixels into a texture. They are slow; for a texture that changes often, create it with
-    //! SDL_TEXTUREACCESS_STREAMING and use a Lock. They return false on failure, for example when the Texture is empty;
+    //! Texture::Access::STREAMING and use a Lock. They return false on failure, for example when the Texture is empty;
     //! call SDL_GetError for the reason.
     //! @{
 
@@ -334,7 +359,7 @@ class Texture {
     //! Locks a rectangle of a streaming texture for direct access to its pixels.
     //!
     //! The texture stays locked while the returned Lock exists, and Lock::pixels and Lock::pitch give the locked
-    //! pixels. Only a texture created with SDL_TEXTUREACCESS_STREAMING can be locked. On failure, the Lock tests false;
+    //! pixels. Only a texture created with Texture::Access::STREAMING can be locked. On failure, the Lock tests false;
     //! call SDL_GetError for the reason. Lock has an example.
     //!
     //! @param rect The rectangle to lock, or nullptr for the whole texture
@@ -351,7 +376,7 @@ class Texture {
     //! Locks a rectangle of a streaming texture for access to its pixels through a surface.
     //!
     //! The texture stays locked while the returned Lock exists, and Lock::surface gives the locked rectangle as a
-    //! Surface, so the Surface functions can draw into it. Only a texture created with SDL_TEXTUREACCESS_STREAMING can
+    //! Surface, so the Surface functions can draw into it. Only a texture created with Texture::Access::STREAMING can
     //! be locked. On failure, the Lock tests false; call SDL_GetError for the reason.
     //!
     //! @param rect The rectangle to lock, or nullptr for the whole texture
@@ -375,7 +400,7 @@ class Texture {
 
 //! A scoped lock on a rectangle of a streaming texture's pixels.
 //!
-//! A Lock gives direct access to the pixels of a texture created with SDL_TEXTUREACCESS_STREAMING. Make one with
+//! A Lock gives direct access to the pixels of a texture created with Texture::Access::STREAMING. Make one with
 //! Texture::lock, for the pixels and their pitch, or with Texture::lockToSurface, for a Surface of them as well. When
 //! the Lock is destroyed, the texture is unlocked and the changes are uploaded:
 //!
@@ -401,6 +426,7 @@ class Texture {
 //! @warning    Locks don't nest. Don't lock a texture that is already locked, and don't render a locked texture.
 //! @warning    Pointers to the pixels must not be used after the Lock is destroyed.
 //! @note       Keep the Lock in a named variable. A temporary Lock ends at the end of its statement.
+//! @see SDL_LockTexture, SDL_LockTextureToSurface, SDL_UnlockTexture
 class Texture::Lock {
   public:
     //! Unlocks the texture.

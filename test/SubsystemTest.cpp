@@ -31,28 +31,28 @@ class SubsystemLifetime : public ::testing::Test {
 TEST_F(SubsystemTest, DefaultIsEmpty) {
     Sdlx::Subsystem s;
     EXPECT_FALSE(s);
-    EXPECT_EQ(s.flags(), 0u);
+    EXPECT_EQ(s.flags(), Sdlx::InitFlags{});
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
 TEST_F(SubsystemTest, ZeroFlagsIsEmpty) {
-    Sdlx::Subsystem s(0);
+    Sdlx::Subsystem s(Sdlx::InitFlags{});
     EXPECT_FALSE(s);
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
 TEST_F(SubsystemTest, EventsHeldForScope) {
     {
-        Sdlx::Subsystem s(SDL_INIT_EVENTS);
+        Sdlx::Subsystem s(Sdlx::InitFlags::EVENTS);
         EXPECT_TRUE(s);
-        EXPECT_EQ(s.flags(), SDL_INIT_EVENTS);
+        EXPECT_EQ(s.flags(), Sdlx::InitFlags::EVENTS);
         EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
     }
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
 TEST_F(SubsystemTest, CopiesShare) {
-    Sdlx::Subsystem original(SDL_INIT_EVENTS);
+    Sdlx::Subsystem original(Sdlx::InitFlags::EVENTS);
     Sdlx::Subsystem copy(original);
     original.reset();
     EXPECT_FALSE(original);
@@ -63,7 +63,7 @@ TEST_F(SubsystemTest, CopiesShare) {
 }
 
 TEST_F(SubsystemTest, CopyAssignmentShares) {
-    Sdlx::Subsystem source(SDL_INIT_EVENTS);
+    Sdlx::Subsystem source(Sdlx::InitFlags::EVENTS);
     Sdlx::Subsystem target;
     target = source;
     EXPECT_TRUE(target);
@@ -74,34 +74,34 @@ TEST_F(SubsystemTest, CopyAssignmentShares) {
 }
 
 TEST_F(SubsystemTest, MoveLeavesSourceEmpty) {
-    Sdlx::Subsystem source(SDL_INIT_EVENTS);
+    Sdlx::Subsystem source(Sdlx::InitFlags::EVENTS);
     Sdlx::Subsystem moved(std::move(source));
     EXPECT_FALSE(source); // NOLINT(bugprone-use-after-move)
-    EXPECT_EQ(source.flags(), 0u);
+    EXPECT_EQ(source.flags(), Sdlx::InitFlags{});
     EXPECT_TRUE(moved);
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 
     Sdlx::Subsystem assigned;
     assigned = std::move(moved);
     EXPECT_FALSE(moved); // NOLINT(bugprone-use-after-move)
-    EXPECT_EQ(moved.flags(), 0u);
+    EXPECT_EQ(moved.flags(), Sdlx::InitFlags{});
     EXPECT_TRUE(assigned);
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
 TEST_F(SubsystemTest, SwapExchanges) {
-    Sdlx::Subsystem a(SDL_INIT_EVENTS);
+    Sdlx::Subsystem a(Sdlx::InitFlags::EVENTS);
     Sdlx::Subsystem b;
     a.swap(b);
     EXPECT_FALSE(a);
     EXPECT_TRUE(b);
-    EXPECT_EQ(b.flags(), SDL_INIT_EVENTS);
+    EXPECT_EQ(b.flags(), Sdlx::InitFlags::EVENTS);
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 }
 
 TEST_F(SubsystemTest, InvalidBitIsEmptyWithError) {
     SDL_ClearError();
-    Sdlx::Subsystem s(SDL_INIT_EVENTS | 0x40000000u);
+    Sdlx::Subsystem s(Sdlx::InitFlags::EVENTS | static_cast<Sdlx::InitFlags>(0x40000000u));
     EXPECT_FALSE(s);
     EXPECT_FALSE(std::string(SDL_GetError()).empty());
     EXPECT_EQ(SDL_WasInit(0), 0u);
@@ -110,39 +110,44 @@ TEST_F(SubsystemTest, InvalidBitIsEmptyWithError) {
 TEST_F(SubsystemTest, FailingVideoIsEmptyWithError) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "nonexistent");
     SDL_ClearError();
-    Sdlx::Subsystem s(SDL_INIT_VIDEO);
+    Sdlx::Subsystem s(Sdlx::InitFlags::VIDEO);
     EXPECT_FALSE(s);
     EXPECT_FALSE(std::string(SDL_GetError()).empty());
     EXPECT_EQ(SDL_WasInit(0), 0u);
 }
 
 TEST_F(SubsystemTest, WasInitMatchesSdl) {
-    EXPECT_EQ(Sdlx::Subsystem::wasInit(SDL_INIT_EVENTS), SDL_WasInit(SDL_INIT_EVENTS));
-    EXPECT_EQ(Sdlx::Subsystem::wasInit(SDL_INIT_EVENTS), 0u);
+    EXPECT_EQ(Sdlx::Subsystem::wasInit(Sdlx::InitFlags::EVENTS),
+              static_cast<Sdlx::InitFlags>(SDL_WasInit(SDL_INIT_EVENTS)));
+    EXPECT_EQ(Sdlx::Subsystem::wasInit(Sdlx::InitFlags::EVENTS), Sdlx::InitFlags{});
     {
-        Sdlx::Subsystem s(SDL_INIT_EVENTS);
-        EXPECT_EQ(Sdlx::Subsystem::wasInit(SDL_INIT_EVENTS), SDL_WasInit(SDL_INIT_EVENTS));
-        EXPECT_NE(Sdlx::Subsystem::wasInit(SDL_INIT_EVENTS), 0u);
+        Sdlx::Subsystem s(Sdlx::InitFlags::EVENTS);
+        EXPECT_EQ(Sdlx::Subsystem::wasInit(Sdlx::InitFlags::EVENTS),
+                  static_cast<Sdlx::InitFlags>(SDL_WasInit(SDL_INIT_EVENTS)));
+        EXPECT_NE(Sdlx::Subsystem::wasInit(Sdlx::InitFlags::EVENTS), Sdlx::InitFlags{});
     }
-    EXPECT_EQ(Sdlx::Subsystem::wasInit(SDL_INIT_EVENTS), SDL_WasInit(SDL_INIT_EVENTS));
-    EXPECT_EQ(Sdlx::Subsystem::wasInit(SDL_INIT_EVENTS), 0u);
+    EXPECT_EQ(Sdlx::Subsystem::wasInit(Sdlx::InitFlags::EVENTS),
+              static_cast<Sdlx::InitFlags>(SDL_WasInit(SDL_INIT_EVENTS)));
+    EXPECT_EQ(Sdlx::Subsystem::wasInit(Sdlx::InitFlags::EVENTS), Sdlx::InitFlags{});
 }
 
 TEST_F(SubsystemLifetime, QuitMakesHoldsStale) {
-    Sdlx::Subsystem old(SDL_INIT_EVENTS);
+    Sdlx::Subsystem old(Sdlx::InitFlags::EVENTS);
     SDL_Quit();
     EXPECT_FALSE(old);
-    EXPECT_EQ(old.flags(), 0u);
+    EXPECT_EQ(old.flags(), Sdlx::InitFlags{});
 
     Sdlx::Subsystem copy(old);
     EXPECT_FALSE(copy);
 
-    Sdlx::Subsystem fresh(SDL_INIT_EVENTS);
+    Sdlx::Subsystem fresh(Sdlx::InitFlags::EVENTS);
     EXPECT_TRUE(fresh);
 
     old.reset();
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
-    { Sdlx::Subsystem gone(std::move(copy)); }
+    {
+        Sdlx::Subsystem gone(std::move(copy));
+    }
     EXPECT_NE(SDL_WasInit(SDL_INIT_EVENTS), 0u);
 
     fresh.reset();
@@ -151,6 +156,6 @@ TEST_F(SubsystemLifetime, QuitMakesHoldsStale) {
 
 // g_exitSubsystem is stale after TearDown and is destroyed at process exit; that must not crash.
 TEST_F(SubsystemLifetime, StaticSubsystemSurvivesExit) {
-    g_exitSubsystem = Sdlx::Subsystem(SDL_INIT_EVENTS);
+    g_exitSubsystem = Sdlx::Subsystem(Sdlx::InitFlags::EVENTS);
     EXPECT_TRUE(g_exitSubsystem);
 }

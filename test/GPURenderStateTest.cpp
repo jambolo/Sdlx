@@ -46,9 +46,10 @@ static_assert(!std::is_convertible_v<GPURenderState, bool>, "operator bool must 
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 constexpr int SIZE = 4;
 
@@ -191,7 +192,7 @@ class GPURenderStateWithRendererTest : public ::testing::Test {
         if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
-        if (!(device_.getShaderFormats() & SDL_GPU_SHADERFORMAT_DXIL)) {
+        if (!Sdlx::hasAny(device_.getShaderFormats(), Sdlx::GPUDevice::ShaderFormat::DXIL)) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") doesn't accept the test shader's format, DXIL";
         }
         SDL_GPUShaderCreateInfo fragmentInfo{};
@@ -205,7 +206,7 @@ class GPURenderStateWithRendererTest : public ::testing::Test {
         ASSERT_TRUE(renderer_) << SDL_GetError();
         ASSERT_EQ(renderer_.getGPUDevice().get(), device_.get());
         ASSERT_TRUE(renderer_.getGPUDevice().owns());
-        target_ = renderer_.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, SIZE, SIZE);
+        target_ = renderer_.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::TARGET, SIZE, SIZE);
         ASSERT_TRUE(target_) << SDL_GetError();
         ASSERT_TRUE(renderer_.setTarget(target_)) << SDL_GetError();
 
@@ -399,12 +400,12 @@ class GPURenderStateLifetime : public ::testing::Test {
         if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
-        if (!(device_.getShaderFormats() & SDL_GPU_SHADERFORMAT_DXIL)) {
+        if (!Sdlx::hasAny(device_.getShaderFormats(), Sdlx::GPUDevice::ShaderFormat::DXIL)) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") doesn't accept the test shader's format, DXIL";
         }
         renderer_ = Renderer(device_, Window());
         ASSERT_TRUE(renderer_) << SDL_GetError();
-        target_ = renderer_.createTexture(SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, SIZE, SIZE);
+        target_ = renderer_.createTexture(SDL_PIXELFORMAT_RGBA32, Sdlx::Texture::Access::TARGET, SIZE, SIZE);
         ASSERT_TRUE(target_) << SDL_GetError();
         ASSERT_TRUE(renderer_.setTarget(target_)) << SDL_GetError();
         redShader_ = GPUShader(device_, redShaderInfo());

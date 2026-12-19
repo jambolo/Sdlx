@@ -94,7 +94,7 @@ TEST_F(SensorTest, EmptyMembersFail) {
     EXPECT_STREQ(SDL_GetError(), invalidSensor);
 
     SDL_ClearError();
-    EXPECT_EQ(s.getType(), SDL_SENSOR_INVALID);
+    EXPECT_EQ(s.getType(), Sdlx::Sensor::Type::INVALID);
     EXPECT_STREQ(SDL_GetError(), invalidSensor);
 
     SDL_ClearError();
@@ -125,7 +125,7 @@ TEST_F(SensorTest, InvalidID) {
     EXPECT_STREQ(SDL_GetError(), notFound);
 
     SDL_ClearError();
-    EXPECT_EQ(Sdlx::Sensor::getTypeForID(0), SDL_SENSOR_INVALID);
+    EXPECT_EQ(Sdlx::Sensor::getTypeForID(0), Sdlx::Sensor::Type::INVALID);
     EXPECT_STREQ(SDL_GetError(), notFound);
 
     SDL_ClearError();
@@ -152,7 +152,7 @@ TEST_F(SensorTest, GetAllMatchesSdl) {
 
     for (SDL_SensorID id : all) {
         EXPECT_NE(id, 0u);
-        EXPECT_NE(Sdlx::Sensor::getTypeForID(id), SDL_SENSOR_INVALID);
+        EXPECT_NE(Sdlx::Sensor::getTypeForID(id), Sdlx::Sensor::Type::INVALID);
     }
 }
 

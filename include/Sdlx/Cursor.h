@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <type_traits>
 
 namespace Sdlx {
 
@@ -37,9 +38,56 @@ struct SubsystemHoldState;
 //! @warning    Create, use and destroy Cursors only on the main thread.
 //! @warning    Do not call SDL_DestroyCursor on the pointer that get returns.
 //! @see SDL_Cursor, SDL_DestroyCursor
-
 class Cursor {
   public:
+    //! A cursor shape that the system provides.
+    //!
+    //! @see SDL_SystemCursor
+    enum class System : std::underlying_type_t<SDL_SystemCursor> {
+        //! Default cursor. Usually an arrow.
+        DEFAULT = SDL_SYSTEM_CURSOR_DEFAULT,
+        //! Text selection. Usually an I-beam.
+        TEXT = SDL_SYSTEM_CURSOR_TEXT,
+        //! Wait. Usually an hourglass or watch or spinning ball.
+        WAIT = SDL_SYSTEM_CURSOR_WAIT,
+        //! Crosshair.
+        CROSSHAIR = SDL_SYSTEM_CURSOR_CROSSHAIR,
+        //! Program is busy but still interactive. Usually it's WAIT with an arrow.
+        PROGRESS = SDL_SYSTEM_CURSOR_PROGRESS,
+        //! Double arrow pointing northwest and southeast.
+        NWSE_RESIZE = SDL_SYSTEM_CURSOR_NWSE_RESIZE,
+        //! Double arrow pointing northeast and southwest.
+        NESW_RESIZE = SDL_SYSTEM_CURSOR_NESW_RESIZE,
+        //! Double arrow pointing west and east.
+        EW_RESIZE = SDL_SYSTEM_CURSOR_EW_RESIZE,
+        //! Double arrow pointing north and south.
+        NS_RESIZE = SDL_SYSTEM_CURSOR_NS_RESIZE,
+        //! Four pointed arrow pointing north, south, east, and west.
+        MOVE = SDL_SYSTEM_CURSOR_MOVE,
+        //! Not permitted. Usually a slashed circle or crossbones.
+        NOT_ALLOWED = SDL_SYSTEM_CURSOR_NOT_ALLOWED,
+        //! Pointer that indicates a link. Usually a pointing hand.
+        POINTER = SDL_SYSTEM_CURSOR_POINTER,
+        //! Window resize top-left. This may be a single arrow or a double arrow like NWSE_RESIZE.
+        NW_RESIZE = SDL_SYSTEM_CURSOR_NW_RESIZE,
+        //! Window resize top. May be NS_RESIZE.
+        N_RESIZE = SDL_SYSTEM_CURSOR_N_RESIZE,
+        //! Window resize top-right. May be NESW_RESIZE.
+        NE_RESIZE = SDL_SYSTEM_CURSOR_NE_RESIZE,
+        //! Window resize right. May be EW_RESIZE.
+        E_RESIZE = SDL_SYSTEM_CURSOR_E_RESIZE,
+        //! Window resize bottom-right. May be NWSE_RESIZE.
+        SE_RESIZE = SDL_SYSTEM_CURSOR_SE_RESIZE,
+        //! Window resize bottom. May be NS_RESIZE.
+        S_RESIZE = SDL_SYSTEM_CURSOR_S_RESIZE,
+        //! Window resize bottom-left. May be NESW_RESIZE.
+        SW_RESIZE = SDL_SYSTEM_CURSOR_SW_RESIZE,
+        //! Window resize left. May be EW_RESIZE.
+        W_RESIZE = SDL_SYSTEM_CURSOR_W_RESIZE,
+        //! The number of system cursors.
+        COUNT = SDL_SYSTEM_CURSOR_COUNT,
+    };
+
     //! Creates a cursor from an image.
     //!
     //! @see SDL_CreateColorCursor
@@ -48,7 +96,7 @@ class Cursor {
     //! Creates one of the system's cursors.
     //!
     //! @see SDL_CreateSystemCursor
-    explicit Cursor(SDL_SystemCursor id);
+    explicit Cursor(System id);
 
     //! Creates a black and white cursor from bitmaps.
     //!

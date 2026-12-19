@@ -11,20 +11,21 @@ namespace Sdlx {
 
 //! @details Add buttons with addButton before calling show; showSimple needs none.
 //!
-//! @param flags The kind of message box (SDL_MESSAGEBOX_ERROR, SDL_MESSAGEBOX_WARNING or
-//!              SDL_MESSAGEBOX_INFORMATION) and the order of the buttons, combined with |
+//! @param flags The kind of message box (MessageDialog::Flags::ERROR_ICON, MessageDialog::Flags::WARNING or
+//!              MessageDialog::Flags::INFORMATION) and the order of the buttons, combined with |
 //! @param title The title, in UTF-8
 //! @param message The message, in UTF-8
-MessageDialog::MessageDialog(SDL_MessageBoxFlags flags, std::string title, std::string message)
+MessageDialog::MessageDialog(MessageDialog::Flags flags, std::string title, std::string message)
     : flags_(flags), title_(std::move(title)), message_(std::move(message)) {}
 
 //! @details The flags replace the ones set before.
 //!
-//! @param flags The kind of message box (SDL_MESSAGEBOX_ERROR, SDL_MESSAGEBOX_WARNING or
-//!              SDL_MESSAGEBOX_INFORMATION) and the order of the buttons (SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT or
-//!              SDL_MESSAGEBOX_BUTTONS_RIGHT_TO_LEFT), combined with |
+//! @param flags The kind of message box (MessageDialog::Flags::ERROR_ICON, MessageDialog::Flags::WARNING or
+//!              MessageDialog::Flags::INFORMATION) and the order of the buttons
+//!              (MessageDialog::Flags::BUTTONS_LEFT_TO_RIGHT or MessageDialog::Flags::BUTTONS_RIGHT_TO_LEFT), combined
+//!              with |
 //! @return *this.
-MessageDialog &MessageDialog::setFlags(SDL_MessageBoxFlags flags) {
+MessageDialog &MessageDialog::setFlags(MessageDialog::Flags flags) {
     flags_ = flags;
     return *this;
 }
@@ -52,10 +53,10 @@ MessageDialog &MessageDialog::setMessage(std::string message) {
 //!
 //! @param id The value show returns when the user picks the button
 //! @param text The label, in UTF-8
-//! @param flags SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT to pick the button with the Return key,
-//!              SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT to pick it with the Escape key, or 0
+//! @param flags MessageDialog::ButtonFlags::RETURN_KEY_DEFAULT to pick the button with the Return key,
+//!              MessageDialog::ButtonFlags::ESCAPE_KEY_DEFAULT to pick it with the Escape key, or `{}` for neither
 //! @return *this.
-MessageDialog &MessageDialog::addButton(int id, std::string text, SDL_MessageBoxButtonFlags flags) {
+MessageDialog &MessageDialog::addButton(int id, std::string text, MessageDialog::ButtonFlags flags) {
     buttons_.push_back(Button{id, std::move(text), flags});
     return *this;
 }
@@ -108,7 +109,7 @@ MessageDialog &MessageDialog::clearParent() {
 //! @details The flags are the ones set with the constructor or setFlags.
 //!
 //! @return The flags.
-SDL_MessageBoxFlags MessageDialog::getFlags() const noexcept { return flags_; }
+MessageDialog::Flags MessageDialog::getFlags() const noexcept { return flags_; }
 
 //! @details The title is empty if none was set.
 //!
@@ -171,13 +172,13 @@ std::optional<int> MessageDialog::show() const noexcept {
         buttons.reserve(buttons_.size());
         for (Button const &button : buttons_) {
             SDL_MessageBoxButtonData buttonData{};
-            buttonData.flags = button.flags;
+            buttonData.flags = static_cast<SDL_MessageBoxButtonFlags>(button.flags);
             buttonData.buttonID = button.id;
             buttonData.text = button.text.c_str();
             buttons.push_back(buttonData);
         }
         SDL_MessageBoxData data{};
-        data.flags = flags_;
+        data.flags = static_cast<SDL_MessageBoxFlags>(flags_);
         data.window = parent.get();
         data.title = title_.c_str();
         data.message = message_.c_str();
@@ -199,31 +200,34 @@ std::optional<int> MessageDialog::show() const noexcept {
 //! initialized, for example to report that initialization failed. It fails if no message box can be shown, as with
 //! only the dummy video driver.
 //!
-//! @param flags The kind of message box: SDL_MESSAGEBOX_ERROR, SDL_MESSAGEBOX_WARNING or SDL_MESSAGEBOX_INFORMATION
+//! @param flags The kind of message box: MessageDialog::Flags::ERROR_ICON, MessageDialog::Flags::WARNING or
+//!              MessageDialog::Flags::INFORMATION
 //! @param title The title, in UTF-8
 //! @param message The message, in UTF-8
 //! @return true on success, false on failure; call SDL_GetError for the reason.
 //! @warning Call it on the main thread.
-bool MessageDialog::showSimple(SDL_MessageBoxFlags flags, std::string const &title,
+bool MessageDialog::showSimple(MessageDialog::Flags flags, std::string const &title,
                                std::string const &message) noexcept {
-    return SDL_ShowSimpleMessageBox(flags, title.c_str(), message.c_str(), nullptr);
+    return SDL_ShowSimpleMessageBox(static_cast<SDL_MessageBoxFlags>(flags), title.c_str(), message.c_str(), nullptr);
 }
 
 //! @details The calling thread waits until the user closes the message box. It fails if no message box can be shown,
 //! as with only the dummy video driver, or if parent is empty.
 //!
-//! @param flags The kind of message box: SDL_MESSAGEBOX_ERROR, SDL_MESSAGEBOX_WARNING or SDL_MESSAGEBOX_INFORMATION
+//! @param flags The kind of message box: MessageDialog::Flags::ERROR_ICON, MessageDialog::Flags::WARNING or
+//!              MessageDialog::Flags::INFORMATION
 //! @param title The title, in UTF-8
 //! @param message The message, in UTF-8
 //! @param parent The parent window; must not be empty
 //! @return true on success, false on failure; call SDL_GetError for the reason.
 //! @warning Call it on the thread that created the parent window.
-bool MessageDialog::showSimple(SDL_MessageBoxFlags flags, std::string const &title, std::string const &message,
+bool MessageDialog::showSimple(MessageDialog::Flags flags, std::string const &title, std::string const &message,
                                Window const &parent) noexcept {
     if (!parent) {
         return SDL_InvalidParamError("window");
     }
-    return SDL_ShowSimpleMessageBox(flags, title.c_str(), message.c_str(), parent.get());
+    return SDL_ShowSimpleMessageBox(static_cast<SDL_MessageBoxFlags>(flags), title.c_str(), message.c_str(),
+                                    parent.get());
 }
 
 } // namespace Sdlx

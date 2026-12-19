@@ -98,10 +98,10 @@ TEST(FileDialogTest, EmptyCallbackIsRefusedByAllFunctions) {
     EXPECT_FALSE(FileDialog::openFolder(empty, FileDialog::Callback{}));
     EXPECT_STREQ(SDL_GetError(), msg);
     SDL_ClearError();
-    EXPECT_FALSE(FileDialog::show(SDL_FILEDIALOG_OPENFILE, FileDialog::Callback{}, {}));
+    EXPECT_FALSE(FileDialog::show(Sdlx::FileDialog::Type::OPEN_FILE, FileDialog::Callback{}, {}));
     EXPECT_STREQ(SDL_GetError(), msg);
     SDL_ClearError();
-    EXPECT_FALSE(FileDialog::show(SDL_FILEDIALOG_OPENFILE, empty, FileDialog::Callback{}, {}));
+    EXPECT_FALSE(FileDialog::show(Sdlx::FileDialog::Type::OPEN_FILE, empty, FileDialog::Callback{}, {}));
     EXPECT_STREQ(SDL_GetError(), msg);
 }
 
@@ -113,7 +113,9 @@ TEST(FileDialogTest, EmptyWindowIsRefusedByParentOverloads) {
     expectRefused([&](FileDialog::Callback cb) { return FileDialog::saveFile(empty, std::move(cb)); }, msg);
     expectRefused([&](FileDialog::Callback cb) { return FileDialog::openFolder(empty, std::move(cb)); }, msg);
     expectRefused(
-        [&](FileDialog::Callback cb) { return FileDialog::show(SDL_FILEDIALOG_SAVEFILE, empty, std::move(cb), {}); },
+        [&](FileDialog::Callback cb) {
+            return FileDialog::show(Sdlx::FileDialog::Type::SAVE_FILE, empty, std::move(cb), {});
+        },
         msg);
 }
 
@@ -137,7 +139,9 @@ TEST(FileDialogTest, EmptyCallbackWinsOverEmptyWindow) {
 TEST(FileDialogTest, UnsupportedTypeIsRefused) {
     installSafetyNet();
     expectRefused(
-        [](FileDialog::Callback cb) { return FileDialog::show(static_cast<SDL_FileDialogType>(7), std::move(cb), {}); },
+        [](FileDialog::Callback cb) {
+            return FileDialog::show(static_cast<Sdlx::FileDialog::Type>(7), std::move(cb), {});
+        },
         "Unsupported file dialog type: 7");
 }
 
@@ -165,7 +169,9 @@ TEST(FileDialogTest, ShowValidatesFiltersForOpenFolder) {
     FileDialog::Options options;
     options.filters = filtersWith("*.png");
     expectRefused(
-        [&](FileDialog::Callback cb) { return FileDialog::show(SDL_FILEDIALOG_OPENFOLDER, std::move(cb), options); },
+        [&](FileDialog::Callback cb) {
+            return FileDialog::show(Sdlx::FileDialog::Type::OPEN_FOLDER, std::move(cb), options);
+        },
         INVALID_CHAR);
 }
 
@@ -186,7 +192,7 @@ TEST_F(FileDialogWithVideoTest, ParentOverloadsValidateFilters) {
         EMPTY_PATTERN);
     expectRefused(
         [&](FileDialog::Callback cb) {
-            return FileDialog::show(SDL_FILEDIALOG_OPENFILE, window, std::move(cb),
+            return FileDialog::show(Sdlx::FileDialog::Type::OPEN_FILE, window, std::move(cb),
                                     FileDialog::Options{filtersWith("**"), {}, false, {}, {}, {}});
         },
         INVALID_CHAR);
@@ -293,7 +299,7 @@ TEST(FileDialogSdlBehavior, WindowsAcceptedRequestsFailBeforeAnyUi) {
     expectAccepted([](FileDialog::Callback cb) { return FileDialog::saveFile(std::move(cb), goodFilters(), "C:\\"); });
     expectAccepted([](FileDialog::Callback cb) { return FileDialog::openFolder(std::move(cb), "C:\\", true); });
     expectAccepted([](FileDialog::Callback cb) {
-        return FileDialog::show(SDL_FILEDIALOG_OPENFILE, std::move(cb), goodOptions());
+        return FileDialog::show(Sdlx::FileDialog::Type::OPEN_FILE, std::move(cb), goodOptions());
     });
 }
 
@@ -308,7 +314,7 @@ TEST_F(FileDialogWithVideoTest, WindowsAcceptedParentRequestsFailBeforeAnyUi) {
     expectAccepted(
         [&](FileDialog::Callback cb) { return FileDialog::openFolder(window, std::move(cb), "C:\\", true); });
     expectAccepted([&](FileDialog::Callback cb) {
-        return FileDialog::show(SDL_FILEDIALOG_SAVEFILE, window, std::move(cb), goodOptions());
+        return FileDialog::show(Sdlx::FileDialog::Type::SAVE_FILE, window, std::move(cb), goodOptions());
     });
 }
 

@@ -59,14 +59,14 @@ Application::~Application() = default;
 //! @return CONTINUE to run, or SUCCESS or FAILURE to end at once (quit is still called).
 Application::Result Application::init(std::vector<std::string> const &) { return Result::CONTINUE; }
 
-//! @details Most events arrive on the main thread, between calls to iterate. A few, such as SDL_EVENT_TERMINATING,
+//! @details Most events arrive on the main thread, between calls to iterate. A few, such as Event::Type::TERMINATING,
 //! arrive as soon as they are sent, on the thread that sends them (see Application). No more events arrive after init,
-//! iterate or event returns something other than CONTINUE. The default ends the app with SUCCESS on SDL_EVENT_QUIT and
-//! continues on anything else.
+//! iterate or event returns something other than CONTINUE. The default ends the app with SUCCESS on Event::Type::QUIT
+//! and continues on anything else.
 //! @param event The event
 //! @return CONTINUE to keep running, or SUCCESS or FAILURE to end.
 Application::Result Application::event(Event const &event) {
-    return event.type() == SDL_EVENT_QUIT ? Result::SUCCESS : Result::CONTINUE;
+    return event.type() == Event::Type::QUIT ? Result::SUCCESS : Result::CONTINUE;
 }
 
 //! @details It is called once, on the main thread, when the app ends, also when init ended it. No call to iterate or
@@ -102,9 +102,9 @@ int Application::run(int argc, char *argv[], Factory factory) noexcept {
     return rc;
 }
 
-//! @details It fails, without setting an error, when the SDL_MAIN_CALLBACK_RATE environment variable is set. The
-//! setting is erased when SDL quits, so set it before run or in init, every time an application runs. The rate can be
-//! changed while the application runs. On some platforms it is ignored.
+//! @details It fails when the SDL_MAIN_CALLBACK_RATE environment variable is set. The setting is erased when SDL quits,
+//! so set it before run or in init, every time an application runs. The rate can be changed while the application runs.
+//! On some platforms it is ignored.
 //! @param hertz The calls per second, finite and not negative; 0 is as fast as possible, the default
 //! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Application::setIterationRate(double hertz) noexcept {
@@ -123,9 +123,9 @@ bool Application::setIterationRate(double hertz) noexcept {
     }
 }
 
-//! @details iterate is then not called until new events have arrived and been passed to event. It fails, without
-//! setting an error, when the SDL_MAIN_CALLBACK_RATE environment variable is set. The setting is erased when SDL quits,
-//! so set it before run or in init, every time an application runs. setIterationRate undoes it.
+//! @details iterate is then not called until new events have arrived and been passed to event. It fails when the
+//! SDL_MAIN_CALLBACK_RATE environment variable is set. The setting is erased when SDL quits, so set it before run or in
+//! init, every time an application runs. setIterationRate undoes it.
 //! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Application::setIterateOnEvent() noexcept { return Hints::set(SDL_HINT_MAIN_CALLBACK_RATE, "waitevent"); }
 

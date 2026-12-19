@@ -61,21 +61,21 @@ class MultipleStreamsApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Audio Multiple Streams", "1.0", "com.example.audio-multiple-streams");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::AUDIO);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/audio/multiple-streams", 640, 480, SDL_WINDOW_RESIZABLE,
-                                              window_, renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/audio/multiple-streams", 640, 480,
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(640, 480, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         /* open the default audio device in whatever format it prefers; our audio streams will adjust to it. */
-        audioDevice_ = Sdlx::AudioDevice::open(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+        audioDevice_ = Sdlx::AudioDevice::open(Sdlx::AudioDevice::DEFAULT_PLAYBACK, nullptr);
         if (!audioDevice_) {
             SDL_Log("Couldn't open audio device: %s", SDL_GetError());
             return Result::FAILURE;

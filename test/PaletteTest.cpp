@@ -366,7 +366,7 @@ TEST(PaletteTest, TextureKeepsItsOwnReference) {
     Sdlx::Renderer renderer(target);
     ASSERT_TRUE(renderer) << SDL_GetError();
     {
-        Texture t(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STATIC, 2, 2);
+        Texture t(renderer, SDL_PIXELFORMAT_INDEX8, Sdlx::Texture::Access::STATIC, 2, 2);
         if (!t) {
             GTEST_SKIP() << "The software renderer doesn't support indexed textures: " << SDL_GetError();
         }
@@ -402,7 +402,7 @@ TEST(PaletteTest, TexturePaletteOutlivesItsTexture) {
     ASSERT_TRUE(renderer) << SDL_GetError();
     Palette fromTexture;
     {
-        Texture t(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STATIC, 2, 2);
+        Texture t(renderer, SDL_PIXELFORMAT_INDEX8, Sdlx::Texture::Access::STATIC, 2, 2);
         ASSERT_TRUE(t) << SDL_GetError();
         ASSERT_TRUE(t.setPalette(Palette(3)));
         fromTexture = t.getPalette();

@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <type_traits>
 
 namespace Sdlx {
 
@@ -19,8 +20,8 @@ namespace Sdlx {
 //! of the environment variable of the same name, if that is set.
 //!
 //! Each value is set with a priority, and a value cannot replace one of higher priority. An environment variable
-//! takes priority over any value set below SDL_HINT_OVERRIDE. ScopedHint sets a hint for a scope, and HintCallback
-//! calls a callable when a hint changes.
+//! takes priority over any value set below Hints::Priority::OVERRIDE. ScopedHint sets a hint for a scope, and
+//! HintCallback calls a callable when a hint changes.
 //!
 //! The functions need no subsystem to be initialized, and may be called from any thread. SDL_Quit erases every hint
 //! value, so afterward a hint has no value, or its environment variable's.
@@ -28,6 +29,19 @@ namespace Sdlx {
 //! @see SDL_hints.h
 class Hints {
   public:
+    //! The priority of a hint value.
+    //!
+    //! @see SDL_HintPriority
+    enum class Priority : std::underlying_type_t<SDL_HintPriority> {
+        //! A default value, which a value of any priority replaces.
+        DEFAULT = SDL_HINT_DEFAULT,
+        //! An ordinary value, which replaces a default value but not the hint's environment variable.
+        NORMAL = SDL_HINT_NORMAL,
+        //! A value that takes priority over the hint's environment variable, and that values of lower priority cannot
+        //! replace.
+        OVERRIDE = SDL_HINT_OVERRIDE,
+    };
+
     Hints() = delete;
 
     //! Sets a hint with normal priority.
@@ -38,12 +52,12 @@ class Hints {
     //! Sets a hint with a priority.
     //!
     //! @see SDL_SetHintWithPriority
-    static bool set(std::string const &name, std::string const &value, SDL_HintPriority priority) noexcept;
+    static bool set(std::string const &name, std::string const &value, Priority priority) noexcept;
 
     //! Returns the value of a hint.
     //!
     //! @see SDL_GetHint
-    static std::optional<std::string> get(std::string const &name);
+    static std::optional<std::string> get(std::string const &name) noexcept;
 
     //! Returns the value of a hint as a boolean.
     //!
@@ -86,20 +100,20 @@ class Hints {
 //! @warning    Reading the previous value and setting the new one is not atomic: another thread that changes the hint
 //!             at the same time can make the guard put back the wrong value.
 //! @note       Keep the guard in a named variable. A temporary guard ends at the end of its statement.
-//! @see SDL_SetHintWithPriority, SDL_ResetHint
+//! @see SDL_GetHint, SDL_SetHintWithPriority, SDL_ResetHint
 class ScopedHint {
   public:
     ScopedHint() noexcept = default;
 
     //! Sets a hint with normal priority.
     //!
-    //! @see SDL_SetHint
+    //! @see SDL_GetHint, SDL_SetHintWithPriority
     ScopedHint(std::string const &name, std::string const &value) noexcept;
 
     //! Sets a hint with a priority.
     //!
-    //! @see SDL_SetHintWithPriority
-    ScopedHint(std::string const &name, std::string const &value, SDL_HintPriority priority) noexcept;
+    //! @see SDL_GetHint, SDL_SetHintWithPriority
+    ScopedHint(std::string const &name, std::string const &value, Hints::Priority priority) noexcept;
 
     ScopedHint(ScopedHint const &) = delete;
 
@@ -128,11 +142,11 @@ class ScopedHint {
     void reset() noexcept;
 
   private:
-    std::string name_;                            // The hint name.
-    std::optional<std::string> previous_;         // The value the hint had before, if it was set.
-    SDL_HintPriority priority_ = SDL_HINT_NORMAL; // The priority this guard set.
-    std::uint64_t session_ = 0;                   // The session the hint was set in.
-    bool active_ = false;                         // True while the guard holds a hint to restore.
+    std::string name_;                                   // The hint name.
+    std::optional<std::string> previous_;                // The value the hint had before, if it was set.
+    Hints::Priority priority_ = Hints::Priority::NORMAL; // The priority this guard set.
+    std::uint64_t session_ = 0;                          // The session the hint was set in.
+    bool active_ = false;                                // True while the guard holds a hint to restore.
 };
 
 //! A callable that is called when a hint changes.
@@ -169,7 +183,6 @@ class HintCallback {
     //! It receives the hint's name, its old value and its new value. A value is nullptr when the hint has none.
     using Function = std::function<void(char const *name, char const *oldValue, char const *newValue)>;
 
-    //! Creates an empty HintCallback.
     HintCallback() noexcept;
 
     //! Registers a callable for a hint.

@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -13,6 +14,9 @@
 #include <utility>
 #include <vector>
 
+static_assert(
+    std::is_same_v<decltype(std::declval<Sdlx::Camera::Frame const &>().getTimestamp()), std::chrono::nanoseconds>,
+    "A frame's capture time is a std::chrono duration");
 static_assert(std::is_copy_constructible_v<Sdlx::Camera>);
 static_assert(std::is_copy_assignable_v<Sdlx::Camera>);
 static_assert(std::is_nothrow_move_constructible_v<Sdlx::Camera>);
@@ -123,7 +127,7 @@ TEST_F(CameraTest, EmptyMembersFail) {
     EXPECT_STREQ(SDL_GetError(), invalidCamera);
 
     SDL_ClearError();
-    EXPECT_EQ(c.getPermissionState(), SDL_CAMERA_PERMISSION_STATE_DENIED);
+    EXPECT_EQ(c.getPermissionState(), Sdlx::Camera::PermissionState::DENIED);
     EXPECT_STREQ(SDL_GetError(), invalidCamera);
 
     SDL_ClearError();
@@ -188,7 +192,7 @@ TEST_F(CameraTest, InvalidID) {
         EXPECT_STREQ(SDL_GetError(), invalidDevice);
 
         SDL_ClearError();
-        EXPECT_EQ(Sdlx::Camera::getPositionForID(id), SDL_CAMERA_POSITION_UNKNOWN);
+        EXPECT_EQ(Sdlx::Camera::getPositionForID(id), Sdlx::Camera::Position::UNKNOWN);
         EXPECT_STREQ(SDL_GetError(), invalidDevice);
 
         SDL_ClearError();
@@ -266,12 +270,12 @@ TEST_F(CameraTest, PermissionReal) {
     Sdlx::Camera c = Sdlx::Camera::open(id);
     ASSERT_TRUE(c);
     std::uint64_t const start = SDL_GetTicks();
-    while (c.getPermissionState() == SDL_CAMERA_PERMISSION_STATE_PENDING && SDL_GetTicks() - start < 5000) {
+    while (c.getPermissionState() == Sdlx::Camera::PermissionState::PENDING && SDL_GetTicks() - start < 5000) {
         SDL_PumpEvents();
         SDL_Delay(10);
     }
-    SDL_CameraPermissionState const state = c.getPermissionState();
-    EXPECT_TRUE(state == SDL_CAMERA_PERMISSION_STATE_APPROVED || state == SDL_CAMERA_PERMISSION_STATE_DENIED);
+    Sdlx::Camera::PermissionState const state = c.getPermissionState();
+    EXPECT_TRUE(state == Sdlx::Camera::PermissionState::APPROVED || state == Sdlx::Camera::PermissionState::DENIED);
 }
 
 TEST_F(CameraTest, SecondOpenFails) {
@@ -291,7 +295,7 @@ TEST_F(CameraFrameTest, EmptyFrame) {
     Sdlx::Camera::Frame f;
     EXPECT_FALSE(f);
     EXPECT_FALSE(f.surface());
-    EXPECT_EQ(f.getTimestamp(), 0u);
+    EXPECT_EQ(f.getTimestamp(), std::chrono::nanoseconds::zero());
 
     SDL_ClearError();
     EXPECT_FALSE(f.copy());

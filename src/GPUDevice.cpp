@@ -37,16 +37,16 @@ void resetHoldKeepingError(detail::SubsystemHold &hold) noexcept {
 //! On failure, for example when no driver supports the shader formats, the GPUDevice is empty; call SDL_GetError for
 //! the reason.
 //!
-//! @param formats The shader formats the application can provide (SDL_GPU_SHADERFORMAT_* flags, combined with |)
+//! @param formats The shader formats the application can provide, combined with |
 //! @param debugMode true to enable the driver's debugging and validation, which is slower
 //! @param name The name of the driver to use (see getDriverName), or nullptr to have one chosen automatically
 //! @see SDL_CreateGPUDevice
-GPUDevice::GPUDevice(SDL_GPUShaderFormat formats, bool debugMode, char const *name /* = nullptr */) {
+GPUDevice::GPUDevice(GPUDevice::ShaderFormat formats, bool debugMode, char const *name /* = nullptr */) {
     detail::SubsystemHold hold(SDL_INIT_VIDEO);
     if (!hold) {
         return;
     }
-    SDL_GPUDevice *device = SDL_CreateGPUDevice(formats, debugMode, name);
+    SDL_GPUDevice *device = SDL_CreateGPUDevice(static_cast<SDL_GPUShaderFormat>(formats), debugMode, name);
     if (device == nullptr) {
         resetHoldKeepingError(hold);
         return;
@@ -223,6 +223,7 @@ SDL_GPUDevice *GPUDevice::release() noexcept {
 //!
 //! @param device The device to own. It may be nullptr, which leaves the GPUDevice empty.
 //! @warning   Ownership is transferred. Do not call SDL_DestroyGPUDevice on the device afterward.
+//! @see SDL_DestroyGPUDevice
 void GPUDevice::reset(SDL_GPUDevice *device /* = nullptr */) noexcept {
     if (owns() && device == get()) {
         return;
@@ -245,14 +246,16 @@ void GPUDevice::swap(GPUDevice &other) noexcept {
 //! GPUCommandBuffer::waitAndAcquireSwapchainTexture). Claim it once, after creating the device and the window:
 //!
 //! @code{.cpp}
-//! GPUDevice device(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL, false);
+//! GPUDevice::ShaderFormat const formats =
+//!     GPUDevice::ShaderFormat::SPIRV | GPUDevice::ShaderFormat::DXIL | GPUDevice::ShaderFormat::MSL;
+//! GPUDevice device(formats, false);
 //! Window window("Example", 1280, 720);
 //! if (!device.claimWindow(window)) {
 //!     SDL_Log("The device can't draw to the window: %s", SDL_GetError());
 //! }
 //! @endcode
 //!
-//! The window's swapchain is created with SDL_GPU_SWAPCHAINCOMPOSITION_SDR and SDL_GPU_PRESENTMODE_VSYNC; call
+//! The window's swapchain is created with GPUDevice::SwapchainComposition::SDR and GPUDevice::PresentMode::VSYNC; call
 //! setSwapchainParameters to change them.
 //!
 //! The claim lasts until releaseWindow, or until the Window is destroyed, which releases the claim first (also when the

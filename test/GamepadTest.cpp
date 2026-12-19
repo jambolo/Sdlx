@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <sstream>
@@ -295,9 +296,9 @@ TEST_F(GamepadTest, EmptyObject) {
     expectMessage();
     EXPECT_EQ(g.getSerial(), "");
     expectMessage();
-    EXPECT_EQ(g.getType(), SDL_GAMEPAD_TYPE_UNKNOWN);
+    EXPECT_EQ(g.getType(), Sdlx::Gamepad::Type::UNKNOWN);
     expectMessage();
-    EXPECT_EQ(g.getRealType(), SDL_GAMEPAD_TYPE_UNKNOWN);
+    EXPECT_EQ(g.getRealType(), Sdlx::Gamepad::Type::UNKNOWN);
     expectMessage();
     EXPECT_EQ(g.getPlayerIndex(), -1);
     expectMessage();
@@ -313,10 +314,10 @@ TEST_F(GamepadTest, EmptyObject) {
     expectMessage();
     EXPECT_EQ(g.getSteamHandle(), 0u);
     expectMessage();
-    EXPECT_EQ(g.getConnectionState(), SDL_JOYSTICK_CONNECTION_INVALID);
+    EXPECT_EQ(g.getConnectionState(), Sdlx::Joystick::ConnectionState::INVALID);
     expectMessage();
     int percent = 5;
-    EXPECT_EQ(g.getPowerInfo(&percent), SDL_POWERSTATE_ERROR);
+    EXPECT_EQ(g.getPowerInfo(&percent), Sdlx::PowerState::ERROR_STATE);
     EXPECT_EQ(percent, -1);
     expectMessage();
     EXPECT_FALSE(g.isConnected());
@@ -325,19 +326,19 @@ TEST_F(GamepadTest, EmptyObject) {
     expectMessage();
     EXPECT_TRUE(g.getBindings().empty());
     expectMessage();
-    EXPECT_FALSE(g.hasAxis(SDL_GAMEPAD_AXIS_LEFTX));
+    EXPECT_FALSE(g.hasAxis(Sdlx::Gamepad::Axis::LEFT_X));
     expectMessage();
-    EXPECT_EQ(g.getAxis(SDL_GAMEPAD_AXIS_LEFTX), 0);
+    EXPECT_EQ(g.getAxis(Sdlx::Gamepad::Axis::LEFT_X), 0);
     expectMessage();
-    EXPECT_FALSE(g.hasButton(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT_FALSE(g.hasButton(Sdlx::Gamepad::Button::SOUTH));
     expectMessage();
-    EXPECT_FALSE(g.getButton(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT_FALSE(g.getButton(Sdlx::Gamepad::Button::SOUTH));
     expectMessage();
-    EXPECT_EQ(g.getButtonLabel(SDL_GAMEPAD_BUTTON_SOUTH), SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN);
+    EXPECT_EQ(g.getButtonLabel(Sdlx::Gamepad::Button::SOUTH), Sdlx::Gamepad::ButtonLabel::UNKNOWN);
     expectMessage();
-    EXPECT_EQ(g.getAppleSFSymbolsNameForButton(SDL_GAMEPAD_BUTTON_SOUTH), "");
+    EXPECT_EQ(g.getAppleSFSymbolsNameForButton(Sdlx::Gamepad::Button::SOUTH), "");
     expectMessage();
-    EXPECT_EQ(g.getAppleSFSymbolsNameForAxis(SDL_GAMEPAD_AXIS_LEFTX), "");
+    EXPECT_EQ(g.getAppleSFSymbolsNameForAxis(Sdlx::Gamepad::Axis::LEFT_X), "");
     expectMessage();
     EXPECT_EQ(g.getNumTouchpads(), 0);
     expectMessage();
@@ -345,20 +346,20 @@ TEST_F(GamepadTest, EmptyObject) {
     expectMessage();
     EXPECT_FALSE(g.getTouchpadFinger(0, 0, nullptr, nullptr, nullptr, nullptr));
     expectMessage();
-    EXPECT_FALSE(g.hasSensor(SDL_SENSOR_ACCEL));
+    EXPECT_FALSE(g.hasSensor(Sdlx::Sensor::Type::ACCEL));
     expectMessage();
-    EXPECT_FALSE(g.setSensorEnabled(SDL_SENSOR_ACCEL, true));
+    EXPECT_FALSE(g.setSensorEnabled(Sdlx::Sensor::Type::ACCEL, true));
     expectMessage();
-    EXPECT_FALSE(g.isSensorEnabled(SDL_SENSOR_ACCEL));
+    EXPECT_FALSE(g.isSensorEnabled(Sdlx::Sensor::Type::ACCEL));
     expectMessage();
-    EXPECT_EQ(g.getSensorDataRate(SDL_SENSOR_ACCEL), 0.0f);
+    EXPECT_EQ(g.getSensorDataRate(Sdlx::Sensor::Type::ACCEL), 0.0f);
     expectMessage();
     float data[3] = {};
-    EXPECT_FALSE(g.getSensorData(SDL_SENSOR_ACCEL, data, 3));
+    EXPECT_FALSE(g.getSensorData(Sdlx::Sensor::Type::ACCEL, data, 3));
     expectMessage();
-    EXPECT_FALSE(g.rumble(1, 2, 3));
+    EXPECT_FALSE(g.rumble(1, 2, std::chrono::milliseconds(3)));
     expectMessage();
-    EXPECT_FALSE(g.rumbleTriggers(1, 2, 3));
+    EXPECT_FALSE(g.rumbleTriggers(1, 2, std::chrono::milliseconds(3)));
     expectMessage();
     EXPECT_FALSE(g.setLED(1, 2, 3));
     expectMessage();
@@ -706,8 +707,8 @@ TEST_F(GamepadTest, StaticsByIDMatchMembersAndSdl) {
     EXPECT_EQ(Sdlx::Gamepad::getVendorForID(id), owner.getVendor());
     EXPECT_EQ(Sdlx::Gamepad::getProductForID(id), owner.getProduct());
     EXPECT_EQ(Sdlx::Gamepad::getProductVersionForID(id), owner.getProductVersion());
-    EXPECT_EQ(Sdlx::Gamepad::getTypeForID(id), SDL_GetGamepadTypeForID(id));
-    EXPECT_EQ(Sdlx::Gamepad::getRealTypeForID(id), SDL_GetRealGamepadTypeForID(id));
+    EXPECT_EQ(Sdlx::Gamepad::getTypeForID(id), static_cast<Sdlx::Gamepad::Type>(SDL_GetGamepadTypeForID(id)));
+    EXPECT_EQ(Sdlx::Gamepad::getRealTypeForID(id), static_cast<Sdlx::Gamepad::Type>(SDL_GetRealGamepadTypeForID(id)));
     EXPECT_EQ(Sdlx::Gamepad::getRealTypeForID(id), owner.getRealType());
     char *mapping = SDL_GetGamepadMappingForID(id);
     ASSERT_NE(mapping, nullptr) << SDL_GetError();
@@ -732,10 +733,10 @@ TEST_F(GamepadTest, MembersReportDeviceValues) {
     EXPECT_EQ(g.getID(), id);
     EXPECT_EQ(g.getName(), "Sdlx test gamepad");
     EXPECT_EQ(g.getType(), Sdlx::Gamepad::getTypeForID(id));
-    EXPECT_NE(g.getConnectionState(), SDL_JOYSTICK_CONNECTION_INVALID);
+    EXPECT_NE(g.getConnectionState(), Sdlx::Joystick::ConnectionState::INVALID);
     EXPECT_TRUE(g.isConnected());
     int percent = 0;
-    EXPECT_NE(g.getPowerInfo(&percent), SDL_POWERSTATE_ERROR);
+    EXPECT_NE(g.getPowerInfo(&percent), Sdlx::PowerState::ERROR_STATE);
     EXPECT_FALSE(g.getMapping().empty());
     EXPECT_FALSE(g.getBindings().empty());
     EXPECT_TRUE(g.getJoystick());
@@ -760,18 +761,18 @@ TEST_F(GamepadTest, AxesAndButtonsAfterUpdate) {
     Sdlx::Gamepad g = Sdlx::Gamepad::open(virtualJoystick.getID());
     ASSERT_TRUE(g);
 
-    EXPECT_TRUE(g.hasAxis(SDL_GAMEPAD_AXIS_LEFTX));
-    EXPECT_TRUE(g.hasButton(SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT_TRUE(g.hasAxis(Sdlx::Gamepad::Axis::LEFT_X));
+    EXPECT_TRUE(g.hasButton(Sdlx::Gamepad::Button::SOUTH));
     EXPECT_TRUE(virtualJoystick.setAxis(0, 1000));
     EXPECT_TRUE(virtualJoystick.setAxis(4, 32767));
     EXPECT_TRUE(virtualJoystick.setButton(0, true));
     Sdlx::Gamepad::update();
-    EXPECT_EQ(g.getAxis(SDL_GAMEPAD_AXIS_LEFTX), 1000);
-    EXPECT_EQ(g.getAxis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), 32767);
-    EXPECT_TRUE(g.getButton(SDL_GAMEPAD_BUTTON_SOUTH));
-    EXPECT_FALSE(g.getButton(SDL_GAMEPAD_BUTTON_EAST));
-    EXPECT_EQ(g.getButtonLabel(SDL_GAMEPAD_BUTTON_SOUTH),
-              Sdlx::Gamepad::getButtonLabelForType(g.getType(), SDL_GAMEPAD_BUTTON_SOUTH));
+    EXPECT_EQ(g.getAxis(Sdlx::Gamepad::Axis::LEFT_X), 1000);
+    EXPECT_EQ(g.getAxis(Sdlx::Gamepad::Axis::LEFT_TRIGGER), 32767);
+    EXPECT_TRUE(g.getButton(Sdlx::Gamepad::Button::SOUTH));
+    EXPECT_FALSE(g.getButton(Sdlx::Gamepad::Button::EAST));
+    EXPECT_EQ(g.getButtonLabel(Sdlx::Gamepad::Button::SOUTH),
+              Sdlx::Gamepad::getButtonLabelForType(g.getType(), Sdlx::Gamepad::Button::SOUTH));
 }
 
 TEST_F(GamepadTest, Touchpads) {
@@ -822,23 +823,23 @@ TEST_F(GamepadTest, Sensors) {
     Sdlx::Gamepad g = Sdlx::Gamepad::open(virtualJoystick.getID());
     ASSERT_TRUE(g);
 
-    EXPECT_TRUE(g.hasSensor(SDL_SENSOR_ACCEL));
-    EXPECT_FALSE(g.hasSensor(SDL_SENSOR_GYRO));
-    EXPECT_EQ(g.getSensorDataRate(SDL_SENSOR_ACCEL), 100.0f);
-    EXPECT_TRUE(g.setSensorEnabled(SDL_SENSOR_ACCEL, true)) << SDL_GetError();
-    EXPECT_TRUE(g.isSensorEnabled(SDL_SENSOR_ACCEL));
+    EXPECT_TRUE(g.hasSensor(Sdlx::Sensor::Type::ACCEL));
+    EXPECT_FALSE(g.hasSensor(Sdlx::Sensor::Type::GYRO));
+    EXPECT_EQ(g.getSensorDataRate(Sdlx::Sensor::Type::ACCEL), 100.0f);
+    EXPECT_TRUE(g.setSensorEnabled(Sdlx::Sensor::Type::ACCEL, true)) << SDL_GetError();
+    EXPECT_TRUE(g.isSensorEnabled(Sdlx::Sensor::Type::ACCEL));
 
     float const values[3] = {1.0f, 2.0f, 3.0f};
-    EXPECT_TRUE(virtualJoystick.sendSensorData(SDL_SENSOR_ACCEL, 1, values, 3));
+    EXPECT_TRUE(virtualJoystick.sendSensorData(Sdlx::Sensor::Type::ACCEL, std::chrono::nanoseconds(1), values, 3));
     Sdlx::Gamepad::update();
     float out[3] = {};
-    EXPECT_TRUE(g.getSensorData(SDL_SENSOR_ACCEL, out, 3)) << SDL_GetError();
+    EXPECT_TRUE(g.getSensorData(Sdlx::Sensor::Type::ACCEL, out, 3)) << SDL_GetError();
     EXPECT_EQ(out[0], 1.0f);
     EXPECT_EQ(out[1], 2.0f);
     EXPECT_EQ(out[2], 3.0f);
 
     SDL_ClearError();
-    EXPECT_FALSE(g.getSensorData(SDL_SENSOR_GYRO, out, 3));
+    EXPECT_FALSE(g.getSensorData(Sdlx::Sensor::Type::GYRO, out, 3));
     EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
 }
 
@@ -849,11 +850,11 @@ TEST_F(GamepadTest, OutputsSucceedWithCallbacks) {
     Sdlx::Gamepad g = Sdlx::Gamepad::open(virtualJoystick.getID());
     ASSERT_TRUE(g);
 
-    EXPECT_TRUE(g.rumble(100, 200, 10)) << SDL_GetError();
+    EXPECT_TRUE(g.rumble(100, 200, std::chrono::milliseconds(10))) << SDL_GetError();
     EXPECT_EQ(calls.rumble, 1);
     EXPECT_EQ(calls.lastLow, 100);
     EXPECT_EQ(calls.lastHigh, 200);
-    EXPECT_TRUE(g.rumbleTriggers(300, 400, 10)) << SDL_GetError();
+    EXPECT_TRUE(g.rumbleTriggers(300, 400, std::chrono::milliseconds(10))) << SDL_GetError();
     EXPECT_EQ(calls.triggers, 1);
     EXPECT_EQ(calls.lastLeft, 300);
     EXPECT_EQ(calls.lastRight, 400);
@@ -864,6 +865,20 @@ TEST_F(GamepadTest, OutputsSucceedWithCallbacks) {
     EXPECT_TRUE(g.sendEffect(packet, 4)) << SDL_GetError();
     EXPECT_EQ(calls.effect, 1);
     EXPECT_EQ(calls.lastEffectSize, 4);
+
+    // A negative duration is refused before the device is asked; one too long to time is shortened, not refused
+    SDL_ClearError();
+    EXPECT_FALSE(g.rumble(100, 200, std::chrono::milliseconds(-1)));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'duration' is invalid");
+    EXPECT_EQ(calls.rumble, 1);
+    SDL_ClearError();
+    EXPECT_FALSE(g.rumbleTriggers(300, 400, std::chrono::milliseconds(-1)));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'duration' is invalid");
+    EXPECT_EQ(calls.triggers, 1);
+    EXPECT_TRUE(g.rumble(101, 201, std::chrono::hours(24 * 365))) << SDL_GetError();
+    EXPECT_EQ(calls.rumble, 2);
+    EXPECT_TRUE(g.rumbleTriggers(301, 401, std::chrono::hours(24 * 365))) << SDL_GetError();
+    EXPECT_EQ(calls.triggers, 2);
 }
 
 TEST_F(GamepadTest, OutputsFailWithoutCallbacks) {
@@ -873,10 +888,10 @@ TEST_F(GamepadTest, OutputsFailWithoutCallbacks) {
     ASSERT_TRUE(g);
     unsigned char packet[4] = {1, 2, 3, 4};
 
-    EXPECT_FALSE(g.rumble(10, 20, 10));
+    EXPECT_FALSE(g.rumble(10, 20, std::chrono::milliseconds(10)));
     EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
     SDL_ClearError();
-    EXPECT_FALSE(g.rumbleTriggers(10, 20, 10));
+    EXPECT_FALSE(g.rumbleTriggers(10, 20, std::chrono::milliseconds(10)));
     EXPECT_STREQ(SDL_GetError(), "That operation is not supported");
     SDL_ClearError();
     EXPECT_FALSE(g.setLED(9, 8, 7));
@@ -895,10 +910,10 @@ TEST_F(GamepadTest, ArgumentMessages) {
     float out[3] = {};
 
     SDL_ClearError();
-    EXPECT_FALSE(g.getSensorData(SDL_SENSOR_ACCEL, out, -1));
+    EXPECT_FALSE(g.getSensorData(Sdlx::Sensor::Type::ACCEL, out, -1));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'num_values' is invalid");
     SDL_ClearError();
-    EXPECT_FALSE(g.getSensorData(SDL_SENSOR_ACCEL, nullptr, 3));
+    EXPECT_FALSE(g.getSensorData(Sdlx::Sensor::Type::ACCEL, nullptr, 3));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'data' is invalid");
     SDL_ClearError();
     EXPECT_FALSE(g.sendEffect("ab", -1));
@@ -910,28 +925,28 @@ TEST_F(GamepadTest, ArgumentMessages) {
 }
 
 TEST_F(GamepadTest, StringAndLabelStatics) {
-    EXPECT_EQ(Sdlx::Gamepad::getStringForAxis(SDL_GAMEPAD_AXIS_LEFTX), "leftx");
-    EXPECT_EQ(Sdlx::Gamepad::getAxisFromString("leftx"), SDL_GAMEPAD_AXIS_LEFTX);
-    EXPECT_EQ(Sdlx::Gamepad::getStringForButton(SDL_GAMEPAD_BUTTON_SOUTH), "a");
-    EXPECT_EQ(Sdlx::Gamepad::getButtonFromString("a"), SDL_GAMEPAD_BUTTON_SOUTH);
-    EXPECT_EQ(Sdlx::Gamepad::getTypeFromString(Sdlx::Gamepad::getStringForType(SDL_GAMEPAD_TYPE_XBOX360).c_str()),
-              SDL_GAMEPAD_TYPE_XBOX360);
-    EXPECT_EQ(Sdlx::Gamepad::getStringForType(static_cast<SDL_GamepadType>(-5)), "");
-    EXPECT_EQ(Sdlx::Gamepad::getStringForAxis(SDL_GAMEPAD_AXIS_INVALID), "");
-    EXPECT_EQ(Sdlx::Gamepad::getStringForButton(SDL_GAMEPAD_BUTTON_INVALID), "");
-    EXPECT_EQ(Sdlx::Gamepad::getTypeFromString(nullptr), SDL_GAMEPAD_TYPE_UNKNOWN);
-    EXPECT_EQ(Sdlx::Gamepad::getAxisFromString(nullptr), SDL_GAMEPAD_AXIS_INVALID);
-    EXPECT_EQ(Sdlx::Gamepad::getButtonFromString(nullptr), SDL_GAMEPAD_BUTTON_INVALID);
-    EXPECT_EQ(Sdlx::Gamepad::getButtonLabelForType(SDL_GAMEPAD_TYPE_XBOX360, SDL_GAMEPAD_BUTTON_SOUTH),
-              SDL_GAMEPAD_BUTTON_LABEL_A);
+    EXPECT_EQ(Sdlx::Gamepad::getStringForAxis(Sdlx::Gamepad::Axis::LEFT_X), "leftx");
+    EXPECT_EQ(Sdlx::Gamepad::getAxisFromString("leftx"), Sdlx::Gamepad::Axis::LEFT_X);
+    EXPECT_EQ(Sdlx::Gamepad::getStringForButton(Sdlx::Gamepad::Button::SOUTH), "a");
+    EXPECT_EQ(Sdlx::Gamepad::getButtonFromString("a"), Sdlx::Gamepad::Button::SOUTH);
+    EXPECT_EQ(Sdlx::Gamepad::getTypeFromString(Sdlx::Gamepad::getStringForType(Sdlx::Gamepad::Type::XBOX_360).c_str()),
+              Sdlx::Gamepad::Type::XBOX_360);
+    EXPECT_EQ(Sdlx::Gamepad::getStringForType(static_cast<Sdlx::Gamepad::Type>(-5)), "");
+    EXPECT_EQ(Sdlx::Gamepad::getStringForAxis(Sdlx::Gamepad::Axis::INVALID), "");
+    EXPECT_EQ(Sdlx::Gamepad::getStringForButton(Sdlx::Gamepad::Button::INVALID), "");
+    EXPECT_EQ(Sdlx::Gamepad::getTypeFromString(nullptr), Sdlx::Gamepad::Type::UNKNOWN);
+    EXPECT_EQ(Sdlx::Gamepad::getAxisFromString(nullptr), Sdlx::Gamepad::Axis::INVALID);
+    EXPECT_EQ(Sdlx::Gamepad::getButtonFromString(nullptr), Sdlx::Gamepad::Button::INVALID);
+    EXPECT_EQ(Sdlx::Gamepad::getButtonLabelForType(Sdlx::Gamepad::Type::XBOX_360, Sdlx::Gamepad::Button::SOUTH),
+              Sdlx::Gamepad::ButtonLabel::A);
 
     SDL_JoystickID id = attachVirtualGamepad();
     ASSERT_NE(id, 0u) << SDL_GetError();
     Sdlx::Gamepad g = Sdlx::Gamepad::open(id);
     ASSERT_TRUE(g);
 #ifndef __APPLE__
-    EXPECT_EQ(g.getAppleSFSymbolsNameForButton(SDL_GAMEPAD_BUTTON_SOUTH), "");
-    EXPECT_EQ(g.getAppleSFSymbolsNameForAxis(SDL_GAMEPAD_AXIS_LEFTX), "");
+    EXPECT_EQ(g.getAppleSFSymbolsNameForButton(Sdlx::Gamepad::Button::SOUTH), "");
+    EXPECT_EQ(g.getAppleSFSymbolsNameForAxis(Sdlx::Gamepad::Axis::LEFT_X), "");
 #endif
     g.reset();
     EXPECT_TRUE(SDL_DetachVirtualJoystick(id));
@@ -956,22 +971,23 @@ TEST_F(GamepadTest, Mappings) {
 
     std::string textB = std::string(guidB) + ",Sdlx io mapping,a:b0,b:b1,platform:" + platform + ",\n";
     std::istringstream streamB(textB);
-    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(streamB), 1) << SDL_GetError();
+    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromIO(streamB), 1) << SDL_GetError();
     EXPECT_FALSE(streamB.bad());
     EXPECT_TRUE(contains(Sdlx::Gamepad::getMappingForGUID(SDL_StringToGUID(guidB)), "Sdlx io mapping"));
 
     std::string textC = std::string(guidC) + ",Sdlx ref mapping,a:b0,b:b1,platform:" + platform + ",\n";
     std::istringstream streamC(textC);
     streamC.seekg(0);
-    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(streamC), 1) << SDL_GetError();
+    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromIO(streamC), 1) << SDL_GetError();
     EXPECT_TRUE(contains(Sdlx::Gamepad::getMappingForGUID(SDL_StringToGUID(guidC)), "Sdlx ref mapping"));
 
     // A stream with no mappings adds none.
     std::istringstream emptyStream;
-    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(emptyStream), 0) << SDL_GetError();
+    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromIO(emptyStream), 0) << SDL_GetError();
 
+    // With the stream function under its own name, a null path needs no cast to pick the file function
     SDL_ClearError();
-    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(static_cast<char const *>(nullptr)), -1);
+    EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(nullptr), -1);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'file' is invalid");
     SDL_ClearError();
     EXPECT_EQ(Sdlx::Gamepad::addMappingsFromFile(""), -1);

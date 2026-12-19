@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -116,7 +117,7 @@ TEST_F(VirtualJoystickTest, AttachMakesAnOpenVirtualDevice) {
     EXPECT_NE(id, 0u);
     EXPECT_TRUE(Sdlx::Joystick::isVirtual(id));
     EXPECT_EQ(Sdlx::Joystick::getNameForID(id), "Sdlx Test Pad");
-    EXPECT_EQ(Sdlx::Joystick::getTypeForID(id), SDL_JOYSTICK_TYPE_WHEEL);
+    EXPECT_EQ(Sdlx::Joystick::getTypeForID(id), Sdlx::Joystick::Type::WHEEL);
     std::uint16_t vendor = 0;
     std::uint16_t product = 0;
     Sdlx::Joystick::getGUIDInfo(Sdlx::Joystick::getGUIDForID(id), &vendor, &product, nullptr, nullptr);
@@ -221,20 +222,20 @@ TEST_F(VirtualJoystickTest, SettersReachTheJoystickAtUpdate) {
     EXPECT_TRUE(vj.setAxis(2, 1234)) << SDL_GetError();
     EXPECT_TRUE(vj.setBall(0, 5, -7)) << SDL_GetError();
     EXPECT_TRUE(vj.setButton(3, true)) << SDL_GetError();
-    EXPECT_TRUE(vj.setHat(0, SDL_HAT_UP)) << SDL_GetError();
+    EXPECT_TRUE(vj.setHat(0, Sdlx::Joystick::Hat::UP)) << SDL_GetError();
     Sdlx::Joystick::update();
     EXPECT_EQ(joystick.getAxis(2), 1234);
     // Balls are not read back: SDL leaves the open virtual joystick with no balls (see AttachMakesAnOpenVirtualDevice).
     EXPECT_TRUE(joystick.getButton(3));
-    EXPECT_EQ(joystick.getHat(0), SDL_HAT_UP);
+    EXPECT_EQ(joystick.getHat(0), Sdlx::Joystick::Hat::UP);
 
     EXPECT_TRUE(vj.setAxis(2, -4321));
     EXPECT_TRUE(vj.setButton(3, false));
-    EXPECT_TRUE(vj.setHat(0, SDL_HAT_LEFTDOWN));
+    EXPECT_TRUE(vj.setHat(0, Sdlx::Joystick::Hat::LEFT_DOWN));
     Sdlx::Joystick::update();
     EXPECT_EQ(joystick.getAxis(2), -4321);
     EXPECT_FALSE(joystick.getButton(3));
-    EXPECT_EQ(joystick.getHat(0), SDL_HAT_LEFTDOWN);
+    EXPECT_EQ(joystick.getHat(0), Sdlx::Joystick::Hat::LEFT_DOWN);
 }
 
 TEST_F(VirtualJoystickTest, TouchpadAndSensorDataSucceed) {
@@ -253,8 +254,10 @@ TEST_F(VirtualJoystickTest, TouchpadAndSensorDataSucceed) {
     ASSERT_TRUE(vj) << SDL_GetError();
     EXPECT_TRUE(vj.setTouchpad(0, 1, true, 0.25f, 0.75f, 0.5f)) << SDL_GetError();
     float values[3] = {0.0f, 9.8f, 0.0f};
-    EXPECT_TRUE(vj.sendSensorData(SDL_SENSOR_ACCEL, 1000, values, 3)) << SDL_GetError();
-    EXPECT_TRUE(vj.sendSensorData(SDL_SENSOR_ACCEL, 2000, nullptr, 0)) << SDL_GetError();
+    EXPECT_TRUE(vj.sendSensorData(Sdlx::Sensor::Type::ACCEL, std::chrono::nanoseconds(1000), values, 3))
+        << SDL_GetError();
+    EXPECT_TRUE(vj.sendSensorData(Sdlx::Sensor::Type::ACCEL, std::chrono::nanoseconds(2000), nullptr, 0))
+        << SDL_GetError();
     Sdlx::Joystick::update();
     EXPECT_FALSE(vj.setTouchpad(1, 0, true, 0.0f, 0.0f, 0.0f));
     EXPECT_STREQ(SDL_GetError(), "Invalid touchpad index");
@@ -274,7 +277,7 @@ TEST_F(VirtualJoystickTest, SettersReportIndexErrors) {
     EXPECT_STREQ(SDL_GetError(), "Invalid ball index");
     EXPECT_FALSE(vj.setButton(6, true));
     EXPECT_STREQ(SDL_GetError(), "Invalid button index");
-    EXPECT_FALSE(vj.setHat(1, SDL_HAT_UP));
+    EXPECT_FALSE(vj.setHat(1, Sdlx::Joystick::Hat::UP));
     EXPECT_STREQ(SDL_GetError(), "Invalid hat index");
 }
 
@@ -290,13 +293,13 @@ TEST_F(VirtualJoystickTest, EmptyObjectSettersFail) {
     EXPECT_FALSE(vj.setButton(0, true));
     EXPECT_STREQ(SDL_GetError(), g_invalidJoystick);
     SDL_ClearError();
-    EXPECT_FALSE(vj.setHat(0, SDL_HAT_UP));
+    EXPECT_FALSE(vj.setHat(0, Sdlx::Joystick::Hat::UP));
     EXPECT_STREQ(SDL_GetError(), g_invalidJoystick);
     SDL_ClearError();
     EXPECT_FALSE(vj.setTouchpad(0, 0, true, 0.0f, 0.0f, 0.0f));
     EXPECT_STREQ(SDL_GetError(), g_invalidJoystick);
     SDL_ClearError();
-    EXPECT_FALSE(vj.sendSensorData(SDL_SENSOR_ACCEL, 0, values, 1));
+    EXPECT_FALSE(vj.sendSensorData(Sdlx::Sensor::Type::ACCEL, std::chrono::nanoseconds(0), values, 1));
     EXPECT_STREQ(SDL_GetError(), g_invalidJoystick);
 }
 
@@ -310,10 +313,14 @@ TEST_F(VirtualJoystickTest, SendSensorDataChecksArguments) {
     Sdlx::VirtualJoystick vj(desc);
     ASSERT_TRUE(vj) << SDL_GetError();
     float values[3] = {1.0f, 2.0f, 3.0f};
-    EXPECT_FALSE(vj.sendSensorData(SDL_SENSOR_ACCEL, 0, values, -1));
+    EXPECT_FALSE(vj.sendSensorData(Sdlx::Sensor::Type::ACCEL, std::chrono::nanoseconds(0), values, -1));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'num_values' is invalid");
-    EXPECT_FALSE(vj.sendSensorData(SDL_SENSOR_ACCEL, 0, nullptr, 3));
+    EXPECT_FALSE(vj.sendSensorData(Sdlx::Sensor::Type::ACCEL, std::chrono::nanoseconds(0), nullptr, 3));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'data' is invalid");
+    EXPECT_FALSE(vj.sendSensorData(Sdlx::Sensor::Type::ACCEL, std::chrono::nanoseconds(-1), values, 3));
+    EXPECT_STREQ(SDL_GetError(), "Parameter 'sensor_timestamp' is invalid");
+    EXPECT_TRUE(vj.sendSensorData(Sdlx::Sensor::Type::ACCEL, std::chrono::milliseconds(5), values, 3))
+        << SDL_GetError();
 }
 
 TEST_F(VirtualJoystickTest, CallbacksReceiveSdlArguments) {
@@ -334,14 +341,14 @@ TEST_F(VirtualJoystickTest, CallbacksReceiveSdlArguments) {
     EXPECT_EQ(record.playerIndexes[record.playerIndexes.size() - 2], 2);
     EXPECT_EQ(record.playerIndexes.back(), 3);
 
-    EXPECT_TRUE(joystick.rumble(100, 200, 10)) << SDL_GetError();
-    EXPECT_TRUE(joystick.rumble(300, 400, 10)) << SDL_GetError();
+    EXPECT_TRUE(joystick.rumble(100, 200, std::chrono::milliseconds(10))) << SDL_GetError();
+    EXPECT_TRUE(joystick.rumble(300, 400, std::chrono::milliseconds(10))) << SDL_GetError();
     ASSERT_EQ(record.rumbles.size(), 2u);
     EXPECT_EQ(record.rumbles[0], std::make_pair(std::uint16_t(100), std::uint16_t(200)));
     EXPECT_EQ(record.rumbles[1], std::make_pair(std::uint16_t(300), std::uint16_t(400)));
 
-    EXPECT_TRUE(joystick.rumbleTriggers(500, 600, 10)) << SDL_GetError();
-    EXPECT_TRUE(joystick.rumbleTriggers(700, 800, 10)) << SDL_GetError();
+    EXPECT_TRUE(joystick.rumbleTriggers(500, 600, std::chrono::milliseconds(10))) << SDL_GetError();
+    EXPECT_TRUE(joystick.rumbleTriggers(700, 800, std::chrono::milliseconds(10))) << SDL_GetError();
     ASSERT_EQ(record.triggerRumbles.size(), 2u);
     EXPECT_EQ(record.triggerRumbles[0], std::make_pair(std::uint16_t(500), std::uint16_t(600)));
     EXPECT_EQ(record.triggerRumbles[1], std::make_pair(std::uint16_t(700), std::uint16_t(800)));
@@ -392,10 +399,10 @@ TEST_F(VirtualJoystickTest, AbsentCallablesAreNotSupported) {
     Sdlx::Joystick joystick = vj.getJoystick();
     ASSERT_TRUE(joystick);
     std::uint8_t bytes[1] = {1};
-    EXPECT_FALSE(joystick.rumble(1, 2, 10));
+    EXPECT_FALSE(joystick.rumble(1, 2, std::chrono::milliseconds(10)));
     EXPECT_STREQ(SDL_GetError(), g_unsupported);
     SDL_ClearError();
-    EXPECT_FALSE(joystick.rumbleTriggers(1, 2, 10));
+    EXPECT_FALSE(joystick.rumbleTriggers(1, 2, std::chrono::milliseconds(10)));
     EXPECT_STREQ(SDL_GetError(), g_unsupported);
     SDL_ClearError();
     EXPECT_FALSE(joystick.setLED(1, 2, 3));

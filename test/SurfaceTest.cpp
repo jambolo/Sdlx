@@ -220,10 +220,10 @@ TEST(SurfaceTest, ColorAndAlphaMod) {
 TEST(SurfaceTest, BlendMode) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
-    EXPECT_TRUE(s.setBlendMode(SDL_BLENDMODE_ADD));
-    SDL_BlendMode mode = SDL_BLENDMODE_NONE;
+    EXPECT_TRUE(s.setBlendMode(Sdlx::BlendMode::ADD));
+    Sdlx::BlendMode mode = Sdlx::BlendMode::NONE;
     EXPECT_TRUE(s.getBlendMode(mode));
-    EXPECT_EQ(mode, SDL_BLENDMODE_ADD);
+    EXPECT_EQ(mode, Sdlx::BlendMode::ADD);
 }
 
 TEST(SurfaceTest, ClipRect) {
@@ -253,8 +253,8 @@ TEST(SurfaceTest, RLE) {
 TEST(SurfaceTest, Colorspace) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
-    EXPECT_TRUE(s.setColorspace(SDL_COLORSPACE_SRGB_LINEAR));
-    EXPECT_EQ(s.getColorspace(), SDL_COLORSPACE_SRGB_LINEAR);
+    EXPECT_TRUE(s.setColorspace(Sdlx::Surface::Colorspace::SRGB_LINEAR));
+    EXPECT_EQ(s.getColorspace(), Sdlx::Surface::Colorspace::SRGB_LINEAR);
 }
 
 TEST(SurfaceTest, Palette) {
@@ -356,7 +356,7 @@ TEST(SurfaceTest, AccessorsFailWithoutASurface) {
     EXPECT_FALSE(s.setAlphaMod(0));
     EXPECT_FALSE(s.getAlphaMod(alpha));
     EXPECT_FALSE(s.hasRLE());
-    EXPECT_EQ(s.getColorspace(), SDL_COLORSPACE_UNKNOWN);
+    EXPECT_EQ(s.getColorspace(), Sdlx::Surface::Colorspace::UNKNOWN);
     EXPECT_FALSE(s.getPalette());
     EXPECT_TRUE(s.getImages().empty());
     EXPECT_FALSE(s.getProperties());
@@ -570,10 +570,10 @@ TEST(SurfaceTest, FlipMovesPixels) {
     Surface s(newSurface());
     ASSERT_TRUE(s);
     s.writePixel(0, 0, 255, 0, 0, 255);
-    EXPECT_TRUE(s.flip(SDL_FLIP_HORIZONTAL));
+    EXPECT_TRUE(s.flip(Sdlx::FlipMode::HORIZONTAL));
     EXPECT_TRUE(isColor(pixelAt(s, 3, 0), 255, 0, 0, 255));
     EXPECT_TRUE(isColor(pixelAt(s, 0, 0), 0, 0, 0, 0));
-    EXPECT_TRUE(s.flip(SDL_FLIP_VERTICAL));
+    EXPECT_TRUE(s.flip(Sdlx::FlipMode::VERTICAL));
     EXPECT_TRUE(isColor(pixelAt(s, 3, 3), 255, 0, 0, 255));
 }
 
@@ -593,7 +593,7 @@ TEST(SurfaceTest, ChangesFailWithoutASurface) {
     Surface s;
     EXPECT_FALSE(s.fillRect(nullptr, 0));
     EXPECT_FALSE(s.clear(0.0f, 0.0f, 0.0f, 0.0f));
-    EXPECT_FALSE(s.flip(SDL_FLIP_HORIZONTAL));
+    EXPECT_FALSE(s.flip(Sdlx::FlipMode::HORIZONTAL));
     EXPECT_FALSE(s.premultiplyAlpha(false));
 }
 
@@ -603,7 +603,7 @@ namespace {
 Surface newOpaqueCopySurface(int w, int h) {
     Surface s(SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32));
     if (s) {
-        s.setBlendMode(SDL_BLENDMODE_NONE);
+        s.setBlendMode(Sdlx::BlendMode::NONE);
     }
     return s;
 }
@@ -677,7 +677,7 @@ TEST(SurfaceTest, BlitScaledFillsTheDestinationRectangle) {
     ASSERT_TRUE(src && dst);
     paint(src, 0, 0, 255, 0, 0);
     SDL_Rect const dstRect = {0, 0, 3, 2};
-    EXPECT_TRUE(dst.blitScaled(src, nullptr, &dstRect, SDL_SCALEMODE_NEAREST));
+    EXPECT_TRUE(dst.blitScaled(src, nullptr, &dstRect, Sdlx::ScaleMode::NEAREST));
     EXPECT_TRUE(isRed(dst, 0, 0));
     EXPECT_TRUE(isRed(dst, 2, 1));
     EXPECT_TRUE(isUntouched(dst, 3, 0));
@@ -691,7 +691,7 @@ TEST(SurfaceTest, BlitUncheckedScaledFillsTheDestinationRectangle) {
     paint(src, 0, 0, 255, 0, 0);
     SDL_Rect const srcRect = {0, 0, 1, 1};
     SDL_Rect const dstRect = {2, 2, 2, 2};
-    EXPECT_TRUE(dst.blitUncheckedScaled(src, &srcRect, &dstRect, SDL_SCALEMODE_NEAREST));
+    EXPECT_TRUE(dst.blitUncheckedScaled(src, &srcRect, &dstRect, Sdlx::ScaleMode::NEAREST));
     EXPECT_TRUE(isRed(dst, 2, 2));
     EXPECT_TRUE(isRed(dst, 3, 3));
     EXPECT_TRUE(isUntouched(dst, 1, 1));
@@ -704,10 +704,10 @@ TEST(SurfaceTest, StretchCopiesPixelsThatBlitWouldSkip) {
     paint(src, 0, 0, 255, 0, 0);
     src.setColorKey(true, src.mapRGB(255, 0, 0)); // the only pixel is transparent to a blit
 
-    EXPECT_TRUE(dst.blitScaled(src, nullptr, nullptr, SDL_SCALEMODE_NEAREST));
+    EXPECT_TRUE(dst.blitScaled(src, nullptr, nullptr, Sdlx::ScaleMode::NEAREST));
     EXPECT_TRUE(isUntouched(dst, 0, 0));
 
-    EXPECT_TRUE(dst.stretch(src, nullptr, nullptr, SDL_SCALEMODE_NEAREST));
+    EXPECT_TRUE(dst.stretch(src, nullptr, nullptr, Sdlx::ScaleMode::NEAREST));
     EXPECT_TRUE(isRed(dst, 0, 0));
     EXPECT_TRUE(isRed(dst, 1, 1));
 }
@@ -732,7 +732,7 @@ TEST(SurfaceTest, BlitTiledWithScaleRepeatsTheScaledSource) {
     ASSERT_TRUE(src && dst);
     paint(src, 0, 0, 255, 0, 0);
     paint(src, 1, 0, 0, 255, 0);
-    EXPECT_TRUE(dst.blitTiledWithScale(src, nullptr, 2.0f, SDL_SCALEMODE_NEAREST, nullptr));
+    EXPECT_TRUE(dst.blitTiledWithScale(src, nullptr, 2.0f, Sdlx::ScaleMode::NEAREST, nullptr));
     for (int x = 0; x < 8; ++x) {
         bool const red = (x / 2) % 2 == 0;
         EXPECT_EQ(isRed(dst, x, 0), red) << "x = " << x;
@@ -750,7 +750,7 @@ TEST(SurfaceTest, Blit9GridKeepsTheCornersAndStretchesTheRest) {
     paint(src, 2, 0, 255, 0, 0);
     paint(src, 0, 2, 255, 0, 0);
     paint(src, 2, 2, 255, 0, 0);
-    EXPECT_TRUE(dst.blit9Grid(src, nullptr, 1, 1, 1, 1, 0.0f, SDL_SCALEMODE_NEAREST, nullptr));
+    EXPECT_TRUE(dst.blit9Grid(src, nullptr, 1, 1, 1, 1, 0.0f, Sdlx::ScaleMode::NEAREST, nullptr));
     EXPECT_TRUE(isRed(dst, 0, 0));
     EXPECT_TRUE(isRed(dst, 5, 0));
     EXPECT_TRUE(isRed(dst, 0, 4));
@@ -788,11 +788,11 @@ TEST(SurfaceTest, BlitsFailWithoutASource) {
     Surface dst = newOpaqueCopySurface(4, 4);
     ASSERT_TRUE(dst);
     EXPECT_FALSE(dst.blit(src, nullptr, nullptr));
-    EXPECT_FALSE(dst.blitScaled(src, nullptr, nullptr, SDL_SCALEMODE_NEAREST));
-    EXPECT_FALSE(dst.stretch(src, nullptr, nullptr, SDL_SCALEMODE_NEAREST));
+    EXPECT_FALSE(dst.blitScaled(src, nullptr, nullptr, Sdlx::ScaleMode::NEAREST));
+    EXPECT_FALSE(dst.stretch(src, nullptr, nullptr, Sdlx::ScaleMode::NEAREST));
     EXPECT_FALSE(dst.blitTiled(src, nullptr, nullptr));
-    EXPECT_FALSE(dst.blitTiledWithScale(src, nullptr, 2.0f, SDL_SCALEMODE_NEAREST, nullptr));
-    EXPECT_FALSE(dst.blit9Grid(src, nullptr, 1, 1, 1, 1, 0.0f, SDL_SCALEMODE_NEAREST, nullptr));
+    EXPECT_FALSE(dst.blitTiledWithScale(src, nullptr, 2.0f, Sdlx::ScaleMode::NEAREST, nullptr));
+    EXPECT_FALSE(dst.blit9Grid(src, nullptr, 1, 1, 1, 1, 0.0f, Sdlx::ScaleMode::NEAREST, nullptr));
 }
 
 TEST(SurfaceTest, BlitsFailWithoutADestination) {
@@ -800,11 +800,11 @@ TEST(SurfaceTest, BlitsFailWithoutADestination) {
     Surface dst;
     ASSERT_TRUE(src);
     EXPECT_FALSE(dst.blit(src, nullptr, nullptr));
-    EXPECT_FALSE(dst.blitScaled(src, nullptr, nullptr, SDL_SCALEMODE_NEAREST));
-    EXPECT_FALSE(dst.stretch(src, nullptr, nullptr, SDL_SCALEMODE_NEAREST));
+    EXPECT_FALSE(dst.blitScaled(src, nullptr, nullptr, Sdlx::ScaleMode::NEAREST));
+    EXPECT_FALSE(dst.stretch(src, nullptr, nullptr, Sdlx::ScaleMode::NEAREST));
     EXPECT_FALSE(dst.blitTiled(src, nullptr, nullptr));
-    EXPECT_FALSE(dst.blitTiledWithScale(src, nullptr, 2.0f, SDL_SCALEMODE_NEAREST, nullptr));
-    EXPECT_FALSE(dst.blit9Grid(src, nullptr, 1, 1, 1, 1, 0.0f, SDL_SCALEMODE_NEAREST, nullptr));
+    EXPECT_FALSE(dst.blitTiledWithScale(src, nullptr, 2.0f, Sdlx::ScaleMode::NEAREST, nullptr));
+    EXPECT_FALSE(dst.blit9Grid(src, nullptr, 1, 1, 1, 1, 0.0f, Sdlx::ScaleMode::NEAREST, nullptr));
 }
 
 TEST(SurfaceTest, BlitAcceptsAConstSource) {
@@ -855,11 +855,11 @@ TEST(SurfaceTest, ConvertedWithAPaletteMapsToIt) {
     ASSERT_TRUE(palette.setColors(colors, 0, 2));
 
     Sdlx::Properties noProps;
-    Surface converted = original.converted(SDL_PIXELFORMAT_INDEX8, palette, SDL_COLORSPACE_SRGB, noProps);
+    Surface converted = original.converted(SDL_PIXELFORMAT_INDEX8, palette, Sdlx::Surface::Colorspace::SRGB, noProps);
     palette.reset(); // the converted surface keeps its own reference
     ASSERT_TRUE(converted);
     EXPECT_EQ(converted->format, SDL_PIXELFORMAT_INDEX8);
-    EXPECT_EQ(converted.getColorspace(), SDL_COLORSPACE_SRGB);
+    EXPECT_EQ(converted.getColorspace(), Sdlx::Surface::Colorspace::SRGB);
     EXPECT_EQ(static_cast<std::uint8_t const *>(converted->pixels)[0], 1); // the green entry
     EXPECT_TRUE(isGreen(converted, 0, 0));
 }
@@ -868,7 +868,7 @@ TEST(SurfaceTest, ScaledMakesACopyOfTheNewSize) {
     Surface original = newOpaqueCopySurface(1, 1);
     ASSERT_TRUE(original);
     paint(original, 0, 0, 255, 0, 0);
-    Surface scaled = original.scaled(3, 2, SDL_SCALEMODE_NEAREST);
+    Surface scaled = original.scaled(3, 2, Sdlx::ScaleMode::NEAREST);
     ASSERT_TRUE(scaled);
     EXPECT_EQ(scaled->w, 3);
     EXPECT_EQ(scaled->h, 2);
@@ -903,8 +903,8 @@ TEST(SurfaceTest, NewSurfacesAreEmptyWithoutASurface) {
     EXPECT_FALSE(s.clone());
     EXPECT_FALSE(s.converted(SDL_PIXELFORMAT_RGBA32));
     Sdlx::Properties noProps;
-    EXPECT_FALSE(s.converted(SDL_PIXELFORMAT_RGBA32, Sdlx::Palette(), SDL_COLORSPACE_SRGB, noProps));
-    EXPECT_FALSE(s.scaled(2, 2, SDL_SCALEMODE_NEAREST));
+    EXPECT_FALSE(s.converted(SDL_PIXELFORMAT_RGBA32, Sdlx::Palette(), Sdlx::Surface::Colorspace::SRGB, noProps));
+    EXPECT_FALSE(s.scaled(2, 2, Sdlx::ScaleMode::NEAREST));
     EXPECT_FALSE(s.rotated(90.0f));
 }
 
@@ -1904,9 +1904,9 @@ TEST(SurfacePixelsTest, ConvertPixelsCopiesRowsOfTheSameFormat) {
 TEST(SurfacePixelsTest, ConvertPixelsAndColorspace) {
     std::uint32_t src[2] = {0xFF112233u, 0x80445566u};
     std::uint32_t dst[2] = {0, 0};
-    EXPECT_TRUE(Surface::convertPixelsAndColorspace(2, 1, SDL_PIXELFORMAT_ARGB8888, SDL_COLORSPACE_SRGB,
+    EXPECT_TRUE(Surface::convertPixelsAndColorspace(2, 1, SDL_PIXELFORMAT_ARGB8888, Sdlx::Surface::Colorspace::SRGB,
                                                     Sdlx::Properties(), src, 8, SDL_PIXELFORMAT_ABGR8888,
-                                                    SDL_COLORSPACE_UNKNOWN, Sdlx::Properties(), dst, 8));
+                                                    Sdlx::Surface::Colorspace::UNKNOWN, Sdlx::Properties(), dst, 8));
     EXPECT_EQ(dst[0], 0xFF332211u);
     EXPECT_EQ(dst[1], 0x80665544u);
 }
@@ -1934,8 +1934,9 @@ TEST(SurfacePixelsTest, RefusesNegativeSizesAndPitches) {
     EXPECT_STREQ(SDL_GetError(), "Parameter 'src_pitch' is invalid");
     EXPECT_FALSE(Surface::convertPixels(1, 1, f, src, 4, f, dst, -4));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'dst_pitch' is invalid");
-    EXPECT_FALSE(Surface::convertPixelsAndColorspace(-1, 1, f, SDL_COLORSPACE_UNKNOWN, Sdlx::Properties(), src, 4, f,
-                                                     SDL_COLORSPACE_UNKNOWN, Sdlx::Properties(), dst, 4));
+    EXPECT_FALSE(Surface::convertPixelsAndColorspace(-1, 1, f, Sdlx::Surface::Colorspace::UNKNOWN, Sdlx::Properties(),
+                                                     src, 4, f, Sdlx::Surface::Colorspace::UNKNOWN, Sdlx::Properties(),
+                                                     dst, 4));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'width' is invalid");
     EXPECT_FALSE(Surface::premultiplyAlpha(1, -1, f, src, 4, f, dst, 4, false));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'height' is invalid");

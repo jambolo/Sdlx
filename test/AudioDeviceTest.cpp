@@ -118,7 +118,7 @@ TEST_F(AudioDeviceLifetime, HoldsAudio) {
 }
 
 TEST_F(AudioDeviceLifetime, ClosingUnbindsWithoutDestroyingStreams) {
-    Sdlx::Subsystem keepAudio(SDL_INIT_AUDIO); // a stream must not outlive the audio subsystem
+    Sdlx::Subsystem keepAudio(Sdlx::InitFlags::AUDIO); // a stream must not outlive the audio subsystem
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
     Sdlx::AudioStream stream = makeStream(device);
@@ -182,7 +182,7 @@ TEST_F(AudioDeviceLifetime, PostmixClearedBeforeCallableReleased) {
 TEST_F(AudioDeviceDiskTest, PlaybackWritesExactBytes) {
     std::vector<unsigned char> expected;
     {
-        Sdlx::Subsystem keepAudio(SDL_INIT_AUDIO); // a stream must not outlive the audio subsystem
+        Sdlx::Subsystem keepAudio(Sdlx::InitFlags::AUDIO); // a stream must not outlive the audio subsystem
         Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
         ASSERT_TRUE(device);
         SDL_AudioSpec fmt{};
@@ -191,7 +191,7 @@ TEST_F(AudioDeviceDiskTest, PlaybackWritesExactBytes) {
         ASSERT_TRUE(stream);
 
         int frameSize = SDL_AUDIO_FRAMESIZE(fmt);
-        int silence = Sdlx::AudioStream::getSilenceValue(fmt.format);
+        int silence = Sdlx::AudioStream::getSilenceValue(static_cast<Sdlx::AudioStream::Format>(fmt.format));
         ASSERT_GT(frameSize, 0);
         expected.resize(static_cast<std::size_t>(frameSize) * 400);
         for (std::size_t i = 0; i < expected.size(); ++i) {
@@ -216,7 +216,7 @@ TEST_F(AudioDeviceDiskTest, PlaybackWritesExactBytes) {
 // ------------------------------------------------------------ general tests
 
 TEST_F(AudioDeviceTest, AudioDownFailures) {
-    Sdlx::AudioDevice borrowed = Sdlx::AudioDevice::borrow(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK);
+    Sdlx::AudioDevice borrowed = Sdlx::AudioDevice::borrow(Sdlx::AudioDevice::DEFAULT_PLAYBACK);
     SDL_ClearError();
     EXPECT_FALSE(borrowed.pause());
     EXPECT_STREQ(SDL_GetError(), g_notInitialized);
@@ -229,7 +229,7 @@ TEST_F(AudioDeviceTest, AudioDownFailures) {
 }
 
 TEST_F(AudioDeviceTest, StaleId) {
-    Sdlx::Subsystem audio(SDL_INIT_AUDIO);
+    Sdlx::Subsystem audio(Sdlx::InitFlags::AUDIO);
     ASSERT_TRUE(audio);
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
@@ -255,7 +255,7 @@ TEST_F(AudioDeviceTest, OpenInvalidIdFails) {
 }
 
 TEST_F(AudioDeviceTest, EmptyObject) {
-    Sdlx::Subsystem audio(SDL_INIT_AUDIO);
+    Sdlx::Subsystem audio(Sdlx::InitFlags::AUDIO);
     ASSERT_TRUE(audio);
     Sdlx::AudioDevice device;
     EXPECT_FALSE(device);
@@ -313,7 +313,7 @@ TEST_F(AudioDeviceTest, Moves) {
 }
 
 TEST_F(AudioDeviceTest, ReleaseResetBorrow) {
-    Sdlx::Subsystem audio(SDL_INIT_AUDIO);
+    Sdlx::Subsystem audio(Sdlx::InitFlags::AUDIO);
     ASSERT_TRUE(audio);
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);
@@ -404,7 +404,7 @@ TEST_F(AudioDeviceTest, Queries) {
     EXPECT_TRUE(Sdlx::AudioDevice::isPhysical(recording[0]));
     EXPECT_FALSE(Sdlx::AudioDevice::isPlayback(recording[0]));
 
-    Sdlx::AudioDevice recorder = Sdlx::AudioDevice::open(SDL_AUDIO_DEVICE_DEFAULT_RECORDING);
+    Sdlx::AudioDevice recorder = Sdlx::AudioDevice::open(Sdlx::AudioDevice::DEFAULT_RECORDING);
     ASSERT_TRUE(recorder);
     EXPECT_FALSE(recorder.isPlayback());
 }
@@ -468,7 +468,7 @@ TEST_F(AudioDeviceTest, PostmixSeesF32Spec) {
 }
 
 TEST_F(AudioDeviceTest, BindErrors) {
-    Sdlx::Subsystem audio(SDL_INIT_AUDIO);
+    Sdlx::Subsystem audio(Sdlx::InitFlags::AUDIO);
     ASSERT_TRUE(audio);
     Sdlx::AudioDevice device = Sdlx::AudioDevice::open();
     ASSERT_TRUE(device);

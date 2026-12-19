@@ -34,18 +34,18 @@ class ClipboardApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Misc Clipboard", "1.0", "com.example.misc-clipboard");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/misc/clipboard", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/misc/clipboard", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(640, 480, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         calculateCurrentTimeString();
 
@@ -75,15 +75,15 @@ class ClipboardApp : public Sdlx::Application {
         /* the event is read-only, so convert a copy of it to drawing coordinates. */
         Sdlx::Event converted = event;
         renderer_.convertEventToRenderCoordinates(converted);
-        if (converted.type() == SDL_EVENT_QUIT) {
+        if (converted.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
-        } else if (converted.type() == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+        } else if (converted.type() == Sdlx::Event::Type::MOUSE_BUTTON_DOWN) {
             if (converted->button.button == SDL_BUTTON_LEFT) {
                 const SDL_FPoint p = {converted->button.x, converted->button.y};
                 copyPressed_ = SDL_PointInRectFloat(&p, &copyButtonRect_);
                 pastePressed_ = SDL_PointInRectFloat(&p, &pasteButtonRect_);
             }
-        } else if (converted.type() == SDL_EVENT_MOUSE_BUTTON_UP) {
+        } else if (converted.type() == Sdlx::Event::Type::MOUSE_BUTTON_UP) {
             if (converted->button.button == SDL_BUTTON_LEFT) {
                 const SDL_FPoint p = {converted->button.x, converted->button.y};
                 if (copyPressed_ && SDL_PointInRectFloat(&p, &copyButtonRect_)) {

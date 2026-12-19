@@ -106,6 +106,8 @@ SDL_GPUCommandBuffer *GPUCommandBuffer::release() noexcept {
 
 //! @details It does what the destructor does: the buffer, if it is unfinished, is cancelled, or submitted if a
 //! swapchain texture was acquired with it.
+//!
+//! @see SDL_CancelGPUCommandBuffer, SDL_SubmitGPUCommandBuffer
 void GPUCommandBuffer::reset() noexcept {
     GPUCommandBuffer empty;
     swap(empty);
@@ -120,6 +122,7 @@ void GPUCommandBuffer::reset() noexcept {
 //! @warning   The duty to submit or cancel the buffer is transferred. Do not call SDL_SubmitGPUCommandBuffer or
 //!            SDL_CancelGPUCommandBuffer on it afterward.
 //! @warning   The device must be the device the buffer came from.
+//! @see SDL_CancelGPUCommandBuffer, SDL_SubmitGPUCommandBuffer
 void GPUCommandBuffer::reset(GPUDevice const &device, SDL_GPUCommandBuffer *commandBuffer) noexcept {
     if (commandBuffer != commandBuffer_) {
         GPUCommandBuffer adopted(device, commandBuffer);

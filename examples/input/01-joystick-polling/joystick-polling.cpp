@@ -36,14 +36,14 @@ class JoystickPollingApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Input Joystick Polling", "1.0", "com.example.input-joystick-polling");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::JOYSTICK);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/input/joystick-polling", 640, 480, SDL_WINDOW_RESIZABLE,
-                                              window_, renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/input/joystick-polling", 640, 480,
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -60,9 +60,9 @@ class JoystickPollingApp : public Sdlx::Application {
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
     Result event(Sdlx::Event const &event) override {
-        if (event.type() == SDL_EVENT_QUIT) {
+        if (event.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
-        } else if (event.type() == SDL_EVENT_JOYSTICK_ADDED) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_ADDED) {
             /* this event is sent for each hotplugged stick, but also each already-connected joystick when the joystick
                subsystem starts. */
             if (!joystick_) { /* we don't have a stick yet and one was added, open it! */
@@ -72,7 +72,7 @@ class JoystickPollingApp : public Sdlx::Application {
                             SDL_GetError());
                 }
             }
-        } else if (event.type() == SDL_EVENT_JOYSTICK_REMOVED) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_REMOVED) {
             if (joystick_ && (joystick_.getID() == event->jdevice.which)) {
                 joystick_.reset(); /* our joystick was unplugged. */
             }
@@ -147,29 +147,29 @@ class JoystickPollingApp : public Sdlx::Application {
                 const float thirdsize = size / 3.0f;
                 const std::array<SDL_FRect, 2> cross = {
                     {{x, y + thirdsize, size, thirdsize}, {x + thirdsize, y, thirdsize, size}}};
-                const std::uint8_t hat = joystick.getHat(i);
+                const Sdlx::Joystick::Hat hat = joystick.getHat(i);
 
                 renderer.setDrawColor(90, 90, 90, 255);
                 renderer.fillRects(cross.data(), static_cast<int>(cross.size()));
 
                 renderer.setDrawColor(color.r, color.g, color.b, color.a);
 
-                if (hat & SDL_HAT_UP) {
+                if (Sdlx::hasAny(hat, Sdlx::Joystick::Hat::UP)) {
                     const SDL_FRect dst = {x + thirdsize, y, thirdsize, thirdsize};
                     renderer.fillRect(&dst);
                 }
 
-                if (hat & SDL_HAT_RIGHT) {
+                if (Sdlx::hasAny(hat, Sdlx::Joystick::Hat::RIGHT)) {
                     const SDL_FRect dst = {x + (thirdsize * 2), y + thirdsize, thirdsize, thirdsize};
                     renderer.fillRect(&dst);
                 }
 
-                if (hat & SDL_HAT_DOWN) {
+                if (Sdlx::hasAny(hat, Sdlx::Joystick::Hat::DOWN)) {
                     const SDL_FRect dst = {x + thirdsize, y + (thirdsize * 2), thirdsize, thirdsize};
                     renderer.fillRect(&dst);
                 }
 
-                if (hat & SDL_HAT_LEFT) {
+                if (Sdlx::hasAny(hat, Sdlx::Joystick::Hat::LEFT)) {
                     const SDL_FRect dst = {x, y + thirdsize, thirdsize, thirdsize};
                     renderer.fillRect(&dst);
                 }

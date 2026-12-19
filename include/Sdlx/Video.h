@@ -4,6 +4,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <type_traits>
+
 namespace Sdlx {
 
 //! The video drivers, the system theme and the screen saver setting.
@@ -17,6 +19,18 @@ namespace Sdlx {
 //! @warning    Call these functions only on the main thread.
 class Video {
   public:
+    //! The theme of the system UI.
+    //!
+    //! @see SDL_SystemTheme
+    enum class SystemTheme : std::underlying_type_t<SDL_SystemTheme> {
+        //! Unknown system theme.
+        UNKNOWN = SDL_SYSTEM_THEME_UNKNOWN,
+        //! Light colored system theme.
+        LIGHT = SDL_SYSTEM_THEME_LIGHT,
+        //! Dark colored system theme.
+        DARK = SDL_SYSTEM_THEME_DARK,
+    };
+
     Video() = delete;
 
     //! Returns the number of video drivers in this build.
@@ -29,7 +43,7 @@ class Video {
     static char const *getCurrentDriver() noexcept;
 
     //! Returns the system theme.
-    static SDL_SystemTheme getSystemTheme() noexcept;
+    static SystemTheme getSystemTheme() noexcept;
 
     //! Tests whether the screen saver is allowed to start.
     static bool isScreenSaverEnabled() noexcept;

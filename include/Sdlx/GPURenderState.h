@@ -24,7 +24,7 @@ struct GPURenderStateRegistry;
 //!
 //! @code{.cpp}
 //! GPUShader shader = GPUShader::load(renderer.getGPUDevice(), "shaders", "grayscale.frag",
-//!                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1); // must outlive the state
+//!                                    GPUShader::Stage::FRAGMENT, 1); // must outlive the state
 //! SDL_GPURenderStateCreateInfo info{};
 //! info.fragment_shader = shader.get();
 //! GPURenderState grayscale = renderer.createGPURenderState(info);

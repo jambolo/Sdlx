@@ -42,9 +42,10 @@ static_assert(!std::is_constructible_v<GPUCopyPass, Sdlx::GPUCommandBuffer>,
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 constexpr std::uint32_t SIZE = 4;                     // The width and height of the textures
 constexpr std::uint32_t BYTE_COUNT = SIZE * SIZE * 4; // The size of the buffers, and of an RGBA texture's data
@@ -472,4 +473,39 @@ TEST_F(GPUPassLifetime, CopyPassIsEmptyOnceAnotherPassBegins) {
     EXPECT_STREQ(SDL_GetError(), "unchanged");
     next.end();
     EXPECT_TRUE(commands_.submit());
+}
+
+TEST_F(GPUPassLifetime, TakenOverCopyPassIsEmptyAfterQuit) {
+    SDL_GPUCopyPass *raw = SDL_BeginGPUCopyPass(commands_.get());
+    ASSERT_NE(raw, nullptr) << SDL_GetError();
+    GPUCopyPass taken(raw);
+    EXPECT_EQ(taken.get(), raw);
+    GPUCopyPass pass(std::move(taken)); // the session moves with the pass
+    EXPECT_EQ(pass.get(), raw);
+    SDL_Quit();
+    EXPECT_FALSE(pass);
+    EXPECT_EQ(pass.get(), nullptr);
+    EXPECT_EQ(pass.release(), nullptr);
+    SDL_SetError("unchanged");
+    pass.end();
+    commands_.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUPassLifetime, CopyPassTakenOverBeforeQuitIsNotEndedAfterIt) {
+    SDL_GPUCopyPass *raw = SDL_BeginGPUCopyPass(commands_.get());
+    ASSERT_NE(raw, nullptr) << SDL_GetError();
+    {
+        GPUCopyPass pass(raw);
+        GPUCopyPass other;
+        pass.swap(other); // the session is exchanged with the pass
+        EXPECT_EQ(other.get(), raw);
+        SDL_Quit();
+        EXPECT_FALSE(other);
+        SDL_SetError("unchanged");
+    }
+    commands_.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
 }

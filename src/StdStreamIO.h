@@ -11,40 +11,42 @@
 
 namespace Sdlx::detail {
 
-//! Closes an SDL_IOStream.
+//! The deleter of an IOHandle.
+//!
+//! It closes the SDL_IOStream that the handle holds.
+//!
+//! @see SDL_CloseIO
 struct IOCloser {
-    //! Closes the stream, ignoring the result.
+    //! Closes a stream.
+    //!
+    //! The result of closing is ignored.
     //!
     //! @param stream The stream to close
+    //! @see SDL_CloseIO
     void operator()(SDL_IOStream *stream) const noexcept { SDL_CloseIO(stream); }
 };
 
 //! An SDL_IOStream that is closed when the handle is destroyed.
+//!
+//! The handle is move-only, and an empty handle holds no stream. get returns the stream, for the SDL functions that
+//! take an SDL_IOStream.
+//!
+//! @see SDL_IOStream, SDL_CloseIO
 using IOHandle = std::unique_ptr<SDL_IOStream, IOCloser>;
 
 //! Opens a read-only SDL stream on a standard input stream.
 //!
-//! The SDL stream reads and seeks through the standard stream, from its current position, and doesn't own it. The
-//! standard stream must be seekable (a file or string stream is), because SDL's loaders seek. The standard stream
-//! outlives the handle. Closing the handle leaves the standard stream open, positioned after what SDL read. A failure
-//! of the standard stream is reported to SDL as an error; the standard stream's own state bits are changed only by the
-//! reads and seeks it is asked to do, and a seek clears them first.
-//!
-//! @param stream The standard stream
-//! @return The handle, empty on failure; call SDL_GetError for the reason.
+//! @see SDL_OpenIO
 IOHandle openInput(std::istream &stream) noexcept;
 
-//! Opens a read-write SDL stream on memory that grows as it is written, to collect what SDL saves.
+//! Opens an SDL stream that collects what is written to it.
 //!
-//! @return The handle, empty on failure; call SDL_GetError for the reason.
-//! @see drainCollector
+//! @see SDL_IOFromDynamicMem
 IOHandle openCollector() noexcept;
 
-//! Writes everything that a collector holds to a standard output stream, at its current position.
+//! Writes what a collector holds to a standard output stream.
 //!
-//! @param collector A stream from openCollector
-//! @param destination The standard stream
-//! @return true if all of it was written; otherwise false, and SDL_GetError gives the reason.
+//! @see SDL_GetIOSize, SDL_GetIOProperties
 bool drainCollector(SDL_IOStream *collector, std::ostream &destination) noexcept;
 
 } // namespace Sdlx::detail

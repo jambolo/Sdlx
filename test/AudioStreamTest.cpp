@@ -1069,13 +1069,15 @@ TEST(AudioStreamStaticsTest, MixAddsAndClamps) {
     std::int16_t dst[4] = {1000, -1000, 30000, -30000};
     std::int16_t src[4] = {1000, -1000, 10000, -10000};
     EXPECT_TRUE(Sdlx::AudioStream::mix(reinterpret_cast<std::uint8_t *>(dst),
-                                       reinterpret_cast<std::uint8_t const *>(src), SDL_AUDIO_S16LE, 8, 1.0f));
+                                       reinterpret_cast<std::uint8_t const *>(src), Sdlx::AudioStream::Format::S16LE, 8,
+                                       1.0f));
     EXPECT_EQ(dst[0], 2000);
     EXPECT_EQ(dst[1], -2000);
     EXPECT_EQ(dst[2], 32767);
     EXPECT_EQ(dst[3], -32768);
     EXPECT_TRUE(Sdlx::AudioStream::mix(reinterpret_cast<std::uint8_t *>(dst),
-                                       reinterpret_cast<std::uint8_t const *>(src), SDL_AUDIO_S16LE, 8, 0.0f));
+                                       reinterpret_cast<std::uint8_t const *>(src), Sdlx::AudioStream::Format::S16LE, 8,
+                                       0.0f));
     EXPECT_EQ(dst[0], 2000);
     EXPECT_EQ(dst[1], -2000);
     EXPECT_EQ(dst[2], 32767);
@@ -1088,15 +1090,15 @@ TEST(AudioStreamStaticsTest, MixErrors) {
     std::uint8_t *dst = reinterpret_cast<std::uint8_t *>(dstData);
     std::uint8_t const *src = reinterpret_cast<std::uint8_t const *>(srcData);
     SDL_SetError("unchanged");
-    EXPECT_FALSE(Sdlx::AudioStream::mix(dst, src, SDL_AUDIO_UNKNOWN, 8, 1.0f));
+    EXPECT_FALSE(Sdlx::AudioStream::mix(dst, src, Sdlx::AudioStream::Format::UNKNOWN, 8, 1.0f));
     EXPECT_EQ(error(), "SDL_MixAudio(): unknown audio format");
     SDL_SetError("unchanged");
-    EXPECT_FALSE(Sdlx::AudioStream::mix(nullptr, src, SDL_AUDIO_S16LE, 8, 1.0f));
+    EXPECT_FALSE(Sdlx::AudioStream::mix(nullptr, src, Sdlx::AudioStream::Format::S16LE, 8, 1.0f));
     EXPECT_EQ(error(), "Parameter 'dst' is invalid");
     SDL_SetError("unchanged");
-    EXPECT_FALSE(Sdlx::AudioStream::mix(dst, nullptr, SDL_AUDIO_S16LE, 8, 1.0f));
+    EXPECT_FALSE(Sdlx::AudioStream::mix(dst, nullptr, Sdlx::AudioStream::Format::S16LE, 8, 1.0f));
     EXPECT_EQ(error(), "Parameter 'src' is invalid");
-    EXPECT_TRUE(Sdlx::AudioStream::mix(nullptr, nullptr, SDL_AUDIO_S16LE, 0, 1.0f));
+    EXPECT_TRUE(Sdlx::AudioStream::mix(nullptr, nullptr, Sdlx::AudioStream::Format::S16LE, 0, 1.0f));
 }
 
 TEST(AudioStreamStaticsTest, ConvertSamples) {
@@ -1151,12 +1153,12 @@ TEST(AudioStreamStaticsTest, ConvertSamplesErrors) {
 }
 
 TEST(AudioStreamStaticsTest, FormatNameAndSilence) {
-    EXPECT_EQ(std::string(Sdlx::AudioStream::getFormatName(SDL_AUDIO_S16LE)), "SDL_AUDIO_S16LE");
-    EXPECT_EQ(std::string(Sdlx::AudioStream::getFormatName(SDL_AUDIO_F32LE)), "SDL_AUDIO_F32LE");
-    EXPECT_EQ(std::string(Sdlx::AudioStream::getFormatName(SDL_AUDIO_UNKNOWN)), "SDL_AUDIO_UNKNOWN");
-    EXPECT_EQ(Sdlx::AudioStream::getSilenceValue(SDL_AUDIO_U8), 0x80);
-    EXPECT_EQ(Sdlx::AudioStream::getSilenceValue(SDL_AUDIO_S16LE), 0);
-    EXPECT_EQ(Sdlx::AudioStream::getSilenceValue(SDL_AUDIO_F32LE), 0);
+    EXPECT_EQ(std::string(Sdlx::AudioStream::getFormatName(Sdlx::AudioStream::Format::S16LE)), "SDL_AUDIO_S16LE");
+    EXPECT_EQ(std::string(Sdlx::AudioStream::getFormatName(Sdlx::AudioStream::Format::F32LE)), "SDL_AUDIO_F32LE");
+    EXPECT_EQ(std::string(Sdlx::AudioStream::getFormatName(Sdlx::AudioStream::Format::UNKNOWN)), "SDL_AUDIO_UNKNOWN");
+    EXPECT_EQ(Sdlx::AudioStream::getSilenceValue(Sdlx::AudioStream::Format::U8), 0x80);
+    EXPECT_EQ(Sdlx::AudioStream::getSilenceValue(Sdlx::AudioStream::Format::S16LE), 0);
+    EXPECT_EQ(Sdlx::AudioStream::getSilenceValue(Sdlx::AudioStream::Format::F32LE), 0);
 }
 
 TEST(AudioStreamNoCopyTest, CompletesOnceConsumed) {

@@ -31,9 +31,10 @@ static_assert(std::is_nothrow_move_constructible_v<GPUGraphicsPipelineBuilder>, 
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 constexpr SDL_GPUTextureFormat TARGET_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 constexpr std::uint32_t SIZE = 8;
@@ -85,16 +86,16 @@ TEST(GPUGraphicsPipelineBuilderTest, SettersAppearInTheDescription) {
     attribute.offset = 8;
 
     GPUGraphicsPipelineBuilder b;
-    b.primitiveType(SDL_GPU_PRIMITIVETYPE_LINELIST)
+    b.primitiveType(Sdlx::GPUGraphicsPipelineBuilder::PrimitiveType::LINE_LIST)
         .vertexBuffer(description)
         .vertexBuffer(1, 16)
         .vertexAttribute(attribute)
-        .vertexAttribute(0, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 4)
+        .vertexAttribute(0, 1, Sdlx::GPUGraphicsPipelineBuilder::VertexElementFormat::FLOAT3, 4)
         .rasterizer(rasterizer)
         .multisample(multisample)
         .depthStencil(depthStencil)
-        .colorTarget(TARGET_FORMAT, blend)
-        .depthStencilFormat(SDL_GPU_TEXTUREFORMAT_D16_UNORM);
+        .colorTarget(static_cast<Sdlx::GPUTextureFormat>(TARGET_FORMAT), blend)
+        .depthStencilFormat(Sdlx::GPUTextureFormat::D16_UNORM);
 
     SDL_GPUGraphicsPipelineCreateInfo const info = b.getInfo();
     EXPECT_EQ(info.primitive_type, SDL_GPU_PRIMITIVETYPE_LINELIST);
@@ -144,7 +145,9 @@ TEST(GPUGraphicsPipelineBuilderTest, OwnsItsArrays) {
         attribute.offset = 12;
         SDL_GPUColorTargetBlendState blend{};
         blend.enable_blend = true;
-        b.vertexBuffer(description).vertexAttribute(attribute).colorTarget(TARGET_FORMAT, blend);
+        b.vertexBuffer(description)
+            .vertexAttribute(attribute)
+            .colorTarget(static_cast<Sdlx::GPUTextureFormat>(TARGET_FORMAT), blend);
     }
     SDL_GPUGraphicsPipelineCreateInfo const info = b.getInfo();
     ASSERT_EQ(info.vertex_input_state.num_vertex_buffers, 1u);
@@ -160,7 +163,9 @@ TEST(GPUGraphicsPipelineBuilderTest, OwnsItsArrays) {
 
 TEST(GPUGraphicsPipelineBuilderTest, MovingKeepsTheArrays) {
     GPUGraphicsPipelineBuilder a;
-    a.vertexBuffer(4, 20).vertexAttribute(1, 4, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0).colorTarget(TARGET_FORMAT);
+    a.vertexBuffer(4, 20)
+        .vertexAttribute(1, 4, Sdlx::GPUGraphicsPipelineBuilder::VertexElementFormat::FLOAT4, 0)
+        .colorTarget(static_cast<Sdlx::GPUTextureFormat>(TARGET_FORMAT));
 
     GPUGraphicsPipelineBuilder b(std::move(a));
     SDL_GPUGraphicsPipelineCreateInfo info = b.getInfo();
@@ -209,9 +214,10 @@ class GPUGraphicsPipelineBuilderWithDeviceTest : public ::testing::Test {
         if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
-        SDL_GPUShaderFormat const accepted =
-            SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_DXBC;
-        if ((device_.getShaderFormats() & accepted) == 0) {
+        Sdlx::GPUDevice::ShaderFormat const accepted = Sdlx::GPUDevice::ShaderFormat::DXIL |
+                                                       Sdlx::GPUDevice::ShaderFormat::MSL |
+                                                       Sdlx::GPUDevice::ShaderFormat::DXBC;
+        if (!Sdlx::hasAny(device_.getShaderFormats(), accepted)) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shaders' formats";
         }
     }
@@ -226,16 +232,18 @@ class GPUGraphicsPipelineBuilderWithDeviceTest : public ::testing::Test {
     }
 
     GPUShader vertexShader(GPUDevice const &device) const {
-        return GPUShader::load(device, GPUTestShaders::fullscreenBlobs(), SDL_GPU_SHADERSTAGE_VERTEX);
+        return GPUShader::load(device, GPUTestShaders::fullscreenBlobs(), Sdlx::GPUShader::Stage::VERTEX);
     }
 
     GPUShader fragmentShader(GPUDevice const &device) const {
-        return GPUShader::load(device, GPUTestShaders::redBlobs(), SDL_GPU_SHADERSTAGE_FRAGMENT);
+        return GPUShader::load(device, GPUTestShaders::redBlobs(), Sdlx::GPUShader::Stage::FRAGMENT);
     }
 
     // Gives the builder both shaders of the device and one color target
     void prepare() {
-        builder_.vertexShader(vertexShader(device_)).fragmentShader(fragmentShader(device_)).colorTarget(TARGET_FORMAT);
+        builder_.vertexShader(vertexShader(device_))
+            .fragmentShader(fragmentShader(device_))
+            .colorTarget(static_cast<Sdlx::GPUTextureFormat>(TARGET_FORMAT));
         ASSERT_TRUE(builder_.getVertexShader()) << SDL_GetError();
         ASSERT_TRUE(builder_.getFragmentShader()) << SDL_GetError();
     }
@@ -265,7 +273,8 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildWithoutShadersFails) {
 
 TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, BuildsAPipeline) {
     prepare();
-    builder_.vertexBuffer(0, 16).vertexAttribute(0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0);
+    builder_.vertexBuffer(0, 16).vertexAttribute(0, 0, Sdlx::GPUGraphicsPipelineBuilder::VertexElementFormat::FLOAT4,
+                                                 0);
     GPUGraphicsPipeline p = builder_.build(device_);
     ASSERT_TRUE(p) << SDL_GetError();
     EXPECT_EQ(p.getDevice().get(), device_.get());
@@ -341,7 +350,9 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, ShaderOfAnotherDeviceFails) {
         GTEST_SKIP() << "A second GPU device could not be created: " << SDL_GetError();
     }
     GPUGraphicsPipelineBuilder foreignVertex;
-    foreignVertex.vertexShader(vertexShader(other)).fragmentShader(fragmentShader(device_)).colorTarget(TARGET_FORMAT);
+    foreignVertex.vertexShader(vertexShader(other))
+        .fragmentShader(fragmentShader(device_))
+        .colorTarget(static_cast<Sdlx::GPUTextureFormat>(TARGET_FORMAT));
     ASSERT_TRUE(foreignVertex.getVertexShader()) << SDL_GetError();
     ASSERT_TRUE(foreignVertex.getFragmentShader()) << SDL_GetError();
     SDL_ClearError();
@@ -352,7 +363,7 @@ TEST_F(GPUGraphicsPipelineBuilderWithDeviceTest, ShaderOfAnotherDeviceFails) {
     GPUGraphicsPipelineBuilder foreignFragment;
     foreignFragment.vertexShader(vertexShader(device_))
         .fragmentShader(fragmentShader(other))
-        .colorTarget(TARGET_FORMAT);
+        .colorTarget(static_cast<Sdlx::GPUTextureFormat>(TARGET_FORMAT));
     ASSERT_TRUE(foreignFragment.getVertexShader()) << SDL_GetError();
     ASSERT_TRUE(foreignFragment.getFragmentShader()) << SDL_GetError();
     SDL_ClearError();

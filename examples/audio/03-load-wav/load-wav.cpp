@@ -15,6 +15,7 @@
  */
 
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
+#include <Sdlx/AudioDevice.h>
 #include <Sdlx/AudioStream.h>
 #include <Sdlx/Memory.h>
 #include <Sdlx/Renderer.h>
@@ -35,19 +36,19 @@ class LoadWavApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Audio Load Wave", "1.0", "com.example.audio-load-wav");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::AUDIO);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         /* we don't _need_ a window for audio-only things but it's good policy to have one. */
-        if (!Sdlx::Renderer::createWithWindow("examples/audio/load-wav", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/audio/load-wav", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(640, 480, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         /* Load the .wav file from wherever the app is being run from. */
         SDL_AudioSpec spec;
@@ -60,7 +61,7 @@ class LoadWavApp : public Sdlx::Application {
 
         /* Create our audio stream in the same format as the .wav file. It'll convert to what the audio hardware
            wants. */
-        stream_ = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+        stream_ = Sdlx::AudioStream::openDevice(Sdlx::AudioDevice::DEFAULT_PLAYBACK, &spec);
         if (!stream_) {
             SDL_Log("Couldn't create audio stream: %s", SDL_GetError());
             return Result::FAILURE;

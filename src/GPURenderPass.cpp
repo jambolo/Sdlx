@@ -2,6 +2,7 @@
 
 #include "GPUCommandBuffer.h"
 #include "GPUCommandBufferState.h"
+#include "Lifetime.h"
 
 #include <cstdint>
 #include <utility>
@@ -41,8 +42,28 @@ GPURenderPass::GPURenderPass(GPUCommandBuffer &commandBuffer, SDL_GPUColorTarget
     state_ = std::move(state);
 }
 
+//! @details Use it for a pass begun with SDL_BeginGPURenderPass. The GPURenderPass ends the pass when it is destroyed,
+//! but the command buffer does not end this pass for it: end it before another pass begins on the buffer or the buffer
+//! is finished. With nullptr, which is the default, the GPURenderPass is empty. After SDL_Quit the GPURenderPass is
+//! empty and no longer ends the pass.
+//!
+//! @param renderPass The render pass to end. It may be nullptr.
+//! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPURenderPass on it afterward.
+GPURenderPass::GPURenderPass(SDL_GPURenderPass *renderPass /* = nullptr */) noexcept {
+    if (renderPass == nullptr) {
+        return;
+    }
+    std::uint64_t const session = detail::currentSession();
+    if (session == 0) {
+        SDL_EndGPURenderPass(renderPass); // The duty to end it was transferred
+        return;
+    }
+    renderPass_ = renderPass;
+    session_ = session;
+}
+
 //! @details It ends the pass if the pass is still open. A pass that its command buffer has already ended is not ended
-//! again.
+//! again, and no pass is ended after SDL_Quit.
 GPURenderPass::~GPURenderPass() {
     if (SDL_GPURenderPass *pass = get()) {
         SDL_EndGPURenderPass(pass);
@@ -56,7 +77,7 @@ GPURenderPass::~GPURenderPass() {
 //! @param other The GPURenderPass to move from
 GPURenderPass::GPURenderPass(GPURenderPass &&other) noexcept
     : state_(std::move(other.state_)), token_(std::exchange(other.token_, 0)),
-      renderPass_(std::exchange(other.renderPass_, nullptr)) {}
+      renderPass_(std::exchange(other.renderPass_, nullptr)), session_(std::exchange(other.session_, 0)) {}
 
 //! @details The pass this GPURenderPass held before is ended, if it is still open. Then this GPURenderPass takes over
 //! the pass of other, and other is left empty.
@@ -79,7 +100,8 @@ GPURenderPass &GPURenderPass::operator=(GPURenderPass &&other) noexcept {
 //! @note   Do not call SDL_EndGPURenderPass on the returned pointer; use end or release.
 SDL_GPURenderPass *GPURenderPass::get() const noexcept {
     if (state_ == nullptr) {
-        return renderPass_;
+        // An untracked pass has no command buffer state to learn of SDL_Quit from
+        return renderPass_ != nullptr && detail::isCurrentSession(session_) ? renderPass_ : nullptr;
     }
     return state_->openToken == token_ && state_->device.get() != nullptr ? renderPass_ : nullptr;
 }
@@ -95,6 +117,7 @@ SDL_GPURenderPass *GPURenderPass::release() noexcept {
     state_.reset();
     token_ = 0;
     renderPass_ = nullptr;
+    session_ = 0;
     return result;
 }
 
@@ -104,6 +127,7 @@ SDL_GPURenderPass *GPURenderPass::release() noexcept {
 //!
 //! @param renderPass The render pass to end later. It may be nullptr, which leaves the GPURenderPass empty.
 //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPURenderPass on it afterward.
+//! @see SDL_EndGPURenderPass
 void GPURenderPass::reset(SDL_GPURenderPass *renderPass /* = nullptr */) noexcept {
     if (renderPass != nullptr && renderPass == get()) {
         return;
@@ -119,6 +143,7 @@ void GPURenderPass::swap(GPURenderPass &other) noexcept {
     state_.swap(other.state_);
     std::swap(token_, other.token_);
     std::swap(renderPass_, other.renderPass_);
+    std::swap(session_, other.session_);
 }
 
 //! @details It binds one resource, at the slot, for the draws that follow. It fails if the GPURenderPass or an
@@ -141,15 +166,15 @@ bool GPURenderPass::bindVertexBuffer(std::uint32_t slot, GPUBuffer const &buffer
     return true;
 }
 
-//! @details It binds one resource, at the slot, for the draws that follow. It fails if the GPURenderPass or an
-//! argument is empty.
+//! @details The indexed draws that follow (drawIndexedPrimitives and drawIndexedPrimitivesIndirect) read their indices
+//! from the buffer. It fails if the GPURenderPass or the buffer is empty.
 //!
 //! @param buffer The buffer
 //! @param elementSize The size of each index
 //! @param offset The offset of the data in the buffer, in bytes
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
-bool GPURenderPass::bindIndexBuffer(GPUBuffer const &buffer, SDL_GPUIndexElementSize elementSize,
+bool GPURenderPass::bindIndexBuffer(GPUBuffer const &buffer, GPURenderPass::IndexElementSize elementSize,
                                     std::uint32_t offset) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("render_pass");
@@ -158,7 +183,7 @@ bool GPURenderPass::bindIndexBuffer(GPUBuffer const &buffer, SDL_GPUIndexElement
         return SDL_InvalidParamError("buffer");
     }
     SDL_GPUBufferBinding binding{buffer.get(), offset};
-    SDL_BindGPUIndexBuffer(get(), &binding, elementSize);
+    SDL_BindGPUIndexBuffer(get(), &binding, static_cast<SDL_GPUIndexElementSize>(elementSize));
     return true;
 }
 
@@ -166,7 +191,7 @@ bool GPURenderPass::bindIndexBuffer(GPUBuffer const &buffer, SDL_GPUIndexElement
 //! argument is empty.
 //!
 //! @param slot The slot to bind
-//! @param texture The texture, created with SDL_GPU_TEXTUREUSAGE_SAMPLER
+//! @param texture The texture, created with GPUTextureUsageFlags::SAMPLER
 //! @param sampler The sampler
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
@@ -189,7 +214,7 @@ bool GPURenderPass::bindVertexSampler(std::uint32_t slot, GPUTexture const &text
 //! argument is empty.
 //!
 //! @param slot The slot to bind
-//! @param texture The texture, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
+//! @param texture The texture, created with GPUTextureUsageFlags::GRAPHICS_STORAGE_READ
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
 bool GPURenderPass::bindVertexStorageTexture(std::uint32_t slot, GPUTexture const &texture) {
@@ -208,7 +233,7 @@ bool GPURenderPass::bindVertexStorageTexture(std::uint32_t slot, GPUTexture cons
 //! argument is empty.
 //!
 //! @param slot The slot to bind
-//! @param buffer The buffer, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
+//! @param buffer The buffer, created with GPUBuffer::UsageFlags::GRAPHICS_STORAGE_READ
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
 bool GPURenderPass::bindVertexStorageBuffer(std::uint32_t slot, GPUBuffer const &buffer) {
@@ -227,7 +252,7 @@ bool GPURenderPass::bindVertexStorageBuffer(std::uint32_t slot, GPUBuffer const 
 //! argument is empty.
 //!
 //! @param slot The slot to bind
-//! @param texture The texture, created with SDL_GPU_TEXTUREUSAGE_SAMPLER
+//! @param texture The texture, created with GPUTextureUsageFlags::SAMPLER
 //! @param sampler The sampler
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
@@ -250,7 +275,7 @@ bool GPURenderPass::bindFragmentSampler(std::uint32_t slot, GPUTexture const &te
 //! argument is empty.
 //!
 //! @param slot The slot to bind
-//! @param texture The texture, created with SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ
+//! @param texture The texture, created with GPUTextureUsageFlags::GRAPHICS_STORAGE_READ
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
 bool GPURenderPass::bindFragmentStorageTexture(std::uint32_t slot, GPUTexture const &texture) {
@@ -269,7 +294,7 @@ bool GPURenderPass::bindFragmentStorageTexture(std::uint32_t slot, GPUTexture co
 //! argument is empty.
 //!
 //! @param slot The slot to bind
-//! @param buffer The buffer, created with SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ
+//! @param buffer The buffer, created with GPUBuffer::UsageFlags::GRAPHICS_STORAGE_READ
 //! @return true if the binding was recorded, false if the GPURenderPass or an argument is empty; call SDL_GetError
 //! for the reason.
 bool GPURenderPass::bindFragmentStorageBuffer(std::uint32_t slot, GPUBuffer const &buffer) {

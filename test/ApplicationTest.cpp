@@ -195,7 +195,7 @@ class UserEventApp : public TestApp {
     }
 
     Result event(Sdlx::Event const &e) override {
-        if (g_record.userType != 0 && e.type() == g_record.userType) {
+        if (g_record.userType != 0 && static_cast<std::uint32_t>(e.type()) == g_record.userType) {
             g_record.log.push_back("user");
         }
         return Result::CONTINUE;
@@ -265,7 +265,7 @@ class WindowApp : public TestApp {
   public:
     Result init(std::vector<std::string> const &) override {
         g_record.session = kernel::currentSession();
-        window_ = Sdlx::Window("ApplicationTest", 64, 64, SDL_WINDOW_HIDDEN);
+        window_ = Sdlx::Window("ApplicationTest", 64, 64, Sdlx::Window::Flags::HIDDEN);
         if (!window_) {
             g_record.skipped = true;
             return Result::SUCCESS;
@@ -409,8 +409,8 @@ TEST_F(ApplicationTest, DefaultVirtuals) {
     auto app = Sdlx::Application::create<IdleApp>();
     ASSERT_NE(app, nullptr);
     EXPECT_EQ(app->init({}), Result::CONTINUE);
-    EXPECT_EQ(app->event(Sdlx::Event(static_cast<std::uint32_t>(SDL_EVENT_QUIT))), Result::SUCCESS);
-    EXPECT_EQ(app->event(Sdlx::Event(static_cast<std::uint32_t>(SDL_EVENT_KEY_DOWN))), Result::CONTINUE);
+    EXPECT_EQ(app->event(Sdlx::Event(Sdlx::Event::Type::QUIT)), Result::SUCCESS);
+    EXPECT_EQ(app->event(Sdlx::Event(Sdlx::Event::Type::KEY_DOWN)), Result::CONTINUE);
     app->Sdlx::Application::quit(Result::SUCCESS);
 }
 

@@ -15,6 +15,7 @@ using Sdlx::HintCallback;
 using Sdlx::Hints;
 using Sdlx::ScopedHint;
 
+static_assert(noexcept(Hints::get(std::string())), "Hints::get must not throw");
 static_assert(!std::is_copy_constructible_v<ScopedHint>, "ScopedHint cannot be copied");
 static_assert(std::is_nothrow_move_constructible_v<ScopedHint>, "ScopedHint must move without throwing");
 static_assert(std::is_nothrow_default_constructible_v<ScopedHint>, "ScopedHint must be nothrow constructible");
@@ -110,7 +111,7 @@ TEST_F(HintsTest, EmptyNameRefused) {
     EXPECT_FALSE(Hints::set("", "x"));
     EXPECT_STREQ(SDL_GetError(), INVALID_NAME);
     SDL_ClearError();
-    EXPECT_FALSE(Hints::set("", "x", SDL_HINT_OVERRIDE));
+    EXPECT_FALSE(Hints::set("", "x", Sdlx::Hints::Priority::OVERRIDE));
     EXPECT_STREQ(SDL_GetError(), INVALID_NAME);
     SDL_ClearError();
     EXPECT_FALSE(Hints::reset(""));
@@ -118,8 +119,8 @@ TEST_F(HintsTest, EmptyNameRefused) {
 }
 
 TEST_F(HintsTest, LowerPriorityKeepsValue) {
-    EXPECT_TRUE(Hints::set(TEST_HINT, "top", SDL_HINT_OVERRIDE));
-    EXPECT_FALSE(Hints::set(TEST_HINT, "low", SDL_HINT_NORMAL));
+    EXPECT_TRUE(Hints::set(TEST_HINT, "top", Sdlx::Hints::Priority::OVERRIDE));
+    EXPECT_FALSE(Hints::set(TEST_HINT, "low", Sdlx::Hints::Priority::NORMAL));
     EXPECT_EQ(Hints::get(TEST_HINT), std::optional<std::string>("top"));
 }
 
@@ -189,9 +190,9 @@ TEST_F(ScopedHintTest, LifoNesting) {
 }
 
 TEST_F(ScopedHintTest, FailedSetRestoresNothing) {
-    Hints::set(TEST_HINT, "top", SDL_HINT_OVERRIDE);
+    Hints::set(TEST_HINT, "top", Sdlx::Hints::Priority::OVERRIDE);
     {
-        ScopedHint h(TEST_HINT, "low", SDL_HINT_NORMAL);
+        ScopedHint h(TEST_HINT, "low", Sdlx::Hints::Priority::NORMAL);
         EXPECT_FALSE(h);
     }
     EXPECT_EQ(Hints::get(TEST_HINT), std::optional<std::string>("top"));

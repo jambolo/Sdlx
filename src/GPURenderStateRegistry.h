@@ -15,6 +15,10 @@
 namespace Sdlx::detail {
 
 //! The GPU render state bookkeeping of one renderer, attached to the renderer's ObjectState.
+//!
+//! The registry records the states that GPURenderStates own for the renderer and which of them is current, so that a
+//! state is cleared from the renderer before it is destroyed, and the states that are left are destroyed just before
+//! the renderer is. The GPURenderStates of the renderer and Renderer::setGPURenderState share it.
 struct GPURenderStateRegistry {
     SDL_Renderer *renderer = nullptr;                   //!< The renderer; valid while its ObjectState is alive.
     std::map<std::uint64_t, SDL_GPURenderState *> live; //!< The tracked states not yet destroyed, by token.

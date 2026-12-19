@@ -132,7 +132,7 @@ bool HapticEffect::update(SDL_HapticEffect const &data) noexcept {
 //! @details Each iteration plays the effect once, with its attack and fade. To make one iteration last until stop is
 //! called, set the length of the effect to SDL_HAPTIC_INFINITY instead.
 //!
-//! @param iterations The number of times to play the effect; SDL_HAPTIC_INFINITY repeats it until stop is called
+//! @param iterations The number of times to play the effect; REPEAT_FOREVER repeats it until stop is called
 //! @return true on success, false on failure; call SDL_GetError for the reason.
 bool HapticEffect::run(std::uint32_t iterations) noexcept {
     if (get() < 0) {
@@ -151,7 +151,7 @@ bool HapticEffect::stop() noexcept {
     return SDL_StopHapticEffect(state_->live(), id_);
 }
 
-//! @details The device must support SDL_HAPTIC_STATUS (see Haptic::getFeatures).
+//! @details The device must support Haptic::Features::STATUS (see Haptic::getFeatures).
 //!
 //! @return true while the effect is playing; false when it is not, with SDL_GetError empty; false on failure, with
 //!         the reason in SDL_GetError.

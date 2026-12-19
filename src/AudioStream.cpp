@@ -338,7 +338,7 @@ void AudioStream::destroy() noexcept {
 //!
 //! @code{.cpp}
 //! SDL_AudioSpec spec{SDL_AUDIO_S16, 2, 48000};
-//! AudioStream stream = AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+//! AudioStream stream = AudioStream::openDevice(AudioDevice::DEFAULT_PLAYBACK, &spec);
 //! if (!stream)
 //! {
 //!     SDL_Log("Failed to open audio: %s", SDL_GetError());
@@ -355,7 +355,7 @@ void AudioStream::destroy() noexcept {
 //! If the audio subsystem cannot be initialized, the device cannot be opened or the callback cannot be set, the result
 //! is empty; call SDL_GetError for the reason.
 //!
-//! @param device The device ID, or SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK or SDL_AUDIO_DEVICE_DEFAULT_RECORDING
+//! @param device The device ID, or AudioDevice::DEFAULT_PLAYBACK or AudioDevice::DEFAULT_RECORDING
 //! @param spec The format of the application's side of the stream, or nullptr for the device's format
 //! @param callback The get callback for a playback device or the put callback for a recording device (see
 //!                     setGetCallback and setPutCallback), or empty for none
@@ -908,7 +908,7 @@ SdlPtr<std::uint8_t[]> AudioStream::loadWAV(std::istream &src, SDL_AudioSpec &sp
 //! @param len The length of each buffer, in bytes
 //! @param volume The multiplier of src, from 0.0f to 1.0f; 0.0f changes nothing
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool AudioStream::mix(std::uint8_t *dst, std::uint8_t const *src, SDL_AudioFormat format, std::uint32_t len,
+bool AudioStream::mix(std::uint8_t *dst, std::uint8_t const *src, AudioStream::Format format, std::uint32_t len,
                       float volume) noexcept {
     // SDL 3.4.20's SDL_MixAudio checks no pointer.
     if (dst == nullptr && len > 0) {
@@ -917,7 +917,7 @@ bool AudioStream::mix(std::uint8_t *dst, std::uint8_t const *src, SDL_AudioForma
     if (src == nullptr && len > 0) {
         return SDL_InvalidParamError("src");
     }
-    return SDL_MixAudio(dst, src, format, len, volume);
+    return SDL_MixAudio(dst, src, static_cast<SDL_AudioFormat>(format), len, volume);
 }
 
 //! @details It converts a whole buffer in one call. For audio that arrives in pieces, use an AudioStream instead.

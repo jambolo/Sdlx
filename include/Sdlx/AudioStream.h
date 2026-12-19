@@ -11,6 +11,7 @@
 #include <functional>
 #include <iosfwd>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 namespace Sdlx {
@@ -46,6 +47,37 @@ struct SubsystemHoldState;
 //! @warning Do not call SDL_DestroyAudioStream on the pointer that get returns.
 //! @see SDL_AudioStream
 class AudioStream {
+  public:
+    //! A format of audio samples.
+    //!
+    //! @see SDL_AudioFormat
+    enum class Format : std::underlying_type_t<SDL_AudioFormat> {
+        //! An unspecified format.
+        UNKNOWN = SDL_AUDIO_UNKNOWN,
+        //! Unsigned 8-bit samples.
+        U8 = SDL_AUDIO_U8,
+        //! Signed 8-bit samples.
+        S8 = SDL_AUDIO_S8,
+        //! Signed 16-bit little-endian samples.
+        S16LE = SDL_AUDIO_S16LE,
+        //! Signed 16-bit big-endian samples.
+        S16BE = SDL_AUDIO_S16BE,
+        //! Signed 32-bit little-endian samples.
+        S32LE = SDL_AUDIO_S32LE,
+        //! Signed 32-bit big-endian samples.
+        S32BE = SDL_AUDIO_S32BE,
+        //! 32-bit floating-point little-endian samples.
+        F32LE = SDL_AUDIO_F32LE,
+        //! 32-bit floating-point big-endian samples.
+        F32BE = SDL_AUDIO_F32BE,
+        //! Signed 16-bit samples in native byte order.
+        S16 = SDL_AUDIO_S16,
+        //! Signed 32-bit samples in native byte order.
+        S32 = SDL_AUDIO_S32,
+        //! 32-bit floating-point samples in native byte order.
+        F32 = SDL_AUDIO_F32,
+    };
+
   private:
     struct LockState;
 
@@ -354,7 +386,7 @@ class AudioStream {
     //! Mixes audio into a buffer.
     //!
     //! @see SDL_MixAudio
-    static bool mix(std::uint8_t *dst, std::uint8_t const *src, SDL_AudioFormat format, std::uint32_t len,
+    static bool mix(std::uint8_t *dst, std::uint8_t const *src, Format format, std::uint32_t len,
                     float volume) noexcept;
 
     //! Converts a buffer of audio to another format.
@@ -372,16 +404,20 @@ class AudioStream {
     //! @return The name, or "SDL_AUDIO_UNKNOWN" if the format isn't recognized. The string is static; the caller must
     //!         not free it.
     //! @see SDL_GetAudioFormatName
-    static char const *getFormatName(SDL_AudioFormat format) noexcept { return SDL_GetAudioFormatName(format); }
+    static char const *getFormatName(Format format) noexcept {
+        return SDL_GetAudioFormatName(static_cast<SDL_AudioFormat>(format));
+    }
 
     //! Returns the byte value that is silence in a sample format.
     //!
     //! Fill a buffer with this value (with memset, for example) to make it silent.
     //!
     //! @param format The format
-    //! @return 0x80 for SDL_AUDIO_U8, otherwise 0.
+    //! @return 0x80 for AudioStream::Format::U8, otherwise 0.
     //! @see SDL_GetSilenceValueForFormat
-    static int getSilenceValue(SDL_AudioFormat format) noexcept { return SDL_GetSilenceValueForFormat(format); }
+    static int getSilenceValue(Format format) noexcept {
+        return SDL_GetSilenceValueForFormat(static_cast<SDL_AudioFormat>(format));
+    }
 
   private:
     // The state shared between an AudioStream and its Locks.

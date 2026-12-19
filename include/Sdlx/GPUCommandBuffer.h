@@ -127,7 +127,8 @@ class GPUCommandBuffer {
     //! Tests whether the GPUCommandBuffer holds a command buffer.
     //!
     //! A GPUCommandBuffer is empty if it was default-constructed or moved from, if acquiring failed, once its buffer is
-    //! submitted, cancelled or released, and after SDL_Quit.
+    //! submitted, cancelled or released, after SDL_Quit, and if its GPUDevice is borrowed and the device has been
+    //! destroyed.
     //!
     //! @return true if the GPUCommandBuffer holds a command buffer.
     explicit operator bool() const noexcept { return get() != nullptr; }

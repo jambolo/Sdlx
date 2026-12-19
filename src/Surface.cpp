@@ -55,25 +55,27 @@ bool Surface::convertPixels(int width, int height, SDL_PixelFormat srcFormat, vo
 //!
 //! @param width,height The size of the block, in pixels
 //! @param srcFormat The format of the source pixels
-//! @param srcColorspace The colorspace of the source, or SDL_COLORSPACE_UNKNOWN for the format's default
+//! @param srcColorspace The colorspace of the source, or Surface::Colorspace::UNKNOWN for the format's default
 //! @param srcProperties Extra properties for the source, or an empty Properties
 //! @param src The source pixels
 //! @param srcPitch The distance in bytes between rows of the source
 //! @param dstFormat The format of the destination pixels
-//! @param dstColorspace The colorspace of the destination, or SDL_COLORSPACE_UNKNOWN for the format's default
+//! @param dstColorspace The colorspace of the destination, or Surface::Colorspace::UNKNOWN for the format's default
 //! @param dstProperties Extra properties for the destination, or an empty Properties
 //! @param dst The destination pixels
 //! @param dstPitch The distance in bytes between rows of the destination
 //! @return true on success, false on failure; call SDL_GetError for the reason.
 //! @warning src and dst must hold height rows of their pitch; buffer sizes can't be checked.
-bool Surface::convertPixelsAndColorspace(int width, int height, SDL_PixelFormat srcFormat, SDL_Colorspace srcColorspace,
-                                         Properties const &srcProperties, void const *src, int srcPitch,
-                                         SDL_PixelFormat dstFormat, SDL_Colorspace dstColorspace,
-                                         Properties const &dstProperties, void *dst, int dstPitch) noexcept {
+bool Surface::convertPixelsAndColorspace(int width, int height, SDL_PixelFormat srcFormat,
+                                         Surface::Colorspace srcColorspace, Properties const &srcProperties,
+                                         void const *src, int srcPitch, SDL_PixelFormat dstFormat,
+                                         Surface::Colorspace dstColorspace, Properties const &dstProperties, void *dst,
+                                         int dstPitch) noexcept {
     if (!validBlock(width, height, srcPitch, dstPitch))
         return false;
-    return SDL_ConvertPixelsAndColorspace(width, height, srcFormat, srcColorspace, srcProperties.get(), src, srcPitch,
-                                          dstFormat, dstColorspace, dstProperties.get(), dst, dstPitch);
+    return SDL_ConvertPixelsAndColorspace(
+        width, height, srcFormat, static_cast<SDL_Colorspace>(srcColorspace), srcProperties.get(), src, srcPitch,
+        dstFormat, static_cast<SDL_Colorspace>(dstColorspace), dstProperties.get(), dst, dstPitch);
 }
 
 //! @details src and dst may be the same buffer. It fails without changing anything if src or dst is nullptr, if width

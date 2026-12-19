@@ -12,7 +12,7 @@ namespace Sdlx {
 
 namespace {
 
-bool validScancode(SDL_Scancode scancode) noexcept {
+bool validScancode(Keyboard::Scancode scancode) noexcept {
     return static_cast<int>(scancode) >= 0 && static_cast<int>(scancode) < static_cast<int>(SDL_SCANCODE_COUNT);
 }
 
@@ -45,12 +45,12 @@ std::string Keyboard::getName(SDL_KeyboardID id) noexcept {
 //!
 //! @param scancode The scancode of the key
 //! @return true if the key is pressed; false if it is not or on failure.
-bool Keyboard::isPressed(SDL_Scancode scancode) noexcept {
+bool Keyboard::isPressed(Keyboard::Scancode scancode) noexcept {
     // Sdlx indexes the state array itself
     if (!validScancode(scancode)) {
         return SDL_InvalidParamError("scancode");
     }
-    return SDL_GetKeyboardState(nullptr)[scancode];
+    return SDL_GetKeyboardState(nullptr)[static_cast<int>(scancode)];
 }
 
 //! @details The name replaces the one getScancodeName returns. It is copied, so the string can be freed after the
@@ -59,14 +59,14 @@ bool Keyboard::isPressed(SDL_Scancode scancode) noexcept {
 //! @param scancode The scancode
 //! @param name The name, in UTF-8, or nullptr
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool Keyboard::setScancodeName(SDL_Scancode scancode, char const *name) noexcept {
+bool Keyboard::setScancodeName(Keyboard::Scancode scancode, char const *name) noexcept {
     // SDL checks this only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out, and would write past its
     // name table
     if (!validScancode(scancode)) {
         return SDL_InvalidParamError("scancode");
     }
     if (name == nullptr) {
-        return SDL_SetScancodeName(scancode, nullptr);
+        return SDL_SetScancodeName(static_cast<SDL_Scancode>(scancode), nullptr);
     }
 
     // SDL keeps the pointer for the rest of the process, so intern the name; the store is never destroyed or erased
@@ -81,7 +81,7 @@ bool Keyboard::setScancodeName(SDL_Scancode scancode, char const *name) noexcept
             return SDL_OutOfMemory();
         }
     }
-    return SDL_SetScancodeName(scancode, stored);
+    return SDL_SetScancodeName(static_cast<SDL_Scancode>(scancode), stored);
 }
 
 //! @details Names differ between platforms, some scancodes share a name and some have none, so a name is for display,
@@ -89,14 +89,14 @@ bool Keyboard::setScancodeName(SDL_Scancode scancode, char const *name) noexcept
 //!
 //! @param scancode The scancode
 //! @return The name; empty if the scancode has none or is invalid.
-std::string Keyboard::getScancodeName(SDL_Scancode scancode) noexcept {
+std::string Keyboard::getScancodeName(Keyboard::Scancode scancode) noexcept {
     // CHECK_PARAM in SDL is compiled out by SDL_DISABLE_INVALID_PARAMS, and SDL would read past its name table
     if (!validScancode(scancode)) {
         SDL_InvalidParamError("scancode");
         return std::string();
     }
     try {
-        return std::string(SDL_GetScancodeName(scancode));
+        return std::string(SDL_GetScancodeName(static_cast<SDL_Scancode>(scancode)));
     } catch (std::bad_alloc const &) {
         SDL_OutOfMemory();
         return std::string();
@@ -107,14 +107,14 @@ std::string Keyboard::getScancodeName(SDL_Scancode scancode) noexcept {
 //! makes the call fail.
 //!
 //! @param name The name
-//! @return The scancode, or SDL_SCANCODE_UNKNOWN if no scancode has the name.
-SDL_Scancode Keyboard::getScancodeFromName(char const *name) noexcept {
+//! @return The scancode, or Keyboard::Scancode::UNKNOWN if no scancode has the name.
+Keyboard::Scancode Keyboard::getScancodeFromName(char const *name) noexcept {
     // CHECK_PARAM in SDL is compiled out by SDL_DISABLE_INVALID_PARAMS, and SDL would pass NULL to strcasecmp
     if (name == nullptr || *name == '\0') {
         SDL_InvalidParamError("name");
-        return SDL_SCANCODE_UNKNOWN;
+        return Keyboard::Scancode::UNKNOWN;
     }
-    return SDL_GetScancodeFromName(name);
+    return static_cast<Keyboard::Scancode>(SDL_GetScancodeFromName(name));
 }
 
 //! @details Letters are named in upper case. The name is empty if the key has none.

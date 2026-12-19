@@ -431,7 +431,7 @@ bool countingHandler(Sdlx::Event const &event) {
     if (g_stopAfter > 0 && g_events >= g_stopAfter) {
         return false;
     }
-    return event.type() != SDL_EVENT_QUIT;
+    return event.type() != Sdlx::Event::Type::QUIT;
 }
 
 bool idleThenQuit() {
@@ -558,7 +558,7 @@ TEST_F(EventLoopTest, HandlerCanBeACapturingLambda) {
 
     EXPECT_TRUE(Sdlx::eventLoop([&handled](Sdlx::Event const &event) {
         ++handled;
-        return event.type() != SDL_EVENT_QUIT;
+        return event.type() != Sdlx::Event::Type::QUIT;
     }));
 
     EXPECT_EQ(handled, 3);

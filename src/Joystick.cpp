@@ -1,8 +1,10 @@
 #include "Joystick.h"
 
+#include "Durations.h"
 #include "Lifetime.h"
 #include "Take.h"
 
+#include <chrono>
 #include <cstdint>
 #include <utility>
 
@@ -271,8 +273,10 @@ std::uint16_t Joystick::getProductVersionForID(SDL_JoystickID id) noexcept {
 //! @details The joystick subsystem must be initialized; the joystick need not be open.
 //!
 //! @param id The instance ID of the joystick
-//! @return The type, or SDL_JOYSTICK_TYPE_UNKNOWN on failure.
-SDL_JoystickType Joystick::getTypeForID(SDL_JoystickID id) noexcept { return SDL_GetJoystickTypeForID(id); }
+//! @return The type, or Joystick::Type::UNKNOWN on failure.
+Joystick::Type Joystick::getTypeForID(SDL_JoystickID id) noexcept {
+    return static_cast<Joystick::Type>(SDL_GetJoystickTypeForID(id));
+}
 
 //! @details A virtual joystick is one that a program attached, such as with VirtualJoystick. The joystick subsystem
 //! must be initialized.
@@ -443,14 +447,14 @@ std::uint16_t Joystick::getFirmwareVersion() const noexcept {
 
 //! @details The type tells what kind of controller the joystick is, such as a gamepad, a wheel or a flight stick.
 //!
-//! @return The type, or SDL_JOYSTICK_TYPE_UNKNOWN on failure.
-SDL_JoystickType Joystick::getType() const noexcept {
+//! @return The type, or Joystick::Type::UNKNOWN on failure.
+Joystick::Type Joystick::getType() const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         SDL_InvalidParamError("joystick");
-        return SDL_JOYSTICK_TYPE_UNKNOWN;
+        return Joystick::Type::UNKNOWN;
     }
-    return SDL_GetJoystickType(j);
+    return static_cast<Joystick::Type>(SDL_GetJoystickType(j));
 }
 
 //! @details An unplugged joystick stays open, and the Joystick stays usable, but this returns false.
@@ -575,20 +579,20 @@ bool Joystick::getBall(int ball, int *dx, int *dy) noexcept {
     return SDL_GetJoystickBall(j, ball, dx, dy);
 }
 
-//! @details The position is one of the SDL_HAT_* values, such as SDL_HAT_UP or SDL_HAT_RIGHTDOWN.
+//! @details The position is one of the Joystick::Hat values, such as Joystick::Hat::UP or Joystick::Hat::RIGHT_DOWN.
 //!
 //! @param hat The index of the hat, from 0 to getNumHats minus 1
-//! @return The position, or 0 (SDL_HAT_CENTERED) on failure.
-std::uint8_t Joystick::getHat(int hat) const noexcept {
+//! @return The position, or Joystick::Hat::CENTERED on failure.
+Joystick::Hat Joystick::getHat(int hat) const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         SDL_InvalidParamError("joystick");
-        return 0;
+        return Hat::CENTERED;
     }
     if (badIndex(hat, getNumHats(), "hats")) {
-        return 0;
+        return Hat::CENTERED;
     }
-    return SDL_GetJoystickHat(j, hat);
+    return static_cast<Joystick::Hat>(SDL_GetJoystickHat(j, hat));
 }
 
 //! @details The state is that of the last joystick update.
@@ -611,12 +615,18 @@ bool Joystick::getButton(int button) const noexcept {
 //!
 //! @param lowFrequency The intensity of the low-frequency (left) motor, from 0 to 0xFFFF
 //! @param highFrequency The intensity of the high-frequency (right) motor, from 0 to 0xFFFF
-//! @param durationMs The duration, in milliseconds
+//! @param duration The duration, in whole milliseconds. A negative duration fails; one longer than SDL can time is
+//!                 shortened to the longest that it can.
 //! @return true on success, false if the joystick can't rumble or on failure; call SDL_GetError for the reason.
-bool Joystick::rumble(std::uint16_t lowFrequency, std::uint16_t highFrequency, std::uint32_t durationMs) noexcept {
+bool Joystick::rumble(std::uint16_t lowFrequency, std::uint16_t highFrequency,
+                      std::chrono::milliseconds duration) noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");
+    }
+    std::uint32_t durationMs = 0;
+    if (!detail::toMilliseconds(duration, "duration", durationMs)) {
+        return false;
     }
     return SDL_RumbleJoystick(j, lowFrequency, highFrequency, durationMs);
 }
@@ -627,12 +637,17 @@ bool Joystick::rumble(std::uint16_t lowFrequency, std::uint16_t highFrequency, s
 //!
 //! @param left The intensity of the left trigger motor, from 0 to 0xFFFF
 //! @param right The intensity of the right trigger motor, from 0 to 0xFFFF
-//! @param durationMs The duration, in milliseconds
+//! @param duration The duration, in whole milliseconds. A negative duration fails; one longer than SDL can time is
+//!                 shortened to the longest that it can.
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool Joystick::rumbleTriggers(std::uint16_t left, std::uint16_t right, std::uint32_t durationMs) noexcept {
+bool Joystick::rumbleTriggers(std::uint16_t left, std::uint16_t right, std::chrono::milliseconds duration) noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         return SDL_InvalidParamError("joystick");
+    }
+    std::uint32_t durationMs = 0;
+    if (!detail::toMilliseconds(duration, "duration", durationMs)) {
+        return false;
     }
     return SDL_RumbleJoystickTriggers(j, left, right, durationMs);
 }
@@ -670,30 +685,30 @@ bool Joystick::sendEffect(void const *data, int size) noexcept {
 
 //! @details The state tells whether the joystick is wired or wireless, if that is known.
 //!
-//! @return The connection state, or SDL_JOYSTICK_CONNECTION_INVALID on failure.
-SDL_JoystickConnectionState Joystick::getConnectionState() const noexcept {
+//! @return The connection state, or Joystick::ConnectionState::INVALID on failure.
+Joystick::ConnectionState Joystick::getConnectionState() const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         SDL_InvalidParamError("joystick");
-        return SDL_JOYSTICK_CONNECTION_INVALID;
+        return Joystick::ConnectionState::INVALID;
     }
-    return SDL_GetJoystickConnectionState(j);
+    return static_cast<Joystick::ConnectionState>(SDL_GetJoystickConnectionState(j));
 }
 
 //! @details The values are the device's own estimates; a failing battery can run out sooner than they say.
 //!
 //! @param percent Receives the charge left, from 0 to 100, or -1 if it is unknown or on failure; or nullptr
-//! @return The battery state, or SDL_POWERSTATE_ERROR on failure.
-SDL_PowerState Joystick::getPowerInfo(int *percent) const noexcept {
+//! @return The battery state, or PowerState::ERROR_STATE on failure.
+PowerState Joystick::getPowerInfo(int *percent) const noexcept {
     SDL_Joystick *j = get();
     if (j == nullptr) {
         SDL_InvalidParamError("joystick");
         if (percent != nullptr) {
             *percent = -1;
         }
-        return SDL_POWERSTATE_ERROR;
+        return PowerState::ERROR_STATE;
     }
-    return SDL_GetJoystickPowerInfo(j, percent);
+    return static_cast<PowerState>(SDL_GetJoystickPowerInfo(j, percent));
 }
 
 } // namespace Sdlx

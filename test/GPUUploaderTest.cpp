@@ -30,9 +30,10 @@ static_assert(GPUUploader::DEFAULT_CHUNK_SIZE == 4 * 1024 * 1024, "The default c
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 std::vector<std::uint8_t> pattern(std::uint32_t count, std::uint32_t seed = 3) {
     std::vector<std::uint8_t> bytes(count);
@@ -611,6 +612,14 @@ TEST_F(GPUUploaderWithDeviceTest, QueueTextureErrors) {
     EXPECT_STREQ(SDL_GetError(), "The texture belongs to another GPU device");
     SDL_ClearError();
     EXPECT_FALSE(uploader.queueTexture(unknown, fullRegion(4), pixels.data()));
+    EXPECT_STREQ(SDL_GetError(), "The texture's format is unknown");
+    // A description whose format is past the last one SDL defines has no texel block size to divide by
+    SDL_GPUTextureCreateInfo pastInfo = textureInfo(4);
+    pastInfo.format = static_cast<SDL_GPUTextureFormat>(static_cast<int>(SDL_GPU_TEXTUREFORMAT_ASTC_12x12_FLOAT) + 1);
+    GPUTexture past(device_, SDL_CreateGPUTexture(device_.get(), &realInfo), pastInfo);
+    ASSERT_TRUE(past) << SDL_GetError();
+    SDL_ClearError();
+    EXPECT_FALSE(uploader.queueTexture(past, fullRegion(4), pixels.data()));
     EXPECT_STREQ(SDL_GetError(), "The texture's format is unknown");
     SDL_GPUTextureRegion emptyRegion = fullRegion(8);
     emptyRegion.d = 0;

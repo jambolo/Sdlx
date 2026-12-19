@@ -58,7 +58,7 @@ TEST(KeyboardTest, StateIsAllReleased) {
         EXPECT_FALSE(s[i]) << i;
     }
     EXPECT_EQ(Keyboard::getState(), s);
-    EXPECT_FALSE(Keyboard::isPressed(SDL_SCANCODE_A));
+    EXPECT_FALSE(Keyboard::isPressed(Sdlx::Keyboard::Scancode::A));
     Keyboard::reset();
     for (int i = 0; i < n; ++i) {
         EXPECT_FALSE(s[i]) << i;
@@ -67,13 +67,13 @@ TEST(KeyboardTest, StateIsAllReleased) {
 
 TEST(KeyboardTest, IsPressedRefusesAnInvalidScancode) {
     SDL_SetError("unchanged");
-    EXPECT_FALSE(Keyboard::isPressed(static_cast<SDL_Scancode>(SDL_SCANCODE_COUNT)));
+    EXPECT_FALSE(Keyboard::isPressed(Sdlx::Keyboard::Scancode::COUNT));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'scancode' is invalid");
 }
 
 TEST(KeyboardTest, ModState) {
-    SDL_Keymod saved = Keyboard::getModState();
-    SDL_Keymod mods = static_cast<SDL_Keymod>(SDL_KMOD_CAPS | SDL_KMOD_LSHIFT);
+    Sdlx::Keyboard::Keymod saved = Keyboard::getModState();
+    Sdlx::Keyboard::Keymod const mods = Sdlx::Keyboard::Keymod::CAPS | Sdlx::Keyboard::Keymod::LSHIFT;
     Keyboard::setModState(mods);
     EXPECT_EQ(Keyboard::getModState(), mods);
     Keyboard::setModState(saved);
@@ -81,22 +81,24 @@ TEST(KeyboardTest, ModState) {
 }
 
 TEST(KeyboardTest, KeyAndScancodeConversion) {
-    EXPECT_EQ(Keyboard::getKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, false), SDLK_A);
-    EXPECT_EQ(Keyboard::getKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_SHIFT, false), static_cast<SDL_Keycode>('A'));
-    EXPECT_EQ(Keyboard::getKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_SHIFT, true), SDLK_A);
-    EXPECT_EQ(Keyboard::getKeyFromScancode(SDL_SCANCODE_ESCAPE, SDL_KMOD_NONE, false), SDLK_ESCAPE);
-    EXPECT_EQ(Keyboard::getScancodeFromKey(SDLK_ESCAPE), SDL_SCANCODE_ESCAPE);
-    SDL_Keymod m = SDL_KMOD_CAPS;
-    EXPECT_EQ(Keyboard::getScancodeFromKey(static_cast<SDL_Keycode>('A'), m), SDL_SCANCODE_A);
-    EXPECT_EQ(m, SDL_KMOD_SHIFT);
-    EXPECT_EQ(Keyboard::getScancodeFromKey(SDLK_A, m), SDL_SCANCODE_A);
-    EXPECT_EQ(m, SDL_KMOD_NONE);
+    EXPECT_EQ(Keyboard::getKeyFromScancode(Sdlx::Keyboard::Scancode::A, Sdlx::Keyboard::Keymod::NONE, false), SDLK_A);
+    EXPECT_EQ(Keyboard::getKeyFromScancode(Sdlx::Keyboard::Scancode::A, Sdlx::Keyboard::Keymod::SHIFT, false),
+              static_cast<SDL_Keycode>('A'));
+    EXPECT_EQ(Keyboard::getKeyFromScancode(Sdlx::Keyboard::Scancode::A, Sdlx::Keyboard::Keymod::SHIFT, true), SDLK_A);
+    EXPECT_EQ(Keyboard::getKeyFromScancode(Sdlx::Keyboard::Scancode::ESCAPE, Sdlx::Keyboard::Keymod::NONE, false),
+              SDLK_ESCAPE);
+    EXPECT_EQ(Keyboard::getScancodeFromKey(SDLK_ESCAPE), Sdlx::Keyboard::Scancode::ESCAPE);
+    Sdlx::Keyboard::Keymod m = Sdlx::Keyboard::Keymod::CAPS;
+    EXPECT_EQ(Keyboard::getScancodeFromKey(static_cast<SDL_Keycode>('A'), m), Sdlx::Keyboard::Scancode::A);
+    EXPECT_EQ(m, Sdlx::Keyboard::Keymod::SHIFT);
+    EXPECT_EQ(Keyboard::getScancodeFromKey(SDLK_A, m), Sdlx::Keyboard::Scancode::A);
+    EXPECT_EQ(m, Sdlx::Keyboard::Keymod::NONE);
 }
 
 TEST(KeyboardTest, Names) {
-    EXPECT_EQ(Keyboard::getScancodeName(SDL_SCANCODE_ESCAPE), "Escape");
-    EXPECT_EQ(Keyboard::getScancodeFromName("Escape"), SDL_SCANCODE_ESCAPE);
-    EXPECT_EQ(Keyboard::getScancodeFromName("escape"), SDL_SCANCODE_ESCAPE);
+    EXPECT_EQ(Keyboard::getScancodeName(Sdlx::Keyboard::Scancode::ESCAPE), "Escape");
+    EXPECT_EQ(Keyboard::getScancodeFromName("Escape"), Sdlx::Keyboard::Scancode::ESCAPE);
+    EXPECT_EQ(Keyboard::getScancodeFromName("escape"), Sdlx::Keyboard::Scancode::ESCAPE);
     EXPECT_EQ(Keyboard::getKeyName(SDLK_ESCAPE), "Escape");
     EXPECT_EQ(Keyboard::getKeyName(SDLK_A), "A");
     EXPECT_EQ(Keyboard::getKeyFromName("Escape"), SDLK_ESCAPE);
@@ -105,18 +107,18 @@ TEST(KeyboardTest, Names) {
 
 TEST(KeyboardTest, UnknownNamesFail) {
     SDL_SetError("unchanged");
-    EXPECT_EQ(Keyboard::getScancodeFromName("NoSuchKey"), SDL_SCANCODE_UNKNOWN);
+    EXPECT_EQ(Keyboard::getScancodeFromName("NoSuchKey"), Sdlx::Keyboard::Scancode::UNKNOWN);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'name' is invalid");
     SDL_SetError("unchanged");
-    EXPECT_EQ(Keyboard::getScancodeFromName(nullptr), SDL_SCANCODE_UNKNOWN);
+    EXPECT_EQ(Keyboard::getScancodeFromName(nullptr), Sdlx::Keyboard::Scancode::UNKNOWN);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'name' is invalid");
     SDL_SetError("unchanged");
-    EXPECT_EQ(Keyboard::getScancodeFromName(""), SDL_SCANCODE_UNKNOWN);
+    EXPECT_EQ(Keyboard::getScancodeFromName(""), Sdlx::Keyboard::Scancode::UNKNOWN);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'name' is invalid");
     EXPECT_EQ(Keyboard::getKeyFromName(nullptr), SDLK_UNKNOWN);
     EXPECT_EQ(Keyboard::getKeyFromName("NoSuchKey"), SDLK_UNKNOWN);
     SDL_SetError("unchanged");
-    EXPECT_EQ(Keyboard::getScancodeName(static_cast<SDL_Scancode>(SDL_SCANCODE_COUNT)), "");
+    EXPECT_EQ(Keyboard::getScancodeName(Sdlx::Keyboard::Scancode::COUNT), "");
     EXPECT_STREQ(SDL_GetError(), "Parameter 'scancode' is invalid");
     SDL_SetError("unchanged");
     EXPECT_EQ(Keyboard::getKeyName(SDL_SCANCODE_TO_KEYCODE(static_cast<std::uint32_t>(SDL_SCANCODE_COUNT))), "");
@@ -124,18 +126,18 @@ TEST(KeyboardTest, UnknownNamesFail) {
 }
 
 TEST(KeyboardTest, SetScancodeNameCopiesTheName) {
-    std::string original = Keyboard::getScancodeName(SDL_SCANCODE_F13);
+    std::string original = Keyboard::getScancodeName(Sdlx::Keyboard::Scancode::F13);
     EXPECT_EQ(original, "F13");
     char buffer[] = "Thirteen";
-    EXPECT_TRUE(Keyboard::setScancodeName(SDL_SCANCODE_F13, buffer));
+    EXPECT_TRUE(Keyboard::setScancodeName(Sdlx::Keyboard::Scancode::F13, buffer));
     buffer[0] = 'X';
-    EXPECT_EQ(Keyboard::getScancodeName(SDL_SCANCODE_F13), "Thirteen");
-    EXPECT_EQ(Keyboard::getScancodeFromName("Thirteen"), SDL_SCANCODE_F13);
+    EXPECT_EQ(Keyboard::getScancodeName(Sdlx::Keyboard::Scancode::F13), "Thirteen");
+    EXPECT_EQ(Keyboard::getScancodeFromName("Thirteen"), Sdlx::Keyboard::Scancode::F13);
     SDL_SetError("unchanged");
-    EXPECT_FALSE(Keyboard::setScancodeName(static_cast<SDL_Scancode>(SDL_SCANCODE_COUNT), "x"));
+    EXPECT_FALSE(Keyboard::setScancodeName(Sdlx::Keyboard::Scancode::COUNT, "x"));
     EXPECT_STREQ(SDL_GetError(), "Parameter 'scancode' is invalid");
-    EXPECT_TRUE(Keyboard::setScancodeName(SDL_SCANCODE_F13, original.c_str()));
-    EXPECT_EQ(Keyboard::getScancodeName(SDL_SCANCODE_F13), "F13");
+    EXPECT_TRUE(Keyboard::setScancodeName(Sdlx::Keyboard::Scancode::F13, original.c_str()));
+    EXPECT_EQ(Keyboard::getScancodeName(Sdlx::Keyboard::Scancode::F13), "F13");
 }
 
 TEST(KeyboardTest, ScreenKeyboardWithoutVideo) {
@@ -160,7 +162,7 @@ TEST_F(KeyboardWithVideoTest, DevicesAreConsistent) {
 
 TEST_F(KeyboardWithVideoTest, FocusFollowsAShownWindow) {
     EXPECT_FALSE(Keyboard::getFocus());
-    Sdlx::Window w("test", 64, 48, 0);
+    Sdlx::Window w("test", 64, 48, {});
     ASSERT_TRUE(w);
     Sdlx::Window f = Keyboard::getFocus();
     EXPECT_EQ(f.get(), w.get());
@@ -171,7 +173,7 @@ TEST_F(KeyboardWithVideoTest, FocusFollowsAShownWindow) {
 }
 
 TEST_F(KeyboardWithVideoTest, ScreenKeyboard) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_FALSE(Keyboard::hasScreenKeyboardSupport());
     EXPECT_FALSE(Keyboard::isScreenKeyboardShown(w));
@@ -182,17 +184,17 @@ TEST_F(KeyboardWithVideoTest, ScreenKeyboard) {
 
 TEST_F(KeyboardWithVideoTest, NamesWithTheDummyDriver) {
     EXPECT_EQ(Keyboard::getKeyName(SDLK_A), "A");
-    EXPECT_EQ(Keyboard::getKeyFromScancode(SDL_SCANCODE_A, SDL_KMOD_NONE, true), SDLK_A);
-    EXPECT_EQ(Keyboard::getScancodeFromKey(SDLK_A), SDL_SCANCODE_A);
+    EXPECT_EQ(Keyboard::getKeyFromScancode(Sdlx::Keyboard::Scancode::A, Sdlx::Keyboard::Keymod::NONE, true), SDLK_A);
+    EXPECT_EQ(Keyboard::getScancodeFromKey(SDLK_A), Sdlx::Keyboard::Scancode::A);
 }
 
 TEST(KeyboardLifetime, SetNameOutlivesTheCallerAndQuit) {
     {
         std::string name = "Fourteen";
-        ASSERT_TRUE(Keyboard::setScancodeName(SDL_SCANCODE_F14, name.c_str()));
+        ASSERT_TRUE(Keyboard::setScancodeName(Sdlx::Keyboard::Scancode::F14, name.c_str()));
     }
     SDL_Quit();
-    EXPECT_EQ(Keyboard::getScancodeName(SDL_SCANCODE_F14), "Fourteen");
-    EXPECT_TRUE(Keyboard::setScancodeName(SDL_SCANCODE_F14, "F14"));
-    EXPECT_EQ(Keyboard::getScancodeName(SDL_SCANCODE_F14), "F14");
+    EXPECT_EQ(Keyboard::getScancodeName(Sdlx::Keyboard::Scancode::F14), "Fourteen");
+    EXPECT_TRUE(Keyboard::setScancodeName(Sdlx::Keyboard::Scancode::F14, "F14"));
+    EXPECT_EQ(Keyboard::getScancodeName(Sdlx::Keyboard::Scancode::F14), "F14");
 }

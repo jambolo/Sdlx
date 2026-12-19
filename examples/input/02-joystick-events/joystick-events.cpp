@@ -93,14 +93,14 @@ class JoystickEventsApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Input Joystick Events", "1.0", "com.example.input-joystick-events");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::JOYSTICK);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/input/joystick-events", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/input/joystick-events", 640, 480,
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -120,9 +120,9 @@ class JoystickEventsApp : public Sdlx::Application {
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
     Result event(Sdlx::Event const &event) override {
-        if (event.type() == SDL_EVENT_QUIT) {
+        if (event.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
-        } else if (event.type() == SDL_EVENT_JOYSTICK_ADDED) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_ADDED) {
             /* this event is sent for each hotplugged stick, but also each already-connected joystick when the joystick
                subsystem starts. */
             const SDL_JoystickID which = event->jdevice.which;
@@ -135,11 +135,11 @@ class JoystickEventsApp : public Sdlx::Application {
                            joystick.getName().c_str());
                 joysticks_[which] = std::move(joystick);
             }
-        } else if (event.type() == SDL_EVENT_JOYSTICK_REMOVED) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_REMOVED) {
             const SDL_JoystickID which = event->jdevice.which;
             joysticks_.erase(which); /* the joystick was unplugged, so close it. */
             addMessage(which, "Joystick #%u removed", static_cast<unsigned int>(which));
-        } else if (event.type() == SDL_EVENT_JOYSTICK_AXIS_MOTION) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_AXIS_MOTION) {
             const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             if (now >= axisMotionCooldownTime_) {
                 const SDL_JoystickID which = event->jaxis.which;
@@ -147,7 +147,7 @@ class JoystickEventsApp : public Sdlx::Application {
                 addMessage(which, "Joystick #%u axis %d -> %d", static_cast<unsigned int>(which),
                            static_cast<int>(event->jaxis.axis), static_cast<int>(event->jaxis.value));
             }
-        } else if (event.type() == SDL_EVENT_JOYSTICK_BALL_MOTION) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_BALL_MOTION) {
             const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             if (now >= ballMotionCooldownTime_) {
                 const SDL_JoystickID which = event->jball.which;
@@ -156,15 +156,16 @@ class JoystickEventsApp : public Sdlx::Application {
                            static_cast<int>(event->jball.ball), static_cast<int>(event->jball.xrel),
                            static_cast<int>(event->jball.yrel));
             }
-        } else if (event.type() == SDL_EVENT_JOYSTICK_HAT_MOTION) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_HAT_MOTION) {
             const SDL_JoystickID which = event->jhat.which;
             addMessage(which, "Joystick #%u hat %d -> %s", static_cast<unsigned int>(which),
                        static_cast<int>(event->jhat.hat), hatStateString(event->jhat.value));
-        } else if ((event.type() == SDL_EVENT_JOYSTICK_BUTTON_UP) || (event.type() == SDL_EVENT_JOYSTICK_BUTTON_DOWN)) {
+        } else if ((event.type() == Sdlx::Event::Type::JOYSTICK_BUTTON_UP) ||
+                   (event.type() == Sdlx::Event::Type::JOYSTICK_BUTTON_DOWN)) {
             const SDL_JoystickID which = event->jbutton.which;
             addMessage(which, "Joystick #%u button %d -> %s", static_cast<unsigned int>(which),
                        static_cast<int>(event->jbutton.button), event->jbutton.down ? "PRESSED" : "RELEASED");
-        } else if (event.type() == SDL_EVENT_JOYSTICK_BATTERY_UPDATED) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_BATTERY_UPDATED) {
             const SDL_JoystickID which = event->jbattery.which;
             addMessage(which, "Joystick #%u battery -> %s - %d%%", static_cast<unsigned int>(which),
                        batteryStateString(event->jbattery.state), event->jbattery.percent);

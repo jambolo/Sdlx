@@ -3,6 +3,7 @@
 #include "Callbacks.h"
 #include "Take.h"
 
+#include <chrono>
 #include <cstdint>
 #include <mutex>
 #include <new>
@@ -45,7 +46,7 @@ std::string Mouse::getName(SDL_MouseID id) noexcept {
 //! transform. Set it before turning relative mode on:
 //!
 //! @code{.cpp}
-//! Mouse::setRelativeTransform([](std::uint64_t, SDL_Window *, SDL_MouseID, float *x, float *y) {
+//! Mouse::setRelativeTransform([](std::chrono::nanoseconds, SDL_Window *, SDL_MouseID, float *x, float *y) {
 //!     *x *= 0.5f;
 //!     *y *= 0.5f;
 //! });
@@ -69,7 +70,16 @@ bool Mouse::setRelativeTransform(TransformFunction transform) noexcept {
         s_registration->unregister();
         return true;
     }
-    TransformRegistration registration(std::move(transform));
+    // SDL gives the time as a count of nanoseconds
+    TransformRegistration registration;
+    try {
+        registration = TransformRegistration([fn = std::move(transform)](std::uint64_t timestamp, SDL_Window *window,
+                                                                         SDL_MouseID mouseID, float *x, float *y) {
+            fn(std::chrono::nanoseconds(static_cast<std::chrono::nanoseconds::rep>(timestamp)), window, mouseID, x, y);
+        });
+    } catch (std::bad_alloc const &) {
+        return SDL_OutOfMemory();
+    }
     if (!registration) {
         return false;
     }

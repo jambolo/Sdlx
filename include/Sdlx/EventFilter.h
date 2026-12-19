@@ -36,7 +36,7 @@ namespace Sdlx {
 //! @warning    Nested EventFilters must end in the reverse of the order they were made.
 //! @warning    Create and end EventFilters on one thread: replacing and putting back the filter are not atomic.
 //! @warning    End the EventFilter before anything its callable uses is destroyed.
-//! @see SDL_SetEventFilter, SDL_EventFilter
+//! @see SDL_SetEventFilter, SDL_GetEventFilter, SDL_EventFilter
 class EventFilter {
   public:
     //! The type of the callable.
@@ -49,7 +49,7 @@ class EventFilter {
 
     //! Installs a callable as the event filter.
     //!
-    //! @see SDL_SetEventFilter
+    //! @see SDL_GetEventFilter, SDL_SetEventFilter
     explicit EventFilter(Function function) noexcept;
 
     EventFilter(EventFilter const &) = delete;
@@ -76,7 +76,7 @@ class EventFilter {
 
     //! Ends the filter.
     //!
-    //! @see SDL_SetEventFilter
+    //! @see SDL_GetEventFilter, SDL_SetEventFilter
     void reset() noexcept;
 
   private:

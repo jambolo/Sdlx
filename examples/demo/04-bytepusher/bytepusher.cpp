@@ -8,6 +8,7 @@
  */
 
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
+#include <Sdlx/AudioDevice.h>
 #include <Sdlx/AudioStream.h>
 #include <Sdlx/Display.h>
 #include <Sdlx/Palette.h>
@@ -152,7 +153,7 @@ class BytePusherApp : public Sdlx::Application {
             }
         }
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_AUDIO | SDL_INIT_VIDEO);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::AUDIO | Sdlx::InitFlags::VIDEO);
         if (!subsystems_) {
             return Result::FAILURE;
         }
@@ -167,11 +168,11 @@ class BytePusherApp : public Sdlx::Application {
         }
 
         if (!Sdlx::Renderer::createWithWindow("SDL 3 BytePusher", SCREEN_W * zoom, SCREEN_H * zoom,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             return Result::FAILURE;
         }
 
-        if (!renderer_.setLogicalPresentation(SCREEN_W, SCREEN_H, SDL_LOGICAL_PRESENTATION_INTEGER_SCALE)) {
+        if (!renderer_.setLogicalPresentation(SCREEN_W, SCREEN_H, Sdlx::Renderer::LogicalPresentation::INTEGER_SCALE)) {
             return Result::FAILURE;
         }
 
@@ -193,14 +194,15 @@ class BytePusherApp : public Sdlx::Application {
             return Result::FAILURE;
         }
 
-        texture_ = Sdlx::Texture(renderer_, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, SCREEN_W, SCREEN_H);
+        texture_ =
+            Sdlx::Texture(renderer_, SDL_PIXELFORMAT_INDEX8, Sdlx::Texture::Access::STREAMING, SCREEN_W, SCREEN_H);
         if (!texture_) {
             return Result::FAILURE;
         }
         texture_.setPalette(palette_);
-        texture_.setScaleMode(SDL_SCALEMODE_NEAREST);
+        texture_.setScaleMode(Sdlx::ScaleMode::NEAREST);
 
-        audiostream_ = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &audiospec);
+        audiostream_ = Sdlx::AudioStream::openDevice(Sdlx::AudioDevice::DEFAULT_PLAYBACK, &audiospec);
         if (!audiostream_) {
             return Result::FAILURE;
         }

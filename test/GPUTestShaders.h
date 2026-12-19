@@ -295,16 +295,16 @@ char const RED_MSL[] = "#include <metal_stdlib>\n"
 
 // Returns the description of a test shader in a format the device accepts, or one with a null code pointer if the
 // device accepts neither format
-inline SDL_GPUShaderCreateInfo shaderInfo(SDL_GPUShaderFormat formats, SDL_GPUShaderStage stage) {
-    bool const vertex = (stage == SDL_GPU_SHADERSTAGE_VERTEX);
+inline SDL_GPUShaderCreateInfo shaderInfo(Sdlx::GPUDevice::ShaderFormat formats, Sdlx::GPUShader::Stage stage) {
+    bool const vertex = (stage == Sdlx::GPUShader::Stage::VERTEX);
     SDL_GPUShaderCreateInfo info{};
-    info.stage = stage;
-    if (formats & SDL_GPU_SHADERFORMAT_DXBC) {
+    info.stage = static_cast<SDL_GPUShaderStage>(stage);
+    if (Sdlx::hasAny(formats, Sdlx::GPUDevice::ShaderFormat::DXBC)) {
         info.format = SDL_GPU_SHADERFORMAT_DXBC;
         info.code = vertex ? FULLSCREEN_DXBC : RED_DXBC;
         info.code_size = vertex ? sizeof(FULLSCREEN_DXBC) : sizeof(RED_DXBC);
         info.entrypoint = "main";
-    } else if (formats & SDL_GPU_SHADERFORMAT_MSL) {
+    } else if (Sdlx::hasAny(formats, Sdlx::GPUDevice::ShaderFormat::MSL)) {
         char const *source = vertex ? FULLSCREEN_MSL : RED_MSL;
         info.format = SDL_GPU_SHADERFORMAT_MSL;
         info.code = reinterpret_cast<std::uint8_t const *>(source);

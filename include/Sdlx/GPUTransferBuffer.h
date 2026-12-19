@@ -132,11 +132,11 @@ class GPUTransferBuffer {
     //! @endcode
     //!
     //! A Map can be neither copied nor moved. map fails while another Map of the transfer buffer holds a mapping, so
-    //! end one mapping before starting the next. If mapping fails,
-    //! the Map is empty (it tests false); call SDL_GetError for the reason. The Map also becomes empty when its
-    //! GPUTransferBuffer releases or gives up the transfer buffer (when it is destroyed, reset, released or assigned
-    //! to), after SDL_Quit, and, for a transfer buffer created from a borrowed GPUDevice, when that device is
-    //! destroyed. An empty Map does nothing when it is destroyed. Moving the GPUTransferBuffer leaves the Map as it is.
+    //! end one mapping before starting the next. If mapping fails, the Map is empty (it tests false); call
+    //! SDL_GetError for the reason. The Map also becomes empty when its GPUTransferBuffer releases or gives up the
+    //! transfer buffer (when it is destroyed, reset, released or assigned to), after SDL_Quit, and, for a transfer
+    //! buffer created from a borrowed GPUDevice, when that device is destroyed. An empty Map does nothing when it is
+    //! destroyed. Moving the GPUTransferBuffer leaves the Map as it is.
     //!
     //! @warning    Do not use the pointer that data returns after the Map is destroyed or becomes empty.
     //! @warning    The memory belongs to the graphics driver. Do not free it.

@@ -2,13 +2,16 @@
 
 #pragma once
 
+#include "Enums.h"
 #include "Properties.h"
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace Sdlx {
@@ -47,6 +50,72 @@ struct SubsystemHoldState;
 //! @see SDL_Joystick
 class Joystick {
   public:
+    //! The position of a joystick hat.
+    //!
+    //! @see SDL_HAT_CENTERED
+    enum class Hat : std::uint8_t {
+        //! The hat is centered.
+        CENTERED = SDL_HAT_CENTERED,
+        //! The hat is pushed up.
+        UP = SDL_HAT_UP,
+        //! The hat is pushed right.
+        RIGHT = SDL_HAT_RIGHT,
+        //! The hat is pushed down.
+        DOWN = SDL_HAT_DOWN,
+        //! The hat is pushed left.
+        LEFT = SDL_HAT_LEFT,
+        //! The hat is pushed right and up.
+        RIGHT_UP = SDL_HAT_RIGHTUP,
+        //! The hat is pushed right and down.
+        RIGHT_DOWN = SDL_HAT_RIGHTDOWN,
+        //! The hat is pushed left and up.
+        LEFT_UP = SDL_HAT_LEFTUP,
+        //! The hat is pushed left and down.
+        LEFT_DOWN = SDL_HAT_LEFTDOWN,
+    };
+
+    //! How a joystick is connected.
+    //!
+    //! @see SDL_JoystickConnectionState
+    enum class ConnectionState : std::underlying_type_t<SDL_JoystickConnectionState> {
+        //! The state could not be read.
+        INVALID = SDL_JOYSTICK_CONNECTION_INVALID,
+        //! The connection is not known.
+        UNKNOWN = SDL_JOYSTICK_CONNECTION_UNKNOWN,
+        //! A wired connection.
+        WIRED = SDL_JOYSTICK_CONNECTION_WIRED,
+        //! A wireless connection.
+        WIRELESS = SDL_JOYSTICK_CONNECTION_WIRELESS,
+    };
+
+    //! A type of joystick.
+    //!
+    //! @see SDL_JoystickType
+    enum class Type : std::underlying_type_t<SDL_JoystickType> {
+        //! The type is not known.
+        UNKNOWN = SDL_JOYSTICK_TYPE_UNKNOWN,
+        //! A gamepad.
+        GAMEPAD = SDL_JOYSTICK_TYPE_GAMEPAD,
+        //! A wheel.
+        WHEEL = SDL_JOYSTICK_TYPE_WHEEL,
+        //! An arcade stick.
+        ARCADE_STICK = SDL_JOYSTICK_TYPE_ARCADE_STICK,
+        //! A flight stick.
+        FLIGHT_STICK = SDL_JOYSTICK_TYPE_FLIGHT_STICK,
+        //! A dance pad.
+        DANCE_PAD = SDL_JOYSTICK_TYPE_DANCE_PAD,
+        //! A guitar.
+        GUITAR = SDL_JOYSTICK_TYPE_GUITAR,
+        //! A drum kit.
+        DRUM_KIT = SDL_JOYSTICK_TYPE_DRUM_KIT,
+        //! An arcade pad.
+        ARCADE_PAD = SDL_JOYSTICK_TYPE_ARCADE_PAD,
+        //! A throttle.
+        THROTTLE = SDL_JOYSTICK_TYPE_THROTTLE,
+        //! The number of joystick types.
+        COUNT = SDL_JOYSTICK_TYPE_COUNT,
+    };
+
     //! A scoped lock on the joysticks.
     //!
     //! The joystick functions can be called from any thread. A Lock lets a sequence of calls see one consistent state:
@@ -127,6 +196,8 @@ class Joystick {
     Joystick(Joystick &&other) noexcept;
 
     //! Move-assigns a Joystick.
+    //!
+    //! @see SDL_CloseJoystick
     Joystick &operator=(Joystick &&other) noexcept;
 
     //! Returns the joystick.
@@ -213,7 +284,7 @@ class Joystick {
     //! Returns the type of a joystick, by instance ID.
     //!
     //! @see SDL_GetJoystickTypeForID
-    static SDL_JoystickType getTypeForID(SDL_JoystickID id) noexcept;
+    static Type getTypeForID(SDL_JoystickID id) noexcept;
 
     //! Tests whether a joystick is virtual.
     //!
@@ -299,7 +370,7 @@ class Joystick {
     //! Returns the type of the joystick.
     //!
     //! @see SDL_GetJoystickType
-    SDL_JoystickType getType() const noexcept;
+    Type getType() const noexcept;
 
     //! Tests whether the joystick is still connected.
     //!
@@ -349,7 +420,7 @@ class Joystick {
     //! Returns the position of a hat.
     //!
     //! @see SDL_GetJoystickHat
-    std::uint8_t getHat(int hat) const noexcept;
+    Hat getHat(int hat) const noexcept;
 
     //! Tests whether a button is pressed.
     //!
@@ -359,12 +430,12 @@ class Joystick {
     //! Starts a rumble effect.
     //!
     //! @see SDL_RumbleJoystick
-    bool rumble(std::uint16_t lowFrequency, std::uint16_t highFrequency, std::uint32_t durationMs) noexcept;
+    bool rumble(std::uint16_t lowFrequency, std::uint16_t highFrequency, std::chrono::milliseconds duration) noexcept;
 
     //! Starts a rumble effect in the triggers.
     //!
     //! @see SDL_RumbleJoystickTriggers
-    bool rumbleTriggers(std::uint16_t left, std::uint16_t right, std::uint32_t durationMs) noexcept;
+    bool rumbleTriggers(std::uint16_t left, std::uint16_t right, std::chrono::milliseconds duration) noexcept;
 
     //! Sets the color of the LED.
     //!
@@ -379,12 +450,12 @@ class Joystick {
     //! Returns how the joystick is connected.
     //!
     //! @see SDL_GetJoystickConnectionState
-    SDL_JoystickConnectionState getConnectionState() const noexcept;
+    ConnectionState getConnectionState() const noexcept;
 
     //! Returns the battery state of the joystick.
     //!
     //! @see SDL_GetJoystickPowerInfo
-    SDL_PowerState getPowerInfo(int *percent = nullptr) const noexcept;
+    PowerState getPowerInfo(int *percent = nullptr) const noexcept;
 
   private:
     // Closes the reference if owned and alive, then drops the observation and the hold.
@@ -398,5 +469,8 @@ class Joystick {
     std::shared_ptr<detail::ObjectState> state_;       // Observes the joystick.
     std::shared_ptr<detail::SubsystemHoldState> hold_; // Keeps the joystick subsystem up for an owner.
 };
+
+//! Lets Joystick::Hat values be combined with the bitwise operators.
+template <> struct IsBitmask<Joystick::Hat> : std::true_type {};
 
 } // namespace Sdlx

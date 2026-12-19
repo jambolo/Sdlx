@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Enums.h"
 #include "GPUDevice.h"
 
 #include <SDL3/SDL.h>
@@ -57,8 +58,8 @@ class GPUTexture {
 
     //! Creates a 2D texture that holds a surface's pixels.
     [[nodiscard]] static GPUTexture createFromSurface(GPUDevice const &device, Surface const &surface,
-                                                      SDL_GPUTextureFormat format = SDL_GPU_TEXTUREFORMAT_INVALID,
-                                                      SDL_GPUTextureUsageFlags usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                                      GPUTextureFormat format = GPUTextureFormat::INVALID,
+                                                      GPUTextureUsageFlags usage = GPUTextureUsageFlags::SAMPLER,
                                                       bool mipmaps = false);
 
     //! Creates an empty GPUTexture.
@@ -135,10 +136,10 @@ class GPUTexture {
     //! @{
 
     //! Returns the size of a format's texel block, in bytes.
-    static std::uint32_t getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept;
+    static std::uint32_t getFormatTexelBlockSize(GPUTextureFormat format) noexcept;
 
     //! Returns the size of the texels of a given format and size, in bytes.
-    static std::uint32_t calculateFormatSize(SDL_GPUTextureFormat format, std::uint32_t width, std::uint32_t height,
+    static std::uint32_t calculateFormatSize(GPUTextureFormat format, std::uint32_t width, std::uint32_t height,
                                              std::uint32_t depthOrLayerCount) noexcept;
 
     //! Returns the texture format that matches a pixel format.
@@ -147,22 +148,22 @@ class GPUTexture {
     //! when there is no such texture format.
     //!
     //! @param format The pixel format
-    //! @return The texture format, or SDL_GPU_TEXTUREFORMAT_INVALID if none matches.
+    //! @return The texture format, or GPUTextureFormat::INVALID if none matches.
     //! @see SDL_GetGPUTextureFormatFromPixelFormat
-    static SDL_GPUTextureFormat getFormatFromPixelFormat(SDL_PixelFormat format) noexcept {
-        return SDL_GetGPUTextureFormatFromPixelFormat(format);
+    static GPUTextureFormat getFormatFromPixelFormat(SDL_PixelFormat format) noexcept {
+        return static_cast<GPUTextureFormat>(SDL_GetGPUTextureFormatFromPixelFormat(format));
     }
 
     //! Returns the pixel format that matches a texture format.
     //!
-    //! Only some four-channel color formats have a matching pixel format; compressed, depth and one- or two-channel
-    //! formats have none. No error is set when there is none.
+    //! Only some three- and four-channel color formats have a matching pixel format; compressed, depth and one- or
+    //! two-channel formats have none. No error is set when there is none.
     //!
     //! @param format The texture format
     //! @return The pixel format, or SDL_PIXELFORMAT_UNKNOWN if none matches.
     //! @see SDL_GetPixelFormatFromGPUTextureFormat
-    static SDL_PixelFormat getPixelFormatFromFormat(SDL_GPUTextureFormat format) noexcept {
-        return SDL_GetPixelFormatFromGPUTextureFormat(format);
+    static SDL_PixelFormat getPixelFormatFromFormat(GPUTextureFormat format) noexcept {
+        return SDL_GetPixelFormatFromGPUTextureFormat(static_cast<SDL_GPUTextureFormat>(format));
     }
 
     //! @}

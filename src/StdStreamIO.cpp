@@ -88,6 +88,14 @@ bool SDLCALL closeInput(void *userdata) noexcept {
 
 } // namespace
 
+//! @details The SDL stream reads and seeks through the standard stream, from its current position, and doesn't own it.
+//! The standard stream must be seekable (a file or string stream is), because SDL's loaders seek, and it must outlive
+//! the handle. Closing the handle leaves the standard stream open, positioned after what SDL read. A failure of the
+//! standard stream is reported to SDL as an error; the standard stream's own state bits are changed only by the reads
+//! and seeks it is asked to do, and a seek clears them first.
+//!
+//! @param stream The standard stream
+//! @return The handle, empty on failure; call SDL_GetError for the reason.
 IOHandle openInput(std::istream &stream) noexcept {
     auto *adapter = new (std::nothrow) InputAdapter{stream};
     if (adapter == nullptr) {
@@ -107,8 +115,18 @@ IOHandle openInput(std::istream &stream) noexcept {
     return IOHandle(io);
 }
 
+//! @details The stream is read-write, on memory that grows as it is written. Use it to collect what an SDL function
+//! saves, then copy that to a standard stream with drainCollector.
+//!
+//! @return The handle, empty on failure; call SDL_GetError for the reason.
 IOHandle openCollector() noexcept { return IOHandle(SDL_IOFromDynamicMem()); }
 
+//! @details Everything the collector holds is written to the standard stream, at its current position. The collector
+//! keeps its contents and stays open.
+//!
+//! @param collector A stream from openCollector
+//! @param destination The standard stream
+//! @return true if all of it was written; otherwise false, and SDL_GetError gives the reason.
 bool drainCollector(SDL_IOStream *collector, std::ostream &destination) noexcept {
     std::int64_t const size = SDL_GetIOSize(collector);
     void const *data =

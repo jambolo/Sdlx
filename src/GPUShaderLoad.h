@@ -21,6 +21,9 @@
 namespace Sdlx::detail {
 
 //! The shader code chosen for a device, with its size, format and entry point.
+//!
+//! loadShaderCode and selectShaderCode fill it in. The code is in data when it was read from a file, and in the
+//! caller's blob otherwise.
 struct ShaderCode {
     std::vector<std::uint8_t> data;                            //!< The file contents when loaded from disk, else empty.
     std::uint8_t const *code = nullptr;                        //!< The chosen code.
@@ -30,6 +33,8 @@ struct ShaderCode {
 };
 
 //! Reads a whole file.
+//!
+//! The contents replace what bytes held before. It fails if the file can't be opened or read, or if memory runs out.
 //!
 //! @param path The path of the file, in UTF-8
 //! @param bytes Receives the contents
@@ -59,7 +64,7 @@ inline bool readFile(std::string const &path, std::vector<std::uint8_t> &bytes) 
 //!
 //! The file is `<directory>/<name>.spv`, `.dxil` or `.msl`; an empty directory means the file name alone, and a
 //! directory that ends in a slash or backslash is not given another. If the file of the first accepted format can't
-//! be read, the load fails.
+//! be read, the load fails. It also fails if the device is empty or accepts none of the three formats.
 //!
 //! @param device The device that will create the shader
 //! @param directory The directory of the shader files
@@ -72,7 +77,7 @@ inline bool loadShaderCode(GPUDevice const &device, std::string const &directory
         SDL_SetError("Invalid GPU device");
         return false;
     }
-    SDL_GPUShaderFormat const formats = device.getShaderFormats();
+    SDL_GPUShaderFormat const formats = static_cast<SDL_GPUShaderFormat>(device.getShaderFormats());
     struct Candidate {
         SDL_GPUShaderFormat format;
         char const *extension;
@@ -110,6 +115,9 @@ inline bool loadShaderCode(GPUDevice const &device, std::string const &directory
 
 //! Picks the first of the blobs, in the order SPIR-V, DXIL, MSL, DXBC, that the device accepts and that is present.
 //!
+//! A blob is present when its code is not nullptr and its size is not 0. It fails if the device is empty or accepts
+//! none of the blobs that are present. The code is not copied, so the blob must outlive the use of the result.
+//!
 //! @param device The device that will create the shader
 //! @param blobs The code in each format
 //! @param code Receives the chosen code, which points into the blob
@@ -119,7 +127,7 @@ inline bool selectShaderCode(GPUDevice const &device, GPUShaderBlobs const &blob
         SDL_SetError("Invalid GPU device");
         return false;
     }
-    SDL_GPUShaderFormat const formats = device.getShaderFormats();
+    SDL_GPUShaderFormat const formats = static_cast<SDL_GPUShaderFormat>(device.getShaderFormats());
     struct Candidate {
         SDL_GPUShaderFormat format;
         GPUShaderBlob const &blob;

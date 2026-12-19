@@ -13,7 +13,7 @@ aren't already installed.
 
 ## Requirements
 
-- CMake 3.24 or later
+- CMake 3.28 or later
 - A C++17 compiler
 - Git, to let CMake fetch SDL3 and SDL3_image when they are not installed
 - On Linux, the X11 or Wayland development packages, which SDL3 needs when it is built from source (see
@@ -32,7 +32,7 @@ include(FetchContent)
 FetchContent_Declare(
     Sdlx
     GIT_REPOSITORY https://github.com/jambolo/Sdlx.git
-    GIT_TAG        master   # or a release tag, e.g. v0.0.2
+    GIT_TAG        master   # or a release tag, e.g. v0.0.3
 )
 FetchContent_MakeAvailable(Sdlx)
 
@@ -66,8 +66,9 @@ find_package(Sdlx REQUIRED)    # add /path/to/prefix to CMAKE_PREFIX_PATH
 target_link_libraries(myapp PRIVATE Sdlx::Sdlx)
 ```
 
-Sdlx's package config looks for SDL3 and SDL3_image with `find_dependency`, so both must be findable by your project
-too.
+Installing Sdlx doesn't install SDL3 or SDL3_image, even when the build fetched them. Sdlx's package config looks for
+SDL3 (3.4 or later) and SDL3_image with `find_dependency`, so install them yourself where your project can find them,
+and ship their DLLs with your program when they are shared libraries.
 
 ### Example
 

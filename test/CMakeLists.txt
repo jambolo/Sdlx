@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.24...4.5)
+cmake_minimum_required(VERSION 3.28...4.5)
 
 # GTest may already be provided by the parent via FetchContent
 if(NOT TARGET GTest::gtest)

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.24...4.5)
+cmake_minimum_required(VERSION 3.28...4.5)
 
 # The Sdlx examples. Every example is its own executable. Data files go next to the executable, where
 # SDL_GetBasePath() finds them.

@@ -2,7 +2,9 @@
 
 #include "GPUCommandBuffer.h"
 #include "GPUCommandBufferState.h"
+#include "Lifetime.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace Sdlx {
@@ -33,8 +35,28 @@ GPUCopyPass::GPUCopyPass(GPUCommandBuffer &commandBuffer) {
     state_ = std::move(state);
 }
 
+//! @details Use it for a pass begun with SDL_BeginGPUCopyPass. The GPUCopyPass ends the pass when it is destroyed, but
+//! the command buffer does not end this pass for it: end it before another pass begins on the buffer or the buffer is
+//! finished. With nullptr, which is the default, the GPUCopyPass is empty. After SDL_Quit the GPUCopyPass is empty and
+//! no longer ends the pass.
+//!
+//! @param copyPass The copy pass to end. It may be nullptr.
+//! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPUCopyPass on it afterward.
+GPUCopyPass::GPUCopyPass(SDL_GPUCopyPass *copyPass /* = nullptr */) noexcept {
+    if (copyPass == nullptr) {
+        return;
+    }
+    std::uint64_t const session = detail::currentSession();
+    if (session == 0) {
+        SDL_EndGPUCopyPass(copyPass); // The duty to end it was transferred
+        return;
+    }
+    copyPass_ = copyPass;
+    session_ = session;
+}
+
 //! @details It ends the pass if the pass is still open. A pass that its command buffer has already ended is not ended
-//! again.
+//! again, and no pass is ended after SDL_Quit.
 GPUCopyPass::~GPUCopyPass() {
     if (SDL_GPUCopyPass *pass = get()) {
         SDL_EndGPUCopyPass(pass);
@@ -48,7 +70,7 @@ GPUCopyPass::~GPUCopyPass() {
 //! @param other The GPUCopyPass to move from
 GPUCopyPass::GPUCopyPass(GPUCopyPass &&other) noexcept
     : state_(std::move(other.state_)), token_(std::exchange(other.token_, 0)),
-      copyPass_(std::exchange(other.copyPass_, nullptr)) {}
+      copyPass_(std::exchange(other.copyPass_, nullptr)), session_(std::exchange(other.session_, 0)) {}
 
 //! @details The pass this GPUCopyPass held before is ended, if it is still open. Then this GPUCopyPass takes over the
 //! pass of other, and other is left empty.
@@ -71,7 +93,8 @@ GPUCopyPass &GPUCopyPass::operator=(GPUCopyPass &&other) noexcept {
 //! @note   Do not call SDL_EndGPUCopyPass on the returned pointer; use end or release.
 SDL_GPUCopyPass *GPUCopyPass::get() const noexcept {
     if (state_ == nullptr) {
-        return copyPass_;
+        // An untracked pass has no command buffer state to learn of SDL_Quit from
+        return copyPass_ != nullptr && detail::isCurrentSession(session_) ? copyPass_ : nullptr;
     }
     return state_->openToken == token_ && state_->device.get() != nullptr ? copyPass_ : nullptr;
 }
@@ -87,6 +110,7 @@ SDL_GPUCopyPass *GPUCopyPass::release() noexcept {
     state_.reset();
     token_ = 0;
     copyPass_ = nullptr;
+    session_ = 0;
     return result;
 }
 
@@ -96,6 +120,7 @@ SDL_GPUCopyPass *GPUCopyPass::release() noexcept {
 //!
 //! @param copyPass The copy pass to end later. It may be nullptr, which leaves the GPUCopyPass empty.
 //! @warning   The duty to end the pass is transferred. Do not call SDL_EndGPUCopyPass on it afterward.
+//! @see SDL_EndGPUCopyPass
 void GPUCopyPass::reset(SDL_GPUCopyPass *copyPass /* = nullptr */) noexcept {
     if (copyPass != nullptr && copyPass == get()) {
         return;
@@ -111,6 +136,7 @@ void GPUCopyPass::swap(GPUCopyPass &other) noexcept {
     state_.swap(other.state_);
     std::swap(token_, other.token_);
     std::swap(copyPass_, other.copyPass_);
+    std::swap(session_, other.session_);
 }
 
 //! @details It copies size bytes from the transfer buffer to the buffer. It fails if the GPUCopyPass, the source or the
@@ -123,8 +149,9 @@ void GPUCopyPass::swap(GPUCopyPass &other) noexcept {
 //! @param size The number of bytes to copy
 //! @param cycle true to cycle the buffer if it is in use
 //! @return true if the copy was recorded, false on failure; call SDL_GetError for the reason.
-bool GPUCopyPass::uploadToBuffer(GPUTransferBuffer const &source, Uint32 sourceOffset, GPUBuffer const &destination,
-                                 Uint32 destinationOffset, Uint32 size, bool cycle) {
+bool GPUCopyPass::uploadToBuffer(GPUTransferBuffer const &source, std::uint32_t sourceOffset,
+                                 GPUBuffer const &destination, std::uint32_t destinationOffset, std::uint32_t size,
+                                 bool cycle) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("copy_pass");
     }
@@ -185,8 +212,8 @@ bool GPUCopyPass::uploadToTexture(GPUTransferBuffer const &source, SDL_GPUTextur
 //! @param destination The transfer buffer (with SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD)
 //! @param destinationOffset The offset in the transfer buffer to write at, in bytes
 //! @return true if the copy was recorded, false on failure; call SDL_GetError for the reason.
-bool GPUCopyPass::downloadFromBuffer(GPUBuffer const &source, Uint32 sourceOffset, Uint32 size,
-                                     GPUTransferBuffer const &destination, Uint32 destinationOffset) {
+bool GPUCopyPass::downloadFromBuffer(GPUBuffer const &source, std::uint32_t sourceOffset, std::uint32_t size,
+                                     GPUTransferBuffer const &destination, std::uint32_t destinationOffset) {
     if (get() == nullptr) {
         return SDL_InvalidParamError("copy_pass");
     }

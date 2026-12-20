@@ -2,6 +2,7 @@
 
 #include "Callbacks.h"
 
+#include <cstdint>
 #include <memory>
 #include <new>
 #include <utility>
@@ -42,7 +43,7 @@ bool SDLCALL EventFilter::trampoline(void *userdata, SDL_Event *event) noexcept 
 //!
 //!         // The filter toggles `blue_` when the space bar is pressed and lets every event through.
 //!         filter_ = EventFilter([this](Event const &event) {
-//!             if (event.type() == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_SPACE)
+//!             if (event.type() == Event::Type::KEY_DOWN && event->key.key == SDLK_SPACE)
 //!             {
 //!                 blue_ = (blue_ == 0) ? 255 : 0;
 //!             }
@@ -58,7 +59,7 @@ bool SDLCALL EventFilter::trampoline(void *userdata, SDL_Event *event) noexcept 
 //!
 //!   private:
 //!     Window window_;
-//!     Uint8 blue_ = 0;
+//!     std::uint8_t blue_ = 0;
 //!     EventFilter filter_; // Removed first, before anything it uses is destroyed.
 //! };
 //!

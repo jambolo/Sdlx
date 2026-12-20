@@ -72,7 +72,7 @@ TEST(TextInputTest, FailsWithoutVideo) {
 }
 
 TEST_F(TextInputWithVideoTest, StartsAndStops) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_FALSE(w.isTextInputActive());
     {
@@ -84,7 +84,7 @@ TEST_F(TextInputWithVideoTest, StartsAndStops) {
 }
 
 TEST_F(TextInputWithVideoTest, NestedGuardsStopWithTheLast) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     {
         TextInput a(w);
@@ -109,7 +109,7 @@ TEST_F(TextInputWithVideoTest, NestedGuardsStopWithTheLast) {
 }
 
 TEST_F(TextInputWithVideoTest, StartsWithProperties) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     Sdlx::Properties p = Sdlx::Properties::create();
     ASSERT_TRUE(p.setNumber(SDL_PROP_TEXTINPUT_TYPE_NUMBER, SDL_TEXTINPUT_TYPE_NUMBER));
@@ -139,7 +139,7 @@ TEST_F(TextInputWithVideoTest, EmptyWindowFails) {
 }
 
 TEST_F(TextInputWithVideoTest, MovesTransferTheGuard) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     TextInput a(w);
     TextInput b(std::move(a));
@@ -157,7 +157,7 @@ TEST_F(TextInputWithVideoTest, MovesTransferTheGuard) {
 }
 
 TEST_F(TextInputWithVideoTest, EndIsIdempotent) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     TextInput t(w);
     t.end();
@@ -171,7 +171,7 @@ TEST_F(TextInputWithVideoTest, EndIsIdempotent) {
 }
 
 TEST_F(TextInputWithVideoTest, TextInputAreaRoundTrips) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     SDL_Rect in{1, 2, 30, 40};
     EXPECT_TRUE(w.setTextInputArea(&in, 5));
@@ -193,7 +193,7 @@ TEST_F(TextInputWithVideoTest, TextInputAreaRoundTrips) {
 }
 
 TEST_F(TextInputWithVideoTest, ClearCompositionSucceedsOnTheDummyDriver) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.clearComposition());
     TextInput t(w);
@@ -201,7 +201,7 @@ TEST_F(TextInputWithVideoTest, ClearCompositionSucceedsOnTheDummyDriver) {
 }
 
 TEST_F(TextInputWithVideoTest, WorksThroughABorrowedWindow) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     Sdlx::Window b = Sdlx::Window::borrow(w.get());
     TextInput t(b);
@@ -212,7 +212,7 @@ TEST_F(TextInputWithVideoTest, WorksThroughABorrowedWindow) {
 }
 
 TEST_F(TextInputLifetime, GuardIsEmptyOnceTheWindowIsDestroyed) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     TextInput t(w);
     w.reset();
@@ -223,7 +223,7 @@ TEST_F(TextInputLifetime, GuardIsEmptyOnceTheWindowIsDestroyed) {
 }
 
 TEST_F(TextInputLifetime, GuardOutlivesAMovedWindow) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     TextInput t(w);
     Sdlx::Window w2(std::move(w));
@@ -234,11 +234,11 @@ TEST_F(TextInputLifetime, GuardOutlivesAMovedWindow) {
 }
 
 TEST_F(TextInputLifetime, StaleGuardLeavesANewWindowAlone) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     TextInput t(w);
     w.reset();
-    Sdlx::Window w2("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w2("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w2);
     ASSERT_TRUE(SDL_StartTextInput(w2.get()));
     t.end();
@@ -247,7 +247,7 @@ TEST_F(TextInputLifetime, StaleGuardLeavesANewWindowAlone) {
 }
 
 TEST_F(TextInputLifetime, GuardIsEmptyAfterQuit) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     TextInput t(w);
     SDL_Quit();

@@ -8,6 +8,7 @@
  */
 
 #include <Sdlx/ApplicationMain.h> /* provides main() and runs the application */
+#include <Sdlx/AudioDevice.h>
 #include <Sdlx/AudioStream.h>
 #include <Sdlx/Renderer.h>
 #include <Sdlx/Session.h>
@@ -30,19 +31,19 @@ class SimplePlaybackCallbackApp : public Sdlx::Application {
         Sdlx::Session::setAppMetadata("Example Simple Audio Playback Callback", "1.0",
                                       "com.example.audio-simple-playback-callback");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::AUDIO);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         /* we don't _need_ a window for audio-only things but it's good policy to have one. */
-        if (!Sdlx::Renderer::createWithWindow("examples/audio/simple-playback-callback", 640, 480, SDL_WINDOW_RESIZABLE,
-                                              window_, renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/audio/simple-playback-callback", 640, 480,
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(640, 480, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         /* We're just playing a single thing here, so we'll use the simplified option.
            We are always going to feed audio in as mono, float32 data at 8000Hz.
@@ -83,7 +84,7 @@ class SimplePlaybackCallbackApp : public Sdlx::Application {
                 additionalAmount -= total; /* subtract what we've just fed the stream. */
             }
         };
-        stream_ = Sdlx::AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, feedTheAudioStreamMore);
+        stream_ = Sdlx::AudioStream::openDevice(Sdlx::AudioDevice::DEFAULT_PLAYBACK, &spec, feedTheAudioStreamMore);
         if (!stream_) {
             SDL_Log("Couldn't create audio stream: %s", SDL_GetError());
             return Result::FAILURE;

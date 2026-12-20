@@ -31,7 +31,7 @@ class EventFilterWithEventsTest : public ::testing::Test {
   protected:
     void SetUp() override {
         ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
-        Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+        Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     }
 
     void TearDown() override {
@@ -45,7 +45,7 @@ class EventFilterLifetime : public ::testing::Test {
   protected:
     void SetUp() override {
         ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
-        Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+        Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     }
 
     void TearDown() override {
@@ -76,35 +76,35 @@ TEST(EventFilterTest, RefusesAnEmptyFunction) {
 }
 
 TEST_F(EventFilterWithEventsTest, DropsRejectedEvents) {
-    EventFilter f([](Event const &e) { return e.type() != SDL_EVENT_USER; });
+    EventFilter f([](Event const &e) { return e.type() != Sdlx::Event::Type::USER; });
     EXPECT_TRUE(f);
-    EXPECT_FALSE(Event(SDL_EVENT_USER).push());
+    EXPECT_FALSE(Event(Sdlx::Event::Type::USER).push());
     EXPECT_STREQ(SDL_GetError(), "");
-    EXPECT_FALSE(Event::has(SDL_EVENT_USER));
-    EXPECT_TRUE(Event(SDL_EVENT_QUIT).push());
-    EXPECT_TRUE(Event::has(SDL_EVENT_QUIT));
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    EXPECT_FALSE(Event::has(Sdlx::Event::Type::USER));
+    EXPECT_TRUE(Event(Sdlx::Event::Type::QUIT).push());
+    EXPECT_TRUE(Event::has(Sdlx::Event::Type::QUIT));
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
 }
 
 TEST_F(EventFilterWithEventsTest, FiltersTheQueueWhenInstalled) {
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
-    EXPECT_TRUE(Event(SDL_EVENT_QUIT).push());
-    EventFilter f([](Event const &e) { return e.type() != SDL_EVENT_USER; });
-    EXPECT_FALSE(Event::has(SDL_EVENT_USER));
-    EXPECT_TRUE(Event::has(SDL_EVENT_QUIT));
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::QUIT).push());
+    EventFilter f([](Event const &e) { return e.type() != Sdlx::Event::Type::USER; });
+    EXPECT_FALSE(Event::has(Sdlx::Event::Type::USER));
+    EXPECT_TRUE(Event::has(Sdlx::Event::Type::QUIT));
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
 }
 
 TEST_F(EventFilterWithEventsTest, RemovedWhenDestroyed) {
     SDL_EventFilter filter = nullptr;
     void *userdata = nullptr;
     {
-        EventFilter f([](Event const &e) { return e.type() != SDL_EVENT_USER; });
+        EventFilter f([](Event const &e) { return e.type() != Sdlx::Event::Type::USER; });
         EXPECT_TRUE(f);
     }
     EXPECT_FALSE(Event::getFilter(filter, userdata));
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
 }
 
 TEST_F(EventFilterWithEventsTest, RestoresThePreviousFilter) {
@@ -116,7 +116,7 @@ TEST_F(EventFilterWithEventsTest, RestoresThePreviousFilter) {
         EventFilter f([](Event const &) { return true; });
         EXPECT_TRUE(Event::getFilter(filter, userdata));
         EXPECT_NE(filter, countAndDropUser);
-        Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+        Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     }
     EXPECT_TRUE(Event::getFilter(filter, userdata));
     EXPECT_EQ(filter, countAndDropUser);
@@ -135,15 +135,15 @@ TEST_F(EventFilterWithEventsTest, NestedFiltersRestoreInReverseOrder) {
             ++countB;
             return true;
         });
-        EXPECT_TRUE(Event(SDL_EVENT_QUIT).push());
+        EXPECT_TRUE(Event(Sdlx::Event::Type::QUIT).push());
         EXPECT_EQ(countB, 1);
         EXPECT_EQ(countA, 0);
-        Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+        Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     }
-    EXPECT_TRUE(Event(SDL_EVENT_QUIT).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::QUIT).push());
     EXPECT_EQ(countA, 1);
     EXPECT_EQ(countB, 1);
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
 }
 
 TEST_F(EventFilterWithEventsTest, LeavesAFilterThatReplacedIt) {
@@ -166,34 +166,34 @@ TEST_F(EventFilterWithEventsTest, OutOfOrderEndRemovesAnEndedPrevious) {
     a.reset();
     b.reset();
     EXPECT_FALSE(Event::getFilter(filter, userdata));
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
 }
 
 TEST_F(EventFilterWithEventsTest, MoveKeepsTheFilter) {
     SDL_EventFilter filter = nullptr;
     void *userdata = nullptr;
-    EventFilter a([](Event const &e) { return e.type() != SDL_EVENT_USER; });
+    EventFilter a([](Event const &e) { return e.type() != Sdlx::Event::Type::USER; });
     EventFilter b(std::move(a));
     EXPECT_FALSE(a); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     EXPECT_TRUE(b);
-    EXPECT_FALSE(Event(SDL_EVENT_USER).push());
+    EXPECT_FALSE(Event(Sdlx::Event::Type::USER).push());
     b = EventFilter();
     EXPECT_FALSE(b);
     EXPECT_FALSE(Event::getFilter(filter, userdata));
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
 }
 
 TEST_F(EventFilterLifetime, ClearedWhenEventsQuit) {
     SDL_EventFilter filter = nullptr;
     void *userdata = nullptr;
-    EventFilter f([](Event const &e) { return e.type() != SDL_EVENT_USER; });
+    EventFilter f([](Event const &e) { return e.type() != Sdlx::Event::Type::USER; });
     SDL_QuitSubSystem(SDL_INIT_EVENTS);
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
     EXPECT_FALSE(Event::getFilter(filter, userdata));
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
-    Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
+    Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     f.reset();
     EXPECT_FALSE(Event::getFilter(filter, userdata));
 }

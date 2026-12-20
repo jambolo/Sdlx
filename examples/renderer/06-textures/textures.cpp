@@ -12,6 +12,8 @@
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -27,18 +29,18 @@ class TexturesApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Textures", "1.0", "com.example.renderer-textures");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/textures", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D engines refer to
            these as "sprites." We'll do a static texture (upload once, draw many times) with data from a png file. */
@@ -58,7 +60,9 @@ class TexturesApp : public Sdlx::Application {
     Result iterate() override {
         const float w = static_cast<float>(textureWidth_);
         const float h = static_cast<float>(textureHeight_);
-        const Uint64 now = SDL_GetTicks();
+        const std::int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_)
+                .count(); /* milliseconds since the program started. */
 
         /* we'll have some textures move around over a few seconds. */
         const float direction = ((now % 2000) >= 1000) ? 1.0f : -1.0f;
@@ -95,6 +99,7 @@ class TexturesApp : public Sdlx::Application {
     Sdlx::Texture texture_;
     int textureWidth_ = 0;
     int textureHeight_ = 0;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(TexturesApp)

@@ -11,8 +11,11 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <string>
+#include <thread>
 #include <vector>
 
 constexpr int MAP_BOX_SCALE = 16;
@@ -102,11 +105,11 @@ static void shoot(int shooter, Players &players, int players_len) {
     }
 }
 
-static void update(Players &players, int players_len, Uint64 dt_ns) {
+static void update(Players &players, int players_len, std::chrono::steady_clock::duration dt) {
     for (int i = 0; i < players_len; i++) {
         Player *player = &players[i];
         double rate = 6.0;
-        double time = static_cast<double>(dt_ns) * 1e-9;
+        double time = std::chrono::duration<double>(dt).count();
         double drag = std::exp(-time * rate);
         double diff = 1.0 - drag;
         double mult = 60.0;
@@ -341,14 +344,14 @@ class WoodeneyeApp : public Sdlx::Application {
         }
 
         /* The hint must be set before video starts, because the Subsystem initializes it. */
-        Sdlx::Hints::set(SDL_HINT_WINDOWS_RAW_KEYBOARD, "1", SDL_HINT_OVERRIDE);
+        Sdlx::Hints::set(SDL_HINT_WINDOWS_RAW_KEYBOARD, "1", Sdlx::Hints::Priority::OVERRIDE);
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             return Result::FAILURE;
         }
-        if (!Sdlx::Renderer::createWithWindow("examples/demo/woodeneye-008", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/demo/woodeneye-008", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             return Result::FAILURE;
         }
 
@@ -357,7 +360,7 @@ class WoodeneyeApp : public Sdlx::Application {
         initEdges(MAP_BOX_SCALE, edges_);
         debugString_[0] = 0;
 
-        renderer_.setVSync(0);
+        renderer_.setVSync(Sdlx::Renderer::VSYNC_DISABLED);
         window_.setRelativeMouseMode(true);
 
         return Result::CONTINUE;
@@ -465,20 +468,19 @@ class WoodeneyeApp : public Sdlx::Application {
     }
 
     Result iterate() override {
-        Uint64 now = SDL_GetTicksNS();
-        Uint64 dt_ns = now - past_;
-        update(players_, playerCount_, dt_ns);
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        update(players_, playerCount_, now - past_);
         draw(renderer_, edges_, players_, playerCount_, debugString_);
-        if (now - last_ > 999999999) {
+        if (now - last_ >= std::chrono::seconds{1}) {
             last_ = now;
             SDL_snprintf(debugString_, sizeof(debugString_), "%" SDL_PRIu64 " fps", accu_);
             accu_ = 0;
         }
         past_ = now;
         accu_ += 1;
-        Uint64 elapsed = SDL_GetTicksNS() - now;
-        if (elapsed < 999999) {
-            SDL_DelayNS(999999 - elapsed);
+        const std::chrono::steady_clock::duration elapsed = std::chrono::steady_clock::now() - now;
+        if (elapsed < std::chrono::milliseconds{1}) {
+            std::this_thread::sleep_for(std::chrono::milliseconds{1} - elapsed);
         }
         return Result::CONTINUE;
     }
@@ -491,9 +493,9 @@ class WoodeneyeApp : public Sdlx::Application {
     Players players_{};
     Edges edges_{};
     char debugString_[32] = {};
-    Uint64 accu_ = 0;
-    Uint64 last_ = 0;
-    Uint64 past_ = 0;
+    std::uint64_t accu_ = 0;
+    std::chrono::steady_clock::time_point last_ = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::time_point past_ = std::chrono::steady_clock::now();
 };
 
 SDLX_APPLICATION_MAIN(WoodeneyeApp)

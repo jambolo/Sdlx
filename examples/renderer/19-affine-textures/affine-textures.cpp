@@ -14,7 +14,9 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -31,18 +33,18 @@ class AffineTexturesApp : public Sdlx::Application {
         Sdlx::Session::setAppMetadata("Example Renderer Affine Textures", "1.0",
                                       "com.example.renderer-affine-textures");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/affine-textures", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D engines refer to
            these as "sprites." We'll do a static texture (upload once, draw many times) with data from a bitmap file. */
@@ -62,7 +64,9 @@ class AffineTexturesApp : public Sdlx::Application {
         const float y0 = 0.5f * WINDOW_HEIGHT;
         const float px = static_cast<float>(std::min(WINDOW_WIDTH, WINDOW_HEIGHT)) / std::sqrt(3.0f);
 
-        const Uint64 now = SDL_GetTicks();
+        const std::int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_)
+                .count(); /* milliseconds since the program started. */
         const float rad = (static_cast<float>(static_cast<int>(now % 2000)) / 2000.0f) * SDL_PI_F * 2;
         const float cos = std::cos(rad);
         const float sin = std::sin(rad);
@@ -119,6 +123,7 @@ class AffineTexturesApp : public Sdlx::Application {
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
     Sdlx::Texture texture_;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(AffineTexturesApp)

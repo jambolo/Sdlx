@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -14,7 +15,7 @@ namespace {
 
 int g_cleanups = 0;
 void *g_lastCleanupUserdata = nullptr;
-Uint8 const g_rawBytes[] = {1, 2, 3};
+std::uint8_t const g_rawBytes[] = {1, 2, 3};
 char const *const g_rawMime = "application/x-sdlx-raw";
 
 void const *SDLCALL rawDataCallback(void *, char const *, std::size_t *size) {
@@ -67,7 +68,8 @@ class ClipboardLifetime : public ClipboardLifetimeBase {
     bool install(std::weak_ptr<int> &watch) {
         auto alive = std::make_shared<int>(0);
         watch = alive;
-        return Clipboard::setData([alive](std::string const &) { return std::vector<Uint8>{9, 8, 7}; }, {g_rawMime});
+        return Clipboard::setData([alive](std::string const &) { return std::vector<std::uint8_t>{9, 8, 7}; },
+                                  {g_rawMime});
     }
 };
 
@@ -161,7 +163,7 @@ TEST_F(ClipboardLifetime, RefusedWithBadArguments) {
     auto alive = std::make_shared<int>(0);
     std::weak_ptr<int> watch = alive;
     SDL_ClearError();
-    EXPECT_FALSE(Clipboard::setData([alive](std::string const &) { return std::vector<Uint8>{}; }, {}));
+    EXPECT_FALSE(Clipboard::setData([alive](std::string const &) { return std::vector<std::uint8_t>{}; }, {}));
     alive.reset();
     EXPECT_STREQ(SDL_GetError(), "Invalid parameters");
     EXPECT_TRUE(watch.expired());
@@ -231,7 +233,7 @@ TEST_F(ClipboardLifetimeSdlBehavior, DummyRoundTrip) {
     std::size_t size = 0;
     void *result = SDL_GetClipboardData(g_rawMime, &size);
     ASSERT_NE(result, nullptr);
-    auto const *bytes = static_cast<Uint8 const *>(result);
+    auto const *bytes = static_cast<std::uint8_t const *>(result);
     EXPECT_EQ(size, 3u);
     EXPECT_EQ(bytes[0], 1);
     EXPECT_EQ(bytes[1], 2);

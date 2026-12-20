@@ -1,11 +1,14 @@
 #include "Haptic.h"
 
+#include "Durations.h"
 #include "ErrorSaver.h"
 #include "HapticState.h"
 #include "Lifetime.h"
 #include "Take.h"
 
+#include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <new>
 #include <utility>
 
@@ -144,7 +147,7 @@ Haptic Haptic::openFromMouse() noexcept {
 //!     Haptic haptic = Haptic::openFromJoystick(stick);
 //!     stick.reset(); // the joystick stays open for haptic
 //!     haptic.initRumble();
-//!     haptic.playRumble(0.5f, 250);
+//!     haptic.playRumble(0.5f, std::chrono::milliseconds(250));
 //! }
 //! @endcode
 //!
@@ -371,17 +374,17 @@ std::string Haptic::getName() const noexcept {
     return toString(SDL_GetHapticName(raw));
 }
 
-//! @details The features are the effect types the device can play (such as SDL_HAPTIC_SINE) and the settings it
-//! supports (such as SDL_HAPTIC_GAIN, SDL_HAPTIC_PAUSE and SDL_HAPTIC_STATUS).
+//! @details The features are the effect types the device can play (such as Haptic::Features::SINE) and the settings it
+//! supports (such as Haptic::Features::GAIN, Haptic::Features::PAUSE and Haptic::Features::STATUS).
 //!
-//! @return The SDL_HAPTIC_* flags, combined with |, or 0 on failure.
-Uint32 Haptic::getFeatures() const noexcept {
+//! @return The features, or no features on failure.
+Haptic::Features Haptic::getFeatures() const noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
         SDL_InvalidParamError("haptic");
-        return 0;
+        return Features{};
     }
-    return SDL_GetHapticFeatures(raw);
+    return static_cast<Haptic::Features>(SDL_GetHapticFeatures(raw));
 }
 
 //! @details On some systems this is only an estimate, so check that creating each HapticEffect succeeds.
@@ -432,7 +435,7 @@ bool Haptic::isEffectSupported(SDL_HapticEffect const &effect) const noexcept {
     return SDL_HapticEffectSupported(raw, &effect);
 }
 
-//! @details The gain scales the strength of every effect. The device must support SDL_HAPTIC_GAIN. If the
+//! @details The gain scales the strength of every effect. The device must support Haptic::Features::GAIN. If the
 //! environment variable SDL_HAPTIC_GAIN_MAX is set, the gain is scaled to it.
 //!
 //! @param gain The gain, from 0 to 100
@@ -445,7 +448,7 @@ bool Haptic::setGain(int gain) noexcept {
     return SDL_SetHapticGain(raw, gain);
 }
 
-//! @details Autocenter pulls the device back to its center. The device must support SDL_HAPTIC_AUTOCENTER.
+//! @details Autocenter pulls the device back to its center. The device must support Haptic::Features::AUTOCENTER.
 //!
 //! @param autocenter The strength, from 0 to 100; 0 turns autocenter off
 //! @return true on success, false on failure; call SDL_GetError for the reason.
@@ -457,7 +460,7 @@ bool Haptic::setAutocenter(int autocenter) noexcept {
     return SDL_SetHapticAutocenter(raw, autocenter);
 }
 
-//! @details The effects stop playing until resume is called. The device must support SDL_HAPTIC_PAUSE.
+//! @details The effects stop playing until resume is called. The device must support Haptic::Features::PAUSE.
 //!
 //! @return true on success, false on failure; call SDL_GetError for the reason.
 //! @warning   Do not create, change or destroy effects while the device is paused.
@@ -469,7 +472,7 @@ bool Haptic::pause() noexcept {
     return SDL_PauseHaptic(raw);
 }
 
-//! @details It succeeds, and does nothing, when the device doesn't support SDL_HAPTIC_PAUSE.
+//! @details It succeeds, and does nothing, when the device doesn't support Haptic::Features::PAUSE.
 //!
 //! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Haptic::resume() noexcept {
@@ -513,18 +516,24 @@ bool Haptic::initRumble() noexcept {
     return SDL_InitHapticRumble(raw);
 }
 
-//! @details initRumble must have been called. A NaN strength fails.
+//! @details initRumble must have been called. A NaN strength fails, and so does a negative length.
 //!
 //! @param strength The strength, from 0 to 1
-//! @param lengthMs The length, in milliseconds
+//! @param length The length, in whole milliseconds. A length too long to count in 32 bits of milliseconds (about 49.7
+//!               days) makes the rumble play until stopRumble.
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool Haptic::playRumble(float strength, Uint32 lengthMs) noexcept {
+bool Haptic::playRumble(float strength, std::chrono::milliseconds length) noexcept {
     SDL_Haptic *raw = get();
     if (raw == nullptr) {
         return SDL_InvalidParamError("haptic");
     }
     if (std::isnan(strength)) {
         return SDL_InvalidParamError("strength");
+    }
+    // The longest count is SDL_HAPTIC_INFINITY
+    std::uint32_t lengthMs = 0;
+    if (!detail::toMilliseconds(length, "length", lengthMs)) {
+        return false;
     }
     return SDL_PlayHapticRumble(raw, strength, lengthMs);
 }

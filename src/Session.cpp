@@ -14,15 +14,16 @@ namespace Sdlx {
 //!
 //! On failure, the Session is empty; call SDL_GetError for the reason.
 //!
-//! @param flags The subsystem flags (SDL_INIT_AUDIO, SDL_INIT_VIDEO, SDL_INIT_JOYSTICK, SDL_INIT_HAPTIC,
-//!                 SDL_INIT_GAMEPAD, SDL_INIT_EVENTS, SDL_INIT_SENSOR, SDL_INIT_CAMERA); 0 initializes no subsystem
+//! @param flags The subsystem flags (InitFlags::AUDIO, InitFlags::VIDEO, InitFlags::JOYSTICK, InitFlags::HAPTIC,
+//!                 InitFlags::GAMEPAD, InitFlags::EVENTS, InitFlags::SENSOR, InitFlags::CAMERA); no flags, the
+//!                 default, initializes no subsystem
 //! @see SDL_Init
-Session::Session(SDL_InitFlags flags) noexcept {
+Session::Session(InitFlags flags) noexcept {
     std::uint64_t session = detail::currentSession();
     if (session == 0) {
         return;
     }
-    if (!SDL_Init(flags)) {
+    if (!SDL_Init(static_cast<SDL_InitFlags>(flags))) {
         return;
     }
     session_ = session;

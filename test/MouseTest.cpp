@@ -6,6 +6,8 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <type_traits>
@@ -14,14 +16,15 @@
 using Sdlx::Mouse;
 
 static_assert(!std::is_default_constructible_v<Sdlx::Mouse>);
-static_assert(std::is_same_v<Sdlx::Mouse::TransformFunction,
-                             std::function<void(Uint64, SDL_Window *, SDL_MouseID, float *, float *)>>);
+static_assert(
+    std::is_same_v<Sdlx::Mouse::TransformFunction,
+                   std::function<void(std::chrono::nanoseconds, SDL_Window *, SDL_MouseID, float *, float *)>>);
 
 namespace {
 
 // A transform that keeps a token alive, so a test can see when the callable is released
 Sdlx::Mouse::TransformFunction holding(std::shared_ptr<int> token) {
-    return [token](Uint64, SDL_Window *, SDL_MouseID, float *, float *) {};
+    return [token](std::chrono::nanoseconds, SDL_Window *, SDL_MouseID, float *, float *) {};
 }
 
 // Initializes the video subsystem with the dummy driver for each test
@@ -79,17 +82,17 @@ TEST(MouseTest, StateWithoutVideo) {
     ASSERT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
     float x = 7.0f;
     float y = 7.0f;
-    EXPECT_EQ(Mouse::getState(x, y), 0u);
+    EXPECT_EQ(Mouse::getState(x, y), Sdlx::Mouse::ButtonFlags{});
     EXPECT_EQ(x, 0.0f);
     EXPECT_EQ(y, 0.0f);
     x = 7.0f;
     y = 7.0f;
-    EXPECT_EQ(Mouse::getGlobalState(x, y), 0u);
+    EXPECT_EQ(Mouse::getGlobalState(x, y), Sdlx::Mouse::ButtonFlags{});
     EXPECT_EQ(x, 0.0f);
     EXPECT_EQ(y, 0.0f);
     x = 7.0f;
     y = 7.0f;
-    EXPECT_EQ(Mouse::getRelativeState(x, y), 0u);
+    EXPECT_EQ(Mouse::getRelativeState(x, y), Sdlx::Mouse::ButtonFlags{});
     EXPECT_EQ(x, 0.0f);
     EXPECT_EQ(y, 0.0f);
 }
@@ -107,8 +110,8 @@ TEST(MouseTest, WarpAndCaptureAreUnsupportedWithoutVideo) {
 }
 
 TEST(MouseTest, RelativeTransformCanBeSetAndCleared) {
-    SDL_MouseMotionTransformCallback cb =
-        Sdlx::detail::CallbackRegistration<void(Uint64, SDL_Window *, SDL_MouseID, float *, float *)>::trampoline;
+    SDL_MouseMotionTransformCallback cb = Sdlx::detail::CallbackRegistration<void(
+        std::uint64_t, SDL_Window *, SDL_MouseID, float *, float *)>::trampoline;
     EXPECT_NE(cb, nullptr);
 
     auto t1 = std::make_shared<int>(1);
@@ -142,7 +145,7 @@ TEST_F(MouseWithVideoTest, DevicesAreConsistent) {
 
 TEST_F(MouseWithVideoTest, FocusFollowsAShownWindow) {
     EXPECT_FALSE(Mouse::getFocus());
-    Sdlx::Window w("test", 64, 48, 0);
+    Sdlx::Window w("test", 64, 48, {});
     ASSERT_TRUE(w);
     Sdlx::Window f = Mouse::getFocus();
     EXPECT_EQ(f.get(), w.get());
@@ -153,24 +156,24 @@ TEST_F(MouseWithVideoTest, FocusFollowsAShownWindow) {
 }
 
 TEST_F(MouseWithVideoTest, WarpInWindowMovesTheMouse) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.warpMouse(10.0f, 20.0f));
     float x = 0.0f;
     float y = 0.0f;
-    EXPECT_EQ(Mouse::getState(x, y), 0u);
+    EXPECT_EQ(Mouse::getState(x, y), Sdlx::Mouse::ButtonFlags{});
     EXPECT_EQ(x, 10.0f);
     EXPECT_EQ(y, 20.0f);
     x = 0.0f;
     y = 0.0f;
-    EXPECT_EQ(Mouse::getGlobalState(x, y), 0u);
+    EXPECT_EQ(Mouse::getGlobalState(x, y), Sdlx::Mouse::ButtonFlags{});
     EXPECT_EQ(x, 10.0f);
     EXPECT_EQ(y, 20.0f);
-    EXPECT_EQ(Mouse::getRelativeState(x, y), 0u);
+    EXPECT_EQ(Mouse::getRelativeState(x, y), Sdlx::Mouse::ButtonFlags{});
 }
 
 TEST_F(MouseWithVideoTest, WarpRefusesAnEmptyWindow) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.warpMouse(5.0f, 6.0f));
     SDL_SetError("unchanged");
@@ -184,7 +187,7 @@ TEST_F(MouseWithVideoTest, WarpRefusesAnEmptyWindow) {
 }
 
 TEST_F(MouseWithVideoTest, WarpGlobalAndCaptureAreUnsupportedOnTheDummyDriver) {
-    Sdlx::Window w("test", 64, 48, 0);
+    Sdlx::Window w("test", 64, 48, {});
     ASSERT_TRUE(w);
     SDL_SetError("unchanged");
     EXPECT_FALSE(Mouse::warpGlobal(1.0f, 1.0f));
@@ -198,7 +201,7 @@ TEST_F(MouseWithVideoTest, WarpGlobalAndCaptureAreUnsupportedOnTheDummyDriver) {
 }
 
 TEST_F(MouseWithVideoTest, RelativeModeOnAShownWindow) {
-    Sdlx::Window w("test", 64, 48, 0);
+    Sdlx::Window w("test", 64, 48, {});
     ASSERT_TRUE(w);
     EXPECT_FALSE(w.getRelativeMouseMode());
     EXPECT_TRUE(w.setRelativeMouseMode(true));
@@ -225,7 +228,7 @@ TEST_F(MouseWithVideoTest, RelativeModeOnAShownWindow) {
 }
 
 TEST_F(MouseWithVideoTest, RelativeModeOnAHiddenWindow) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_TRUE(w.setRelativeMouseMode(true));
     EXPECT_TRUE(w.getRelativeMouseMode());
@@ -266,7 +269,7 @@ TEST_F(MouseLifetime, TransformCallableIsReleasedAfterQuit) {
 }
 
 TEST_F(MouseLifetime, WarpRefusesADestroyedWindow) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     Sdlx::Window b = Sdlx::Window::borrow(w.get());
     w.reset();

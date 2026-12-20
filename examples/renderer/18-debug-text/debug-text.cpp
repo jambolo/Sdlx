@@ -10,6 +10,7 @@
 #include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -25,18 +26,18 @@ class DebugTextApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Debug Texture", "1.0", "com.example.renderer-debug-text");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/debug-text", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         return Result::CONTINUE; /* carry on with the program! */
     }
@@ -64,9 +65,11 @@ class DebugTextApp : public Sdlx::Application {
         }
         renderer_.drawDebugText(64, 350, "This only does ASCII chars. So this laughing emoji won't draw: 🤣");
 
-        renderer_.drawDebugTextFormat(static_cast<float>(WINDOW_WIDTH - (charsize * 46)) / 2, 400,
-                                      "(This program has been running for %" SDL_PRIu64 " seconds.)",
-                                      SDL_GetTicks() / 1000);
+        renderer_.drawDebugTextFormat(
+            static_cast<float>(WINDOW_WIDTH - (charsize * 46)) / 2, 400,
+            "(This program has been running for %lld seconds.)",
+            static_cast<long long>(
+                std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start_).count()));
 
         renderer_.present(); /* put it all on the screen! */
 
@@ -77,6 +80,7 @@ class DebugTextApp : public Sdlx::Application {
     Sdlx::Subsystem video_;
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(DebugTextApp)

@@ -25,7 +25,7 @@ namespace Sdlx {
 //! @code{.cpp}
 //! std::atomic<int> keyPresses{0};
 //! EventWatch watch([&keyPresses](Event const &event) {
-//!     if (event.type() == SDL_EVENT_KEY_DOWN)
+//!     if (event.type() == Event::Type::KEY_DOWN)
 //!     {
 //!         ++keyPresses; // may run on another thread, so keyPresses is atomic
 //!     }

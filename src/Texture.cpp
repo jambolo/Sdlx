@@ -21,8 +21,8 @@ std::shared_ptr<detail::ObjectState> Texture::rendererStateOf(SDL_Texture *textu
 //!
 //! @param renderer The renderer that will draw the texture
 //! @param format The pixel format
-//! @param access How the pixels will be changed: SDL_TEXTUREACCESS_STATIC for rare changes with update,
-//!               SDL_TEXTUREACCESS_STREAMING for frequent changes with a Lock, or SDL_TEXTUREACCESS_TARGET to
+//! @param access How the pixels will be changed: Texture::Access::STATIC for rare changes with update,
+//!               Texture::Access::STREAMING for frequent changes with a Lock, or Texture::Access::TARGET to
 //!               render to it
 //! @param width,height The size, in pixels
 //!
@@ -33,9 +33,9 @@ std::shared_ptr<detail::ObjectState> Texture::rendererStateOf(SDL_Texture *textu
 //!   public:
 //!     Result init(std::vector<std::string> const &) override
 //!     {
-//!         window_ = Window("Moving Rectangle", 1024, 768, SDL_WINDOW_RESIZABLE);
+//!         window_ = Window("Moving Rectangle", 1024, 768, Window::Flags::RESIZABLE);
 //!         renderer_ = Renderer(window_);
-//!         texture_ = Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 1024, 768);
+//!         texture_ = Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, Texture::Access::TARGET, 1024, 768);
 //!         return texture_ ? Result::CONTINUE : Result::FAILURE;
 //!     }
 //!
@@ -68,10 +68,10 @@ std::shared_ptr<detail::ObjectState> Texture::rendererStateOf(SDL_Texture *textu
 //!     return Application::run<MovingRectangleApp>(argc, argv);
 //! }
 //! @endcode
-Texture::Texture(Renderer const &renderer, SDL_PixelFormat format, SDL_TextureAccess access, int width, int height)
-    : Texture(SDL_CreateTexture(renderer.get(), format, access, width, height)) {}
+Texture::Texture(Renderer const &renderer, SDL_PixelFormat format, Texture::Access access, int width, int height)
+    : Texture(SDL_CreateTexture(renderer.get(), format, static_cast<SDL_TextureAccess>(access), width, height)) {}
 
-//! @details The texture is created with SDL_TEXTUREACCESS_STATIC, so change its pixels afterward with update. Its
+//! @details The texture is created with Texture::Access::STATIC, so change its pixels afterward with update. Its
 //! format is the closest one the renderer supports to the surface's format, and a surface with a color key or alpha
 //! gives a texture with alpha. The surface is unchanged, and may be destroyed afterward.
 //!

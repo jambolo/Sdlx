@@ -20,6 +20,7 @@
 
 #include "GPUTestShaders.h"
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -40,24 +41,28 @@ static_assert(std::is_nothrow_move_assignable_v<GPURenderPass>, "GPURenderPass m
 static_assert(std::is_nothrow_swappable_v<GPURenderPass>, "GPURenderPass must be nothrow swappable");
 static_assert(!std::is_convertible_v<SDL_GPURenderPass *, GPURenderPass>, "Taking over a pass must be explicit");
 static_assert(!std::is_convertible_v<GPURenderPass, bool>, "operator bool must be explicit");
-static_assert(std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer &, SDL_GPUColorTargetInfo const *, Uint32>,
-              "A render pass is begun from a GPUCommandBuffer");
-static_assert(!std::is_constructible_v<GPURenderPass, SDL_GPUCommandBuffer *, SDL_GPUColorTargetInfo const *, Uint32>,
-              "A render pass is not begun from a raw command buffer");
-static_assert(!std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer, SDL_GPUColorTargetInfo const *, Uint32>,
-              "A render pass is not begun from a temporary buffer");
+static_assert(
+    std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer &, SDL_GPUColorTargetInfo const *, std::uint32_t>,
+    "A render pass is begun from a GPUCommandBuffer");
+static_assert(
+    !std::is_constructible_v<GPURenderPass, SDL_GPUCommandBuffer *, SDL_GPUColorTargetInfo const *, std::uint32_t>,
+    "A render pass is not begun from a raw command buffer");
+static_assert(
+    !std::is_constructible_v<GPURenderPass, Sdlx::GPUCommandBuffer, SDL_GPUColorTargetInfo const *, std::uint32_t>,
+    "A render pass is not begun from a temporary buffer");
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 constexpr SDL_GPUTextureFormat TARGET_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-constexpr Uint32 SIZE = 8;
+constexpr std::uint32_t SIZE = 8;
 
 struct Rgba {
-    Uint8 r, g, b, a;
+    std::uint8_t r, g, b, a;
 };
 
 constexpr Rgba RED{255, 0, 0, 255};
@@ -124,11 +129,11 @@ class GPURenderPassWithDeviceTest : public ::testing::Test {
         ASSERT_TRUE(target_) << SDL_GetError();
         ASSERT_TRUE(download_) << SDL_GetError();
 
-        SDL_GPUShaderFormat const formats = device_.getShaderFormats();
-        SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, SDL_GPU_SHADERSTAGE_VERTEX);
+        Sdlx::GPUDevice::ShaderFormat const formats = device_.getShaderFormats();
+        SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, Sdlx::GPUShader::Stage::VERTEX);
         if (vertexInfo.code != nullptr) {
             GPUShader vertexShader = device_.createShader(vertexInfo);
-            GPUShader fragmentShader = device_.createShader(shaderInfo(formats, SDL_GPU_SHADERSTAGE_FRAGMENT));
+            GPUShader fragmentShader = device_.createShader(shaderInfo(formats, Sdlx::GPUShader::Stage::FRAGMENT));
             ASSERT_TRUE(vertexShader) << SDL_GetError();
             ASSERT_TRUE(fragmentShader) << SDL_GetError();
             SDL_GPUColorTargetDescription colorTarget{};
@@ -196,10 +201,10 @@ class GPURenderPassWithDeviceTest : public ::testing::Test {
     }
 
     // Expects every pixel in a range of columns of the target to have a color
-    static void expectColumns(std::vector<Rgba> const &pixels, Uint32 first, Uint32 last, Rgba color) {
+    static void expectColumns(std::vector<Rgba> const &pixels, std::uint32_t first, std::uint32_t last, Rgba color) {
         ASSERT_EQ(pixels.size(), SIZE * SIZE);
-        for (Uint32 y = 0; y < SIZE; ++y) {
-            for (Uint32 x = first; x < last; ++x) {
+        for (std::uint32_t y = 0; y < SIZE; ++y) {
+            for (std::uint32_t x = first; x < last; ++x) {
                 Rgba const p = pixels[y * SIZE + x];
                 EXPECT_TRUE(p.r == color.r && p.g == color.g && p.b == color.b && p.a == color.a)
                     << "pixel (" << x << ", " << y << ") is " << int(p.r) << ", " << int(p.g) << ", " << int(p.b)
@@ -492,6 +497,45 @@ TEST_F(GPUPassLifetime, RenderPassOnAnEmptyBufferBeginsNothing) {
     EXPECT_STREQ(SDL_GetError(), "Parameter 'command_buffer' is invalid");
 }
 
+TEST_F(GPUPassLifetime, TakenOverRenderPassIsEmptyAfterQuit) {
+    SDL_GPUColorTargetInfo const target = clearTarget();
+    SDL_GPURenderPass *raw = SDL_BeginGPURenderPass(commands_.get(), &target, 1, nullptr);
+    ASSERT_NE(raw, nullptr) << SDL_GetError();
+    GPURenderPass taken(raw);
+    EXPECT_EQ(taken.get(), raw);
+    GPURenderPass pass(std::move(taken)); // the session moves with the pass
+    EXPECT_EQ(pass.get(), raw);
+    SDL_Quit();
+    EXPECT_FALSE(pass);
+    EXPECT_EQ(pass.get(), nullptr);
+    EXPECT_EQ(pass.release(), nullptr);
+    SDL_SetError("unchanged");
+    pass.end();
+    commands_.reset();
+    target_.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUPassLifetime, RenderPassTakenOverBeforeQuitIsNotEndedAfterIt) {
+    SDL_GPUColorTargetInfo const target = clearTarget();
+    SDL_GPURenderPass *raw = SDL_BeginGPURenderPass(commands_.get(), &target, 1, nullptr);
+    ASSERT_NE(raw, nullptr) << SDL_GetError();
+    {
+        GPURenderPass pass(raw);
+        GPURenderPass other;
+        pass.swap(other); // the session is exchanged with the pass
+        EXPECT_EQ(other.get(), raw);
+        SDL_Quit();
+        EXPECT_FALSE(other);
+        SDL_SetError("unchanged");
+    }
+    commands_.reset();
+    target_.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
 // A 4x4 texture that can be sampled
 SDL_GPUTextureCreateInfo samplerTextureInfo() {
     SDL_GPUTextureCreateInfo info{};
@@ -553,7 +597,7 @@ TEST_F(GPURenderPassWithDeviceTest, BindsWrappers) {
 
     SDL_SetError("unchanged");
     EXPECT_TRUE(pass.bindVertexBuffer(0, vertex));
-    EXPECT_TRUE(pass.bindIndexBuffer(index, SDL_GPU_INDEXELEMENTSIZE_16BIT));
+    EXPECT_TRUE(pass.bindIndexBuffer(index, Sdlx::GPURenderPass::IndexElementSize::BITS_16));
     EXPECT_TRUE(pass.bindFragmentSampler(0, texture, sampler));
     EXPECT_TRUE(pass.bindFragmentStorageBuffer(0, storage));
     EXPECT_STREQ(SDL_GetError(), "unchanged");

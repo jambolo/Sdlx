@@ -51,9 +51,7 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)> {
     //! The callable type.
     using Function = std::function<R(Args...)>;
 
-    //! Creates an empty registration.
-    //!
-    //! Calls no SDL function.
+    // Creates an empty registration. Calls no SDL function.
     CallbackRegistration() noexcept = default;
 
     //! Registers a callable.
@@ -80,7 +78,7 @@ template <typename R, typename... Args> class CallbackRegistration<R(Args...)> {
     //!                 signature.
     explicit CallbackRegistration(std::shared_ptr<void> token) noexcept : token_(std::move(token)) {}
 
-    //! Not copyable.
+    // Not copyable.
     CallbackRegistration(CallbackRegistration const &) = delete;
     //! Not copy-assignable.
     CallbackRegistration &operator=(CallbackRegistration const &) = delete;
@@ -168,7 +166,7 @@ template <typename Signature> class OneShotCallback;
 //! deleted while SDL may still call it.
 //!
 //! Usage protocol:
-//! @code
+//! @code{.cpp}
 //! OneShotCallback<void()> callback(std::move(function));
 //! if (!SDL_RunOnMainThread(OneShotCallback<void()>::trampoline, callback.userdata(), false))
 //! {
@@ -187,9 +185,7 @@ template <typename R, typename... Args> class OneShotCallback<R(Args...)> {
     //! The callable type.
     using Function = std::function<R(Args...)>;
 
-    //! Creates an empty record.
-    //!
-    //! Calls no SDL function.
+    // Creates an empty record. Calls no SDL function.
     OneShotCallback() noexcept = default;
 
     //! Creates a record holding a callable.
@@ -207,7 +203,7 @@ template <typename R, typename... Args> class OneShotCallback<R(Args...)> {
         }
     }
 
-    //! Not copyable.
+    // Not copyable.
     OneShotCallback(OneShotCallback const &) = delete;
     //! Not copy-assignable.
     OneShotCallback &operator=(OneShotCallback const &) = delete;

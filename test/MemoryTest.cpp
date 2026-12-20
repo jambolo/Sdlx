@@ -276,7 +276,7 @@ TEST_F(MemoryTake, StringsNullptr) {
 
 namespace {
 using VoidReg = Sdlx::detail::CallbackRegistration<void()>;
-using TimerReg = Sdlx::detail::CallbackRegistration<Uint32(SDL_TimerID, Uint32)>;
+using TimerReg = Sdlx::detail::CallbackRegistration<std::uint32_t(SDL_TimerID, std::uint32_t)>;
 
 VoidReg g_staticRegistration;
 } // namespace
@@ -345,8 +345,8 @@ TEST(MemoryCallbackRegistration, TrampolineNullKeyReturnsDefault) {
 TEST(MemoryCallbackRegistration, TrampolineCallsWithArguments) {
     int calls = 0;
     SDL_TimerID seenId = 0;
-    Uint32 seenInterval = 0;
-    TimerReg record([&](SDL_TimerID id, Uint32 interval) {
+    std::uint32_t seenInterval = 0;
+    TimerReg record([&](SDL_TimerID id, std::uint32_t interval) {
         ++calls;
         seenId = id;
         seenInterval = interval;
@@ -362,7 +362,7 @@ TEST(MemoryCallbackRegistration, TrampolineCallsWithArguments) {
 TEST(MemoryCallbackRegistration, UnregisterAndDestroyStopCalls) {
     int calls = 0;
     {
-        TimerReg record([&](SDL_TimerID, Uint32) {
+        TimerReg record([&](SDL_TimerID, std::uint32_t) {
             ++calls;
             return 5u;
         });
@@ -377,7 +377,7 @@ TEST(MemoryCallbackRegistration, UnregisterAndDestroyStopCalls) {
     }
     void *key = nullptr;
     {
-        TimerReg second([&](SDL_TimerID, Uint32) {
+        TimerReg second([&](SDL_TimerID, std::uint32_t) {
             ++calls;
             return 6u;
         });
@@ -418,8 +418,8 @@ TEST(MemoryCallbackRegistration, MoveTransfersAndLeavesSourceEmpty) {
 }
 
 TEST(MemoryCallbackRegistration, FitsSdlCallbackTypes) {
-    SDL_TimerCallback t = Sdlx::detail::CallbackRegistration<Uint32(SDL_TimerID, Uint32)>::trampoline;
-    SDL_NSTimerCallback ns = Sdlx::detail::CallbackRegistration<Uint64(SDL_TimerID, Uint64)>::trampoline;
+    SDL_TimerCallback t = Sdlx::detail::CallbackRegistration<std::uint32_t(SDL_TimerID, std::uint32_t)>::trampoline;
+    SDL_NSTimerCallback ns = Sdlx::detail::CallbackRegistration<std::uint64_t(SDL_TimerID, std::uint64_t)>::trampoline;
     SDL_EventFilter f = Sdlx::detail::CallbackRegistration<bool(SDL_Event *)>::trampoline;
     SDL_AudioStreamCallback a = Sdlx::detail::CallbackRegistration<void(SDL_AudioStream *, int, int)>::trampoline;
     SDL_MainThreadCallback m = Sdlx::detail::CallbackRegistration<void()>::trampoline;
@@ -428,8 +428,10 @@ TEST(MemoryCallbackRegistration, FitsSdlCallbackTypes) {
     EXPECT_NE(f, nullptr);
     EXPECT_NE(a, nullptr);
     EXPECT_NE(m, nullptr);
-    static_assert(noexcept(Sdlx::detail::CallbackRegistration<Uint32(SDL_TimerID, Uint32)>::trampoline(nullptr, 0, 0)));
-    static_assert(noexcept(Sdlx::detail::CallbackRegistration<Uint64(SDL_TimerID, Uint64)>::trampoline(nullptr, 0, 0)));
+    static_assert(noexcept(
+        Sdlx::detail::CallbackRegistration<std::uint32_t(SDL_TimerID, std::uint32_t)>::trampoline(nullptr, 0, 0)));
+    static_assert(noexcept(
+        Sdlx::detail::CallbackRegistration<std::uint64_t(SDL_TimerID, std::uint64_t)>::trampoline(nullptr, 0, 0)));
     static_assert(noexcept(Sdlx::detail::CallbackRegistration<bool(SDL_Event *)>::trampoline(nullptr, nullptr)));
     static_assert(noexcept(
         Sdlx::detail::CallbackRegistration<void(SDL_AudioStream *, int, int)>::trampoline(nullptr, nullptr, 0, 0)));
@@ -649,13 +651,13 @@ TEST_F(MemoryCallbackSdl, RunOnMainThreadRunsOnceAndReleases) {
 }
 
 TEST_F(MemoryCallbackSdl, TimerRunsOnSdlThreadAndUnregisters) {
-    using Reg = Sdlx::detail::CallbackRegistration<Uint32(SDL_TimerID, Uint32)>;
+    using Reg = Sdlx::detail::CallbackRegistration<std::uint32_t(SDL_TimerID, std::uint32_t)>;
     auto token = std::make_shared<int>(1);
     std::weak_ptr<int> weak = token;
     std::atomic<int> count{0};
     std::mutex idMutex;
     std::thread::id seen;
-    Reg reg([token, &count, &idMutex, &seen](SDL_TimerID, Uint32 interval) -> Uint32 {
+    Reg reg([token, &count, &idMutex, &seen](SDL_TimerID, std::uint32_t interval) -> std::uint32_t {
         {
             std::lock_guard<std::mutex> lock(idMutex);
             seen = std::this_thread::get_id();

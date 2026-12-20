@@ -1,11 +1,13 @@
 #pragma once
 
+#include "Enums.h"
 #include "Renderer.h"
 #include "Texture.h"
 #include "TextureAtlas.h"
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -88,10 +90,10 @@ class Sprite {
     double getRotation() const noexcept;
 
     //! Sets the flip.
-    void setFlip(SDL_FlipMode flip) noexcept;
+    void setFlip(FlipMode flip) noexcept;
 
     //! Returns the flip.
-    SDL_FlipMode getFlip() const noexcept;
+    FlipMode getFlip() const noexcept;
 
     //! Sets the color modulation.
     void setColorMod(float r, float g, float b) noexcept;
@@ -104,7 +106,7 @@ class Sprite {
 
     //! Draws the sprite.
     //!
-    //! @see SDL_RenderTextureRotated
+    //! @see SDL_RenderTextureRotated, SDL_SetTextureColorModFloat, SDL_SetTextureAlphaModFloat
     bool draw(Renderer &renderer) const;
 
   private:
@@ -114,7 +116,7 @@ class Sprite {
     SDL_FPoint position_{0.0f, 0.0f};
     SDL_FPoint scale_{1.0f, 1.0f};
     double rotation_ = 0.0;
-    SDL_FlipMode flip_ = SDL_FLIP_NONE;
+    FlipMode flip_ = FlipMode::NONE;
     SDL_FColor color_{1.0f, 1.0f, 1.0f, 1.0f};
 };
 
@@ -140,8 +142,8 @@ class SpriteAnimation {
 
     //! One frame of an animation.
     struct Frame {
-        std::size_t region; //!< The index of the region in the atlas given to create.
-        double duration;    //!< The duration in seconds, finite and not negative.
+        std::size_t region;                     //!< The index of the region in the atlas given to create.
+        std::chrono::duration<double> duration; //!< The duration, finite and not negative.
     };
 
     //! Creates an animation.
@@ -164,13 +166,13 @@ class SpriteAnimation {
     Texture const &getTexture() const noexcept;
 
     //! Returns the duration of one forward pass.
-    double getDuration() const noexcept;
+    std::chrono::duration<double> getDuration() const noexcept;
 
     //! Returns the duration of one cycle.
-    double getCycleDuration() const noexcept;
+    std::chrono::duration<double> getCycleDuration() const noexcept;
 
     //! Returns the frame shown at a time.
-    std::size_t frameAt(double time) const noexcept;
+    std::size_t frameAt(std::chrono::duration<double> time) const noexcept;
 
   private:
     SpriteAnimation(TextureAtlas const &atlas, std::vector<Frame> const &frames, Mode mode);
@@ -178,9 +180,9 @@ class SpriteAnimation {
     Mode mode_;
     std::vector<Frame> frames_;
     std::vector<TextureAtlas::Region> regions_;
-    std::vector<double> starts_;
-    double duration_;
-    double cycle_;
+    std::vector<double> starts_; // The start of each frame, in seconds
+    double duration_;            // In seconds
+    double cycle_;               // In seconds
     Texture texture_;
 };
 
@@ -190,10 +192,11 @@ class SpriteAnimation {
 //! that has passed, and draw the sprite as any Sprite. play, pause, restart, seekTime and seekFrame control playback.
 //!
 //! @code{.cpp}
-//! AnimatedSprite hero(SpriteAnimation::create(atlas, {{first, 0.1}, {first + 1, 0.1}, {first + 2, 0.1}}));
+//! using namespace std::chrono_literals;
+//! AnimatedSprite hero(SpriteAnimation::create(atlas, {{first, 100ms}, {first + 1, 100ms}, {first + 2, 100ms}}));
 //! hero.setPosition(100.0f, 100.0f);
 //! // Each frame of the main loop:
-//! hero.advance(elapsedSeconds);
+//! hero.advance(now - last); // the time since the last frame, from std::chrono::steady_clock
 //! hero.draw(renderer);
 //! @endcode
 //!
@@ -227,16 +230,16 @@ class AnimatedSprite : public Sprite {
     void restart();
 
     //! Moves the animation forward.
-    void advance(double seconds);
+    void advance(std::chrono::duration<double> elapsed);
 
     //! Goes to a time in the animation.
-    bool seekTime(double seconds);
+    bool seekTime(std::chrono::duration<double> time);
 
     //! Goes to the start of a frame.
     bool seekFrame(std::size_t index);
 
     //! Returns the time within the cycle.
-    double getTime() const noexcept;
+    std::chrono::duration<double> getTime() const noexcept;
 
     //! Returns the index of the current frame.
     std::size_t getFrameIndex() const noexcept;
@@ -249,7 +252,7 @@ class AnimatedSprite : public Sprite {
     void setTime(double time);
 
     std::shared_ptr<SpriteAnimation const> animation_;
-    double time_ = 0.0;
+    double time_ = 0.0; // In seconds
     std::size_t frame_ = 0;
     bool playing_ = true;
 };

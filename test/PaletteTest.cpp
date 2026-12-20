@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <type_traits>
 #include <utility>
 
@@ -273,7 +274,7 @@ TEST(PaletteTest, SwapExchangesPalettes) {
 TEST(PaletteTest, SetColors) {
     Palette p(4);
     ASSERT_TRUE(p);
-    Uint32 const oldVersion = p->version;
+    std::uint32_t const oldVersion = p->version;
     SDL_Color const colors[] = {RED, GREEN};
     EXPECT_TRUE(p.setColors(colors, 1, 2));
     EXPECT_NE(p->version, oldVersion);
@@ -348,10 +349,10 @@ TEST(PaletteTest, SurfaceKeepsItsOwnReference) {
     EXPECT_EQ(s.getPalette().get(), raw);
     EXPECT_EQ(raw->refcount, 1);
     ASSERT_TRUE(s.writePixel(0, 0, 0, 255, 0, 255));
-    Uint8 r = 0;
-    Uint8 g = 0;
-    Uint8 b = 0;
-    Uint8 a = 0;
+    std::uint8_t r = 0;
+    std::uint8_t g = 0;
+    std::uint8_t b = 0;
+    std::uint8_t a = 0;
     EXPECT_TRUE(s.readPixel(0, 0, r, g, b, a));
     EXPECT_EQ(r, 0);
     EXPECT_EQ(g, 255);
@@ -365,7 +366,7 @@ TEST(PaletteTest, TextureKeepsItsOwnReference) {
     Sdlx::Renderer renderer(target);
     ASSERT_TRUE(renderer) << SDL_GetError();
     {
-        Texture t(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STATIC, 2, 2);
+        Texture t(renderer, SDL_PIXELFORMAT_INDEX8, Sdlx::Texture::Access::STATIC, 2, 2);
         if (!t) {
             GTEST_SKIP() << "The software renderer doesn't support indexed textures: " << SDL_GetError();
         }
@@ -401,7 +402,7 @@ TEST(PaletteTest, TexturePaletteOutlivesItsTexture) {
     ASSERT_TRUE(renderer) << SDL_GetError();
     Palette fromTexture;
     {
-        Texture t(renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STATIC, 2, 2);
+        Texture t(renderer, SDL_PIXELFORMAT_INDEX8, Sdlx::Texture::Access::STATIC, 2, 2);
         ASSERT_TRUE(t) << SDL_GetError();
         ASSERT_TRUE(t.setPalette(Palette(3)));
         fromTexture = t.getPalette();

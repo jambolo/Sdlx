@@ -13,11 +13,13 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <vector>
 
-constexpr Uint64 STEP_RATE_IN_MILLISECONDS = 125;
+constexpr std::chrono::milliseconds STEP_RATE{125};
 constexpr int SNAKE_BLOCK_SIZE_IN_PIXELS = 24;
 
 constexpr unsigned SNAKE_GAME_WIDTH = 24U;
@@ -222,7 +224,7 @@ static Sdlx::Application::Result handle_key_event_(SnakeContext *ctx, SDL_Keycod
     return Sdlx::Application::Result::CONTINUE;
 }
 
-static Sdlx::Application::Result handle_hat_event_(SnakeContext *ctx, Uint8 hat) {
+static Sdlx::Application::Result handle_hat_event_(SnakeContext *ctx, std::uint8_t hat) {
     switch (hat) {
     case SDL_HAT_RIGHT:
         snake_redir(ctx, SNAKE_DIR_RIGHT);
@@ -256,15 +258,15 @@ class SnakeApp : public Sdlx::Application {
   public:
     Result iterate() override {
         SnakeContext *ctx = &snakeCtx_;
-        const Uint64 now = SDL_GetTicks();
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
         SDL_FRect r;
 
         // run game logic if we're at or past the time to run it.
         // if we're _really_ behind the time to run it, run it
         // several times.
-        while ((now - lastStep_) >= STEP_RATE_IN_MILLISECONDS) {
+        while ((now - lastStep_) >= STEP_RATE) {
             snake_step(ctx);
-            lastStep_ += STEP_RATE_IN_MILLISECONDS;
+            lastStep_ += STEP_RATE;
         }
 
         r.w = r.h = SNAKE_BLOCK_SIZE_IN_PIXELS;
@@ -301,21 +303,22 @@ class SnakeApp : public Sdlx::Application {
             }
         }
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::JOYSTICK);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/demo/snake", SDL_WINDOW_WIDTH, SDL_WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(SDL_WINDOW_WIDTH, SDL_WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(SDL_WINDOW_WIDTH, SDL_WINDOW_HEIGHT,
+                                         Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         snake_initialize(&snakeCtx_);
 
-        lastStep_ = SDL_GetTicks();
+        lastStep_ = std::chrono::steady_clock::now();
 
         return Result::CONTINUE;
     }
@@ -355,7 +358,7 @@ class SnakeApp : public Sdlx::Application {
     Sdlx::Renderer renderer_;
     Sdlx::Joystick joystick_;
     SnakeContext snakeCtx_{};
-    Uint64 lastStep_ = 0;
+    std::chrono::steady_clock::time_point lastStep_;
 };
 
 SDLX_APPLICATION_MAIN(SnakeApp)

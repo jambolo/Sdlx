@@ -59,6 +59,7 @@ bool registerPending(std::weak_ptr<ObjectState> block) noexcept {
 //! marker in the global properties if needed, and releases deferred references (see runDeferredReleases).
 //!
 //! @return The session number, or 0 on failure (call SDL_GetError for the reason).
+//! @see SDL_GetGlobalProperties, SDL_SetPointerPropertyWithCleanup
 std::uint64_t currentSession() noexcept {
     runDeferredReleases();
     SDL_PropertiesID global = SDL_GetGlobalProperties();
@@ -96,6 +97,9 @@ void runDeferredReleases() noexcept {
     }
 }
 
+//! @details It turns false when the object's properties are destroyed, whatever destroys the object, and when SDL_Quit
+//! ends the session, and never turns true again. It makes no SDL call.
+//!
 //! @return true if the object's properties are not destroyed and the session is current.
 bool ObjectState::alive() const noexcept { return alive_.load() && isCurrentSession(session_); }
 
@@ -106,6 +110,9 @@ bool ObjectState::wasDestroyed() const noexcept { return destroyed_.load(); }
 //! @return The session number.
 std::uint64_t ObjectState::session() const noexcept { return session_; }
 
+//! @details The block keeps the value until it is replaced or detached, or until the block itself goes, so the value
+//! stays with the object whichever handle refers to it.
+//!
 //! @param key The address that identifies the value.
 //! @param value The value to store.
 //! @return The value that was replaced, or nullptr if there was none or on failure (nothing is stored).
@@ -150,6 +157,9 @@ std::shared_ptr<void> ObjectState::detach(void const *key) noexcept {
     return old;
 }
 
+//! @details The step runs at most once, and only if runPreDestroySteps or runPendingPreDestroySteps is called while the
+//! object is alive: destruction that bypasses Sdlx skips it. An exception that a step throws is discarded.
+//!
 //! @param step The step. It must not be empty.
 //! @return A nonzero ID, unique within the block, or 0 if step is empty or on failure.
 std::uint64_t ObjectState::addPreDestroyStep(std::function<void()> step) noexcept {
@@ -241,8 +251,13 @@ void SDLCALL ObjectState::releaseHolder(void *, void *value) {
     }
 }
 
+//! @details An object has one block: every call with the same properties returns it, until the properties are destroyed
+//! or endObservation is called. The block hangs from STATE_PROPERTY, whose cleanup clears alive() when the properties
+//! are destroyed.
+//!
 //! @param props The object's properties.
 //! @return The block, or nullptr on failure (call SDL_GetError for the reason).
+//! @see SDL_LockProperties, SDL_SetPointerPropertyWithCleanup
 std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept {
     runDeferredReleases();
     std::uint64_t session = currentSession();
@@ -282,10 +297,11 @@ std::shared_ptr<ObjectState> getObjectState(SDL_PropertiesID props) noexcept {
     return result;
 }
 
-//! @details Clears STATE_PROPERTY from the object's properties (with SDL_ClearProperty), which runs the block's
-//! cleanup, so every handle observing the object reads as empty. A later getObjectState on the same properties creates
-//! a new block. Used when SDL reuses an object (a released camera frame) without destroying it.
+//! @details Clears STATE_PROPERTY from the object's properties, which runs the block's cleanup, so every handle
+//! observing the object reads as empty. A later getObjectState on the same properties creates a new block. Used when
+//! SDL reuses an object (a released camera frame) without destroying it.
 //! @param props The object's properties; 0 does nothing.
+//! @see SDL_ClearProperty
 void endObservation(SDL_PropertiesID props) noexcept {
     if (props != 0) {
         SDL_ClearProperty(props, STATE_PROPERTY);

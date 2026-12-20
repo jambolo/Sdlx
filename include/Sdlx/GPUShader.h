@@ -5,7 +5,9 @@
 #include <SDL3/SDL.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
+#include <type_traits>
 
 namespace Sdlx {
 
@@ -13,8 +15,8 @@ namespace Sdlx {
 //!
 //! A blob is missing when code is nullptr or size is 0.
 struct GPUShaderBlob {
-    Uint8 const *code = nullptr; //!< The code; MSL is UTF-8 source text.
-    std::size_t size = 0;        //!< Its size in bytes (for MSL, the source length).
+    std::uint8_t const *code = nullptr; //!< The code; MSL is UTF-8 source text.
+    std::size_t size = 0;               //!< Its size in bytes (for MSL, the source length).
 };
 
 //! The code of one shader in several formats.
@@ -55,6 +57,16 @@ struct GPUShaderBlobs {
 
 class GPUShader {
   public:
+    //! The stage of the graphics pipeline that a shader runs in.
+    //!
+    //! @see SDL_GPUShaderStage
+    enum class Stage : std::underlying_type_t<SDL_GPUShaderStage> {
+        //! The vertex stage.
+        VERTEX = SDL_GPU_SHADERSTAGE_VERTEX,
+        //! The fragment stage.
+        FRAGMENT = SDL_GPU_SHADERSTAGE_FRAGMENT,
+    };
+
     //! Creates a shader from a description.
     GPUShader(GPUDevice const &device, SDL_GPUShaderCreateInfo const &info);
 
@@ -63,13 +75,14 @@ class GPUShader {
 
     //! Loads a shader from a file, in the first format the device accepts.
     [[nodiscard]] static GPUShader load(GPUDevice const &device, std::string const &directory, std::string const &name,
-                                        SDL_GPUShaderStage stage, Uint32 numSamplers = 0, Uint32 numStorageTextures = 0,
-                                        Uint32 numStorageBuffers = 0, Uint32 numUniformBuffers = 0);
+                                        Stage stage, std::uint32_t numSamplers = 0,
+                                        std::uint32_t numStorageTextures = 0, std::uint32_t numStorageBuffers = 0,
+                                        std::uint32_t numUniformBuffers = 0);
 
     //! Creates a shader from code in memory, in the first format the device accepts.
-    [[nodiscard]] static GPUShader load(GPUDevice const &device, GPUShaderBlobs const &blobs, SDL_GPUShaderStage stage,
-                                        Uint32 numSamplers = 0, Uint32 numStorageTextures = 0,
-                                        Uint32 numStorageBuffers = 0, Uint32 numUniformBuffers = 0);
+    [[nodiscard]] static GPUShader load(GPUDevice const &device, GPUShaderBlobs const &blobs, Stage stage,
+                                        std::uint32_t numSamplers = 0, std::uint32_t numStorageTextures = 0,
+                                        std::uint32_t numStorageBuffers = 0, std::uint32_t numUniformBuffers = 0);
 
     //! Creates an empty GPUShader.
     GPUShader() noexcept;

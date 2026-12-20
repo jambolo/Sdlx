@@ -13,6 +13,8 @@
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -31,21 +33,21 @@ class StreamingTexturesApp : public Sdlx::Application {
         Sdlx::Session::setAppMetadata("Example Renderer Streaming Textures", "1.0",
                                       "com.example.renderer-streaming-textures");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/streaming-textures", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
-        texture_ =
-            Sdlx::Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, TEXTURE_SIZE, TEXTURE_SIZE);
+        texture_ = Sdlx::Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, Sdlx::Texture::Access::STREAMING, TEXTURE_SIZE,
+                                 TEXTURE_SIZE);
         if (!texture_) {
             SDL_Log("Couldn't create streaming texture: %s", SDL_GetError());
             return Result::FAILURE;
@@ -56,7 +58,9 @@ class StreamingTexturesApp : public Sdlx::Application {
 
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
-        const Uint64 now = SDL_GetTicks();
+        const std::int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_)
+                .count(); /* milliseconds since the program started. */
 
         /* we'll have some color move around over a few seconds. */
         const float direction = ((now % 2000) >= 1000) ? 1.0f : -1.0f;
@@ -108,6 +112,7 @@ class StreamingTexturesApp : public Sdlx::Application {
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
     Sdlx::Texture texture_;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(StreamingTexturesApp)

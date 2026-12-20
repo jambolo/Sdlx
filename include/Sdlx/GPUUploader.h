@@ -7,6 +7,7 @@
 #include "GPUTransferBuffer.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace Sdlx {
@@ -21,8 +22,8 @@ class GPUCommandBuffer;
 //! into upload transfer buffers at once, so the caller's memory can be reused or freed as soon as they return. Nothing
 //! reaches the GPU until the uploads are recorded in a command buffer and that command buffer is submitted: record
 //! adds them to the caller's command buffer, and submit, submitAndAcquireFence and submitAndWait record them in a
-//! command buffer of their own and submit it. Command buffers acquired after that see
-//! the uploaded data. The uploader can then be used for the next batch.
+//! command buffer of their own and submit it. Command buffers acquired after that see the uploaded data. The uploader
+//! can then be used for the next batch.
 //!
 //! @code{.cpp}
 //! GPUUploader uploader(device);
@@ -51,12 +52,11 @@ class GPUCommandBuffer;
 class GPUUploader {
   public:
     //! The default size of a transfer buffer, in bytes.
-    static constexpr Uint32 DEFAULT_CHUNK_SIZE = 4u * 1024u * 1024u;
+    static constexpr std::uint32_t DEFAULT_CHUNK_SIZE = 4u * 1024u * 1024u;
 
     //! Creates an uploader for a device.
-    explicit GPUUploader(GPUDevice const &device, Uint32 chunkSize = DEFAULT_CHUNK_SIZE);
+    explicit GPUUploader(GPUDevice const &device, std::uint32_t chunkSize = DEFAULT_CHUNK_SIZE);
 
-    //! Creates an empty uploader.
     GPUUploader() noexcept;
 
     //! Destroys the uploader.
@@ -103,12 +103,12 @@ class GPUUploader {
     std::size_t getTransferBufferCount() const noexcept { return transferBuffers_.size(); }
 
     //! Queues an upload of data to a buffer.
-    bool queueBuffer(GPUBuffer const &destination, Uint32 destinationOffset, void const *data, Uint32 size,
-                     bool cycle = false);
+    bool queueBuffer(GPUBuffer const &destination, std::uint32_t destinationOffset, void const *data,
+                     std::uint32_t size, bool cycle = false);
 
     //! Queues an upload of pixels to a region of a texture.
     bool queueTexture(GPUTexture const &destination, SDL_GPUTextureRegion const &region, void const *pixels,
-                      Uint32 pitch = 0, bool cycle = false);
+                      std::uint32_t pitch = 0, bool cycle = false);
 
     //! Records the queued uploads in a command buffer.
     bool record(GPUCommandBuffer &commandBuffer);
@@ -130,10 +130,10 @@ class GPUUploader {
     struct Upload {
         bool isTexture;              // true for a texture upload
         std::size_t transferBuffer;  // The index of the transfer buffer
-        Uint32 offset;               // The offset of the data in it
+        std::uint32_t offset;        // The offset of the data in it
         SDL_GPUBuffer *buffer;       // The destination buffer (buffer uploads)
-        Uint32 bufferOffset;         // The offset in the destination buffer
-        Uint32 size;                 // The size in bytes
+        std::uint32_t bufferOffset;  // The offset in the destination buffer
+        std::uint32_t size;          // The size in bytes
         SDL_GPUTexture *texture;     // The destination texture (texture uploads)
         SDL_GPUTextureRegion region; // The destination region (texture uploads)
         bool cycle;                  // Whether to cycle the destination
@@ -143,16 +143,16 @@ class GPUUploader {
     // transfer buffers of the chunk size (or a buffer of their own size, if one is larger), each placed at an offset
     // aligned to 16 bytes for a buffer upload, or to the least common multiple of the texel block size and 512 for a
     // texture upload.
-    bool reserve(Uint64 size, Uint32 alignment, std::size_t &index, Uint32 &offset, bool &created);
+    bool reserve(std::uint64_t size, std::uint32_t alignment, std::size_t &index, std::uint32_t &offset, bool &created);
 
     // Copies bytes into a transfer buffer at an offset. On failure undoes the reserve.
-    bool write(std::size_t index, Uint32 offset, bool created, Uint32 previousUsed, void const *source, Uint32 size,
-               Uint32 srcPitch, Uint32 rowBytes, Uint32 rows);
+    bool write(std::size_t index, std::uint32_t offset, bool created, std::uint32_t previousUsed, void const *source,
+               std::uint32_t size, std::uint32_t srcPitch, std::uint32_t rowBytes, std::uint32_t rows);
 
     GPUDevice device_;                               // The device
-    Uint32 chunkSize_ = DEFAULT_CHUNK_SIZE;          // The size of each transfer buffer
+    std::uint32_t chunkSize_ = DEFAULT_CHUNK_SIZE;   // The size of each transfer buffer
     std::vector<GPUTransferBuffer> transferBuffers_; // The transfer buffers, the last one being filled
-    Uint32 used_ = 0;                                // Bytes used in transferBuffers_.back()
+    std::uint32_t used_ = 0;                         // Bytes used in transferBuffers_.back()
     std::vector<Upload> uploads_;                    // The queued uploads
 };
 

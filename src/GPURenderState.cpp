@@ -55,7 +55,10 @@ void destroyLiveStates(detail::GPURenderStateRegistry &registry) noexcept {
 
 namespace detail {
 
-//! @param rendererState The renderer's state block.
+//! @details A renderer has a registry once a GPURenderState has been created for it or has taken ownership of one of
+//! its states.
+//!
+//! @param rendererState The renderer's state block
 //! @return The registry, or nullptr if none is attached.
 std::shared_ptr<GPURenderStateRegistry> findGPURenderStateRegistry(ObjectState &rendererState) noexcept {
     return std::static_pointer_cast<GPURenderStateRegistry>(rendererState.attached(&g_registryKey));

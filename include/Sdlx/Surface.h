@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Enums.h"
 #include "Palette.h"
 #include "Properties.h"
 
@@ -8,6 +9,7 @@
 #include <cstdint>
 #include <iosfwd>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 namespace Sdlx {
@@ -44,6 +46,38 @@ class ObjectState;
 //! @see SDL_Surface, SDL_DestroySurface
 class Surface {
   public:
+    //! A color space.
+    //!
+    //! @see SDL_Colorspace
+    enum class Colorspace : std::underlying_type_t<SDL_Colorspace> {
+        //! The color space is not known.
+        UNKNOWN = SDL_COLORSPACE_UNKNOWN,
+        //! Equivalent to DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709.
+        SRGB = SDL_COLORSPACE_SRGB,
+        //! Equivalent to DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709.
+        SRGB_LINEAR = SDL_COLORSPACE_SRGB_LINEAR,
+        //! Equivalent to DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020.
+        HDR10 = SDL_COLORSPACE_HDR10,
+        //! Equivalent to DXGI_COLOR_SPACE_YCBCR_FULL_G22_NONE_P709_X601.
+        JPEG = SDL_COLORSPACE_JPEG,
+        //! Equivalent to DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601.
+        BT601_LIMITED = SDL_COLORSPACE_BT601_LIMITED,
+        //! Equivalent to DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601.
+        BT601_FULL = SDL_COLORSPACE_BT601_FULL,
+        //! Equivalent to DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709.
+        BT709_LIMITED = SDL_COLORSPACE_BT709_LIMITED,
+        //! Equivalent to DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709.
+        BT709_FULL = SDL_COLORSPACE_BT709_FULL,
+        //! Equivalent to DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P2020.
+        BT2020_LIMITED = SDL_COLORSPACE_BT2020_LIMITED,
+        //! Equivalent to DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P2020.
+        BT2020_FULL = SDL_COLORSPACE_BT2020_FULL,
+        //! The default colorspace for RGB surfaces if no colorspace is specified.
+        RGB_DEFAULT = SDL_COLORSPACE_RGB_DEFAULT,
+        //! The default colorspace for YUV surfaces if no colorspace is specified.
+        YUV_DEFAULT = SDL_COLORSPACE_YUV_DEFAULT,
+    };
+
     //! The type of COPY_PIXELS, which selects the constructor that copies pixel data.
     struct CopyPixels {
         explicit CopyPixels() = default;
@@ -166,7 +200,7 @@ class Surface {
     //! @param key The color key, a pixel value in the surface's format (see mapRGB)
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetSurfaceColorKey
-    bool setColorKey(bool enabled, Uint32 key) { return SDL_SetSurfaceColorKey(get(), enabled, key); }
+    bool setColorKey(bool enabled, std::uint32_t key) { return SDL_SetSurfaceColorKey(get(), enabled, key); }
 
     //! Tests whether the surface has a color key.
     //!
@@ -184,7 +218,7 @@ class Surface {
     //! @return true on success; false if the surface has no color key, or on failure; call SDL_GetError for the
     //!         reason.
     //! @see SDL_GetSurfaceColorKey
-    bool getColorKey(Uint32 &key) const { return SDL_GetSurfaceColorKey(get(), &key); }
+    bool getColorKey(std::uint32_t &key) const { return SDL_GetSurfaceColorKey(get(), &key); }
 
     //! Sets the color modulation used in blits.
     //!
@@ -194,7 +228,7 @@ class Surface {
     //! @param r,g,b The values multiplied into each color component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetSurfaceColorMod
-    bool setColorMod(Uint8 r, Uint8 g, Uint8 b) { return SDL_SetSurfaceColorMod(get(), r, g, b); }
+    bool setColorMod(std::uint8_t r, std::uint8_t g, std::uint8_t b) { return SDL_SetSurfaceColorMod(get(), r, g, b); }
 
     //! Gets the color modulation used in blits.
     //!
@@ -204,7 +238,9 @@ class Surface {
     //! @param r,g,b Receive the values multiplied into each color component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetSurfaceColorMod
-    bool getColorMod(Uint8 &r, Uint8 &g, Uint8 &b) const { return SDL_GetSurfaceColorMod(get(), &r, &g, &b); }
+    bool getColorMod(std::uint8_t &r, std::uint8_t &g, std::uint8_t &b) const {
+        return SDL_GetSurfaceColorMod(get(), &r, &g, &b);
+    }
 
     //! Sets the alpha modulation used in blits.
     //!
@@ -214,7 +250,7 @@ class Surface {
     //! @param alpha The value multiplied into the alpha component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetSurfaceAlphaMod
-    bool setAlphaMod(Uint8 alpha) { return SDL_SetSurfaceAlphaMod(get(), alpha); }
+    bool setAlphaMod(std::uint8_t alpha) { return SDL_SetSurfaceAlphaMod(get(), alpha); }
 
     //! Gets the alpha modulation used in blits.
     //!
@@ -223,17 +259,19 @@ class Surface {
     //! @param alpha Receives the value multiplied into the alpha component
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetSurfaceAlphaMod
-    bool getAlphaMod(Uint8 &alpha) const { return SDL_GetSurfaceAlphaMod(get(), &alpha); }
+    bool getAlphaMod(std::uint8_t &alpha) const { return SDL_GetSurfaceAlphaMod(get(), &alpha); }
 
     //! Sets the blend mode used in blits.
     //!
     //! The blend mode decides how the surface's pixels are combined with those of the destination in blits from the
-    //! surface. To copy the pixels without blending, set SDL_BLENDMODE_NONE.
+    //! surface. To copy the pixels without blending, set BlendMode::NONE.
     //!
     //! @param blendMode The blend mode
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetSurfaceBlendMode
-    bool setBlendMode(SDL_BlendMode blendMode) { return SDL_SetSurfaceBlendMode(get(), blendMode); }
+    bool setBlendMode(BlendMode blendMode) {
+        return SDL_SetSurfaceBlendMode(get(), static_cast<SDL_BlendMode>(blendMode));
+    }
 
     //! Gets the blend mode used in blits.
     //!
@@ -243,7 +281,12 @@ class Surface {
     //! @param blendMode Receives the blend mode
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetSurfaceBlendMode
-    bool getBlendMode(SDL_BlendMode &blendMode) const { return SDL_GetSurfaceBlendMode(get(), &blendMode); }
+    bool getBlendMode(BlendMode &blendMode) const {
+        auto sdlMode = static_cast<SDL_BlendMode>(blendMode);
+        bool const result = SDL_GetSurfaceBlendMode(get(), &sdlMode);
+        blendMode = static_cast<BlendMode>(sdlMode);
+        return result;
+    }
 
     //! Sets the clip rectangle for blits to this surface.
     //!
@@ -292,16 +335,18 @@ class Surface {
     //! @param colorspace The colorspace
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetSurfaceColorspace
-    bool setColorspace(SDL_Colorspace colorspace) { return SDL_SetSurfaceColorspace(get(), colorspace); }
+    bool setColorspace(Colorspace colorspace) {
+        return SDL_SetSurfaceColorspace(get(), static_cast<SDL_Colorspace>(colorspace));
+    }
 
     //! Returns the colorspace.
     //!
-    //! Unless it was set, the colorspace is SDL_COLORSPACE_SRGB_LINEAR for floating point formats,
-    //! SDL_COLORSPACE_HDR10 for 10-bit formats and SDL_COLORSPACE_SRGB for other RGB formats.
+    //! Unless it was set, the colorspace is Surface::Colorspace::SRGB_LINEAR for floating point formats,
+    //! Surface::Colorspace::HDR10 for 10-bit formats and Surface::Colorspace::SRGB for other RGB formats.
     //!
-    //! @return The colorspace, or SDL_COLORSPACE_UNKNOWN if the Surface is empty.
+    //! @return The colorspace, or Surface::Colorspace::UNKNOWN if the Surface is empty.
     //! @see SDL_GetSurfaceColorspace
-    SDL_Colorspace getColorspace() const { return SDL_GetSurfaceColorspace(get()); }
+    Colorspace getColorspace() const { return static_cast<Colorspace>(SDL_GetSurfaceColorspace(get())); }
 
     //! Creates a palette for an indexed surface, replacing any palette it has.
     //!
@@ -399,7 +444,9 @@ class Surface {
     //! @return The pixel value.
     //! @note   On a paletted surface, the value is the index of the nearest palette entry.
     //! @see SDL_MapSurfaceRGB
-    Uint32 mapRGB(Uint8 r, Uint8 g, Uint8 b) const { return SDL_MapSurfaceRGB(get(), r, g, b); }
+    std::uint32_t mapRGB(std::uint8_t r, std::uint8_t g, std::uint8_t b) const {
+        return SDL_MapSurfaceRGB(get(), r, g, b);
+    }
 
     //! Returns the pixel value of a color in the surface's format.
     //!
@@ -409,7 +456,9 @@ class Surface {
     //! @return The pixel value.
     //! @note   On a paletted surface, the value is the index of the nearest palette entry.
     //! @see SDL_MapSurfaceRGBA
-    Uint32 mapRGBA(Uint8 r, Uint8 g, Uint8 b, Uint8 a) const { return SDL_MapSurfaceRGBA(get(), r, g, b, a); }
+    std::uint32_t mapRGBA(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a) const {
+        return SDL_MapSurfaceRGBA(get(), r, g, b, a);
+    }
 
     //! Reads the color of a pixel.
     //!
@@ -419,7 +468,7 @@ class Surface {
     //! @param r,g,b,a Receive the color components
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_ReadSurfacePixel
-    bool readPixel(int x, int y, Uint8 &r, Uint8 &g, Uint8 &b, Uint8 &a) const {
+    bool readPixel(int x, int y, std::uint8_t &r, std::uint8_t &g, std::uint8_t &b, std::uint8_t &a) const {
         return SDL_ReadSurfacePixel(get(), x, y, &r, &g, &b, &a);
     }
 
@@ -443,7 +492,7 @@ class Surface {
     //! @param r,g,b,a The color components
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_WriteSurfacePixel
-    bool writePixel(int x, int y, Uint8 r, Uint8 g, Uint8 b, Uint8 a) {
+    bool writePixel(int x, int y, std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a) {
         return SDL_WriteSurfacePixel(get(), x, y, r, g, b, a);
     }
 
@@ -474,7 +523,7 @@ class Surface {
     //! @param color The color, a pixel value in the surface's format (see mapRGB)
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_FillSurfaceRect
-    bool fillRect(SDL_Rect const *rect, Uint32 color) { return SDL_FillSurfaceRect(get(), rect, color); }
+    bool fillRect(SDL_Rect const *rect, std::uint32_t color) { return SDL_FillSurfaceRect(get(), rect, color); }
 
     //! Fills rectangles with a color, clipped to the clip rectangle.
     //!
@@ -485,7 +534,7 @@ class Surface {
     //! @param color The color, a pixel value in the surface's format (see mapRGB)
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_FillSurfaceRects
-    bool fillRects(SDL_Rect const *rects, int count, Uint32 color) {
+    bool fillRects(SDL_Rect const *rects, int count, std::uint32_t color) {
         return SDL_FillSurfaceRects(get(), rects, count, color);
     }
 
@@ -505,7 +554,7 @@ class Surface {
     //! @param flipMode The direction to flip
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_FlipSurface
-    bool flip(SDL_FlipMode flipMode) { return SDL_FlipSurface(get(), flipMode); }
+    bool flip(FlipMode flipMode) { return SDL_FlipSurface(get(), static_cast<SDL_FlipMode>(flipMode)); }
 
     //! Multiplies the color components of each pixel by its alpha.
     //!
@@ -575,8 +624,8 @@ class Surface {
     //! @param scaleMode How to scale
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_BlitSurfaceScaled
-    bool blitScaled(Surface const &src, SDL_Rect const *srcRect, SDL_Rect const *dstRect, SDL_ScaleMode scaleMode) {
-        return SDL_BlitSurfaceScaled(src.get(), srcRect, get(), dstRect, scaleMode);
+    bool blitScaled(Surface const &src, SDL_Rect const *srcRect, SDL_Rect const *dstRect, ScaleMode scaleMode) {
+        return SDL_BlitSurfaceScaled(src.get(), srcRect, get(), dstRect, static_cast<SDL_ScaleMode>(scaleMode));
     }
 
     //! Copies and scales a rectangle of a source surface to this surface, skipping the clipping and checks that
@@ -592,8 +641,9 @@ class Surface {
     //! @warning    The rectangles must already be clipped to both surfaces, and neither surface may be locked.
     //! @see SDL_BlitSurfaceUncheckedScaled
     bool blitUncheckedScaled(Surface const &src, SDL_Rect const *srcRect, SDL_Rect const *dstRect,
-                             SDL_ScaleMode scaleMode) {
-        return SDL_BlitSurfaceUncheckedScaled(src.get(), srcRect, get(), dstRect, scaleMode);
+                             ScaleMode scaleMode) {
+        return SDL_BlitSurfaceUncheckedScaled(src.get(), srcRect, get(), dstRect,
+                                              static_cast<SDL_ScaleMode>(scaleMode));
     }
 
     //! Copies the pixels of a rectangle of a source surface to a rectangle in this surface, scaling them to fit.
@@ -606,8 +656,8 @@ class Surface {
     //! @param scaleMode How to scale
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_StretchSurface
-    bool stretch(Surface const &src, SDL_Rect const *srcRect, SDL_Rect const *dstRect, SDL_ScaleMode scaleMode) {
-        return SDL_StretchSurface(src.get(), srcRect, get(), dstRect, scaleMode);
+    bool stretch(Surface const &src, SDL_Rect const *srcRect, SDL_Rect const *dstRect, ScaleMode scaleMode) {
+        return SDL_StretchSurface(src.get(), srcRect, get(), dstRect, static_cast<SDL_ScaleMode>(scaleMode));
     }
 
     //! Fills a rectangle in this surface by repeating a rectangle of a source surface.
@@ -634,9 +684,10 @@ class Surface {
     //! @param dstRect The rectangle to fill, or nullptr for the whole surface
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_BlitSurfaceTiledWithScale
-    bool blitTiledWithScale(Surface const &src, SDL_Rect const *srcRect, float scale, SDL_ScaleMode scaleMode,
+    bool blitTiledWithScale(Surface const &src, SDL_Rect const *srcRect, float scale, ScaleMode scaleMode,
                             SDL_Rect const *dstRect) {
-        return SDL_BlitSurfaceTiledWithScale(src.get(), srcRect, scale, scaleMode, get(), dstRect);
+        return SDL_BlitSurfaceTiledWithScale(src.get(), srcRect, scale, static_cast<SDL_ScaleMode>(scaleMode), get(),
+                                             dstRect);
     }
 
     //! Draws a rectangle of a source surface as a 9-grid into a rectangle in this surface.
@@ -656,9 +707,9 @@ class Surface {
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_BlitSurface9Grid
     bool blit9Grid(Surface const &src, SDL_Rect const *srcRect, int leftWidth, int rightWidth, int topHeight,
-                   int bottomHeight, float scale, SDL_ScaleMode scaleMode, SDL_Rect const *dstRect) {
+                   int bottomHeight, float scale, ScaleMode scaleMode, SDL_Rect const *dstRect) {
         return SDL_BlitSurface9Grid(src.get(), srcRect, leftWidth, rightWidth, topHeight, bottomHeight, scale,
-                                    scaleMode, get(), dstRect);
+                                    static_cast<SDL_ScaleMode>(scaleMode), get(), dstRect);
     }
 
     //! @}
@@ -710,9 +761,10 @@ class Surface {
     //! @return The converted copy.
     //! @note   The copy shares this surface's alternate images.
     //! @see SDL_ConvertSurfaceAndColorspace
-    [[nodiscard]] Surface converted(SDL_PixelFormat format, Palette const &palette, SDL_Colorspace colorspace,
+    [[nodiscard]] Surface converted(SDL_PixelFormat format, Palette const &palette, Colorspace colorspace,
                                     Properties const &props) const {
-        return Surface(SDL_ConvertSurfaceAndColorspace(get(), format, palette.get(), colorspace, props.get()));
+        return Surface(SDL_ConvertSurfaceAndColorspace(get(), format, palette.get(),
+                                                       static_cast<SDL_Colorspace>(colorspace), props.get()));
     }
 
     //! Returns a copy of this surface scaled to a new size.
@@ -723,8 +775,8 @@ class Surface {
     //! @param scaleMode How to scale
     //! @return The scaled copy.
     //! @see SDL_ScaleSurface
-    [[nodiscard]] Surface scaled(int width, int height, SDL_ScaleMode scaleMode) const {
-        return Surface(SDL_ScaleSurface(get(), width, height, scaleMode));
+    [[nodiscard]] Surface scaled(int width, int height, ScaleMode scaleMode) const {
+        return Surface(SDL_ScaleSurface(get(), width, height, static_cast<SDL_ScaleMode>(scaleMode)));
     }
 
     //! Returns a copy of this surface rotated clockwise.
@@ -753,11 +805,10 @@ class Surface {
     //! Converts a block of pixels from one format and colorspace to another.
     //!
     //! @see SDL_ConvertPixelsAndColorspace
-    static bool convertPixelsAndColorspace(int width, int height, SDL_PixelFormat srcFormat,
-                                           SDL_Colorspace srcColorspace, Properties const &srcProperties,
-                                           void const *src, int srcPitch, SDL_PixelFormat dstFormat,
-                                           SDL_Colorspace dstColorspace, Properties const &dstProperties, void *dst,
-                                           int dstPitch) noexcept;
+    static bool convertPixelsAndColorspace(int width, int height, SDL_PixelFormat srcFormat, Colorspace srcColorspace,
+                                           Properties const &srcProperties, void const *src, int srcPitch,
+                                           SDL_PixelFormat dstFormat, Colorspace dstColorspace,
+                                           Properties const &dstProperties, void *dst, int dstPitch) noexcept;
 
     //! Premultiplies the alpha of a block of pixels.
     //!
@@ -769,9 +820,9 @@ class Surface {
 
     //! @name Loading and saving
     //! These load and save BMP and PNG files; loadSurface loads other image formats too. A load function returns an
-    //! empty Surface on failure, and a save function returns false; call SDL_GetError for the reason.
-    //! A function that takes a `std::istream &` or a `std::ostream &` uses the stream from its current position and
-    //! leaves it open. A `std::istream` must be seekable, as a file or string stream is.
+    //! empty Surface on failure, and a save function returns false; call SDL_GetError for the reason. A function that
+    //! takes a `std::istream &` or a `std::ostream &` uses the stream from its current position and leaves it open. A
+    //! `std::istream` must be seekable, as a file or string stream is.
     //! @{
 
     //! Loads a BMP or PNG file.
@@ -887,7 +938,7 @@ class Surface {
 //!     Surface::Lock lock(surface);
 //!     if (lock)
 //!     {
-//!         auto *pixels = static_cast<Uint32 *>(surface->pixels); // a 32-bit format
+//!         auto *pixels = static_cast<std::uint32_t *>(surface->pixels); // a 32-bit format
 //!         pixels[0] = surface.mapRGB(0xFF, 0x00, 0x00);
 //!     }
 //! } // the surface is unlocked here
@@ -903,6 +954,7 @@ class Surface {
 //! @warning    Don't blit to or from a locked surface; the blit fails.
 //! @warning    Pointers to the pixels must not be used after the Lock is destroyed.
 //! @note       Keep the Lock in a named variable. A temporary Lock ends at the end of its statement.
+//! @see SDL_LockSurface, SDL_UnlockSurface
 class Surface::Lock {
   public:
     //! Locks a surface, if it must be locked.
@@ -954,8 +1006,8 @@ class Surface::Lock {
 //! If the constructor fails, the guard is empty (it tests false) and restores nothing; call SDL_GetError for the
 //! reason. The guard keeps its own copy of the Surface, so the Surface may be reset, moved or destroyed meanwhile. The
 //! guard becomes empty after SDL_Quit and, for a borrowed Surface, once the surface is destroyed; it then restores
-//! nothing. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied, and a moved-from
-//! guard is empty.
+//! nothing. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied. A moved-from or
+//! default-constructed guard is empty; move-assign a guard to it to make it active.
 //!
 //! @warning    Nested guards on one surface must end in the reverse of the order they were made. If an outer guard
 //!             ends before an inner one, the inner guard's saved clip rectangle is left in place afterward.
@@ -963,7 +1015,6 @@ class Surface::Lock {
 //! @see SDL_GetSurfaceClipRect, SDL_SetSurfaceClipRect
 class Surface::ClipGuard {
   public:
-    //! Makes an empty guard.
     ClipGuard() noexcept;
 
     //! Saves the surface's clip rectangle and sets a new one.

@@ -10,6 +10,7 @@
 #include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -24,18 +25,18 @@ class PowerApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Misc Power", "1.0", "com.example.misc-power");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/misc/power", 640, 480, SDL_WINDOW_RESIZABLE, window_,
+        if (!Sdlx::Renderer::createWithWindow("examples/misc/power", 640, 480, Sdlx::Window::Flags::RESIZABLE, window_,
                                               renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(640, 480, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         return Result::CONTINUE; /* carry on with the program! */
     }
@@ -50,10 +51,10 @@ class PowerApp : public Sdlx::Application {
         const SDL_PowerState powerState = SDL_GetPowerInfo(&seconds, &percent);
 
         /* We set up different drawing details for each power state, then run it all through the same drawing code. */
-        Uint8 clearr = 0, clearg = 0, clearb = 0;       /* clear window to this color. */
-        Uint8 textr = 255, textg = 255, textb = 255;    /* draw messages in this color. */
-        Uint8 framer = 255, frameg = 255, frameb = 255; /* draw a percentage bar frame in this color. */
-        Uint8 barr = 0, barg = 0, barb = 0;             /* draw a percentage bar in this color. */
+        std::uint8_t clearr = 0, clearg = 0, clearb = 0;       /* clear window to this color. */
+        std::uint8_t textr = 255, textg = 255, textb = 255;    /* draw messages in this color. */
+        std::uint8_t framer = 255, frameg = 255, frameb = 255; /* draw a percentage bar frame in this color. */
+        std::uint8_t barr = 0, barg = 0, barb = 0;             /* draw a percentage bar in this color. */
         char const *msg = nullptr;
         char const *msg2 = nullptr;
 

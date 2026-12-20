@@ -13,6 +13,7 @@
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -29,18 +30,18 @@ class ColorModsApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Color Mods", "1.0", "com.example.renderer-color-mods");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/color-mods", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D
            engines refer to these as "sprites." We'll do a static texture (upload once, draw many
@@ -61,7 +62,8 @@ class ColorModsApp : public Sdlx::Application {
     Result iterate() override {
         const float w = static_cast<float>(textureWidth_);
         const float h = static_cast<float>(textureHeight_);
-        const double now = static_cast<double>(SDL_GetTicks()) / 1000.0; /* convert from milliseconds to seconds. */
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_)
+                               .count(); /* seconds since the program started. */
 
         /* choose the modulation values for the center texture. The sine wave trick makes it fade between colors
          * smoothly. */
@@ -107,6 +109,7 @@ class ColorModsApp : public Sdlx::Application {
     Sdlx::Texture texture_;
     int textureWidth_ = 0;
     int textureHeight_ = 0;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(ColorModsApp)

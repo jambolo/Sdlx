@@ -125,8 +125,8 @@ TEST_F(DisplayWithVideoTest, PrimaryDisplayValues) {
     EXPECT_TRUE(p.getUsableBounds(u));
     expectRect(u, 0, 0, 1024, 768);
 
-    EXPECT_EQ(p.getNaturalOrientation(), SDL_ORIENTATION_LANDSCAPE);
-    EXPECT_EQ(p.getCurrentOrientation(), SDL_ORIENTATION_LANDSCAPE);
+    EXPECT_EQ(p.getNaturalOrientation(), Sdlx::Display::Orientation::LANDSCAPE);
+    EXPECT_EQ(p.getCurrentOrientation(), Sdlx::Display::Orientation::LANDSCAPE);
     EXPECT_FLOAT_EQ(p.getContentScale(), 1.0f);
 }
 
@@ -180,8 +180,8 @@ TEST_F(DisplayWithVideoTest, InvalidDisplayFails) {
     SDL_Rect r{};
     EXPECT_FALSE(bad.getBounds(r));
     EXPECT_FALSE(bad.getUsableBounds(r));
-    EXPECT_EQ(bad.getNaturalOrientation(), SDL_ORIENTATION_UNKNOWN);
-    EXPECT_EQ(bad.getCurrentOrientation(), SDL_ORIENTATION_UNKNOWN);
+    EXPECT_EQ(bad.getNaturalOrientation(), Sdlx::Display::Orientation::UNKNOWN);
+    EXPECT_EQ(bad.getCurrentOrientation(), Sdlx::Display::Orientation::UNKNOWN);
     EXPECT_FLOAT_EQ(bad.getContentScale(), 0.0f);
     EXPECT_FALSE(bad.getProperties());
 
@@ -203,7 +203,7 @@ TEST_F(DisplayWithVideoTest, FailedModeQueriesLeaveTheModeUnchanged) {
 }
 
 TEST_F(DisplayWithVideoTest, WindowGetDisplayReturnsADisplay) {
-    Sdlx::Window w("test", 64, 48, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("test", 64, 48, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w);
     EXPECT_EQ(w.getDisplay(), Display::getPrimary());
     EXPECT_EQ(Sdlx::Window().getDisplay().get(), 0u);

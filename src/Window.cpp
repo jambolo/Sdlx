@@ -1,21 +1,24 @@
 #include "Window.h"
 
+#include "Callbacks.h"
 #include "Lifetime.h"
 #include "Take.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <new>
 #include <utility>
 
 namespace Sdlx {
 
-//! @details The window is shown at once, unless flags include SDL_WINDOW_HIDDEN. Initializes the video subsystem if
+//! @details The window is shown at once, unless flags include Window::Flags::HIDDEN. Initializes the video subsystem if
 //! needed. On failure, the Window is empty; call SDL_GetError for the reason.
 //!
 //! @param title The title of the window, in UTF-8
 //! @param width,height The size of the window, in screen coordinates
-//! @param flags Zero or more SDL_WINDOW_* flags, combined with |
+//! @param flags The window flags, combined with |, or {} for none
 //!
 //! @par Example
 //! @code{.cpp}
@@ -24,7 +27,7 @@ namespace Sdlx {
 //!   public:
 //!     Result init(std::vector<std::string> const &) override
 //!     {
-//!         window_ = Window("An SDL3 window", 640, 480, SDL_WINDOW_OPENGL);
+//!         window_ = Window("An SDL3 window", 640, 480, Window::Flags::OPENGL);
 //!         if (!window_)
 //!         {
 //!             SDL_Log("Could not create window: %s", SDL_GetError());
@@ -50,12 +53,12 @@ namespace Sdlx {
 //! @endcode
 // Creating constructors take the video hold first: SDL_CreateWindow initializes video itself, with a count nothing
 // balances.
-Window::Window(char const *title, int width, int height, SDL_WindowFlags flags) {
+Window::Window(char const *title, int width, int height, Window::Flags flags) {
     detail::SubsystemHold hold(SDL_INIT_VIDEO);
     if (!hold) {
         return;
     }
-    SDL_Window *window = SDL_CreateWindow(title, width, height, flags);
+    SDL_Window *window = SDL_CreateWindow(title, width, height, static_cast<SDL_WindowFlags>(flags));
     if (window == nullptr) {
         // Letting go of the hold may call SDL_QuitSubSystem, which can change SDL's error
         char buffer[512];
@@ -75,7 +78,7 @@ Window::Window(char const *title, int width, int height, SDL_WindowFlags flags) 
 //!
 //! @par Example
 //! @code{.cpp}
-//! Subsystem video(SDL_INIT_VIDEO);
+//! Subsystem video(InitFlags::VIDEO);
 //! Properties props = Properties::create();
 //! props.setString(SDL_PROP_WINDOW_CREATE_TITLE_STRING, "My Window");
 //! props.setBoolean(SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
@@ -247,44 +250,38 @@ void Window::swap(Window &other) noexcept {
 //! @details This window is the popup's parent: the popup is hidden and shown with it, and destroyed with it. A popup
 //! has no border, does not appear in the taskbar, and can't be minimized, maximized, made fullscreen or modal, or
 //! grab the mouse or keyboard. A popup menu takes keyboard focus when it is shown, unless flags include
-//! SDL_WINDOW_NOT_FOCUSABLE. The size is a request that the window system may adjust.
+//! Window::Flags::NOT_FOCUSABLE. The size is a request that the window system may adjust.
 //!
 //! The returned Window owns the popup, as any Window that creates a window does. If this Window is empty, or on
 //! failure, it is empty; call SDL_GetError for the reason.
 //!
 //! @param offsetX,offsetY The position of the popup relative to this window's origin
 //! @param width,height The size of the popup
-//! @param flags SDL_WINDOW_TOOLTIP or SDL_WINDOW_POPUP_MENU, and zero or more other SDL_WINDOW_* flags
+//! @param flags Window::Flags::TOOLTIP or Window::Flags::POPUP_MENU, combined with | with any other window flags
 //! @return The popup.
 //! @warning    The popup is destroyed with this window, and its Window then becomes empty.
 // SDL_CreatePopupWindow doesn't check the parent before it initializes the video subsystem if necessary, so an empty
 // Window would initialize it.
-Window Window::createPopup(int offsetX, int offsetY, int width, int height, SDL_WindowFlags flags) const {
+Window Window::createPopup(int offsetX, int offsetY, int width, int height, Window::Flags flags) const {
     if (get() == nullptr) {
         SDL_InvalidParamError("parent");
         return Window();
     }
-    return Window(SDL_CreatePopupWindow(get(), offsetX, offsetY, width, height, flags));
+    return Window(SDL_CreatePopupWindow(get(), offsetX, offsetY, width, height, static_cast<SDL_WindowFlags>(flags)));
 }
 
 //! @details The profile is the raw ICC data of the display the window is on. An empty Window makes the call fail.
 //!
 //! @return The ICC profile, or an empty vector on failure; call SDL_GetError for the reason.
 // SDL_GetWindowICCProfile checks neither the window nor the video subsystem, so it crashes on nullptr.
-std::vector<Uint8> Window::getICCProfile() const {
-    std::vector<Uint8> profile;
+std::vector<std::uint8_t> Window::getICCProfile() const noexcept {
     if (get() == nullptr) {
         SDL_InvalidParamError("window");
-        return profile;
+        return std::vector<std::uint8_t>();
     }
+    // takeArray frees the profile on every path, and reads size after SDL wrote it
     std::size_t size = 0;
-    void *data = SDL_GetWindowICCProfile(get(), &size);
-    if (data != nullptr) {
-        Uint8 const *bytes = static_cast<Uint8 const *>(data);
-        profile.assign(bytes, bytes + size);
-        SDL_free(data);
-    }
-    return profile;
+    return detail::takeArray(static_cast<std::uint8_t *>(SDL_GetWindowICCProfile(get(), &size)), size);
 }
 
 //! @details Unless relative mouse mode is on, a mouse motion event is sent. Success means the move was requested: the
@@ -358,6 +355,86 @@ void Window::destroy() noexcept {
     window_ = nullptr;
     state_.reset();
     hold_.reset();
+}
+
+namespace {
+
+// Its ADDRESS is the key under which a window's hit-test callback is attached to the window's ObjectState.
+char const g_hitTestKey = 0;
+
+using HitTestRegistration = detail::CallbackRegistration<SDL_HitTestResult(SDL_Window *, SDL_Point const *)>;
+
+// SDL passes the userdata last; CallbackRegistration's own trampoline takes it first.
+SDL_HitTestResult SDLCALL hitTestTrampoline(SDL_Window *window, SDL_Point const *area, void *data) noexcept {
+    return HitTestRegistration::invoke(data, window, area);
+}
+
+} // namespace
+
+//! @details This lets the user move or resize a window from its client area, for example a borderless window with a
+//! title bar of its own. The callback is given a point of the window and returns what that point acts as:
+//! Window::HitTestResult::NORMAL for an ordinary part of the window, Window::HitTestResult::DRAGGABLE for a part that
+//! moves the window, or one of the RESIZE values for a part that resizes it. Mouse input in a part it marks goes to
+//! moving or resizing the window instead of to the application.
+//!
+//! @code{.cpp}
+//! Window window("Borderless", 640, 480, Window::Flags::BORDERLESS);
+//! window.setHitTest([](Window &, SDL_Point const &area) {
+//!     // The top 32 pixels act as a title bar
+//!     return area.y < 32 ? Window::HitTestResult::DRAGGABLE : Window::HitTestResult::NORMAL;
+//! });
+//! @endcode
+//!
+//! The callback runs on the main thread while events are processed, at any time and often, so keep it fast. It
+//! receives the window as a Window that does not own it, and must not destroy the window. Setting a callback replaces
+//! the previous one, and an empty HitTestCallback removes it. The callback stays with the window when the Window is
+//! moved or released, and goes when the window is destroyed.
+//!
+//! @param callback The callback, or an empty HitTestCallback to remove it
+//! @return true on success, false on failure; call SDL_GetError for the reason. An empty Window fails, and so does
+//!         every call on a platform that doesn't support hit testing.
+//! @note   A callback that throws an exception terminates the program.
+bool Window::setHitTest(HitTestCallback callback) noexcept {
+    SDL_Window *window = get();
+    if (window == nullptr) {
+        return SDL_InvalidParamError("window");
+    }
+    if (!callback) {
+        if (!SDL_SetWindowHitTest(window, nullptr, nullptr)) {
+            return false;
+        }
+        (void)state_->detach(&g_hitTestKey);
+        return true;
+    }
+    std::shared_ptr<HitTestRegistration> registration;
+    try {
+        // The state is held weakly: it owns the registration, which owns this callable
+        registration = std::make_shared<HitTestRegistration>(
+            [fn = std::move(callback), weakState = std::weak_ptr<detail::ObjectState>(state_)](SDL_Window *raw,
+                                                                                               SDL_Point const *area) {
+                Window borrowed(raw, weakState.lock(), detail::SubsystemHold());
+                return static_cast<SDL_HitTestResult>(fn(borrowed, *area));
+            });
+    } catch (std::bad_alloc const &) {
+        return SDL_OutOfMemory();
+    }
+    if (!*registration) {
+        return false;
+    }
+    // The callable is attached before SDL is given it, and the previous one goes only once SDL no longer has it
+    std::shared_ptr<void> previous = state_->attach(&g_hitTestKey, registration);
+    if (state_->attached(&g_hitTestKey) != registration) {
+        return SDL_OutOfMemory();
+    }
+    if (!SDL_SetWindowHitTest(window, hitTestTrampoline, registration->userdata())) {
+        if (previous) {
+            (void)state_->attach(&g_hitTestKey, previous);
+        } else {
+            (void)state_->detach(&g_hitTestKey);
+        }
+        return false;
+    }
+    return true;
 }
 
 namespace {

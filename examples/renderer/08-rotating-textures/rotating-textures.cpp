@@ -13,6 +13,8 @@
 #include <Sdlx/Texture.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -29,18 +31,18 @@ class RotatingTexturesApp : public Sdlx::Application {
         Sdlx::Session::setAppMetadata("Example Renderer Rotating Textures", "1.0",
                                       "com.example.renderer-rotating-textures");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/rotating-textures", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D
            engines refer to these as "sprites." We'll do a static texture (upload once, draw many
@@ -61,7 +63,9 @@ class RotatingTexturesApp : public Sdlx::Application {
     Result iterate() override {
         const float w = static_cast<float>(textureWidth_);
         const float h = static_cast<float>(textureHeight_);
-        const Uint64 now = SDL_GetTicks();
+        const std::int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_)
+                .count(); /* milliseconds since the program started. */
 
         /* we'll have a texture rotate around over 2 seconds (2000 milliseconds). 360 degrees in a circle! */
         const float rotation = (static_cast<float>(static_cast<int>(now % 2000)) / 2000.0f) * 360.0f;
@@ -75,7 +79,7 @@ class RotatingTexturesApp : public Sdlx::Application {
 
         /* rotate it around the center of the texture; you can rotate it from a different point, too! */
         SDL_FPoint center{w / 2.0f, h / 2.0f};
-        renderer_.drawTextureRotated(texture_, nullptr, &dstRect, rotation, &center, SDL_FLIP_NONE);
+        renderer_.drawTextureRotated(texture_, nullptr, &dstRect, rotation, &center, Sdlx::FlipMode::NONE);
 
         renderer_.present(); /* put it all on the screen! */
 
@@ -89,6 +93,7 @@ class RotatingTexturesApp : public Sdlx::Application {
     Sdlx::Texture texture_;
     int textureWidth_ = 0;
     int textureHeight_ = 0;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(RotatingTexturesApp)

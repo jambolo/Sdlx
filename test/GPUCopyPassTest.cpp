@@ -13,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -41,12 +42,13 @@ static_assert(!std::is_constructible_v<GPUCopyPass, Sdlx::GPUCommandBuffer>,
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
-constexpr Uint32 SIZE = 4;                     // The width and height of the textures
-constexpr Uint32 BYTE_COUNT = SIZE * SIZE * 4; // The size of the buffers, and of an RGBA texture's data
+constexpr std::uint32_t SIZE = 4;                     // The width and height of the textures
+constexpr std::uint32_t BYTE_COUNT = SIZE * SIZE * 4; // The size of the buffers, and of an RGBA texture's data
 
 } // namespace
 
@@ -115,8 +117,8 @@ class GPUCopyPassWithDeviceTest : public ::testing::Test {
 
         // The test data, written to the upload transfer buffer
         data_.resize(BYTE_COUNT);
-        for (Uint32 i = 0; i < BYTE_COUNT; ++i) {
-            data_[i] = static_cast<Uint8>(i * 5 + 3);
+        for (std::uint32_t i = 0; i < BYTE_COUNT; ++i) {
+            data_[i] = static_cast<std::uint8_t>(i * 5 + 3);
         }
         auto map = upload_.map(false);
         ASSERT_TRUE(map) << SDL_GetError();
@@ -159,8 +161,8 @@ class GPUCopyPassWithDeviceTest : public ::testing::Test {
 
     // Submits the command buffer, waits for it, and returns the contents of the download transfer buffer. Any pass
     // must have ended.
-    std::vector<Uint8> finish(Sdlx::GPUCommandBuffer &commands) {
-        std::vector<Uint8> bytes;
+    std::vector<std::uint8_t> finish(Sdlx::GPUCommandBuffer &commands) {
+        std::vector<std::uint8_t> bytes;
         Sdlx::GPUFence fence = commands.submitAndAcquireFence();
         if (!fence) {
             ADD_FAILURE() << SDL_GetError();
@@ -172,7 +174,7 @@ class GPUCopyPassWithDeviceTest : public ::testing::Test {
             ADD_FAILURE() << SDL_GetError();
             return bytes;
         }
-        Uint8 const *data = static_cast<Uint8 const *>(map.data());
+        std::uint8_t const *data = static_cast<std::uint8_t const *>(map.data());
         bytes.assign(data, data + BYTE_COUNT);
         return bytes;
     }
@@ -184,7 +186,7 @@ class GPUCopyPassWithDeviceTest : public ::testing::Test {
     GPUBuffer bufferB_;
     GPUTexture textureA_;
     GPUTexture textureB_;
-    std::vector<Uint8> data_; // The test data
+    std::vector<std::uint8_t> data_; // The test data
 
   private:
     bool videoInitialized_ = false;
@@ -471,4 +473,39 @@ TEST_F(GPUPassLifetime, CopyPassIsEmptyOnceAnotherPassBegins) {
     EXPECT_STREQ(SDL_GetError(), "unchanged");
     next.end();
     EXPECT_TRUE(commands_.submit());
+}
+
+TEST_F(GPUPassLifetime, TakenOverCopyPassIsEmptyAfterQuit) {
+    SDL_GPUCopyPass *raw = SDL_BeginGPUCopyPass(commands_.get());
+    ASSERT_NE(raw, nullptr) << SDL_GetError();
+    GPUCopyPass taken(raw);
+    EXPECT_EQ(taken.get(), raw);
+    GPUCopyPass pass(std::move(taken)); // the session moves with the pass
+    EXPECT_EQ(pass.get(), raw);
+    SDL_Quit();
+    EXPECT_FALSE(pass);
+    EXPECT_EQ(pass.get(), nullptr);
+    EXPECT_EQ(pass.release(), nullptr);
+    SDL_SetError("unchanged");
+    pass.end();
+    commands_.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
+}
+
+TEST_F(GPUPassLifetime, CopyPassTakenOverBeforeQuitIsNotEndedAfterIt) {
+    SDL_GPUCopyPass *raw = SDL_BeginGPUCopyPass(commands_.get());
+    ASSERT_NE(raw, nullptr) << SDL_GetError();
+    {
+        GPUCopyPass pass(raw);
+        GPUCopyPass other;
+        pass.swap(other); // the session is exchanged with the pass
+        EXPECT_EQ(other.get(), raw);
+        SDL_Quit();
+        EXPECT_FALSE(other);
+        SDL_SetError("unchanged");
+    }
+    commands_.reset();
+    device_.reset();
+    EXPECT_STREQ(SDL_GetError(), "unchanged");
 }

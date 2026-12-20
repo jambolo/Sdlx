@@ -2,7 +2,7 @@
 
 cmake_minimum_required(VERSION 3.28...4.5)
 project(Sdlx
-    VERSION 0.0.3
+    VERSION 0.0.4
     DESCRIPTION "An adaptation of SDL3 to C++"
     LANGUAGES CXX
 )
@@ -140,6 +140,7 @@ set(PUBLIC_HEADERS
     include/Sdlx/Cursor.h
     include/Sdlx/Display.h
     include/Sdlx/Gamepad.h
+    include/Sdlx/Enums.h
     include/Sdlx/ErrorSaver.h
     include/Sdlx/Event.h
     include/Sdlx/EventFilter.h
@@ -242,6 +243,7 @@ set(SOURCES
 # that check internals get src/ on their include path.
 set(PRIVATE_HEADERS
     src/Callbacks.h
+    src/Durations.h
     src/GPUCommandBufferState.h
     src/GPURenderStateRegistry.h
     src/GPUShaderLoad.h

@@ -4,7 +4,7 @@
 
 namespace {
 
-bool defaultEventLoopEventHandler(Sdlx::Event const &event) { return (event.type() != SDL_EVENT_QUIT); }
+bool defaultEventLoopEventHandler(Sdlx::Event const &event) { return (event.type() != Sdlx::Event::Type::QUIT); }
 
 } // anonymous namespace
 
@@ -78,7 +78,7 @@ Texture loadTexture(Renderer const &renderer, char const *filename) {
 }
 
 //! @details The image is keyed as by loadColorKeyedSurface: in the texture, pixels of the key color have alpha 0, and
-//! the blend mode is SDL_BLENDMODE_BLEND. The texture belongs to the renderer, and becomes empty when the renderer is
+//! the blend mode is BlendMode::BLEND. The texture belongs to the renderer, and becomes empty when the renderer is
 //! destroyed. An empty renderer fails with an invalid-parameter error before the file is loaded.
 //! @param renderer The renderer that will draw the texture
 //! @param filename The name of the file to load
@@ -102,7 +102,7 @@ Texture loadColorKeyedTexture(Renderer const &renderer, char const *filename, SD
 
 //! @details It is the blocking main loop of a program that runs its own loop; an Application is the non-blocking
 //! alternative. Call it on the main thread. It takes events from the queue and passes each one to the handler, on the
-//! calling thread. The default handler ends the loop when an SDL_EVENT_QUIT event arrives.
+//! calling thread. The default handler ends the loop when an Event::Type::QUIT event arrives.
 //!
 //! While no event is waiting, the loop calls the idle callback, again and again. When the idle callback returns false,
 //! the loop waits for the next event, and calls the idle callback again after handling it. Without an idle callback,
@@ -110,7 +110,7 @@ Texture loadColorKeyedTexture(Renderer const &renderer, char const *filename, SD
 //!
 //! @code{.cpp}
 //! eventLoop(
-//!     [](Event const &event) { return event.type() != SDL_EVENT_QUIT; },
+//!     [](Event const &event) { return event.type() != Event::Type::QUIT; },
 //!     [&] {
 //!         drawFrame(renderer); // Called while no event is waiting.
 //!         return true;         // Keep being called.

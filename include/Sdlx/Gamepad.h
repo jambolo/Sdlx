@@ -2,15 +2,19 @@
 
 #pragma once
 
+#include "Enums.h"
 #include "Joystick.h"
 #include "Properties.h"
+#include "Sensor.h"
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
 #include <cstdint>
 #include <iosfwd>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace Sdlx {
@@ -22,7 +26,7 @@ struct SubsystemHoldState;
 //! An open gamepad, for reading its standard sticks, triggers and buttons.
 //!
 //! A gamepad is a joystick with a known layout, like a console controller: its controls have standard names
-//! (SDL_GamepadAxis, SDL_GamepadButton) whatever the device. A mapping tells how the controls of the joystick make up
+//! (Gamepad::Axis, Gamepad::Button) whatever the device. A mapping tells how the controls of the joystick make up
 //! the gamepad; mappings for many devices are built in, and more can be added (addMapping). Get the instance IDs of the
 //! attached gamepads with getAll, open one with open, and read its controls with getAxis and getButton. A gamepad can
 //! also rumble, set its LED and report its touchpads, sensors and battery state. getJoystick gives its joystick.
@@ -50,6 +54,153 @@ struct SubsystemHoldState;
 //! @see SDL_Gamepad
 class Gamepad {
   public:
+    //! An axis of a gamepad.
+    //!
+    //! @see SDL_GamepadAxis
+    enum class Axis : std::underlying_type_t<SDL_GamepadAxis> {
+        //! No axis.
+        INVALID = SDL_GAMEPAD_AXIS_INVALID,
+        //! The horizontal axis of the left stick.
+        LEFT_X = SDL_GAMEPAD_AXIS_LEFTX,
+        //! The vertical axis of the left stick.
+        LEFT_Y = SDL_GAMEPAD_AXIS_LEFTY,
+        //! The horizontal axis of the right stick.
+        RIGHT_X = SDL_GAMEPAD_AXIS_RIGHTX,
+        //! The vertical axis of the right stick.
+        RIGHT_Y = SDL_GAMEPAD_AXIS_RIGHTY,
+        //! The left trigger.
+        LEFT_TRIGGER = SDL_GAMEPAD_AXIS_LEFT_TRIGGER,
+        //! The right trigger.
+        RIGHT_TRIGGER = SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,
+        //! The number of axes.
+        COUNT = SDL_GAMEPAD_AXIS_COUNT,
+    };
+
+    //! A button on a gamepad.
+    //!
+    //! @see SDL_GamepadButton
+    enum class Button : std::underlying_type_t<SDL_GamepadButton> {
+        //! No button.
+        INVALID = SDL_GAMEPAD_BUTTON_INVALID,
+        //! Bottom face button (e.g. Xbox A button).
+        SOUTH = SDL_GAMEPAD_BUTTON_SOUTH,
+        //! Right face button (e.g. Xbox B button).
+        EAST = SDL_GAMEPAD_BUTTON_EAST,
+        //! Left face button (e.g. Xbox X button).
+        WEST = SDL_GAMEPAD_BUTTON_WEST,
+        //! Top face button (e.g. Xbox Y button).
+        NORTH = SDL_GAMEPAD_BUTTON_NORTH,
+        //! The back button.
+        BACK = SDL_GAMEPAD_BUTTON_BACK,
+        //! The guide button.
+        GUIDE = SDL_GAMEPAD_BUTTON_GUIDE,
+        //! The start button.
+        START = SDL_GAMEPAD_BUTTON_START,
+        //! The left stick button.
+        LEFT_STICK = SDL_GAMEPAD_BUTTON_LEFT_STICK,
+        //! The right stick button.
+        RIGHT_STICK = SDL_GAMEPAD_BUTTON_RIGHT_STICK,
+        //! The left shoulder button.
+        LEFT_SHOULDER = SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
+        //! The right shoulder button.
+        RIGHT_SHOULDER = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
+        //! The dpad up button.
+        DPAD_UP = SDL_GAMEPAD_BUTTON_DPAD_UP,
+        //! The dpad down button.
+        DPAD_DOWN = SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+        //! The dpad left button.
+        DPAD_LEFT = SDL_GAMEPAD_BUTTON_DPAD_LEFT,
+        //! The dpad right button.
+        DPAD_RIGHT = SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+        //! Additional button (e.g. Xbox Series X share button, PS5 microphone button, Nintendo Switch Pro capture
+        //! button, Steam Controller QAM button, Amazon Luna microphone button, Google Stadia capture button).
+        MISC_1 = SDL_GAMEPAD_BUTTON_MISC1,
+        //! Upper or primary paddle, under your right hand (e.g. Xbox Elite paddle P1, DualSense Edge RB button, Right
+        //! Joy-Con SR button, Steam Controller R4 button).
+        RIGHT_PADDLE_1 = SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1,
+        //! Upper or primary paddle, under your left hand (e.g. Xbox Elite paddle P3, DualSense Edge LB button, Left
+        //! Joy-Con SL button, Steam Controller L4 button).
+        LEFT_PADDLE_1 = SDL_GAMEPAD_BUTTON_LEFT_PADDLE1,
+        //! Lower or secondary paddle, under your right hand (e.g. Xbox Elite paddle P2, DualSense Edge right Fn button,
+        //! Right Joy-Con SL button, Steam Controller R5 button).
+        RIGHT_PADDLE_2 = SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2,
+        //! Lower or secondary paddle, under your left hand (e.g. Xbox Elite paddle P4, DualSense Edge left Fn button,
+        //! Left Joy-Con SR button, Steam Controller L5 button).
+        LEFT_PADDLE_2 = SDL_GAMEPAD_BUTTON_LEFT_PADDLE2,
+        //! PS4/PS5 touchpad button.
+        TOUCHPAD = SDL_GAMEPAD_BUTTON_TOUCHPAD,
+        //! Additional button.
+        MISC_2 = SDL_GAMEPAD_BUTTON_MISC2,
+        //! Additional button (e.g. Nintendo GameCube left trigger click).
+        MISC_3 = SDL_GAMEPAD_BUTTON_MISC3,
+        //! Additional button (e.g. Nintendo GameCube right trigger click).
+        MISC_4 = SDL_GAMEPAD_BUTTON_MISC4,
+        //! Additional button.
+        MISC_5 = SDL_GAMEPAD_BUTTON_MISC5,
+        //! Additional button.
+        MISC_6 = SDL_GAMEPAD_BUTTON_MISC6,
+        //! The number of buttons.
+        COUNT = SDL_GAMEPAD_BUTTON_COUNT,
+    };
+
+    //! The label on a gamepad face button.
+    //!
+    //! @see SDL_GamepadButtonLabel
+    enum class ButtonLabel : std::underlying_type_t<SDL_GamepadButtonLabel> {
+        //! The label is not known.
+        UNKNOWN = SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN,
+        //! The button labeled A.
+        A = SDL_GAMEPAD_BUTTON_LABEL_A,
+        //! The button labeled B.
+        B = SDL_GAMEPAD_BUTTON_LABEL_B,
+        //! The button labeled X.
+        X = SDL_GAMEPAD_BUTTON_LABEL_X,
+        //! The button labeled Y.
+        Y = SDL_GAMEPAD_BUTTON_LABEL_Y,
+        //! The button labeled Cross.
+        CROSS = SDL_GAMEPAD_BUTTON_LABEL_CROSS,
+        //! The button labeled Circle.
+        CIRCLE = SDL_GAMEPAD_BUTTON_LABEL_CIRCLE,
+        //! The button labeled Square.
+        SQUARE = SDL_GAMEPAD_BUTTON_LABEL_SQUARE,
+        //! The button labeled Triangle.
+        TRIANGLE = SDL_GAMEPAD_BUTTON_LABEL_TRIANGLE,
+    };
+
+    //! A type of gamepad.
+    //!
+    //! @see SDL_GamepadType
+    enum class Type : std::underlying_type_t<SDL_GamepadType> {
+        //! The type is not known.
+        UNKNOWN = SDL_GAMEPAD_TYPE_UNKNOWN,
+        //! A gamepad with the standard layout.
+        STANDARD = SDL_GAMEPAD_TYPE_STANDARD,
+        //! An Xbox 360 controller.
+        XBOX_360 = SDL_GAMEPAD_TYPE_XBOX360,
+        //! An Xbox One controller.
+        XBOX_ONE = SDL_GAMEPAD_TYPE_XBOXONE,
+        //! A PlayStation 3 controller.
+        PS3 = SDL_GAMEPAD_TYPE_PS3,
+        //! A PlayStation 4 controller.
+        PS4 = SDL_GAMEPAD_TYPE_PS4,
+        //! A PlayStation 5 controller.
+        PS5 = SDL_GAMEPAD_TYPE_PS5,
+        //! A Nintendo Switch Pro controller.
+        NINTENDO_SWITCH_PRO = SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO,
+        //! A left Nintendo Switch Joy-Con.
+        NINTENDO_SWITCH_JOYCON_LEFT = SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT,
+        //! A right Nintendo Switch Joy-Con.
+        NINTENDO_SWITCH_JOYCON_RIGHT = SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT,
+        //! A pair of Nintendo Switch Joy-Cons.
+        NINTENDO_SWITCH_JOYCON_PAIR = SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR,
+        //! A GameCube controller.
+        GAMECUBE = SDL_GAMEPAD_TYPE_GAMECUBE,
+        //! A Steam controller.
+        STEAM = SDL_GAMEPAD_TYPE_STEAM,
+        //! The number of gamepad types.
+        COUNT = SDL_GAMEPAD_TYPE_COUNT,
+    };
+
     Gamepad() noexcept = default;
 
     //! Takes ownership of an open gamepad.
@@ -61,12 +212,16 @@ class Gamepad {
     Gamepad(Gamepad const &other) noexcept;
 
     //! Assigns a copy of a Gamepad.
+    //!
+    //! @see SDL_OpenGamepad, SDL_CloseGamepad
     Gamepad &operator=(Gamepad const &other) noexcept;
 
     //! Moves a Gamepad.
     Gamepad(Gamepad &&other) noexcept;
 
     //! Move-assigns a Gamepad.
+    //!
+    //! @see SDL_CloseGamepad
     Gamepad &operator=(Gamepad &&other) noexcept;
 
     //! Destroys the Gamepad.
@@ -165,12 +320,12 @@ class Gamepad {
     //! Returns the type of the gamepad.
     //!
     //! @see SDL_GetGamepadType
-    SDL_GamepadType getType() const noexcept;
+    Type getType() const noexcept;
 
     //! Returns the type of the gamepad, ignoring any type its mapping sets.
     //!
     //! @see SDL_GetRealGamepadType
-    SDL_GamepadType getRealType() const noexcept;
+    Type getRealType() const noexcept;
 
     //! Returns the player index of the gamepad.
     //!
@@ -185,37 +340,37 @@ class Gamepad {
     //! Returns the USB vendor ID of the gamepad.
     //!
     //! @see SDL_GetGamepadVendor
-    Uint16 getVendor() const noexcept;
+    std::uint16_t getVendor() const noexcept;
 
     //! Returns the USB product ID of the gamepad.
     //!
     //! @see SDL_GetGamepadProduct
-    Uint16 getProduct() const noexcept;
+    std::uint16_t getProduct() const noexcept;
 
     //! Returns the product version of the gamepad.
     //!
     //! @see SDL_GetGamepadProductVersion
-    Uint16 getProductVersion() const noexcept;
+    std::uint16_t getProductVersion() const noexcept;
 
     //! Returns the firmware version of the gamepad.
     //!
     //! @see SDL_GetGamepadFirmwareVersion
-    Uint16 getFirmwareVersion() const noexcept;
+    std::uint16_t getFirmwareVersion() const noexcept;
 
     //! Returns the Steam Input handle of the gamepad.
     //!
     //! @see SDL_GetGamepadSteamHandle
-    Uint64 getSteamHandle() const noexcept;
+    std::uint64_t getSteamHandle() const noexcept;
 
     //! Returns how the gamepad is connected.
     //!
     //! @see SDL_GetGamepadConnectionState
-    SDL_JoystickConnectionState getConnectionState() const noexcept;
+    Joystick::ConnectionState getConnectionState() const noexcept;
 
     //! Returns the battery state of the gamepad.
     //!
     //! @see SDL_GetGamepadPowerInfo
-    SDL_PowerState getPowerInfo(int *percent = nullptr) const noexcept;
+    PowerState getPowerInfo(int *percent = nullptr) const noexcept;
 
     //! Tests whether the gamepad is still connected.
     //!
@@ -235,37 +390,37 @@ class Gamepad {
     //! Tests whether the gamepad has an axis.
     //!
     //! @see SDL_GamepadHasAxis
-    bool hasAxis(SDL_GamepadAxis axis) const noexcept;
+    bool hasAxis(Axis axis) const noexcept;
 
     //! Returns the position of an axis.
     //!
     //! @see SDL_GetGamepadAxis
-    Sint16 getAxis(SDL_GamepadAxis axis) const noexcept;
+    std::int16_t getAxis(Axis axis) const noexcept;
 
     //! Tests whether the gamepad has a button.
     //!
     //! @see SDL_GamepadHasButton
-    bool hasButton(SDL_GamepadButton button) const noexcept;
+    bool hasButton(Button button) const noexcept;
 
     //! Tests whether a button is pressed.
     //!
     //! @see SDL_GetGamepadButton
-    bool getButton(SDL_GamepadButton button) const noexcept;
+    bool getButton(Button button) const noexcept;
 
     //! Returns the label on a button of the gamepad.
     //!
     //! @see SDL_GetGamepadButtonLabel
-    SDL_GamepadButtonLabel getButtonLabel(SDL_GamepadButton button) const noexcept;
+    ButtonLabel getButtonLabel(Button button) const noexcept;
 
     //! Returns the Apple SF Symbols name of a button.
     //!
     //! @see SDL_GetGamepadAppleSFSymbolsNameForButton
-    std::string getAppleSFSymbolsNameForButton(SDL_GamepadButton button) const noexcept;
+    std::string getAppleSFSymbolsNameForButton(Button button) const noexcept;
 
     //! Returns the Apple SF Symbols name of an axis.
     //!
     //! @see SDL_GetGamepadAppleSFSymbolsNameForAxis
-    std::string getAppleSFSymbolsNameForAxis(SDL_GamepadAxis axis) const noexcept;
+    std::string getAppleSFSymbolsNameForAxis(Axis axis) const noexcept;
 
     //! Returns the number of touchpads.
     //!
@@ -285,42 +440,42 @@ class Gamepad {
     //! Tests whether the gamepad has a sensor.
     //!
     //! @see SDL_GamepadHasSensor
-    bool hasSensor(SDL_SensorType type) const noexcept;
+    bool hasSensor(Sensor::Type type) const noexcept;
 
     //! Turns the data reports of a sensor on or off.
     //!
     //! @see SDL_SetGamepadSensorEnabled
-    bool setSensorEnabled(SDL_SensorType type, bool enabled) noexcept;
+    bool setSensorEnabled(Sensor::Type type, bool enabled) noexcept;
 
     //! Tests whether the data reports of a sensor are on.
     //!
     //! @see SDL_GamepadSensorEnabled
-    bool isSensorEnabled(SDL_SensorType type) const noexcept;
+    bool isSensorEnabled(Sensor::Type type) const noexcept;
 
     //! Returns the data rate of a sensor.
     //!
     //! @see SDL_GetGamepadSensorDataRate
-    float getSensorDataRate(SDL_SensorType type) const noexcept;
+    float getSensorDataRate(Sensor::Type type) const noexcept;
 
     //! Gets the current data of a sensor.
     //!
     //! @see SDL_GetGamepadSensorData
-    bool getSensorData(SDL_SensorType type, float *data, int numValues) const noexcept;
+    bool getSensorData(Sensor::Type type, float *data, int numValues) const noexcept;
 
     //! Starts a rumble effect.
     //!
     //! @see SDL_RumbleGamepad
-    bool rumble(Uint16 lowFrequency, Uint16 highFrequency, Uint32 durationMs) noexcept;
+    bool rumble(std::uint16_t lowFrequency, std::uint16_t highFrequency, std::chrono::milliseconds duration) noexcept;
 
     //! Starts a rumble effect in the triggers.
     //!
     //! @see SDL_RumbleGamepadTriggers
-    bool rumbleTriggers(Uint16 left, Uint16 right, Uint32 durationMs) noexcept;
+    bool rumbleTriggers(std::uint16_t left, std::uint16_t right, std::chrono::milliseconds duration) noexcept;
 
     //! Sets the color of the LED.
     //!
     //! @see SDL_SetGamepadLED
-    bool setLED(Uint8 red, Uint8 green, Uint8 blue) noexcept;
+    bool setLED(std::uint8_t red, std::uint8_t green, std::uint8_t blue) noexcept;
 
     //! Sends a device-specific effect packet.
     //!
@@ -365,27 +520,27 @@ class Gamepad {
     //! Returns the USB vendor ID of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadVendorForID
-    static Uint16 getVendorForID(SDL_JoystickID id) noexcept;
+    static std::uint16_t getVendorForID(SDL_JoystickID id) noexcept;
 
     //! Returns the USB product ID of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadProductForID
-    static Uint16 getProductForID(SDL_JoystickID id) noexcept;
+    static std::uint16_t getProductForID(SDL_JoystickID id) noexcept;
 
     //! Returns the product version of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadProductVersionForID
-    static Uint16 getProductVersionForID(SDL_JoystickID id) noexcept;
+    static std::uint16_t getProductVersionForID(SDL_JoystickID id) noexcept;
 
     //! Returns the type of a gamepad, by instance ID.
     //!
     //! @see SDL_GetGamepadTypeForID
-    static SDL_GamepadType getTypeForID(SDL_JoystickID id) noexcept;
+    static Type getTypeForID(SDL_JoystickID id) noexcept;
 
     //! Returns the type of a gamepad, by instance ID, ignoring any type its mapping sets.
     //!
     //! @see SDL_GetRealGamepadTypeForID
-    static SDL_GamepadType getRealTypeForID(SDL_JoystickID id) noexcept;
+    static Type getRealTypeForID(SDL_JoystickID id) noexcept;
 
     //! Returns the mapping of a gamepad, by instance ID.
     //!
@@ -410,37 +565,37 @@ class Gamepad {
     //! Returns the gamepad type that a name stands for.
     //!
     //! @see SDL_GetGamepadTypeFromString
-    static SDL_GamepadType getTypeFromString(char const *str) noexcept;
+    static Type getTypeFromString(char const *str) noexcept;
 
     //! Returns the name of a gamepad type.
     //!
     //! @see SDL_GetGamepadStringForType
-    static std::string getStringForType(SDL_GamepadType type) noexcept;
+    static std::string getStringForType(Type type) noexcept;
 
     //! Returns the gamepad axis that a name stands for.
     //!
     //! @see SDL_GetGamepadAxisFromString
-    static SDL_GamepadAxis getAxisFromString(char const *str) noexcept;
+    static Axis getAxisFromString(char const *str) noexcept;
 
     //! Returns the name of a gamepad axis.
     //!
     //! @see SDL_GetGamepadStringForAxis
-    static std::string getStringForAxis(SDL_GamepadAxis axis) noexcept;
+    static std::string getStringForAxis(Axis axis) noexcept;
 
     //! Returns the gamepad button that a name stands for.
     //!
     //! @see SDL_GetGamepadButtonFromString
-    static SDL_GamepadButton getButtonFromString(char const *str) noexcept;
+    static Button getButtonFromString(char const *str) noexcept;
 
     //! Returns the name of a gamepad button.
     //!
     //! @see SDL_GetGamepadStringForButton
-    static std::string getStringForButton(SDL_GamepadButton button) noexcept;
+    static std::string getStringForButton(Button button) noexcept;
 
     //! Returns the label on a button of a type of gamepad.
     //!
     //! @see SDL_GetGamepadButtonLabelForType
-    static SDL_GamepadButtonLabel getButtonLabelForType(SDL_GamepadType type, SDL_GamepadButton button) noexcept;
+    static ButtonLabel getButtonLabelForType(Type type, Button button) noexcept;
 
     //! Adds a mapping, or replaces the one for the same device.
     //!
@@ -455,7 +610,7 @@ class Gamepad {
     //! Adds the mappings in a stream.
     //!
     //! @see SDL_AddGamepadMappingsFromIO
-    static int addMappingsFromFile(std::istream &src) noexcept;
+    static int addMappingsFromIO(std::istream &src) noexcept;
 
     //! Puts the mappings back as they were at startup.
     //!

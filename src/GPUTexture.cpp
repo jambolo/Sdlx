@@ -5,6 +5,7 @@
 #include "GPUUploader.h"
 #include "Surface.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace {
@@ -16,9 +17,8 @@ SDL_GPUTextureCreateInfo withoutProperties(SDL_GPUTextureCreateInfo info) noexce
 }
 
 // SDL raises a release assertion for any format outside this range.
-bool knownFormat(SDL_GPUTextureFormat format) noexcept {
-    if (static_cast<int>(format) >= static_cast<int>(SDL_GPU_TEXTUREFORMAT_A8_UNORM) &&
-        static_cast<int>(format) <= static_cast<int>(SDL_GPU_TEXTUREFORMAT_ASTC_12x12_FLOAT)) {
+bool knownFormat(Sdlx::GPUTextureFormat format) noexcept {
+    if (format >= Sdlx::GPUTextureFormat::A8_UNORM && format <= Sdlx::GPUTextureFormat::ASTC_12X12_FLOAT) {
         return true;
     }
     return SDL_InvalidParamError("format");
@@ -31,54 +31,56 @@ namespace Sdlx {
 //! @details A texel block is one texel in an uncompressed format, and the block of texels that is compressed as a unit
 //! (often 4 by 4) in a compressed format. Data uploaded to a texture is laid out in whole blocks.
 //!
-//! It fails for SDL_GPU_TEXTUREFORMAT_INVALID and for a format that SDL 3.4 doesn't define, including one added by a
+//! It fails for GPUTextureFormat::INVALID and for a format that SDL 3.4 doesn't define, including one added by a
 //! later SDL version.
 //!
 //! @param format The texture format
 //! @return The size of a texel block in bytes, or 0 on failure; call SDL_GetError for the reason.
 //! @see SDL_GPUTextureFormatTexelBlockSize
-Uint32 GPUTexture::getFormatTexelBlockSize(SDL_GPUTextureFormat format) noexcept {
-    return knownFormat(format) ? SDL_GPUTextureFormatTexelBlockSize(format) : 0;
+std::uint32_t GPUTexture::getFormatTexelBlockSize(GPUTextureFormat format) noexcept {
+    return knownFormat(format) ? SDL_GPUTextureFormatTexelBlockSize(static_cast<SDL_GPUTextureFormat>(format)) : 0;
 }
 
 //! @details It gives the size of tightly packed data for one mip level: for a compressed format, the width and height
 //! are rounded up to whole texel blocks.
 //!
-//! It fails for SDL_GPU_TEXTUREFORMAT_INVALID and for a format that SDL 3.4 doesn't define, including one added by a
+//! It fails for GPUTextureFormat::INVALID and for a format that SDL 3.4 doesn't define, including one added by a
 //! later SDL version.
 //!
 //! @param format The texture format
 //! @param width,height The size, in texels
 //! @param depthOrLayerCount The depth of a 3D texture, or the number of layers
 //! @return The size in bytes, or 0 on failure; call SDL_GetError for the reason.
-//! @note   The size is computed as a Uint32 and can overflow for very large textures.
+//! @note   The size is computed as a std::uint32_t and can overflow for very large textures.
 //! @see SDL_CalculateGPUTextureFormatSize
-Uint32 GPUTexture::calculateFormatSize(SDL_GPUTextureFormat format, Uint32 width, Uint32 height,
-                                       Uint32 depthOrLayerCount) noexcept {
-    return knownFormat(format) ? SDL_CalculateGPUTextureFormatSize(format, width, height, depthOrLayerCount) : 0;
+std::uint32_t GPUTexture::calculateFormatSize(GPUTextureFormat format, std::uint32_t width, std::uint32_t height,
+                                              std::uint32_t depthOrLayerCount) noexcept {
+    return knownFormat(format) ? SDL_CalculateGPUTextureFormatSize(static_cast<SDL_GPUTextureFormat>(format), width,
+                                                                   height, depthOrLayerCount)
+                               : 0;
 }
 
 //! @details The texture has the surface's size, one layer and one mip level. If mipmaps is true, it has a full chain of
-//! mip levels instead, generated on the GPU from the surface's pixels, and its usage gains SDL_GPU_TEXTUREUSAGE_SAMPLER
-//! and SDL_GPU_TEXTUREUSAGE_COLOR_TARGET.
+//! mip levels instead, generated on the GPU from the surface's pixels, and its usage gains
+//! GPUTextureUsageFlags::SAMPLER and GPUTextureUsageFlags::COLOR_TARGET.
 //!
 //! The pixels are converted to the texture format when the surface's format differs; the surface is unchanged. They
 //! are copied before the function returns, so the surface can be changed or destroyed afterward. The upload is
 //! submitted to the GPU but not waited for: command buffers acquired afterward see the pixels.
 //!
-//! It fails if the texture format has no matching pixel format (see getPixelFormatFromFormat), or if the device can't
-//! create 2D textures of that format with the usage.
+//! It fails if the device or the surface is empty, if the texture format has no matching pixel format (see
+//! getPixelFormatFromFormat), or if the device can't create 2D textures of that format with the usage.
 //!
 //! @param device The device that creates the texture
 //! @param surface The surface whose pixels fill the texture
-//! @param format The texture format. By default it is the format that matches the surface's, if the device supports
-//! it, and SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM otherwise.
-//! @param usage The usage flags of the texture (SDL_GPU_TEXTUREUSAGE_* flags, combined with |)
+//! @param format The texture format. GPUTextureFormat::INVALID, the default, selects the format that matches the
+//! surface's, if the device supports it, and GPUTextureFormat::R8G8B8A8_UNORM otherwise.
+//! @param usage The usage flags of the texture, combined with |
 //! @param mipmaps true to generate a full chain of mip levels
 //! @return The texture, or an empty GPUTexture on failure; call SDL_GetError for the reason.
 //! @see SDL_CreateGPUTexture, SDL_UploadToGPUTexture, SDL_GenerateMipmapsForGPUTexture
-GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const &surface, SDL_GPUTextureFormat format,
-                                         SDL_GPUTextureUsageFlags usage, bool mipmaps) {
+GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const &surface, GPUTextureFormat format,
+                                         GPUTextureUsageFlags usage, bool mipmaps) {
     if (!device) {
         SDL_SetError("Invalid GPU device");
         return GPUTexture();
@@ -87,15 +89,15 @@ GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const 
         SDL_InvalidParamError("surface");
         return GPUTexture();
     }
-    SDL_GPUTextureUsageFlags const finalUsage =
-        usage | (mipmaps ? (SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET) : 0);
-    if (format == SDL_GPU_TEXTUREFORMAT_INVALID) {
-        SDL_GPUTextureFormat const candidate = getFormatFromPixelFormat(surface.get()->format);
-        if (candidate != SDL_GPU_TEXTUREFORMAT_INVALID &&
-            device.textureSupportsFormat(candidate, SDL_GPU_TEXTURETYPE_2D, finalUsage)) {
+    GPUTextureUsageFlags const finalUsage =
+        usage | (mipmaps ? GPUTextureUsageFlags::SAMPLER | GPUTextureUsageFlags::COLOR_TARGET : GPUTextureUsageFlags{});
+    if (format == GPUTextureFormat::INVALID) {
+        GPUTextureFormat const candidate = getFormatFromPixelFormat(surface.get()->format);
+        if (candidate != GPUTextureFormat::INVALID &&
+            device.textureSupportsFormat(candidate, GPUTextureType::T2D, finalUsage)) {
             format = candidate;
         } else {
-            format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+            format = GPUTextureFormat::R8G8B8A8_UNORM;
         }
     }
     SDL_PixelFormat const pixelFormat = getPixelFormatFromFormat(format);
@@ -103,20 +105,22 @@ GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const 
         SDL_SetError("The texture format has no matching pixel format");
         return GPUTexture();
     }
-    if (!device.textureSupportsFormat(format, SDL_GPU_TEXTURETYPE_2D, finalUsage)) {
+    if (!device.textureSupportsFormat(format, GPUTextureType::T2D, finalUsage)) {
         SDL_SetError("The device doesn't support the texture format for this usage");
         return GPUTexture();
     }
-    Uint32 const w = static_cast<Uint32>(surface.get()->w);
-    Uint32 const h = static_cast<Uint32>(surface.get()->h);
-    Uint32 levels = 1;
+    std::uint32_t const w = static_cast<std::uint32_t>(surface.get()->w);
+    std::uint32_t const h = static_cast<std::uint32_t>(surface.get()->h);
+    std::uint32_t levels = 1;
     if (mipmaps) {
-        for (Uint32 largest = (w > h ? w : h); largest > 1; largest /= 2) {
+        for (std::uint32_t largest = (w > h ? w : h); largest > 1; largest /= 2) {
             ++levels;
         }
     }
-    GPUTexture texture(device, SDL_GPUTextureCreateInfo{SDL_GPU_TEXTURETYPE_2D, format, finalUsage, w, h, 1, levels,
-                                                        SDL_GPU_SAMPLECOUNT_1, 0});
+    GPUTexture texture(device,
+                       SDL_GPUTextureCreateInfo{SDL_GPU_TEXTURETYPE_2D, static_cast<SDL_GPUTextureFormat>(format),
+                                                static_cast<SDL_GPUTextureUsageFlags>(finalUsage), w, h, 1, levels,
+                                                SDL_GPU_SAMPLECOUNT_1, 0});
     if (!texture) {
         return GPUTexture();
     }
@@ -130,7 +134,7 @@ GPUTexture GPUTexture::createFromSurface(GPUDevice const &device, Surface const 
     }
     GPUUploader uploader(device, calculateFormatSize(format, w, h, 1));
     if (!uploader.queueTexture(texture, SDL_GPUTextureRegion{nullptr, 0, 0, 0, 0, 0, w, h, 1}, source.get()->pixels,
-                               static_cast<Uint32>(source.get()->pitch))) {
+                               static_cast<std::uint32_t>(source.get()->pitch))) {
         return GPUTexture();
     }
     GPUDevice sharedDevice = device; // a share; acquireCommandBuffer isn't const
@@ -303,8 +307,8 @@ void GPUTexture::setName(char const *name) {
 //! if any, is ended first. Nothing is recorded if the GPUTexture or the command buffer is empty.
 //!
 //! @param commandBuffer The command buffer to record the command in
-//! @note   The texture needs more than one mip level, and both SDL_GPU_TEXTUREUSAGE_SAMPLER and
-//!         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET usage.
+//! @note   The texture needs more than one mip level, and both GPUTextureUsageFlags::SAMPLER and
+//!         GPUTextureUsageFlags::COLOR_TARGET usage.
 //! @see SDL_GenerateMipmapsForGPUTexture
 void GPUTexture::generateMipmaps(GPUCommandBuffer &commandBuffer) {
     commandBuffer.endPass();

@@ -14,6 +14,8 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -29,18 +31,18 @@ class GeometryApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Geometry", "1.0", "com.example.renderer-geometry");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/geometry", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         /* Textures are pixel data that we upload to the video hardware for fast drawing. Lots of 2D
            engines refer to these as "sprites." We'll do a static texture (upload once, draw many
@@ -57,7 +59,9 @@ class GeometryApp : public Sdlx::Application {
 
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
-        const Uint64 now = SDL_GetTicks();
+        const std::int64_t now =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_)
+                .count(); /* milliseconds since the program started. */
 
         /* we'll have the triangle grow and shrink over a few seconds. */
         const float direction = ((now % 2000) >= 1000) ? 1.0f : -1.0f;
@@ -139,6 +143,7 @@ class GeometryApp : public Sdlx::Application {
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
     Sdlx::Texture texture_;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(GeometryApp)

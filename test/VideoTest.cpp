@@ -40,7 +40,7 @@ TEST(VideoTest, FailsWithoutVideo) {
 
     EXPECT_EQ(Video::getCurrentDriver(), nullptr);
     EXPECT_STREQ(SDL_GetError(), "Video subsystem has not been initialized");
-    EXPECT_EQ(Video::getSystemTheme(), SDL_SYSTEM_THEME_UNKNOWN);
+    EXPECT_EQ(Video::getSystemTheme(), Sdlx::Video::SystemTheme::UNKNOWN);
     EXPECT_TRUE(Video::isScreenSaverEnabled());
 
     EXPECT_FALSE(Video::enableScreenSaver());
@@ -78,7 +78,7 @@ class VideoWithVideoTest : public ::testing::Test {
 TEST_F(VideoWithVideoTest, CurrentDriverIsDummy) { EXPECT_STREQ(Video::getCurrentDriver(), "dummy"); }
 
 TEST_F(VideoWithVideoTest, SystemThemeIsUnknownOnTheDummyDriver) {
-    EXPECT_EQ(Video::getSystemTheme(), SDL_SYSTEM_THEME_UNKNOWN);
+    EXPECT_EQ(Video::getSystemTheme(), Sdlx::Video::SystemTheme::UNKNOWN);
 }
 
 TEST_F(VideoWithVideoTest, ScreenSaverIsDisabledAtInit) { EXPECT_FALSE(Video::isScreenSaverEnabled()); }

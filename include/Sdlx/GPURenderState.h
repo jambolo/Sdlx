@@ -24,7 +24,7 @@ struct GPURenderStateRegistry;
 //!
 //! @code{.cpp}
 //! GPUShader shader = GPUShader::load(renderer.getGPUDevice(), "shaders", "grayscale.frag",
-//!                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1); // must outlive the state
+//!                                    GPUShader::Stage::FRAGMENT, 1); // must outlive the state
 //! SDL_GPURenderStateCreateInfo info{};
 //! info.fragment_shader = shader.get();
 //! GPURenderState grayscale = renderer.createGPURenderState(info);
@@ -123,7 +123,7 @@ class GPURenderState {
     //! @param length The length of the data, in bytes
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetGPURenderStateFragmentUniforms
-    bool setFragmentUniforms(Uint32 slot, void const *data, Uint32 length) {
+    bool setFragmentUniforms(std::uint32_t slot, void const *data, std::uint32_t length) {
         return SDL_SetGPURenderStateFragmentUniforms(get(), slot, data, length);
     }
 

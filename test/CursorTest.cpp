@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <type_traits>
 #include <utility>
 
@@ -45,7 +46,7 @@ TEST(CursorTest, SetFailsWithoutACursor) {
 }
 
 TEST(CursorTest, MissingBitmapsFail) {
-    Uint8 const bits[8] = {};
+    std::uint8_t const bits[8] = {};
     Cursor noData(nullptr, bits, 8, 8, 0, 0);
     EXPECT_FALSE(noData);
     Cursor noMask(bits, nullptr, 8, 8, 0, 0);
@@ -120,8 +121,8 @@ TEST_F(CursorWithVideoTest, CreatingFromAnEmptySurfaceFails) {
 }
 
 TEST_F(CursorWithVideoTest, CreatesABlackAndWhiteCursor) {
-    Uint8 const data[8] = {0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF};
-    Uint8 const mask[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    std::uint8_t const data[8] = {0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF};
+    std::uint8_t const mask[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     Cursor c(data, mask, 8, 8, 4, 4);
     ASSERT_TRUE(c) << SDL_GetError();
     EXPECT_TRUE(exists(c.get()));
@@ -277,7 +278,7 @@ TEST_F(CursorWithVideoTest, ShowAndHide) {
 }
 
 TEST_F(CursorWithVideoTest, SystemCursorsAreUnsupportedByTheDummyDriver) {
-    Cursor c(SDL_SYSTEM_CURSOR_POINTER);
+    Cursor c(Sdlx::Cursor::System::POINTER);
     EXPECT_FALSE(c);
 }
 
@@ -295,7 +296,7 @@ class CursorLifetime : public ::testing::Test {
   protected:
     void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             GTEST_SKIP() << SDL_GetError();
         }
@@ -333,7 +334,7 @@ TEST_F(CursorLifetime, OldSessionLeavesTheNewSessionAlone) {
     ASSERT_TRUE(old) << SDL_GetError();
     SDL_Quit();
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-    Sdlx::Subsystem video(SDL_INIT_VIDEO);
+    Sdlx::Subsystem video(Sdlx::InitFlags::VIDEO);
     ASSERT_TRUE(video) << SDL_GetError();
     Surface image2(8, 8, SDL_PIXELFORMAT_RGBA32);
     Cursor fresh(image2, 0, 0);
@@ -463,8 +464,8 @@ TEST_F(CursorLifetimeHold, CreatingHoldsVideo) {
 }
 
 TEST_F(CursorLifetimeHold, EveryCreatorHoldsVideo) {
-    Uint8 const data[8] = {0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF};
-    Uint8 const mask[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    std::uint8_t const data[8] = {0xFF, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0xFF};
+    std::uint8_t const mask[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     Cursor b(data, mask, 8, 8, 0, 0);
     ASSERT_TRUE(b) << SDL_GetError();
     EXPECT_NE(SDL_WasInit(SDL_INIT_VIDEO), 0u);
@@ -500,14 +501,14 @@ TEST_F(CursorLifetimeHold, FailedCreationKeepsTheError) {
     EXPECT_STREQ(SDL_GetError(), "Parameter 'frames' is invalid");
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 
-    Cursor systemCursor(SDL_SYSTEM_CURSOR_POINTER);
+    Cursor systemCursor(Sdlx::Cursor::System::POINTER);
     EXPECT_FALSE(systemCursor);
     EXPECT_STREQ(SDL_GetError(), "CreateSystemCursor is not currently supported");
     EXPECT_EQ(SDL_WasInit(SDL_INIT_VIDEO), 0u);
 }
 
 TEST_F(CursorLifetimeHold, MissingBitmapsTakeNoHold) {
-    Uint8 const bits[8] = {};
+    std::uint8_t const bits[8] = {};
     Cursor noData(nullptr, bits, 8, 8, 0, 0);
     EXPECT_FALSE(noData);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'data' is invalid");
@@ -522,7 +523,7 @@ TEST_F(CursorLifetimeHold, MissingBitmapsTakeNoHold) {
 TEST_F(CursorLifetimeHold, CursorKeepsVideoAfterItsWindow) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
-    Sdlx::Window w("w", 8, 8, SDL_WINDOW_HIDDEN);
+    Sdlx::Window w("w", 8, 8, Sdlx::Window::Flags::HIDDEN);
     if (!w)
         GTEST_SKIP() << SDL_GetError();
     Cursor c(image, 0, 0);
@@ -537,7 +538,7 @@ TEST_F(CursorLifetimeHold, CursorKeepsVideoAfterItsWindow) {
 TEST_F(CursorLifetimeHold, AdoptedCursorHoldsVideo) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
-    Sdlx::Subsystem video(SDL_INIT_VIDEO);
+    Sdlx::Subsystem video(Sdlx::InitFlags::VIDEO);
     ASSERT_TRUE(video) << SDL_GetError();
     SDL_Cursor *raw = SDL_CreateColorCursor(image.get(), 0, 0);
     ASSERT_NE(raw, nullptr) << SDL_GetError();
@@ -553,7 +554,7 @@ TEST_F(CursorLifetimeHold, AdoptedCursorHoldsVideo) {
 TEST_F(CursorLifetimeHold, BorrowTakesNoHold) {
     Surface image(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(image);
-    Sdlx::Subsystem video(SDL_INIT_VIDEO);
+    Sdlx::Subsystem video(Sdlx::InitFlags::VIDEO);
     ASSERT_TRUE(video) << SDL_GetError();
     SDL_Cursor *raw = SDL_CreateColorCursor(image.get(), 0, 0);
     ASSERT_NE(raw, nullptr) << SDL_GetError();

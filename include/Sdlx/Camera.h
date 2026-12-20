@@ -7,8 +7,11 @@
 
 #include <SDL3/SDL.h>
 
+#include <chrono>
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace Sdlx {
@@ -22,8 +25,8 @@ struct SubsystemHoldState;
 //!
 //! Open a camera with open, using an ID from getAll, then get its frames with acquireFrame as they arrive. Each frame
 //! comes as a Camera::Frame, which lends the image until the Frame ends. On some systems the user must approve access
-//! to the camera first, and the camera gives no frames until then: watch for SDL_EVENT_CAMERA_DEVICE_APPROVED and
-//! SDL_EVENT_CAMERA_DEVICE_DENIED, which the event pump delivers, or check getPermissionState. The static functions
+//! to the camera first, and the camera gives no frames until then: watch for Event::Type::CAMERA_DEVICE_APPROVED and
+//! Event::Type::CAMERA_DEVICE_DENIED, which the event pump delivers, or check getPermissionState. The static functions
 //! list the cameras and drivers, and describe a camera by its ID before it is opened.
 //!
 //! Copies of a Camera share one open camera, which is closed with the last copy. A device can be open only once, so
@@ -47,6 +50,30 @@ struct SubsystemHoldState;
 //! @see SDL_Camera, SDL_CloseCamera
 class Camera {
   public:
+    //! Whether the user has allowed access to a camera.
+    //!
+    //! @see SDL_CameraPermissionState
+    enum class PermissionState : std::underlying_type_t<SDL_CameraPermissionState> {
+        //! The user denied access.
+        DENIED = SDL_CAMERA_PERMISSION_STATE_DENIED,
+        //! The user has not answered yet.
+        PENDING = SDL_CAMERA_PERMISSION_STATE_PENDING,
+        //! The user allowed access.
+        APPROVED = SDL_CAMERA_PERMISSION_STATE_APPROVED,
+    };
+
+    //! Where a camera faces on its device.
+    //!
+    //! @see SDL_CameraPosition
+    enum class Position : std::underlying_type_t<SDL_CameraPosition> {
+        //! The position is not known.
+        UNKNOWN = SDL_CAMERA_POSITION_UNKNOWN,
+        //! The camera faces the user.
+        FRONT_FACING = SDL_CAMERA_POSITION_FRONT_FACING,
+        //! The camera faces away from the user.
+        BACK_FACING = SDL_CAMERA_POSITION_BACK_FACING,
+    };
+
     class Frame;
 
     Camera() noexcept = default;
@@ -73,12 +100,16 @@ class Camera {
     Camera(Camera const &other) noexcept = default;
 
     //! Replaces the camera with the one another Camera holds.
+    //!
+    //! @see SDL_CloseCamera
     Camera &operator=(Camera const &other) noexcept;
 
     //! Moves a camera from another Camera.
     Camera(Camera &&other) noexcept;
 
     //! Replaces the camera with one moved from another Camera.
+    //!
+    //! @see SDL_CloseCamera
     Camera &operator=(Camera &&other) noexcept;
 
     //! Returns the camera.
@@ -129,7 +160,7 @@ class Camera {
     //! Returns whether the user has approved access to the camera.
     //!
     //! @see SDL_GetCameraPermissionState
-    SDL_CameraPermissionState getPermissionState() const noexcept;
+    PermissionState getPermissionState() const noexcept;
 
     //! Acquires the oldest frame that is ready.
     //!
@@ -172,7 +203,7 @@ class Camera {
     //! Returns the position of a camera.
     //!
     //! @see SDL_GetCameraPosition
-    static SDL_CameraPosition getPositionForID(SDL_CameraID id) noexcept;
+    static Position getPositionForID(SDL_CameraID id) noexcept;
 
   private:
     std::shared_ptr<detail::SubsystemHoldState> hold_;        // The subsystem hold; outlives shared_.
@@ -239,7 +270,7 @@ class Camera::Frame {
     Surface surface() const noexcept;
 
     //! Returns the time the frame was captured.
-    Uint64 getTimestamp() const noexcept;
+    std::chrono::nanoseconds getTimestamp() const noexcept;
 
     //! Copies the frame's image into a Surface of its own.
     [[nodiscard]] Surface copy() const;
@@ -252,12 +283,12 @@ class Camera::Frame {
   private:
     friend class Camera;
 
-    // Makes a Frame from its camera, its borrowed frame surface and its capture time in nanoseconds.
-    Frame(Camera camera, Surface surface, Uint64 timestamp) noexcept;
+    // Makes a Frame from its camera, its borrowed frame surface and its capture time.
+    Frame(Camera camera, Surface surface, std::chrono::nanoseconds timestamp) noexcept;
 
-    Camera camera_;        // A share that keeps the camera open.
-    Surface surface_;      // The borrowed frame surface.
-    Uint64 timestamp_ = 0; // The capture time in nanoseconds.
+    Camera camera_;                         // A share that keeps the camera open.
+    Surface surface_;                       // The borrowed frame surface.
+    std::chrono::nanoseconds timestamp_{0}; // The capture time.
 };
 
 } // namespace Sdlx

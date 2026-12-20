@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -43,7 +44,7 @@ class ClipboardWithVideoTest : public ::testing::Test {
 Clipboard::DataProvider makeProvider() {
     return [](std::string const &mime) {
         std::string s = mime == "text/plain;charset=utf-8" ? "hello" : "bytes";
-        return std::vector<Uint8>(s.begin(), s.end());
+        return std::vector<std::uint8_t>(s.begin(), s.end());
     };
 }
 
@@ -110,8 +111,8 @@ TEST_F(ClipboardWithVideoTest, ProviderData) {
 }
 
 TEST_F(ClipboardWithVideoTest, EmptyProviderData) {
-    ASSERT_TRUE(
-        Clipboard::setData([](std::string const &) { return std::vector<Uint8>(); }, {"application/x-sdlx-test"}));
+    ASSERT_TRUE(Clipboard::setData([](std::string const &) { return std::vector<std::uint8_t>(); },
+                                   {"application/x-sdlx-test"}));
     std::size_t size = 99;
     auto data = Clipboard::getData("application/x-sdlx-test", size);
     EXPECT_EQ(size, 0u);

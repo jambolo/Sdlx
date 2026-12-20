@@ -17,10 +17,10 @@ using Registration = detail::CallbackRegistration<void(char const *, char const 
 
 //! @details The value replaces the hint's current value, unless that was set with a higher priority. If the value
 //! changes, the hint's HintCallbacks are called on this thread before set returns. If the hint's environment variable
-//! is set, set fails; use SDL_HINT_OVERRIDE priority to set the hint anyway.
+//! is set, set fails; use Hints::Priority::OVERRIDE priority to set the hint anyway.
 //!
-//! An empty name fails with SDL_GetError set. When the hint already has a value of higher priority, set returns false
-//! without setting an error.
+//! An empty name fails with SDL_GetError set, and so does an environment variable that takes priority. When the hint
+//! already has a value of higher priority, set returns false without setting an error.
 //!
 //! @param name The hint name
 //! @param value The hint value
@@ -35,34 +35,42 @@ bool Hints::set(std::string const &name, std::string const &value) noexcept {
 
 //! @details The value replaces the hint's current value, unless that was set with a higher priority; the hint then
 //! has this priority. If the value changes, the hint's HintCallbacks are called on this thread before set returns. If
-//! the hint's environment variable is set, only SDL_HINT_OVERRIDE priority can set the hint.
+//! the hint's environment variable is set, only Hints::Priority::OVERRIDE priority can set the hint.
 //!
-//! An empty name fails with SDL_GetError set. When the hint already has a value of higher priority, set returns false
-//! without setting an error.
+//! An empty name fails with SDL_GetError set, and so does an environment variable that takes priority. When the hint
+//! already has a value of higher priority, set returns false without setting an error.
 //!
 //! @param name The hint name
 //! @param value The hint value
 //! @param priority The priority of the value
 //! @return true if the hint was set, false if not.
-bool Hints::set(std::string const &name, std::string const &value, SDL_HintPriority priority) noexcept {
+bool Hints::set(std::string const &name, std::string const &value, Hints::Priority priority) noexcept {
     if (name.empty()) {
         SDL_InvalidParamError("name");
         return false;
     }
-    return SDL_SetHintWithPriority(name.c_str(), value.c_str(), priority);
+    return SDL_SetHintWithPriority(name.c_str(), value.c_str(), static_cast<SDL_HintPriority>(priority));
 }
 
 //! @details The value is copied, so it stays valid when the hint changes. If the hint's environment variable is set,
-//! its value is returned, unless the hint was set with SDL_HINT_OVERRIDE priority.
+//! its value is returned, unless the hint was set with Hints::Priority::OVERRIDE priority.
+//!
+//! A hint with no value is not an error, so SDL_GetError is left as it was. If there is no memory to copy the value,
+//! the result is also std::nullopt, and SDL_GetError says so.
 //!
 //! @param name The hint name
-//! @return The value, which may be empty, or std::nullopt if the hint has no value.
-std::optional<std::string> Hints::get(std::string const &name) {
+//! @return The value, which may be empty, or std::nullopt if the hint has no value or on failure.
+std::optional<std::string> Hints::get(std::string const &name) noexcept {
     char const *value = SDL_GetHint(name.c_str());
     if (value == nullptr) {
         return std::nullopt;
     }
-    return std::string(value);
+    try {
+        return std::string(value);
+    } catch (std::bad_alloc const &) {
+        SDL_OutOfMemory();
+        return std::nullopt;
+    }
 }
 
 //! @details The value is the one get returns. A value that starts with "0", or is "false" in any case, is false; any
@@ -96,7 +104,7 @@ bool Hints::reset(std::string const &name) noexcept {
 void Hints::resetAll() noexcept { SDL_ResetHints(); }
 
 //! @details The hint's value before, if it had one, is saved to be put back when the guard ends. If the hint's
-//! environment variable is set, the constructor fails; use SDL_HINT_OVERRIDE priority to set the hint anyway.
+//! environment variable is set, the constructor fails; use Hints::Priority::OVERRIDE priority to set the hint anyway.
 //!
 //! On failure, the guard is empty and the hint is unchanged; call SDL_GetError for the reason, if any. When the hint
 //! already has a value of higher priority, no error is set.
@@ -104,10 +112,10 @@ void Hints::resetAll() noexcept { SDL_ResetHints(); }
 //! @param name The hint name
 //! @param value The hint value
 ScopedHint::ScopedHint(std::string const &name, std::string const &value) noexcept
-    : ScopedHint(name, value, SDL_HINT_NORMAL) {}
+    : ScopedHint(name, value, Hints::Priority::NORMAL) {}
 
 //! @details The hint's value before, if it had one, is saved to be put back when the guard ends, with this priority.
-//! If the hint's environment variable is set, only SDL_HINT_OVERRIDE priority can set the hint.
+//! If the hint's environment variable is set, only Hints::Priority::OVERRIDE priority can set the hint.
 //!
 //! On failure, the guard is empty and the hint is unchanged; call SDL_GetError for the reason, if any. When the hint
 //! already has a value of higher priority, no error is set.
@@ -115,7 +123,7 @@ ScopedHint::ScopedHint(std::string const &name, std::string const &value) noexce
 //! @param name The hint name
 //! @param value The hint value
 //! @param priority The priority of the value
-ScopedHint::ScopedHint(std::string const &name, std::string const &value, SDL_HintPriority priority) noexcept {
+ScopedHint::ScopedHint(std::string const &name, std::string const &value, Hints::Priority priority) noexcept {
     if (name.empty()) {
         SDL_InvalidParamError("name");
         return;
@@ -139,7 +147,7 @@ ScopedHint::ScopedHint(std::string const &name, std::string const &value, SDL_Hi
         return;
     }
 
-    if (!SDL_SetHintWithPriority(name.c_str(), value.c_str(), priority)) {
+    if (!SDL_SetHintWithPriority(name.c_str(), value.c_str(), static_cast<SDL_HintPriority>(priority))) {
         name_.clear();
         previous_.reset();
         return;
@@ -201,7 +209,7 @@ void ScopedHint::reset() noexcept {
     if (detail::isCurrentSession(session_)) {
         ErrorSaver saver;
         if (previous_.has_value()) {
-            SDL_SetHintWithPriority(name_.c_str(), previous_->c_str(), priority_);
+            SDL_SetHintWithPriority(name_.c_str(), previous_->c_str(), static_cast<SDL_HintPriority>(priority_));
         } else {
             SDL_ResetHint(name_.c_str());
         }

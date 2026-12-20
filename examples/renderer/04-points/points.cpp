@@ -11,6 +11,7 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -30,18 +31,18 @@ class PointsApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Points", "1.0", "com.example.renderer-points");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/points", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         /* set up the data for a bunch of points_. */
         for (int i = 0; i < NUM_POINTS; ++i) {
@@ -50,15 +51,15 @@ class PointsApp : public Sdlx::Application {
             pointSpeeds_[i] = MIN_PIXELS_PER_SECOND + (SDL_randf() * (MAX_PIXELS_PER_SECOND - MIN_PIXELS_PER_SECOND));
         }
 
-        lastTime_ = SDL_GetTicks();
+        lastTime_ = std::chrono::steady_clock::now();
 
         return Result::CONTINUE; /* carry on with the program! */
     }
 
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
-        const Uint64 now = SDL_GetTicks();
-        const float elapsed = static_cast<float>(now - lastTime_) / 1000.0f; /* seconds since last iteration */
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        const float elapsed = std::chrono::duration<float>(now - lastTime_).count(); /* seconds since last iteration */
 
         /* let's move all our points a little for a new frame. */
         for (int i = 0; i < NUM_POINTS; ++i) {
@@ -103,7 +104,7 @@ class PointsApp : public Sdlx::Application {
     /* (track everything as parallel arrays, because we want to pass the point array to the renderer in one go.) */
     std::array<SDL_FPoint, NUM_POINTS> points_;
     std::array<float, NUM_POINTS> pointSpeeds_;
-    Uint64 lastTime_ = 0;
+    std::chrono::steady_clock::time_point lastTime_;
 };
 
 SDLX_APPLICATION_MAIN(PointsApp)

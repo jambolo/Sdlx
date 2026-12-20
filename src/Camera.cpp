@@ -4,6 +4,8 @@
 #include "Lifetime.h"
 #include "Take.h"
 
+#include <chrono>
+#include <cstdint>
 #include <new>
 #include <utility>
 
@@ -105,7 +107,7 @@ Camera &Camera::operator=(Camera &&other) noexcept {
 //! @details Use the pointer for SDL functions that Camera doesn't provide. It stays owned by the Camera.
 //!
 //! @return The camera, or nullptr if the Camera is empty.
-//! @note   Do not call SDL_CloseCamera on the pointer.
+//! @warning   Do not call SDL_CloseCamera on the pointer.
 SDL_Camera *Camera::get() const noexcept { return detail::sharedGet(shared_); }
 
 //! @details The caller becomes responsible for closing the camera with SDL_CloseCamera, and the Camera is left empty.
@@ -188,19 +190,19 @@ Properties Camera::getProperties() const noexcept {
 }
 
 //! @details On some systems the user must approve access to the camera, and the camera gives no frames until then.
-//! The answer can come at once or much later; SDL_EVENT_CAMERA_DEVICE_APPROVED or SDL_EVENT_CAMERA_DEVICE_DENIED is
-//! sent when it does.
+//! The answer can come at once or much later; Event::Type::CAMERA_DEVICE_APPROVED or Event::Type::CAMERA_DEVICE_DENIED
+//! is sent when it does.
 //!
-//! @return SDL_CAMERA_PERMISSION_STATE_PENDING while the user has not answered, SDL_CAMERA_PERMISSION_STATE_APPROVED
-//!         or SDL_CAMERA_PERMISSION_STATE_DENIED after; SDL_CAMERA_PERMISSION_STATE_DENIED on failure (the Camera is
+//! @return Camera::PermissionState::PENDING while the user has not answered, Camera::PermissionState::APPROVED
+//!         or Camera::PermissionState::DENIED after; Camera::PermissionState::DENIED on failure (the Camera is
 //!         empty, for example).
-SDL_CameraPermissionState Camera::getPermissionState() const noexcept {
+Camera::PermissionState Camera::getPermissionState() const noexcept {
     SDL_Camera *camera = get();
     if (camera == nullptr) {
         SDL_InvalidParamError("camera");
-        return SDL_CAMERA_PERMISSION_STATE_DENIED;
+        return Camera::PermissionState::DENIED;
     }
-    return SDL_GetCameraPermissionState(camera);
+    return static_cast<Camera::PermissionState>(SDL_GetCameraPermissionState(camera));
 }
 
 //! @details It never waits: call it regularly (once per rendered frame, for example) to get the frames as they
@@ -227,7 +229,7 @@ Camera::Frame Camera::acquireFrame() const & {
         return Frame();
     }
     SDL_ClearError();
-    Uint64 timestamp = 0;
+    std::uint64_t timestamp = 0;
     SDL_Surface *frame = SDL_AcquireCameraFrame(camera, &timestamp);
     if (!frame) {
         return Frame();
@@ -240,7 +242,8 @@ Camera::Frame Camera::acquireFrame() const & {
         }
         return Frame();
     }
-    return Frame(*this, std::move(borrowed), timestamp);
+    return Frame(*this, std::move(borrowed),
+                 std::chrono::nanoseconds(static_cast<std::chrono::nanoseconds::rep>(timestamp)));
 }
 
 //! @details The drivers are the ones this build of SDL can use, whether or not they work on this system. It needs no
@@ -321,10 +324,12 @@ std::string Camera::getNameForID(SDL_CameraID id) noexcept {
 //! camera subsystem to be initialized.
 //!
 //! @param id The ID of the device
-//! @return The position; SDL_CAMERA_POSITION_UNKNOWN if the camera has no known position, or on failure.
-SDL_CameraPosition Camera::getPositionForID(SDL_CameraID id) noexcept { return SDL_GetCameraPosition(id); }
+//! @return The position; Camera::Position::UNKNOWN if the camera has no known position, or on failure.
+Camera::Position Camera::getPositionForID(SDL_CameraID id) noexcept {
+    return static_cast<Camera::Position>(SDL_GetCameraPosition(id));
+}
 
-Camera::Frame::Frame(Camera camera, Surface surface, Uint64 timestamp) noexcept
+Camera::Frame::Frame(Camera camera, Surface surface, std::chrono::nanoseconds timestamp) noexcept
     : camera_(std::move(camera)), surface_(std::move(surface)), timestamp_(timestamp) {}
 
 //! @details If the Frame holds a frame, it gives the frame back to the camera, as reset does, and the Surface from
@@ -337,7 +342,7 @@ Camera::Frame::~Frame() { reset(); }
 //! @param other The Frame to move from
 Camera::Frame::Frame(Frame &&other) noexcept
     : camera_(std::move(other.camera_)), surface_(std::move(other.surface_)),
-      timestamp_(std::exchange(other.timestamp_, 0)) {}
+      timestamp_(std::exchange(other.timestamp_, std::chrono::nanoseconds::zero())) {}
 
 //! @details The frame this Frame held is given back to the camera first, as reset does. Then this Frame takes over the
 //! frame of other, and other is left empty.
@@ -349,7 +354,7 @@ Camera::Frame &Camera::Frame::operator=(Frame &&other) noexcept {
         reset();
         camera_ = std::move(other.camera_);
         surface_ = std::move(other.surface_);
-        timestamp_ = std::exchange(other.timestamp_, 0);
+        timestamp_ = std::exchange(other.timestamp_, std::chrono::nanoseconds::zero());
     }
     return *this;
 }
@@ -368,8 +373,8 @@ Surface Camera::Frame::surface() const noexcept { return surface_; }
 
 //! @details Compare the timestamps of frames to learn the real frame rate, or to pace or synchronize the frames.
 //!
-//! @return The capture time, in nanoseconds, or 0 if the Frame is empty.
-Uint64 Camera::Frame::getTimestamp() const noexcept { return timestamp_; }
+//! @return The capture time, or a duration of 0 if the Frame is empty.
+std::chrono::nanoseconds Camera::Frame::getTimestamp() const noexcept { return timestamp_; }
 
 //! @details The new Surface has pixels of its own, and stays valid after the Frame ends.
 //!
@@ -395,7 +400,7 @@ void Camera::Frame::reset() noexcept {
         SDL_ReleaseCameraFrame(camera, frame);
     }
     surface_.reset();
-    timestamp_ = 0;
+    timestamp_ = std::chrono::nanoseconds::zero();
     camera_.reset();
 }
 

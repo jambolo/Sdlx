@@ -5,6 +5,8 @@
 #include "StdStreamIO.h"
 #include "Take.h"
 
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <new>
 #include <utility>
@@ -336,7 +338,7 @@ void AudioStream::destroy() noexcept {
 //!
 //! @code{.cpp}
 //! SDL_AudioSpec spec{SDL_AUDIO_S16, 2, 48000};
-//! AudioStream stream = AudioStream::openDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+//! AudioStream stream = AudioStream::openDevice(AudioDevice::DEFAULT_PLAYBACK, &spec);
 //! if (!stream)
 //! {
 //!     SDL_Log("Failed to open audio: %s", SDL_GetError());
@@ -353,7 +355,7 @@ void AudioStream::destroy() noexcept {
 //! If the audio subsystem cannot be initialized, the device cannot be opened or the callback cannot be set, the result
 //! is empty; call SDL_GetError for the reason.
 //!
-//! @param device The device ID, or SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK or SDL_AUDIO_DEVICE_DEFAULT_RECORDING
+//! @param device The device ID, or AudioDevice::DEFAULT_PLAYBACK or AudioDevice::DEFAULT_RECORDING
 //! @param spec The format of the application's side of the stream, or nullptr for the device's format
 //! @param callback The get callback for a playback device or the put callback for a recording device (see
 //!                     setGetCallback and setPutCallback), or empty for none
@@ -620,7 +622,7 @@ bool AudioStream::putData(void const *buf, int len) noexcept {
 //! onComplete is destroyed without being called. Static data needs no completion:
 //!
 //! @code{.cpp}
-//! static Sint16 const s_click[] = {0, 16000, -16000, 0}; // static, so it outlives the stream
+//! static std::int16_t const s_click[] = {0, 16000, -16000, 0}; // static, so it outlives the stream
 //! stream.putDataNoCopy(s_click, sizeof(s_click));
 //! @endcode
 //!
@@ -663,21 +665,21 @@ bool AudioStream::putDataNoCopy(void const *buf, int len, CompletionCallback onC
 //!
 //! @param data The audio data; an empty vector does nothing
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool AudioStream::putDataNoCopy(std::vector<Uint8> data) noexcept {
+bool AudioStream::putDataNoCopy(std::vector<std::uint8_t> data) noexcept {
     SDL_AudioStream *s = get();
     // SDL checks the stream only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
     if (s == nullptr) {
         return SDL_InvalidParamError("stream");
     }
     // SDL takes an int length.
-    if (data.size() > static_cast<std::size_t>(SDL_MAX_SINT32)) {
+    if (data.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
         return SDL_InvalidParamError("len");
     }
     if (data.empty()) {
         return true;
     }
     try {
-        auto owned = std::make_shared<std::vector<Uint8>>(std::move(data));
+        auto owned = std::make_shared<std::vector<std::uint8_t>>(std::move(data));
         void const *bytes = owned->data();
         int const length = static_cast<int>(owned->size());
         return putDataNoCopy(bytes, length, [owned](void const *, int) {});
@@ -811,7 +813,7 @@ bool AudioStream::clear() noexcept {
 //!
 //! @code{.cpp}
 //! stream.setGetCallback([&synth](AudioStream &s, int additionalAmount, int) {
-//!     std::vector<Uint8> buffer(static_cast<std::size_t>(additionalAmount));
+//!     std::vector<std::uint8_t> buffer(static_cast<std::size_t>(additionalAmount));
 //!     synth.render(buffer.data(), additionalAmount); // runs on the audio thread
 //!     s.putData(buffer.data(), additionalAmount);
 //! });
@@ -838,7 +840,7 @@ bool AudioStream::setGetCallback(Callback callback) noexcept { return setCallbac
 //!
 //! @code{.cpp}
 //! stream.setPutCallback([&recorder](AudioStream &s, int additionalAmount, int) {
-//!     std::vector<Uint8> buffer(static_cast<std::size_t>(additionalAmount));
+//!     std::vector<std::uint8_t> buffer(static_cast<std::size_t>(additionalAmount));
 //!     int const got = s.getData(buffer.data(), additionalAmount); // runs on the audio thread
 //!     recorder.write(buffer.data(), got);
 //! });
@@ -863,7 +865,7 @@ bool AudioStream::setPutCallback(Callback callback) noexcept { return setCallbac
 //! @param spec Receives the format of the audio
 //! @param length Receives the length of the audio, in bytes
 //! @return The audio, or an empty SdlPtr on failure; call SDL_GetError for the reason.
-SdlPtr<Uint8[]> AudioStream::loadWAV(char const *path, SDL_AudioSpec &spec, Uint32 &length) noexcept {
+SdlPtr<std::uint8_t[]> AudioStream::loadWAV(char const *path, SDL_AudioSpec &spec, std::uint32_t &length) noexcept {
     spec = SDL_AudioSpec{};
     length = 0;
     // SDL checks the path only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
@@ -871,9 +873,9 @@ SdlPtr<Uint8[]> AudioStream::loadWAV(char const *path, SDL_AudioSpec &spec, Uint
         SDL_InvalidParamError("file");
         return nullptr;
     }
-    Uint8 *buffer = nullptr;
+    std::uint8_t *buffer = nullptr;
     SDL_LoadWAV(path, &spec, &buffer, &length);
-    return SdlPtr<Uint8[]>(buffer);
+    return SdlPtr<std::uint8_t[]>(buffer);
 }
 
 //! @details The WAV data is read from the stream's current position. The stream is left open, at the position after
@@ -884,16 +886,16 @@ SdlPtr<Uint8[]> AudioStream::loadWAV(char const *path, SDL_AudioSpec &spec, Uint
 //! @param spec Receives the format of the audio
 //! @param length Receives the length of the audio, in bytes
 //! @return The audio, or an empty SdlPtr on failure; call SDL_GetError for the reason.
-SdlPtr<Uint8[]> AudioStream::loadWAV(std::istream &src, SDL_AudioSpec &spec, Uint32 &length) noexcept {
+SdlPtr<std::uint8_t[]> AudioStream::loadWAV(std::istream &src, SDL_AudioSpec &spec, std::uint32_t &length) noexcept {
     spec = SDL_AudioSpec{};
     length = 0;
     detail::IOHandle io = detail::openInput(src);
     if (!io) {
         return nullptr;
     }
-    Uint8 *buffer = nullptr;
+    std::uint8_t *buffer = nullptr;
     SDL_LoadWAV_IO(io.get(), false, &spec, &buffer, &length);
-    return SdlPtr<Uint8[]>(buffer);
+    return SdlPtr<std::uint8_t[]>(buffer);
 }
 
 //! @details src, scaled by volume, is added to dst, and sums beyond the format's range are clipped. Mixing more than
@@ -906,7 +908,8 @@ SdlPtr<Uint8[]> AudioStream::loadWAV(std::istream &src, SDL_AudioSpec &spec, Uin
 //! @param len The length of each buffer, in bytes
 //! @param volume The multiplier of src, from 0.0f to 1.0f; 0.0f changes nothing
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-bool AudioStream::mix(Uint8 *dst, Uint8 const *src, SDL_AudioFormat format, Uint32 len, float volume) noexcept {
+bool AudioStream::mix(std::uint8_t *dst, std::uint8_t const *src, AudioStream::Format format, std::uint32_t len,
+                      float volume) noexcept {
     // SDL 3.4.20's SDL_MixAudio checks no pointer.
     if (dst == nullptr && len > 0) {
         return SDL_InvalidParamError("dst");
@@ -914,7 +917,7 @@ bool AudioStream::mix(Uint8 *dst, Uint8 const *src, SDL_AudioFormat format, Uint
     if (src == nullptr && len > 0) {
         return SDL_InvalidParamError("src");
     }
-    return SDL_MixAudio(dst, src, format, len, volume);
+    return SDL_MixAudio(dst, src, static_cast<SDL_AudioFormat>(format), len, volume);
 }
 
 //! @details It converts a whole buffer in one call. For audio that arrives in pieces, use an AudioStream instead.
@@ -925,8 +928,8 @@ bool AudioStream::mix(Uint8 *dst, Uint8 const *src, SDL_AudioFormat format, Uint
 //! @param dstSpec The format of the output
 //! @param dstLen Receives the length of the output, in bytes; 0 on failure
 //! @return The converted audio, or an empty SdlPtr on failure; call SDL_GetError for the reason.
-SdlPtr<Uint8[]> AudioStream::convertSamples(SDL_AudioSpec const &srcSpec, Uint8 const *srcData, int srcLen,
-                                            SDL_AudioSpec const &dstSpec, int &dstLen) noexcept {
+SdlPtr<std::uint8_t[]> AudioStream::convertSamples(SDL_AudioSpec const &srcSpec, std::uint8_t const *srcData,
+                                                   int srcLen, SDL_AudioSpec const &dstSpec, int &dstLen) noexcept {
     dstLen = 0;
     // SDL checks the arguments only with CHECK_PARAM, which SDL_DISABLE_INVALID_PARAMS compiles out.
     if (srcData == nullptr) {
@@ -940,13 +943,13 @@ SdlPtr<Uint8[]> AudioStream::convertSamples(SDL_AudioSpec const &srcSpec, Uint8 
     if (!checkSpec(&srcSpec, true) || !checkSpec(&dstSpec, false)) {
         return nullptr;
     }
-    Uint8 *dst = nullptr;
+    std::uint8_t *dst = nullptr;
     int len = 0;
     if (!SDL_ConvertAudioSamples(&srcSpec, srcData, srcLen, &dstSpec, &dst, &len)) {
         return nullptr;
     }
     dstLen = len;
-    return SdlPtr<Uint8[]>(dst);
+    return SdlPtr<std::uint8_t[]>(dst);
 }
 
 } // namespace Sdlx

@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 
@@ -36,7 +37,7 @@ TEST(PixelFormatTest, NamesFormats) {
 
 TEST(PixelFormatTest, MasksOfPackedFormats) {
     int bpp = 0;
-    Uint32 r = 0, g = 0, b = 0, a = 0;
+    std::uint32_t r = 0, g = 0, b = 0, a = 0;
     EXPECT_TRUE(PixelFormat(SDL_PIXELFORMAT_ARGB8888).getMasks(bpp, r, g, b, a));
     EXPECT_EQ(bpp, 32);
     EXPECT_EQ(r, 0x00FF0000u);
@@ -53,7 +54,7 @@ TEST(PixelFormatTest, MasksOfPackedFormats) {
 
 TEST(PixelFormatTest, MasksOfAnIndexedFormat) {
     int bpp = 0;
-    Uint32 r = 1, g = 1, b = 1, a = 1;
+    std::uint32_t r = 1, g = 1, b = 1, a = 1;
     EXPECT_TRUE(PixelFormat(SDL_PIXELFORMAT_INDEX8).getMasks(bpp, r, g, b, a));
     EXPECT_EQ(bpp, 8);
     EXPECT_EQ(r, 0u);
@@ -64,7 +65,7 @@ TEST(PixelFormatTest, MasksOfAnIndexedFormat) {
 
 TEST(PixelFormatTest, MasksOfAnInvalidFormatFail) {
     int bpp = 0;
-    Uint32 r = 0, g = 0, b = 0, a = 0;
+    std::uint32_t r = 0, g = 0, b = 0, a = 0;
     EXPECT_FALSE(PixelFormat(bogusFormat()).getMasks(bpp, r, g, b, a));
     EXPECT_STREQ(SDL_GetError(), "Unknown pixel format");
 }
@@ -101,7 +102,7 @@ TEST(PixelFormatTest, MapsAndReadsRGB) {
     PixelFormat argb(SDL_PIXELFORMAT_ARGB8888);
     EXPECT_EQ(argb.mapRGB(0x12, 0x34, 0x56), 0xFF123456u);
     EXPECT_EQ(argb.mapRGBA(0x12, 0x34, 0x56, 0x78), 0x78123456u);
-    Uint8 r = 0, g = 0, b = 0, a = 0;
+    std::uint8_t r = 0, g = 0, b = 0, a = 0;
     argb.getRGBA(0x78123456, r, g, b, a);
     EXPECT_EQ(r, 0x12u);
     EXPECT_EQ(g, 0x34u);
@@ -128,7 +129,7 @@ TEST(PixelFormatTest, MapsThroughAPalette) {
     PixelFormat index8(SDL_PIXELFORMAT_INDEX8);
     EXPECT_EQ(index8.mapRGB(255, 0, 0, palette), 1u);
     EXPECT_EQ(index8.mapRGBA(0, 0, 0, 255, palette), 0u);
-    Uint8 r = 9, g = 9, b = 9, a = 9;
+    std::uint8_t r = 9, g = 9, b = 9, a = 9;
     index8.getRGB(1, r, g, b, palette);
     EXPECT_EQ(r, 255u);
     EXPECT_EQ(g, 0u);
@@ -150,7 +151,7 @@ TEST(PixelFormatTest, MappingAnInvalidFormatFails) {
     PixelFormat bogus(bogusFormat());
     EXPECT_EQ(bogus.mapRGB(1, 2, 3), 0u);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'format' is invalid");
-    Uint8 r = 9, g = 9, b = 9, a = 9;
+    std::uint8_t r = 9, g = 9, b = 9, a = 9;
     bogus.getRGBA(0xFFFFFFFF, r, g, b, a);
     EXPECT_EQ(r, 0u);
     EXPECT_EQ(g, 0u);

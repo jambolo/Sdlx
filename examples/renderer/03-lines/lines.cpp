@@ -12,6 +12,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -24,18 +25,18 @@ class LinesApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Lines", "1.0", "com.example.renderer-lines");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/renderer/lines", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/renderer/lines", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(640, 480, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         return Result::CONTINUE; /* carry on with the program! */
     }
@@ -80,8 +81,8 @@ class LinesApp : public Sdlx::Application {
             const float x = 320.0f;
             const float y = 95.0f - (size / 2.0f);
             const float r = static_cast<float>(i) * (SDL_PI_F / 180.0f);
-            renderer_.setDrawColor(static_cast<Uint8>(SDL_rand(256)), static_cast<Uint8>(SDL_rand(256)),
-                                   static_cast<Uint8>(SDL_rand(256)), SDL_ALPHA_OPAQUE);
+            renderer_.setDrawColor(static_cast<std::uint8_t>(SDL_rand(256)), static_cast<std::uint8_t>(SDL_rand(256)),
+                                   static_cast<std::uint8_t>(SDL_rand(256)), SDL_ALPHA_OPAQUE);
             renderer_.drawLine(x, y, x + std::cos(r) * size, y + std::sin(r) * size);
         }
 

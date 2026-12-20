@@ -33,9 +33,10 @@ static_assert(!std::is_convertible_v<GPUDevice, bool>, "operator bool must be ex
 namespace {
 
 // Every shader format, so that any available driver is acceptable
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 } // namespace
 
@@ -51,15 +52,15 @@ TEST(GPUDeviceTest, DefaultOwnsNothing) {
 TEST(GPUDeviceTest, AccessorsFailWithoutADevice) {
     GPUDevice d;
     EXPECT_EQ(d.getDriver(), nullptr);
-    EXPECT_EQ(d.getShaderFormats(), SDL_GPU_SHADERFORMAT_INVALID);
+    EXPECT_EQ(d.getShaderFormats(), Sdlx::GPUDevice::ShaderFormat::INVALID);
     EXPECT_FALSE(d.getProperties());
-    EXPECT_FALSE(d.textureSupportsFormat(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTURETYPE_2D,
-                                         SDL_GPU_TEXTUREUSAGE_SAMPLER));
+    EXPECT_FALSE(d.textureSupportsFormat(Sdlx::GPUTextureFormat::R8G8B8A8_UNORM, Sdlx::GPUTextureType::T2D,
+                                         Sdlx::GPUTextureUsageFlags::SAMPLER));
     EXPECT_FALSE(d.acquireCommandBuffer());
     EXPECT_FALSE(d.waitForIdle());
     EXPECT_FALSE(d.setAllowedFramesInFlight(2));
     EXPECT_FALSE(d.claimWindow(Window()));
-    EXPECT_EQ(d.getSwapchainTextureFormat(Window()), SDL_GPU_TEXTUREFORMAT_INVALID);
+    EXPECT_EQ(d.getSwapchainTextureFormat(Window()), Sdlx::GPUTextureFormat::INVALID);
 }
 
 TEST(GPUDeviceTest, DestroyingNothingKeepsTheError) {
@@ -140,7 +141,7 @@ TEST_F(GPUDeviceWithDeviceTest, DescribesTheDevice) {
     }
     EXPECT_TRUE(known) << driver;
     EXPECT_TRUE(GPUDevice::supportsShaderFormats(ALL_FORMATS, driver));
-    EXPECT_NE(device_.getShaderFormats() & ALL_FORMATS, 0u);
+    EXPECT_TRUE(Sdlx::hasAny(device_.getShaderFormats(), ALL_FORMATS));
     EXPECT_TRUE(device_.getProperties());
     EXPECT_FALSE(device_.getProperties().owns());
     EXPECT_EQ(device_.getProperties().get(), SDL_GetGPUDeviceProperties(device_.get()));
@@ -173,9 +174,10 @@ TEST_F(GPUDeviceWithDeviceTest, CreatesADeviceWithProperties) {
 }
 
 TEST_F(GPUDeviceWithDeviceTest, TextureSupport) {
-    EXPECT_TRUE(device_.textureSupportsFormat(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTURETYPE_2D,
-                                              SDL_GPU_TEXTUREUSAGE_SAMPLER));
-    EXPECT_TRUE(device_.textureSupportsSampleCount(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_SAMPLECOUNT_1));
+    EXPECT_TRUE(device_.textureSupportsFormat(Sdlx::GPUTextureFormat::R8G8B8A8_UNORM, Sdlx::GPUTextureType::T2D,
+                                              Sdlx::GPUTextureUsageFlags::SAMPLER));
+    EXPECT_TRUE(
+        device_.textureSupportsSampleCount(Sdlx::GPUTextureFormat::R8G8B8A8_UNORM, Sdlx::GPUDevice::SampleCount::X1));
 }
 
 TEST_F(GPUDeviceWithDeviceTest, AllowedFramesInFlight) {
@@ -277,7 +279,7 @@ class GPUDeviceLifetime : public ::testing::Test {
 
     // The dummy video driver can't give a GPU device a swapchain, so claiming a window fails there and the test skips.
     void claimWindowOrSkip() {
-        window_ = Window("test", 8, 8, SDL_WINDOW_HIDDEN);
+        window_ = Window("test", 8, 8, Sdlx::Window::Flags::HIDDEN);
         ASSERT_TRUE(window_) << SDL_GetError();
         if (!device_.claimWindow(window_)) {
             GTEST_SKIP() << "The video driver can't give a GPU device a swapchain: " << SDL_GetError();
@@ -347,7 +349,9 @@ TEST_F(GPUDeviceLifetime, BorrowOfNothingIsEmpty) {
 
 TEST_F(GPUDeviceLifetime, BorrowedHandlesNeverDestroy) {
     GPUDevice b = GPUDevice::borrow(device_.get());
-    { GPUDevice c = b; }
+    {
+        GPUDevice c = b;
+    }
     b.reset();
     EXPECT_NE(device_.getDriver(), nullptr);
     GPUDevice again = GPUDevice::borrow(device_.get());
@@ -370,7 +374,7 @@ TEST_F(GPUDeviceLifetime, ReleaseDisownsEveryCopy) {
 }
 
 TEST_F(GPUDeviceLifetime, ARefusedClaimKeepsNoShare) {
-    Window w("test", 8, 8, SDL_WINDOW_HIDDEN);
+    Window w("test", 8, 8, Sdlx::Window::Flags::HIDDEN);
     ASSERT_TRUE(w) << SDL_GetError();
     Window dead = Window::borrow(w.get());
     w.reset();

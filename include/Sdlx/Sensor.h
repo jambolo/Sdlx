@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace Sdlx {
@@ -35,8 +36,8 @@ struct SubsystemHoldState;
 //! functions fail. A default-constructed, moved-from or released Sensor, or one whose sensor failed to open, is empty
 //! too.
 //!
-//! Functions report failure with false, 0, -1, SDL_SENSOR_INVALID, or an empty string or vector; call SDL_GetError for
-//! the reason.
+//! Functions report failure with false, 0, -1, Sensor::Type::INVALID, or an empty string or vector; call SDL_GetError
+//! for the reason.
 //!
 //! get returns the SDL_Sensor, for SDL functions that Sensor doesn't provide.
 //!
@@ -46,9 +47,35 @@ struct SubsystemHoldState;
 //! @see SDL_Sensor
 class Sensor {
   public:
+    //! A type of sensor.
+    //!
+    //! @see SDL_SensorType
+    enum class Type : std::underlying_type_t<SDL_SensorType> {
+        //! Returned for an invalid sensor.
+        INVALID = SDL_SENSOR_INVALID,
+        //! Unknown sensor type.
+        UNKNOWN = SDL_SENSOR_UNKNOWN,
+        //! Accelerometer.
+        ACCEL = SDL_SENSOR_ACCEL,
+        //! Gyroscope.
+        GYRO = SDL_SENSOR_GYRO,
+        //! Accelerometer for left Joy-Con controller and Wii nunchuk.
+        ACCEL_L = SDL_SENSOR_ACCEL_L,
+        //! Gyroscope for left Joy-Con controller.
+        GYRO_L = SDL_SENSOR_GYRO_L,
+        //! Accelerometer for right Joy-Con controller.
+        ACCEL_R = SDL_SENSOR_ACCEL_R,
+        //! Gyroscope for right Joy-Con controller.
+        GYRO_R = SDL_SENSOR_GYRO_R,
+        //! The number of sensor types.
+        COUNT = SDL_SENSOR_COUNT,
+    };
+
     Sensor() noexcept = default;
 
     //! Takes ownership of an open sensor.
+    //!
+    //! @see SDL_CloseSensor
     explicit Sensor(SDL_Sensor *sensor) noexcept;
 
     //! Opens a sensor.
@@ -132,7 +159,7 @@ class Sensor {
     //! Returns the type of a sensor.
     //!
     //! @see SDL_GetSensorTypeForID
-    static SDL_SensorType getTypeForID(SDL_SensorID id) noexcept;
+    static Type getTypeForID(SDL_SensorID id) noexcept;
 
     //! Returns the platform-dependent type of a sensor.
     //!
@@ -157,7 +184,7 @@ class Sensor {
     //! Returns the type of the sensor.
     //!
     //! @see SDL_GetSensorType
-    SDL_SensorType getType() const noexcept;
+    Type getType() const noexcept;
 
     //! Returns the platform-dependent type of the sensor.
     //!

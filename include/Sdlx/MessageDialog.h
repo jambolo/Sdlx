@@ -1,5 +1,6 @@
 // A message-box builder.
 #pragma once
+#include "Enums.h"
 #include "Window.h"
 
 #include <SDL3/SDL.h>
@@ -22,22 +23,48 @@ namespace Sdlx {
 //! @see SDL_MessageBoxData, SDL_ShowMessageBox
 class MessageDialog {
   public:
+    //! The kind of a message dialog and the order of its buttons.
+    //!
+    //! @see SDL_MessageBoxFlags
+    enum class Flags : SDL_MessageBoxFlags {
+        //! An error dialog.
+        ERROR_ICON = SDL_MESSAGEBOX_ERROR,
+        //! A warning dialog.
+        WARNING = SDL_MESSAGEBOX_WARNING,
+        //! An informational dialog.
+        INFORMATION = SDL_MESSAGEBOX_INFORMATION,
+        //! The buttons are placed left to right.
+        BUTTONS_LEFT_TO_RIGHT = SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT,
+        //! The buttons are placed right to left.
+        BUTTONS_RIGHT_TO_LEFT = SDL_MESSAGEBOX_BUTTONS_RIGHT_TO_LEFT,
+    };
+
+    //! The keys that choose a message dialog button.
+    //!
+    //! @see SDL_MessageBoxButtonFlags
+    enum class ButtonFlags : SDL_MessageBoxButtonFlags {
+        //! The button is chosen when Return is pressed.
+        RETURN_KEY_DEFAULT = SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,
+        //! The button is chosen when Escape is pressed.
+        ESCAPE_KEY_DEFAULT = SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,
+    };
+
     //! One button of a message box.
     //!
     //! @see SDL_MessageBoxButtonData
     struct Button {
-        int id = 0;                          //!< The value show returns when the user picks this button.
-        std::string text;                    //!< The label, in UTF-8.
-        SDL_MessageBoxButtonFlags flags = 0; //!< SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT or _ESCAPEKEY_DEFAULT, or 0.
+        int id = 0;          //!< The value show returns when the user picks this button.
+        std::string text;    //!< The label, in UTF-8.
+        ButtonFlags flags{}; //!< Which keys choose the button, if any.
     };
 
     MessageDialog() = default;
 
     //! Creates a MessageDialog with a title and a message.
-    MessageDialog(SDL_MessageBoxFlags flags, std::string title, std::string message);
+    MessageDialog(Flags flags, std::string title, std::string message);
 
     //! Sets the kind of message box and the order of its buttons.
-    MessageDialog &setFlags(SDL_MessageBoxFlags flags);
+    MessageDialog &setFlags(Flags flags);
 
     //! Sets the title.
     MessageDialog &setTitle(std::string title);
@@ -46,7 +73,7 @@ class MessageDialog {
     MessageDialog &setMessage(std::string message);
 
     //! Adds a button.
-    MessageDialog &addButton(int id, std::string text, SDL_MessageBoxButtonFlags flags = 0);
+    MessageDialog &addButton(int id, std::string text, ButtonFlags flags = {});
 
     //! Removes every button.
     MessageDialog &clearButtons();
@@ -64,7 +91,7 @@ class MessageDialog {
     MessageDialog &clearParent();
 
     //! Returns the flags.
-    SDL_MessageBoxFlags getFlags() const noexcept;
+    Flags getFlags() const noexcept;
 
     //! Returns the title.
     std::string const &getTitle() const noexcept;
@@ -92,16 +119,16 @@ class MessageDialog {
     //! Shows a message box with an OK button and waits until it closes.
     //!
     //! @see SDL_ShowSimpleMessageBox
-    static bool showSimple(SDL_MessageBoxFlags flags, std::string const &title, std::string const &message) noexcept;
+    static bool showSimple(Flags flags, std::string const &title, std::string const &message) noexcept;
 
     //! Shows a message box with an OK button over a parent window and waits until it closes.
     //!
     //! @see SDL_ShowSimpleMessageBox
-    static bool showSimple(SDL_MessageBoxFlags flags, std::string const &title, std::string const &message,
+    static bool showSimple(Flags flags, std::string const &title, std::string const &message,
                            Window const &parent) noexcept;
 
   private:
-    SDL_MessageBoxFlags flags_ = 0;
+    Flags flags_{};
     std::string title_;
     std::string message_;
     std::vector<Button> buttons_;
@@ -109,5 +136,11 @@ class MessageDialog {
     bool hasParent_ = false;
     SDL_WindowID parentID_ = 0;
 };
+
+//! Lets MessageDialog::Flags values be combined with the bitwise operators.
+template <> struct IsBitmask<MessageDialog::Flags> : std::true_type {};
+
+//! Lets MessageDialog::ButtonFlags values be combined with the bitwise operators.
+template <> struct IsBitmask<MessageDialog::ButtonFlags> : std::true_type {};
 
 } // namespace Sdlx

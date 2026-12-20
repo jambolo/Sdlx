@@ -89,6 +89,7 @@ void GPUFence::reset() noexcept {
 //! @param fence The fence to own. It may be nullptr, which leaves the GPUFence empty.
 //! @warning   Ownership is transferred. Do not call SDL_ReleaseGPUFence on the fence afterward.
 //! @warning   The device must be the device the fence came from.
+//! @see SDL_ReleaseGPUFence
 void GPUFence::reset(GPUDevice const &device, SDL_GPUFence *fence) noexcept {
     if (fence != fence_) {
         GPUFence adopted(device, fence);

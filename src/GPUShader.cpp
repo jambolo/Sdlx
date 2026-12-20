@@ -2,6 +2,7 @@
 
 #include "GPUShaderLoad.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace {
@@ -64,7 +65,7 @@ GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShad
 //! @code{.cpp}
 //! // Reads shaders/sprite.vert.spv on a device that accepts SPIR-V, shaders/sprite.vert.dxil on one that
 //! // accepts DXIL but not SPIR-V, and so on.
-//! GPUShader vertexShader = GPUShader::load(device, "shaders", "sprite.vert", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0, 0, 1);
+//! GPUShader vertexShader = GPUShader::load(device, "shaders", "sprite.vert", GPUShader::Stage::VERTEX, 0, 0, 0, 1);
 //! if (!vertexShader) {
 //!     SDL_Log("Shader loading failed: %s", SDL_GetError());
 //! }
@@ -79,10 +80,10 @@ GPUShader::GPUShader(GPUDevice const &device, SDL_GPUShader *shader, SDL_GPUShad
 //! @param numStorageBuffers The number of storage buffers the shader uses
 //! @param numUniformBuffers The number of uniform buffers the shader uses
 //! @return The shader, or an empty GPUShader on failure; call SDL_GetError for the reason.
-//! @see SDL_CreateGPUShader
+//! @see SDL_GetGPUShaderFormats, SDL_CreateGPUShader
 GPUShader GPUShader::load(GPUDevice const &device, std::string const &directory, std::string const &name,
-                          SDL_GPUShaderStage stage, Uint32 numSamplers, Uint32 numStorageTextures,
-                          Uint32 numStorageBuffers, Uint32 numUniformBuffers) {
+                          GPUShader::Stage stage, std::uint32_t numSamplers, std::uint32_t numStorageTextures,
+                          std::uint32_t numStorageBuffers, std::uint32_t numUniformBuffers) {
     detail::ShaderCode code;
     if (!detail::loadShaderCode(device, directory, name, code)) {
         return GPUShader();
@@ -92,7 +93,7 @@ GPUShader GPUShader::load(GPUDevice const &device, std::string const &directory,
     info.code_size = code.size;
     info.entrypoint = code.entrypoint;
     info.format = code.format;
-    info.stage = stage;
+    info.stage = static_cast<SDL_GPUShaderStage>(stage);
     info.num_samplers = numSamplers;
     info.num_storage_textures = numStorageTextures;
     info.num_storage_buffers = numStorageBuffers;
@@ -110,7 +111,7 @@ GPUShader GPUShader::load(GPUDevice const &device, std::string const &directory,
 //! blobs.spirv = {spriteFragSpirv, sizeof(spriteFragSpirv)};
 //! blobs.dxil = {spriteFragDxil, sizeof(spriteFragDxil)};
 //! // Uses the SPIR-V code if the device accepts SPIR-V, else the DXIL code.
-//! GPUShader fragmentShader = GPUShader::load(device, blobs, SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
+//! GPUShader fragmentShader = GPUShader::load(device, blobs, GPUShader::Stage::FRAGMENT, 1);
 //! @endcode
 //!
 //! @param device The device that creates the shader
@@ -121,10 +122,10 @@ GPUShader GPUShader::load(GPUDevice const &device, std::string const &directory,
 //! @param numStorageBuffers The number of storage buffers the shader uses
 //! @param numUniformBuffers The number of uniform buffers the shader uses
 //! @return The shader, or an empty GPUShader on failure; call SDL_GetError for the reason.
-//! @see SDL_CreateGPUShader
-GPUShader GPUShader::load(GPUDevice const &device, GPUShaderBlobs const &blobs, SDL_GPUShaderStage stage,
-                          Uint32 numSamplers, Uint32 numStorageTextures, Uint32 numStorageBuffers,
-                          Uint32 numUniformBuffers) {
+//! @see SDL_GetGPUShaderFormats, SDL_CreateGPUShader
+GPUShader GPUShader::load(GPUDevice const &device, GPUShaderBlobs const &blobs, GPUShader::Stage stage,
+                          std::uint32_t numSamplers, std::uint32_t numStorageTextures, std::uint32_t numStorageBuffers,
+                          std::uint32_t numUniformBuffers) {
     detail::ShaderCode code;
     if (!detail::selectShaderCode(device, blobs, code)) {
         return GPUShader();
@@ -134,7 +135,7 @@ GPUShader GPUShader::load(GPUDevice const &device, GPUShaderBlobs const &blobs, 
     info.code_size = code.size;
     info.entrypoint = code.entrypoint;
     info.format = code.format;
-    info.stage = stage;
+    info.stage = static_cast<SDL_GPUShaderStage>(stage);
     info.num_samplers = numSamplers;
     info.num_storage_textures = numStorageTextures;
     info.num_storage_buffers = numStorageBuffers;

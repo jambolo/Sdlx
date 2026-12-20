@@ -7,11 +7,17 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
+static_assert(
+    std::is_invocable_r_v<bool, decltype(&Sdlx::Haptic::playRumble), Sdlx::Haptic &, float, std::chrono::milliseconds>,
+    "A rumble's length is a std::chrono duration");
+static_assert(!std::is_invocable_v<decltype(&Sdlx::Haptic::playRumble), Sdlx::Haptic &, float, int>,
+              "A bare number is not a rumble length");
 static_assert(!std::is_copy_constructible_v<Sdlx::Haptic>);
 static_assert(!std::is_copy_assignable_v<Sdlx::Haptic>);
 static_assert(std::is_nothrow_move_constructible_v<Sdlx::Haptic>);
@@ -93,7 +99,7 @@ TEST_F(HapticTest, EmptyMembersFail) {
     expectError();
     EXPECT_EQ(h.getName(), "");
     expectError();
-    EXPECT_EQ(h.getFeatures(), 0u);
+    EXPECT_EQ(h.getFeatures(), Sdlx::Haptic::Features{});
     expectError();
     EXPECT_EQ(h.getMaxEffects(), -1);
     expectError();
@@ -117,7 +123,7 @@ TEST_F(HapticTest, EmptyMembersFail) {
     expectError();
     EXPECT_FALSE(h.initRumble());
     expectError();
-    EXPECT_FALSE(h.playRumble(0.5f, 100));
+    EXPECT_FALSE(h.playRumble(0.5f, std::chrono::milliseconds(100)));
     expectError();
     EXPECT_FALSE(h.stopRumble());
     expectError();

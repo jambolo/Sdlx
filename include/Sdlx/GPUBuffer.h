@@ -1,8 +1,11 @@
 #pragma once
 
+#include "Enums.h"
 #include "GPUDevice.h"
 
 #include <SDL3/SDL.h>
+
+#include <cstdint>
 
 namespace Sdlx {
 
@@ -33,6 +36,24 @@ namespace Sdlx {
 
 class GPUBuffer {
   public:
+    //! The ways a GPU buffer can be used.
+    //!
+    //! @see SDL_GPUBufferUsageFlags
+    enum class UsageFlags : SDL_GPUBufferUsageFlags {
+        //! The buffer is a vertex buffer.
+        VERTEX = SDL_GPU_BUFFERUSAGE_VERTEX,
+        //! The buffer is an index buffer.
+        INDEX = SDL_GPU_BUFFERUSAGE_INDEX,
+        //! The buffer holds indirect draw arguments.
+        INDIRECT = SDL_GPU_BUFFERUSAGE_INDIRECT,
+        //! The buffer can be read as storage in graphics stages.
+        GRAPHICS_STORAGE_READ = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ,
+        //! The buffer can be read as storage in the compute stage.
+        COMPUTE_STORAGE_READ = SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ,
+        //! The buffer can be written as storage in the compute stage.
+        COMPUTE_STORAGE_WRITE = SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE,
+    };
+
     //! Creates a buffer from a description.
     GPUBuffer(GPUDevice const &device, SDL_GPUBufferCreateInfo const &info);
 
@@ -40,8 +61,8 @@ class GPUBuffer {
     GPUBuffer(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info = {}) noexcept;
 
     //! Creates a buffer and fills it with data.
-    [[nodiscard]] static GPUBuffer createWithData(GPUDevice const &device, SDL_GPUBufferUsageFlags usage,
-                                                  void const *data, Uint32 size);
+    [[nodiscard]] static GPUBuffer createWithData(GPUDevice const &device, UsageFlags usage, void const *data,
+                                                  std::uint32_t size);
 
     //! Creates an empty GPUBuffer.
     GPUBuffer() noexcept;
@@ -109,5 +130,8 @@ class GPUBuffer {
     SDL_GPUBuffer *buffer_ = nullptr; // The owned buffer
     SDL_GPUBufferCreateInfo info_;    // Its description, with props 0
 };
+
+//! Lets GPUBuffer::UsageFlags values be combined with the bitwise operators.
+template <> struct IsBitmask<GPUBuffer::UsageFlags> : std::true_type {};
 
 } // namespace Sdlx

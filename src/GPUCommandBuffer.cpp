@@ -2,6 +2,7 @@
 
 #include "GPUCommandBufferState.h"
 
+#include <cstdint>
 #include <new>
 #include <utility>
 
@@ -105,6 +106,8 @@ SDL_GPUCommandBuffer *GPUCommandBuffer::release() noexcept {
 
 //! @details It does what the destructor does: the buffer, if it is unfinished, is cancelled, or submitted if a
 //! swapchain texture was acquired with it.
+//!
+//! @see SDL_CancelGPUCommandBuffer, SDL_SubmitGPUCommandBuffer
 void GPUCommandBuffer::reset() noexcept {
     GPUCommandBuffer empty;
     swap(empty);
@@ -119,6 +122,7 @@ void GPUCommandBuffer::reset() noexcept {
 //! @warning   The duty to submit or cancel the buffer is transferred. Do not call SDL_SubmitGPUCommandBuffer or
 //!            SDL_CancelGPUCommandBuffer on it afterward.
 //! @warning   The device must be the device the buffer came from.
+//! @see SDL_CancelGPUCommandBuffer, SDL_SubmitGPUCommandBuffer
 void GPUCommandBuffer::reset(GPUDevice const &device, SDL_GPUCommandBuffer *commandBuffer) noexcept {
     if (commandBuffer != commandBuffer_) {
         GPUCommandBuffer adopted(device, commandBuffer);
@@ -239,8 +243,9 @@ bool GPUCommandBuffer::cancel() {
 //! @param height Receives the height of the texture, in pixels, or nullptr if it isn't needed
 //! @return true on success, false on failure; call SDL_GetError for the reason. An empty texture isn't a failure.
 //! @note   Call this on the thread that created the window.
-bool GPUCommandBuffer::acquireSwapchainTexture(Window const &window, GPUTexture &texture, Uint32 *width /* = nullptr */,
-                                               Uint32 *height /* = nullptr */) {
+bool GPUCommandBuffer::acquireSwapchainTexture(Window const &window, GPUTexture &texture,
+                                               std::uint32_t *width /* = nullptr */,
+                                               std::uint32_t *height /* = nullptr */) {
     texture.reset();
     endPass();
     std::shared_ptr<detail::GPUCommandBufferState> state = track();
@@ -290,7 +295,8 @@ bool GPUCommandBuffer::acquireSwapchainTexture(Window const &window, GPUTexture 
 //! @return true on success, false on failure; call SDL_GetError for the reason. An empty texture isn't a failure.
 //! @note   Call this on the thread that created the window.
 bool GPUCommandBuffer::waitAndAcquireSwapchainTexture(Window const &window, GPUTexture &texture,
-                                                      Uint32 *width /* = nullptr */, Uint32 *height /* = nullptr */) {
+                                                      std::uint32_t *width /* = nullptr */,
+                                                      std::uint32_t *height /* = nullptr */) {
     texture.reset();
     endPass();
     std::shared_ptr<detail::GPUCommandBufferState> state = track();

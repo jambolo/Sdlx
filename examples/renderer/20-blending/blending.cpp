@@ -33,6 +33,7 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -63,18 +64,18 @@ class BlendingApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Blending", "1.0", "com.example.blending");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/renderer/blending", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < COLS; col++) {
@@ -124,11 +125,11 @@ class BlendingApp : public Sdlx::Application {
     }
 
     Result event(Sdlx::Event const &event) override {
-        if (event.type() == SDL_EVENT_QUIT) {
+        if (event.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS;
         }
 
-        if (event.type() == SDL_EVENT_KEY_DOWN) {
+        if (event.type() == Sdlx::Event::Type::KEY_DOWN) {
             /* UP arrow increase alpha */
             if (event->key.key == SDLK_UP && alpha_ <= 255 - 8) {
                 alpha_ += 8;
@@ -187,10 +188,10 @@ class BlendingApp : public Sdlx::Application {
             SDL_FRect blueDst{panels_[i].x + BLUE_OFFSET, panels_[i].y + BLUE_OFFSET, RECT_SIZE, RECT_SIZE};
 
             /* Apply the current blend mode */
-            const bool supported =
-                redRectTexture_.setBlendMode(blendModes_[i]); /* just make sure the renderer supports this blend mode */
-            greenRectTexture_.setBlendMode(blendModes_[i]);
-            blueRectTexture_.setBlendMode(blendModes_[i]);
+            const bool supported = redRectTexture_.setBlendMode(static_cast<Sdlx::BlendMode>(
+                blendModes_[i])); /* just make sure the renderer supports this blend mode */
+            greenRectTexture_.setBlendMode(static_cast<Sdlx::BlendMode>(blendModes_[i]));
+            blueRectTexture_.setBlendMode(static_cast<Sdlx::BlendMode>(blendModes_[i]));
 
             /* Render textures */
             renderer_.drawTexture(redRectTexture_, nullptr, &redDst);
@@ -222,7 +223,7 @@ class BlendingApp : public Sdlx::Application {
     Sdlx::Texture greenRectTexture_;
     Sdlx::Texture blueRectTexture_;
     std::array<SDL_FRect, ROWS * COLS> panels_{};
-    Uint8 alpha_ = 255;
+    std::uint8_t alpha_ = 255;
     std::array<SDL_BlendMode, ROWS * COLS> blendModes_{/* The default no blending: dstRGB := srcRGB
                                                                                    dstA   := srcA   */
                                                        SDL_BLENDMODE_NONE,

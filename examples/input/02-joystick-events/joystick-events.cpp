@@ -19,22 +19,24 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <deque>
 #include <map>
 #include <string>
 #include <vector>
 
-constexpr Uint64 MOTION_EVENT_COOLDOWN = 40;
+constexpr std::chrono::milliseconds MOTION_EVENT_COOLDOWN{40};
 
 struct EventMessage {
     std::string str;
     SDL_Color color;
-    Uint64 startTicks;
+    std::chrono::steady_clock::time_point startTime;
 };
 
-static char const *hatStateString(Uint8 state) {
+static char const *hatStateString(std::uint8_t state) {
     switch (state) {
     case SDL_HAT_CENTERED:
         return "CENTERED";
@@ -91,23 +93,23 @@ class JoystickEventsApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Input Joystick Events", "1.0", "com.example.input-joystick-events");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::JOYSTICK);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/input/joystick-events", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/input/joystick-events", 640, 480,
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         colors_[0] = {255, 255, 255, 255};
         for (size_t i = 1; i < colors_.size(); i++) {
-            colors_[i].r = static_cast<Uint8>(SDL_rand(255));
-            colors_[i].g = static_cast<Uint8>(SDL_rand(255));
-            colors_[i].b = static_cast<Uint8>(SDL_rand(255));
+            colors_[i].r = static_cast<std::uint8_t>(SDL_rand(255));
+            colors_[i].g = static_cast<std::uint8_t>(SDL_rand(255));
+            colors_[i].b = static_cast<std::uint8_t>(SDL_rand(255));
             colors_[i].a = 255;
         }
 
@@ -118,9 +120,9 @@ class JoystickEventsApp : public Sdlx::Application {
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
     Result event(Sdlx::Event const &event) override {
-        if (event.type() == SDL_EVENT_QUIT) {
+        if (event.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
-        } else if (event.type() == SDL_EVENT_JOYSTICK_ADDED) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_ADDED) {
             /* this event is sent for each hotplugged stick, but also each already-connected joystick when the joystick
                subsystem starts. */
             const SDL_JoystickID which = event->jdevice.which;
@@ -133,20 +135,20 @@ class JoystickEventsApp : public Sdlx::Application {
                            joystick.getName().c_str());
                 joysticks_[which] = std::move(joystick);
             }
-        } else if (event.type() == SDL_EVENT_JOYSTICK_REMOVED) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_REMOVED) {
             const SDL_JoystickID which = event->jdevice.which;
             joysticks_.erase(which); /* the joystick was unplugged, so close it. */
             addMessage(which, "Joystick #%u removed", static_cast<unsigned int>(which));
-        } else if (event.type() == SDL_EVENT_JOYSTICK_AXIS_MOTION) {
-            const Uint64 now = SDL_GetTicks();
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_AXIS_MOTION) {
+            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             if (now >= axisMotionCooldownTime_) {
                 const SDL_JoystickID which = event->jaxis.which;
                 axisMotionCooldownTime_ = now + MOTION_EVENT_COOLDOWN;
                 addMessage(which, "Joystick #%u axis %d -> %d", static_cast<unsigned int>(which),
                            static_cast<int>(event->jaxis.axis), static_cast<int>(event->jaxis.value));
             }
-        } else if (event.type() == SDL_EVENT_JOYSTICK_BALL_MOTION) {
-            const Uint64 now = SDL_GetTicks();
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_BALL_MOTION) {
+            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             if (now >= ballMotionCooldownTime_) {
                 const SDL_JoystickID which = event->jball.which;
                 ballMotionCooldownTime_ = now + MOTION_EVENT_COOLDOWN;
@@ -154,15 +156,16 @@ class JoystickEventsApp : public Sdlx::Application {
                            static_cast<int>(event->jball.ball), static_cast<int>(event->jball.xrel),
                            static_cast<int>(event->jball.yrel));
             }
-        } else if (event.type() == SDL_EVENT_JOYSTICK_HAT_MOTION) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_HAT_MOTION) {
             const SDL_JoystickID which = event->jhat.which;
             addMessage(which, "Joystick #%u hat %d -> %s", static_cast<unsigned int>(which),
                        static_cast<int>(event->jhat.hat), hatStateString(event->jhat.value));
-        } else if ((event.type() == SDL_EVENT_JOYSTICK_BUTTON_UP) || (event.type() == SDL_EVENT_JOYSTICK_BUTTON_DOWN)) {
+        } else if ((event.type() == Sdlx::Event::Type::JOYSTICK_BUTTON_UP) ||
+                   (event.type() == Sdlx::Event::Type::JOYSTICK_BUTTON_DOWN)) {
             const SDL_JoystickID which = event->jbutton.which;
             addMessage(which, "Joystick #%u button %d -> %s", static_cast<unsigned int>(which),
                        static_cast<int>(event->jbutton.button), event->jbutton.down ? "PRESSED" : "RELEASED");
-        } else if (event.type() == SDL_EVENT_JOYSTICK_BATTERY_UPDATED) {
+        } else if (event.type() == Sdlx::Event::Type::JOYSTICK_BATTERY_UPDATED) {
             const SDL_JoystickID which = event->jbattery.which;
             addMessage(which, "Joystick #%u battery -> %s - %d%%", static_cast<unsigned int>(which),
                        batteryStateString(event->jbattery.state), event->jbattery.percent);
@@ -173,8 +176,9 @@ class JoystickEventsApp : public Sdlx::Application {
 
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
-        const Uint64 now = SDL_GetTicks();
-        const float msgLifetime = 3500.0f; /* milliseconds a message lives for. */
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        const std::chrono::duration<float> msgLifetime =
+            std::chrono::milliseconds{3500}; /* how long a message lives. */
         float prevY = 0.0f;
         int winw = 640, winh = 480;
 
@@ -185,7 +189,7 @@ class JoystickEventsApp : public Sdlx::Application {
         auto &messages = messages_;
         for (size_t i = 0; i < messages.size();) {
             EventMessage &msg = messages[i];
-            const float lifePercent = static_cast<float>(now - msg.startTicks) / msgLifetime;
+            const float lifePercent = std::chrono::duration<float>(now - msg.startTime) / msgLifetime;
             if (lifePercent >= 1.0f) { /* msg is done. */
                 messages.erase(messages.begin() + static_cast<std::ptrdiff_t>(i));
                 continue;
@@ -194,12 +198,12 @@ class JoystickEventsApp : public Sdlx::Application {
             const float x = (static_cast<float>(winw) - (msg.str.size() * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE)) / 2.0f;
             const float y = static_cast<float>(winh) * lifePercent;
             if ((prevY != 0.0f) && ((prevY - y) < static_cast<float>(SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE))) {
-                msg.startTicks = now;
+                msg.startTime = now;
                 break; // wait for the previous message to tick up a little.
             }
 
             renderer_.setDrawColor(msg.color.r, msg.color.g, msg.color.b,
-                                   static_cast<Uint8>(static_cast<float>(msg.color.a) * (1.0f - lifePercent)));
+                                   static_cast<std::uint8_t>(static_cast<float>(msg.color.a) * (1.0f - lifePercent)));
             renderer_.drawDebugText(x, y, msg.str.c_str());
 
             prevY = y;
@@ -220,8 +224,9 @@ class JoystickEventsApp : public Sdlx::Application {
     std::map<SDL_JoystickID, Sdlx::Joystick> joysticks_; /* the opened joysticks, which close with the app. */
     std::array<SDL_Color, 64> colors_;
     std::deque<EventMessage> messages_;
-    Uint64 axisMotionCooldownTime_ = 0; /* these are spammy, only show every X milliseconds. */
-    Uint64 ballMotionCooldownTime_ = 0;
+    std::chrono::steady_clock::time_point
+        axisMotionCooldownTime_; /* these are spammy, only show every X milliseconds. */
+    std::chrono::steady_clock::time_point ballMotionCooldownTime_;
 };
 
 void JoystickEventsApp::addMessage(SDL_JoystickID jid, char const *fmt, ...) {
@@ -231,7 +236,7 @@ void JoystickEventsApp::addMessage(SDL_JoystickID jid, char const *fmt, ...) {
     std::vsnprintf(str, sizeof(str), fmt, ap);
     va_end(ap);
 
-    messages_.push_back({str, colors_[static_cast<size_t>(jid) % colors_.size()], SDL_GetTicks()});
+    messages_.push_back({str, colors_[static_cast<size_t>(jid) % colors_.size()], std::chrono::steady_clock::now()});
 }
 
 SDLX_APPLICATION_MAIN(JoystickEventsApp)

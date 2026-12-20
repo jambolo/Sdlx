@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <thread>
@@ -28,7 +29,7 @@ class EventWatchWithEventsTest : public ::testing::Test {
   protected:
     void SetUp() override {
         ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
-        Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+        Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     }
 
     void TearDown() override {
@@ -42,7 +43,7 @@ class EventWatchLifetime : public ::testing::Test {
   protected:
     void SetUp() override {
         ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
-        Event::flush(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+        Event::flush(Sdlx::Event::Type::FIRST, Sdlx::Event::Type::LAST);
     }
 
     void TearDown() override {
@@ -75,11 +76,11 @@ TEST(EventWatchTest, RefusesAnEmptyFunction) {
 }
 
 TEST_F(EventWatchWithEventsTest, SeesPushedEvents) {
-    std::vector<Uint32> types;
-    std::vector<Sint32> codes;
+    std::vector<Sdlx::Event::Type> types;
+    std::vector<std::int32_t> codes;
     EventWatch w([&](Event const &e) {
         types.push_back(e.type());
-        if (e.type() == SDL_EVENT_USER) {
+        if (e.type() == Sdlx::Event::Type::USER) {
             codes.push_back(e->user.code);
         }
     });
@@ -89,11 +90,11 @@ TEST_F(EventWatchWithEventsTest, SeesPushedEvents) {
     raw.type = SDL_EVENT_USER;
     raw.user.code = 7;
     EXPECT_TRUE(Event(raw).push());
-    EXPECT_TRUE(Event(SDL_EVENT_QUIT).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::QUIT).push());
 
-    EXPECT_EQ(types, (std::vector<Uint32>{SDL_EVENT_USER, SDL_EVENT_QUIT}));
-    EXPECT_EQ(codes, (std::vector<Sint32>{7}));
-    EXPECT_TRUE(Event::has(SDL_EVENT_USER));
+    EXPECT_EQ(types, (std::vector<Sdlx::Event::Type>{Sdlx::Event::Type::USER, Sdlx::Event::Type::QUIT}));
+    EXPECT_EQ(codes, (std::vector<std::int32_t>{7}));
+    EXPECT_TRUE(Event::has(Sdlx::Event::Type::USER));
 }
 
 TEST_F(EventWatchWithEventsTest, StopsWhenDestroyed) {
@@ -101,11 +102,11 @@ TEST_F(EventWatchWithEventsTest, StopsWhenDestroyed) {
     {
         EventWatch w([&count](Event const &) { ++count; });
         ASSERT_TRUE(w);
-        EXPECT_TRUE(Event(SDL_EVENT_USER).push());
+        EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
         EXPECT_EQ(count, 1);
     }
 
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
     EXPECT_EQ(count, 1);
 }
 
@@ -117,7 +118,7 @@ TEST_F(EventWatchWithEventsTest, ResetStops) {
     w.reset();
 
     EXPECT_FALSE(w);
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
     EXPECT_EQ(count, 0);
 }
 
@@ -129,13 +130,13 @@ TEST_F(EventWatchWithEventsTest, MoveKeepsTheWatch) {
 
     EXPECT_FALSE(a); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     EXPECT_TRUE(b);
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
     EXPECT_EQ(countA, 1);
 
     EventWatch c([&countC](Event const &) { ++countC; });
     b = std::move(c);
 
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
     EXPECT_EQ(countA, 1);
     EXPECT_EQ(countC, 1);
 }
@@ -146,7 +147,7 @@ TEST_F(EventWatchWithEventsTest, SeveralWatchesAllSeeTheEvent) {
     EventWatch w1([&count1](Event const &) { ++count1; });
     EventWatch w2([&count2](Event const &) { ++count2; });
 
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
 
     EXPECT_EQ(count1, 1);
     EXPECT_EQ(count2, 1);
@@ -160,11 +161,11 @@ TEST_F(EventWatchWithEventsTest, WatchCanEndItselfDuringACall) {
         w.reset();
     });
 
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
     EXPECT_EQ(calls, 1);
     EXPECT_FALSE(w.has_value());
 
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
     EXPECT_EQ(calls, 1);
 }
 
@@ -176,7 +177,7 @@ TEST_F(EventWatchWithEventsTest, RunsOnThePushingThread) {
     std::thread::id pusherId;
     std::thread pusher([&pusherId] {
         pusherId = std::this_thread::get_id();
-        Event(SDL_EVENT_USER).push();
+        Event(Sdlx::Event::Type::USER).push();
     });
     pusher.join();
 
@@ -192,7 +193,7 @@ TEST_F(EventWatchLifetime, DroppedWhenEventsQuit) {
     SDL_QuitSubSystem(SDL_INIT_EVENTS);
     ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_EVENTS)) << SDL_GetError();
 
-    EXPECT_TRUE(Event(SDL_EVENT_USER).push());
+    EXPECT_TRUE(Event(Sdlx::Event::Type::USER).push());
     EXPECT_EQ(count, 0);
     EXPECT_TRUE(w);
 

@@ -1,5 +1,6 @@
 #include "GPUGraphicsPipelineBuilder.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace Sdlx {
@@ -34,12 +35,12 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::fragmentShader(GPUShader
 }
 
 //! @details The primitive type says how the vertices form points, lines or triangles. The default is
-//! SDL_GPU_PRIMITIVETYPE_TRIANGLELIST.
+//! GPUGraphicsPipelineBuilder::PrimitiveType::TRIANGLE_LIST.
 //!
 //! @param type The primitive type
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::primitiveType(SDL_GPUPrimitiveType type) {
-    info_.primitive_type = type;
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::primitiveType(GPUGraphicsPipelineBuilder::PrimitiveType type) {
+    info_.primitive_type = static_cast<SDL_GPUPrimitiveType>(type);
     return *this;
 }
 
@@ -61,12 +62,13 @@ GPUGraphicsPipelineBuilder::vertexBuffer(SDL_GPUVertexBufferDescription const &d
 //! @param pitch The size in bytes of one element
 //! @param inputRate Whether the buffer advances per vertex or per instance
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexBuffer(Uint32 slot, Uint32 pitch,
-                                                                     SDL_GPUVertexInputRate inputRate) {
+GPUGraphicsPipelineBuilder &
+GPUGraphicsPipelineBuilder::vertexBuffer(std::uint32_t slot, std::uint32_t pitch,
+                                         GPUGraphicsPipelineBuilder::VertexInputRate inputRate) {
     SDL_GPUVertexBufferDescription description{};
     description.slot = slot;
     description.pitch = pitch;
-    description.input_rate = inputRate;
+    description.input_rate = static_cast<SDL_GPUVertexInputRate>(inputRate);
     description.instance_step_rate = 0;
     vertexBuffers_.push_back(description);
     return *this;
@@ -89,13 +91,14 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexAttribute(SDL_GPUV
 //! @param format The element format
 //! @param offset The byte offset of the attribute in the element
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::vertexAttribute(Uint32 location, Uint32 bufferSlot,
-                                                                        SDL_GPUVertexElementFormat format,
-                                                                        Uint32 offset) {
+GPUGraphicsPipelineBuilder &
+GPUGraphicsPipelineBuilder::vertexAttribute(std::uint32_t location, std::uint32_t bufferSlot,
+                                            GPUGraphicsPipelineBuilder::VertexElementFormat format,
+                                            std::uint32_t offset) {
     SDL_GPUVertexAttribute attribute{};
     attribute.location = location;
     attribute.buffer_slot = bufferSlot;
-    attribute.format = format;
+    attribute.format = static_cast<SDL_GPUVertexElementFormat>(format);
     attribute.offset = offset;
     vertexAttributes_.push_back(attribute);
     return *this;
@@ -138,10 +141,10 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencil(SDL_GPUDept
 //! @param format The texture format of the target, such as GPUDevice::getSwapchainTextureFormat for a window
 //! @param blend The blend state of the target; the default does not blend
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::colorTarget(SDL_GPUTextureFormat format,
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::colorTarget(GPUTextureFormat format,
                                                                     SDL_GPUColorTargetBlendState const &blend) {
     SDL_GPUColorTargetDescription description{};
-    description.format = format;
+    description.format = static_cast<SDL_GPUTextureFormat>(format);
     description.blend_state = blend;
     colorTargets_.push_back(description);
     return *this;
@@ -151,8 +154,8 @@ GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::colorTarget(SDL_GPUTextu
 //!
 //! @param format The texture format of the depth-stencil target
 //! @return This builder.
-GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencilFormat(SDL_GPUTextureFormat format) {
-    info_.target_info.depth_stencil_format = format;
+GPUGraphicsPipelineBuilder &GPUGraphicsPipelineBuilder::depthStencilFormat(GPUTextureFormat format) {
+    info_.target_info.depth_stencil_format = static_cast<SDL_GPUTextureFormat>(format);
     info_.target_info.has_depth_stencil_target = true;
     return *this;
 }
@@ -176,11 +179,11 @@ SDL_GPUGraphicsPipelineCreateInfo GPUGraphicsPipelineBuilder::getInfo() const no
     info.vertex_shader = vertexShader_.get();
     info.fragment_shader = fragmentShader_.get();
     info.vertex_input_state.vertex_buffer_descriptions = vertexBuffers_.empty() ? nullptr : vertexBuffers_.data();
-    info.vertex_input_state.num_vertex_buffers = static_cast<Uint32>(vertexBuffers_.size());
+    info.vertex_input_state.num_vertex_buffers = static_cast<std::uint32_t>(vertexBuffers_.size());
     info.vertex_input_state.vertex_attributes = vertexAttributes_.empty() ? nullptr : vertexAttributes_.data();
-    info.vertex_input_state.num_vertex_attributes = static_cast<Uint32>(vertexAttributes_.size());
+    info.vertex_input_state.num_vertex_attributes = static_cast<std::uint32_t>(vertexAttributes_.size());
     info.target_info.color_target_descriptions = colorTargets_.empty() ? nullptr : colorTargets_.data();
-    info.target_info.num_color_targets = static_cast<Uint32>(colorTargets_.size());
+    info.target_info.num_color_targets = static_cast<std::uint32_t>(colorTargets_.size());
     info.props = 0;
     return info;
 }

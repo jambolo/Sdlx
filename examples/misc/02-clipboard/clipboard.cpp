@@ -14,8 +14,10 @@
 #include <Sdlx/Window.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -32,18 +34,18 @@ class ClipboardApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Misc Clipboard", "1.0", "com.example.misc-clipboard");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/misc/clipboard", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/misc/clipboard", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(640, 480, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         calculateCurrentTimeString();
 
@@ -73,15 +75,15 @@ class ClipboardApp : public Sdlx::Application {
         /* the event is read-only, so convert a copy of it to drawing coordinates. */
         Sdlx::Event converted = event;
         renderer_.convertEventToRenderCoordinates(converted);
-        if (converted.type() == SDL_EVENT_QUIT) {
+        if (converted.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
-        } else if (converted.type() == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+        } else if (converted.type() == Sdlx::Event::Type::MOUSE_BUTTON_DOWN) {
             if (converted->button.button == SDL_BUTTON_LEFT) {
                 const SDL_FPoint p = {converted->button.x, converted->button.y};
                 copyPressed_ = SDL_PointInRectFloat(&p, &copyButtonRect_);
                 pastePressed_ = SDL_PointInRectFloat(&p, &pasteButtonRect_);
             }
-        } else if (converted.type() == SDL_EVENT_MOUSE_BUTTON_UP) {
+        } else if (converted.type() == Sdlx::Event::Type::MOUSE_BUTTON_UP) {
             if (converted->button.button == SDL_BUTTON_LEFT) {
                 const SDL_FPoint p = {converted->button.x, converted->button.y};
                 if (copyPressed_ && SDL_PointInRectFloat(&p, &copyButtonRect_)) {
@@ -162,16 +164,16 @@ class ClipboardApp : public Sdlx::Application {
 
   private:
     void calculateCurrentTimeString() {
-        SDL_Time ticks = 0;
-        SDL_DateTime dt;
-        if (!SDL_GetCurrentTime(&ticks) || !SDL_TimeToDateTime(ticks, &dt, true)) {
+        std::time_t const now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+        std::tm const *dt = std::localtime(&now);
+        if (!dt) {
             std::snprintf(currentTime_, sizeof(currentTime_), "(Don't know the current time, sorry.)");
         } else {
             static char const *month[12] = {"January", "February", "March",     "April",   "May",      "June",
                                             "July",    "August",   "September", "October", "November", "December"};
             static char const *day[7] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-            std::snprintf(currentTime_, sizeof(currentTime_), "%s, %s %d, %d   %02d:%02d:%02d", day[dt.day_of_week],
-                          month[dt.month - 1], dt.day, dt.year, dt.hour, dt.minute, dt.second);
+            std::snprintf(currentTime_, sizeof(currentTime_), "%s, %s %d, %d   %02d:%02d:%02d", day[dt->tm_wday],
+                          month[dt->tm_mon], dt->tm_mday, dt->tm_year + 1900, dt->tm_hour, dt->tm_min, dt->tm_sec);
         }
     }
 

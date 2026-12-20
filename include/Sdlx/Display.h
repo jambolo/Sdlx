@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace Sdlx {
@@ -30,6 +31,22 @@ namespace Sdlx {
 //! @see SDL_DisplayID
 class Display {
   public:
+    //! The orientation of a display.
+    //!
+    //! @see SDL_DisplayOrientation
+    enum class Orientation : std::underlying_type_t<SDL_DisplayOrientation> {
+        //! The display orientation can't be determined.
+        UNKNOWN = SDL_ORIENTATION_UNKNOWN,
+        //! The display is in landscape mode, with the right side up, relative to portrait mode.
+        LANDSCAPE = SDL_ORIENTATION_LANDSCAPE,
+        //! The display is in landscape mode, with the left side up, relative to portrait mode.
+        LANDSCAPE_FLIPPED = SDL_ORIENTATION_LANDSCAPE_FLIPPED,
+        //! The display is in portrait mode.
+        PORTRAIT = SDL_ORIENTATION_PORTRAIT,
+        //! The display is in portrait mode, upside down.
+        PORTRAIT_FLIPPED = SDL_ORIENTATION_PORTRAIT_FLIPPED,
+    };
+
     constexpr Display() noexcept = default;
 
     //! Creates a Display from a display ID.
@@ -133,17 +150,21 @@ class Display {
     //!
     //! The natural orientation is the one the display has when it is not rotated.
     //!
-    //! @return The orientation, or SDL_ORIENTATION_UNKNOWN on failure.
+    //! @return The orientation, or Display::Orientation::UNKNOWN on failure.
     //! @see SDL_GetNaturalDisplayOrientation
-    SDL_DisplayOrientation getNaturalOrientation() const noexcept { return SDL_GetNaturalDisplayOrientation(get()); }
+    Orientation getNaturalOrientation() const noexcept {
+        return static_cast<Orientation>(SDL_GetNaturalDisplayOrientation(get()));
+    }
 
     //! Returns the current orientation of the display.
     //!
     //! The orientation changes when the display is rotated.
     //!
-    //! @return The orientation, or SDL_ORIENTATION_UNKNOWN if it isn't available.
+    //! @return The orientation, or Display::Orientation::UNKNOWN if it isn't available.
     //! @see SDL_GetCurrentDisplayOrientation
-    SDL_DisplayOrientation getCurrentOrientation() const noexcept { return SDL_GetCurrentDisplayOrientation(get()); }
+    Orientation getCurrentOrientation() const noexcept {
+        return static_cast<Orientation>(SDL_GetCurrentDisplayOrientation(get()));
+    }
 
     //! Returns the content scale of the display.
     //!
@@ -164,7 +185,7 @@ class Display {
     //!
     //! @par Example
     //! @code{.cpp}
-    //! Subsystem video(SDL_INIT_VIDEO);
+    //! Subsystem video(InitFlags::VIDEO);
     //! for (Display const &display : Display::getAll())
     //! {
     //!     if (display.getProperties().getBoolean(SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN))

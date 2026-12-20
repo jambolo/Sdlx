@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "Enums.h"
+
 #include <SDL3/SDL.h>
 
 #include <cstdint>
@@ -20,7 +22,7 @@ namespace Sdlx {
 //! @code{.cpp}
 //! int main(int, char *[])
 //! {
-//!     Session session(SDL_INIT_VIDEO); // Video stays initialized until session is destroyed.
+//!     Session session(InitFlags::VIDEO); // Video stays initialized until session is destroyed.
 //!     Window window("Hello", 640, 480);
 //!     eventLoop();
 //!     return 0;
@@ -42,7 +44,7 @@ namespace Sdlx {
 class Session {
   public:
     //! Initializes SDL and a set of subsystems.
-    explicit Session(SDL_InitFlags flags = 0) noexcept;
+    explicit Session(InitFlags flags = {}) noexcept;
 
     Session(Session const &) = delete;
 

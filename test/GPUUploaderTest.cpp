@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <optional>
 #include <type_traits>
@@ -29,22 +30,23 @@ static_assert(GPUUploader::DEFAULT_CHUNK_SIZE == 4 * 1024 * 1024, "The default c
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
-std::vector<Uint8> pattern(Uint32 count, Uint32 seed = 3) {
-    std::vector<Uint8> bytes(count);
-    for (Uint32 i = 0; i < count; ++i) {
-        bytes[i] = static_cast<Uint8>(i * 5 + seed);
+std::vector<std::uint8_t> pattern(std::uint32_t count, std::uint32_t seed = 3) {
+    std::vector<std::uint8_t> bytes(count);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        bytes[i] = static_cast<std::uint8_t>(i * 5 + seed);
     }
     return bytes;
 }
 
 // Downloads a whole buffer through the GPUCopyPass overloads that take Sdlx objects
-std::vector<Uint8> downloadBuffer(GPUDevice &device, GPUBuffer const &buffer, Uint32 size) {
+std::vector<std::uint8_t> downloadBuffer(GPUDevice &device, GPUBuffer const &buffer, std::uint32_t size) {
     GPUTransferBuffer download(device, SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size, 0});
-    std::vector<Uint8> result;
+    std::vector<std::uint8_t> result;
     if (!download) {
         return result;
     }
@@ -66,15 +68,15 @@ std::vector<Uint8> downloadBuffer(GPUDevice &device, GPUBuffer const &buffer, Ui
     if (!map) {
         return result;
     }
-    result.assign(static_cast<Uint8 *>(map.data()), static_cast<Uint8 *>(map.data()) + size);
+    result.assign(static_cast<std::uint8_t *>(map.data()), static_cast<std::uint8_t *>(map.data()) + size);
     return result;
 }
 
 // Downloads a whole 2D texture level 0
-std::vector<Uint8> downloadTexture(GPUDevice &device, GPUTexture const &texture, Uint32 width, Uint32 height,
-                                   Uint32 size) {
+std::vector<std::uint8_t> downloadTexture(GPUDevice &device, GPUTexture const &texture, std::uint32_t width,
+                                          std::uint32_t height, std::uint32_t size) {
     GPUTransferBuffer download(device, SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size, 0});
-    std::vector<Uint8> result;
+    std::vector<std::uint8_t> result;
     if (!download) {
         return result;
     }
@@ -103,14 +105,15 @@ std::vector<Uint8> downloadTexture(GPUDevice &device, GPUTexture const &texture,
     if (!map) {
         return result;
     }
-    result.assign(static_cast<Uint8 *>(map.data()), static_cast<Uint8 *>(map.data()) + size);
+    result.assign(static_cast<std::uint8_t *>(map.data()), static_cast<std::uint8_t *>(map.data()) + size);
     return result;
 }
 
 // Downloads size bytes of a buffer starting at an offset
-std::vector<Uint8> downloadBufferRange(GPUDevice &device, GPUBuffer const &buffer, Uint32 offset, Uint32 size) {
+std::vector<std::uint8_t> downloadBufferRange(GPUDevice &device, GPUBuffer const &buffer, std::uint32_t offset,
+                                              std::uint32_t size) {
     GPUTransferBuffer download(device, SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size, 0});
-    std::vector<Uint8> result;
+    std::vector<std::uint8_t> result;
     if (!download) {
         return result;
     }
@@ -132,15 +135,15 @@ std::vector<Uint8> downloadBufferRange(GPUDevice &device, GPUBuffer const &buffe
     if (!map) {
         return result;
     }
-    result.assign(static_cast<Uint8 *>(map.data()), static_cast<Uint8 *>(map.data()) + size);
+    result.assign(static_cast<std::uint8_t *>(map.data()), static_cast<std::uint8_t *>(map.data()) + size);
     return result;
 }
 
 // Downloads a region of an RGBA8 texture, tightly packed
-std::vector<Uint8> downloadRegion(GPUDevice &device, GPUTexture const &texture, SDL_GPUTextureRegion region) {
-    Uint32 const size = region.w * region.h * region.d * 4;
+std::vector<std::uint8_t> downloadRegion(GPUDevice &device, GPUTexture const &texture, SDL_GPUTextureRegion region) {
+    std::uint32_t const size = region.w * region.h * region.d * 4;
     GPUTransferBuffer download(device, SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size, 0});
-    std::vector<Uint8> result;
+    std::vector<std::uint8_t> result;
     if (!download) {
         return result;
     }
@@ -165,12 +168,12 @@ std::vector<Uint8> downloadRegion(GPUDevice &device, GPUTexture const &texture, 
     if (!map) {
         return result;
     }
-    result.assign(static_cast<Uint8 *>(map.data()), static_cast<Uint8 *>(map.data()) + size);
+    result.assign(static_cast<std::uint8_t *>(map.data()), static_cast<std::uint8_t *>(map.data()) + size);
     return result;
 }
 
-SDL_GPUTextureCreateInfo textureInfo(Uint32 dim, SDL_GPUTextureType type = SDL_GPU_TEXTURETYPE_2D, Uint32 layers = 1,
-                                     Uint32 levels = 1) {
+SDL_GPUTextureCreateInfo textureInfo(std::uint32_t dim, SDL_GPUTextureType type = SDL_GPU_TEXTURETYPE_2D,
+                                     std::uint32_t layers = 1, std::uint32_t levels = 1) {
     SDL_GPUTextureCreateInfo info{};
     info.type = type;
     info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -182,7 +185,7 @@ SDL_GPUTextureCreateInfo textureInfo(Uint32 dim, SDL_GPUTextureType type = SDL_G
     return info;
 }
 
-SDL_GPUTextureRegion fullRegion(Uint32 dim) {
+SDL_GPUTextureRegion fullRegion(std::uint32_t dim) {
     SDL_GPUTextureRegion region{};
     region.w = dim;
     region.h = dim;
@@ -190,7 +193,9 @@ SDL_GPUTextureRegion fullRegion(Uint32 dim) {
     return region;
 }
 
-SDL_GPUBufferCreateInfo bufferInfo(Uint32 size) { return SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_VERTEX, size, 0}; }
+SDL_GPUBufferCreateInfo bufferInfo(std::uint32_t size) {
+    return SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_VERTEX, size, 0};
+}
 
 // Like the lifetime tests of the other GPU classes: no video subsystem, and each test ends with SDL fully quit
 class GPUUploaderLifetime : public ::testing::Test {
@@ -256,7 +261,7 @@ TEST(GPUUploaderTest, EmptyUploaderFails) {
     GPUBuffer buffer;
     GPUTexture texture;
     GPUCommandBuffer commands;
-    Uint8 byte = 0;
+    std::uint8_t byte = 0;
     SDL_GPUTextureRegion region{};
     region.w = region.h = region.d = 1;
 
@@ -289,8 +294,8 @@ TEST(GPUUploaderSdlBehavior, TransferBufferReleasedAfterRecordingStillUploads) {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
-        constexpr Uint32 SIZE = 256;
-        std::vector<Uint8> const data = pattern(SIZE);
+        constexpr std::uint32_t SIZE = 256;
+        std::vector<std::uint8_t> const data = pattern(SIZE);
         GPUBuffer buffer(device, SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_VERTEX, SIZE, 0});
         GPUTransferBuffer transfer(device,
                                    SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, SIZE, 0});
@@ -318,10 +323,10 @@ TEST(GPUUploaderSdlBehavior, TransferBufferReleasedAfterRecordingStillUploads) {
 }
 
 TEST_F(GPUUploaderWithDeviceTest, UploadsABuffer) {
-    constexpr Uint32 SIZE = 256;
+    constexpr std::uint32_t SIZE = 256;
     GPUBuffer buffer(device_, SDL_GPUBufferCreateInfo{SDL_GPU_BUFFERUSAGE_VERTEX, SIZE, 0});
     ASSERT_TRUE(buffer) << SDL_GetError();
-    std::vector<Uint8> const data = pattern(SIZE);
+    std::vector<std::uint8_t> const data = pattern(SIZE);
     GPUUploader uploader(device_);
     ASSERT_TRUE(uploader.queueBuffer(buffer, 0, data.data(), SIZE)) << SDL_GetError();
     EXPECT_EQ(uploader.getPendingCount(), 1u);
@@ -332,8 +337,8 @@ TEST_F(GPUUploaderWithDeviceTest, UploadsABuffer) {
 }
 
 TEST_F(GPUUploaderWithDeviceTest, UploadsATexture) {
-    constexpr Uint32 DIM = 8;
-    constexpr Uint32 SIZE = DIM * DIM * 4;
+    constexpr std::uint32_t DIM = 8;
+    constexpr std::uint32_t SIZE = DIM * DIM * 4;
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
     info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -344,7 +349,7 @@ TEST_F(GPUUploaderWithDeviceTest, UploadsATexture) {
     info.num_levels = 1;
     GPUTexture texture(device_, info);
     ASSERT_TRUE(texture) << SDL_GetError();
-    std::vector<Uint8> const pixels = pattern(SIZE, 7);
+    std::vector<std::uint8_t> const pixels = pattern(SIZE, 7);
     GPUUploader uploader(device_);
     SDL_GPUTextureRegion region{};
     region.w = DIM;
@@ -358,7 +363,7 @@ TEST_F(GPUUploaderWithDeviceTest, UploadsATexture) {
 TEST_F(GPUUploaderWithDeviceTest, UploadsAtABufferOffset) {
     GPUBuffer buffer(device_, bufferInfo(256));
     ASSERT_TRUE(buffer) << SDL_GetError();
-    std::vector<Uint8> const data = pattern(64);
+    std::vector<std::uint8_t> const data = pattern(64);
     GPUUploader uploader(device_);
     ASSERT_TRUE(uploader.queueBuffer(buffer, 128, data.data(), 64)) << SDL_GetError();
     ASSERT_TRUE(uploader.submitAndWait()) << SDL_GetError();
@@ -376,7 +381,7 @@ TEST_F(GPUUploaderWithDeviceTest, UploadsATextureRegionAtALayerAndMipLevel) {
     region.w = 2;
     region.h = 2;
     region.d = 1;
-    std::vector<Uint8> const pixels = pattern(2 * 2 * 4, 11);
+    std::vector<std::uint8_t> const pixels = pattern(2 * 2 * 4, 11);
     GPUUploader uploader(device_);
     ASSERT_TRUE(uploader.queueTexture(texture, region, pixels.data())) << SDL_GetError();
     ASSERT_TRUE(uploader.submitAndWait()) << SDL_GetError();
@@ -387,8 +392,8 @@ TEST_F(GPUUploaderWithDeviceTest, MixedUploadsShareOneTransferBuffer) {
     GPUBuffer buffer(device_, bufferInfo(128));
     GPUTexture texture(device_, textureInfo(4));
     ASSERT_TRUE(buffer && texture) << SDL_GetError();
-    std::vector<Uint8> const data = pattern(128);
-    std::vector<Uint8> const pixels = pattern(4 * 4 * 4, 9);
+    std::vector<std::uint8_t> const data = pattern(128);
+    std::vector<std::uint8_t> const pixels = pattern(4 * 4 * 4, 9);
     GPUUploader uploader(device_);
     ASSERT_TRUE(uploader.queueBuffer(buffer, 0, data.data(), 128)) << SDL_GetError();
     ASSERT_TRUE(uploader.queueTexture(texture, fullRegion(4), pixels.data())) << SDL_GetError();
@@ -402,9 +407,9 @@ TEST_F(GPUUploaderWithDeviceTest, MixedUploadsShareOneTransferBuffer) {
 TEST_F(GPUUploaderWithDeviceTest, SmallChunkSizeUsesSeveralTransferBuffers) {
     GPUBuffer buffer(device_, bufferInfo(256));
     ASSERT_TRUE(buffer) << SDL_GetError();
-    std::vector<Uint8> const data = pattern(192);
+    std::vector<std::uint8_t> const data = pattern(192);
     GPUUploader uploader(device_, 64);
-    for (Uint32 i = 0; i < 4; ++i) {
+    for (std::uint32_t i = 0; i < 4; ++i) {
         ASSERT_TRUE(uploader.queueBuffer(buffer, i * 48, data.data() + i * 48, 48)) << SDL_GetError();
     }
     EXPECT_GT(uploader.getTransferBufferCount(), 1u);
@@ -415,12 +420,12 @@ TEST_F(GPUUploaderWithDeviceTest, SmallChunkSizeUsesSeveralTransferBuffers) {
 TEST_F(GPUUploaderWithDeviceTest, CopiesCallerMemoryAtQueueTime) {
     GPUBuffer buffer(device_, bufferInfo(256));
     ASSERT_TRUE(buffer) << SDL_GetError();
-    std::vector<Uint8> const expected = pattern(256);
+    std::vector<std::uint8_t> const expected = pattern(256);
     GPUUploader uploader(device_);
     {
-        std::vector<Uint8> data = expected;
+        std::vector<std::uint8_t> data = expected;
         ASSERT_TRUE(uploader.queueBuffer(buffer, 0, data.data(), 256)) << SDL_GetError();
-        std::fill(data.begin(), data.end(), Uint8(0xAA));
+        std::fill(data.begin(), data.end(), std::uint8_t(0xAA));
     }
     ASSERT_TRUE(uploader.submitAndWait()) << SDL_GetError();
     EXPECT_EQ(downloadBuffer(device_, buffer, 256), expected);
@@ -429,10 +434,10 @@ TEST_F(GPUUploaderWithDeviceTest, CopiesCallerMemoryAtQueueTime) {
 TEST_F(GPUUploaderWithDeviceTest, PitchSkipsRowPadding) {
     GPUTexture texture(device_, textureInfo(4));
     ASSERT_TRUE(texture) << SDL_GetError();
-    constexpr Uint32 PITCH = 4 * 4 + 8;
-    std::vector<Uint8> const tight = pattern(4 * 4 * 4, 13);
-    std::vector<Uint8> padded(PITCH * 4, Uint8(0xEE));
-    for (Uint32 r = 0; r < 4; ++r) {
+    constexpr std::uint32_t PITCH = 4 * 4 + 8;
+    std::vector<std::uint8_t> const tight = pattern(4 * 4 * 4, 13);
+    std::vector<std::uint8_t> padded(PITCH * 4, std::uint8_t(0xEE));
+    for (std::uint32_t r = 0; r < 4; ++r) {
         std::memcpy(padded.data() + r * PITCH, tight.data() + r * 16, 16);
     }
     GPUUploader uploader(device_);
@@ -444,7 +449,7 @@ TEST_F(GPUUploaderWithDeviceTest, PitchSkipsRowPadding) {
 TEST_F(GPUUploaderWithDeviceTest, RecordsIntoACallerCommandBuffer) {
     GPUBuffer buffer(device_, bufferInfo(256));
     ASSERT_TRUE(buffer) << SDL_GetError();
-    std::vector<Uint8> const data = pattern(256);
+    std::vector<std::uint8_t> const data = pattern(256);
     GPUUploader uploader(device_);
     ASSERT_TRUE(uploader.queueBuffer(buffer, 0, data.data(), 256)) << SDL_GetError();
     GPUCommandBuffer commands = device_.acquireCommandBuffer();
@@ -476,7 +481,7 @@ TEST_F(GPUUploaderWithDeviceTest, SubmitAndAcquireFenceWithNothingQueuedGivesAFe
 TEST_F(GPUUploaderWithDeviceTest, SubmitThenWaitForIdleDeliversTheData) {
     GPUBuffer buffer(device_, bufferInfo(256));
     ASSERT_TRUE(buffer) << SDL_GetError();
-    std::vector<Uint8> const data = pattern(256);
+    std::vector<std::uint8_t> const data = pattern(256);
     GPUUploader uploader(device_);
     ASSERT_TRUE(uploader.queueBuffer(buffer, 0, data.data(), 256)) << SDL_GetError();
     ASSERT_TRUE(uploader.submit()) << SDL_GetError();
@@ -488,8 +493,8 @@ TEST_F(GPUUploaderWithDeviceTest, CanBeReused) {
     GPUBuffer first(device_, bufferInfo(128));
     GPUBuffer second(device_, bufferInfo(128));
     ASSERT_TRUE(first && second) << SDL_GetError();
-    std::vector<Uint8> const a = pattern(128, 1);
-    std::vector<Uint8> const b = pattern(128, 2);
+    std::vector<std::uint8_t> const a = pattern(128, 1);
+    std::vector<std::uint8_t> const b = pattern(128, 2);
     GPUUploader uploader(device_);
     ASSERT_TRUE(uploader.queueBuffer(first, 0, a.data(), 128)) << SDL_GetError();
     ASSERT_TRUE(uploader.submitAndWait()) << SDL_GetError();
@@ -502,8 +507,8 @@ TEST_F(GPUUploaderWithDeviceTest, CanBeReused) {
 TEST_F(GPUUploaderWithDeviceTest, ClearDiscardsQueuedUploads) {
     GPUBuffer buffer(device_, bufferInfo(128));
     ASSERT_TRUE(buffer) << SDL_GetError();
-    std::vector<Uint8> const a = pattern(128, 1);
-    std::vector<Uint8> const b = pattern(128, 2);
+    std::vector<std::uint8_t> const a = pattern(128, 1);
+    std::vector<std::uint8_t> const b = pattern(128, 2);
     GPUUploader uploader(device_);
     ASSERT_TRUE(uploader.queueBuffer(buffer, 0, a.data(), 128)) << SDL_GetError();
     ASSERT_TRUE(uploader.submitAndWait()) << SDL_GetError();
@@ -518,7 +523,7 @@ TEST_F(GPUUploaderWithDeviceTest, ClearDiscardsQueuedUploads) {
 TEST_F(GPUUploaderWithDeviceTest, MoveKeepsPendingUploads) {
     GPUBuffer buffer(device_, bufferInfo(128));
     ASSERT_TRUE(buffer) << SDL_GetError();
-    std::vector<Uint8> const data = pattern(128);
+    std::vector<std::uint8_t> const data = pattern(128);
     GPUUploader u(device_);
     ASSERT_TRUE(u.queueBuffer(buffer, 0, data.data(), 128)) << SDL_GetError();
     GPUUploader moved = std::move(u);
@@ -530,7 +535,7 @@ TEST_F(GPUUploaderWithDeviceTest, MoveKeepsPendingUploads) {
     EXPECT_EQ(downloadBuffer(device_, buffer, 128), data);
 
     // Move assignment
-    std::vector<Uint8> const other = pattern(128, 9);
+    std::vector<std::uint8_t> const other = pattern(128, 9);
     ASSERT_TRUE(moved.queueBuffer(buffer, 0, other.data(), 128)) << SDL_GetError();
     GPUUploader assigned;
     assigned = std::move(moved);
@@ -549,7 +554,7 @@ TEST_F(GPUUploaderWithDeviceTest, QueueBufferErrors) {
     ASSERT_TRUE(other) << SDL_GetError();
     GPUBuffer foreign(other, bufferInfo(64));
     ASSERT_TRUE(foreign) << SDL_GetError();
-    std::vector<Uint8> const data = pattern(64);
+    std::vector<std::uint8_t> const data = pattern(64);
     GPUUploader uploader(device_);
 
     SDL_ClearError();
@@ -596,7 +601,7 @@ TEST_F(GPUUploaderWithDeviceTest, QueueTextureErrors) {
     GPUTexture huge(device_, SDL_CreateGPUTexture(device_.get(), &realInfo), fake);
     ASSERT_TRUE(huge) << SDL_GetError();
 
-    std::vector<Uint8> const pixels = pattern(8 * 8 * 4);
+    std::vector<std::uint8_t> const pixels = pattern(8 * 8 * 4);
     GPUUploader uploader(device_);
 
     SDL_ClearError();
@@ -607,6 +612,14 @@ TEST_F(GPUUploaderWithDeviceTest, QueueTextureErrors) {
     EXPECT_STREQ(SDL_GetError(), "The texture belongs to another GPU device");
     SDL_ClearError();
     EXPECT_FALSE(uploader.queueTexture(unknown, fullRegion(4), pixels.data()));
+    EXPECT_STREQ(SDL_GetError(), "The texture's format is unknown");
+    // A description whose format is past the last one SDL defines has no texel block size to divide by
+    SDL_GPUTextureCreateInfo pastInfo = textureInfo(4);
+    pastInfo.format = static_cast<SDL_GPUTextureFormat>(static_cast<int>(SDL_GPU_TEXTUREFORMAT_ASTC_12x12_FLOAT) + 1);
+    GPUTexture past(device_, SDL_CreateGPUTexture(device_.get(), &realInfo), pastInfo);
+    ASSERT_TRUE(past) << SDL_GetError();
+    SDL_ClearError();
+    EXPECT_FALSE(uploader.queueTexture(past, fullRegion(4), pixels.data()));
     EXPECT_STREQ(SDL_GetError(), "The texture's format is unknown");
     SDL_GPUTextureRegion emptyRegion = fullRegion(8);
     emptyRegion.d = 0;
@@ -682,7 +695,7 @@ TEST_F(GPUUploaderWithDeviceTest, ZeroSizeQueuesNothing) {
 TEST_F(GPUUploaderLifetime, KeepsItsDeviceAlive) {
     GPUBuffer buffer(device_, bufferInfo(128));
     ASSERT_TRUE(buffer) << SDL_GetError();
-    std::vector<Uint8> const data = pattern(128);
+    std::vector<std::uint8_t> const data = pattern(128);
     GPUUploader uploader(device_);
     ASSERT_TRUE(uploader.queueBuffer(buffer, 0, data.data(), 128)) << SDL_GetError();
     device_.reset();
@@ -694,7 +707,7 @@ TEST_F(GPUUploaderLifetime, KeepsItsDeviceAlive) {
 TEST_F(GPUUploaderLifetime, QuitWithAPendingUpload) {
     std::optional<GPUBuffer> buffer(std::in_place, device_, bufferInfo(128));
     ASSERT_TRUE(*buffer) << SDL_GetError();
-    std::vector<Uint8> const data = pattern(128);
+    std::vector<std::uint8_t> const data = pattern(128);
     std::optional<GPUUploader> uploader(std::in_place, device_);
     ASSERT_TRUE(uploader->queueBuffer(*buffer, 0, data.data(), 128)) << SDL_GetError();
     SDL_Quit();

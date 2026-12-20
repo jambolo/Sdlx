@@ -21,6 +21,7 @@
 
 #include "GPUTestShaders.h"
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -50,12 +51,13 @@ static_assert(!std::is_constructible_v<GPUGraphicsPipeline, SDL_GPUDevice *, SDL
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 constexpr SDL_GPUTextureFormat TARGET_FORMAT = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-constexpr Uint32 SIZE = 8;
+constexpr std::uint32_t SIZE = 8;
 
 } // namespace
 
@@ -113,13 +115,13 @@ class GPUGraphicsPipelineWithDeviceTest : public ::testing::Test {
         if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
-        SDL_GPUShaderFormat const formats = device_.getShaderFormats();
-        SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, SDL_GPU_SHADERSTAGE_VERTEX);
+        Sdlx::GPUDevice::ShaderFormat const formats = device_.getShaderFormats();
+        SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, Sdlx::GPUShader::Stage::VERTEX);
         if (vertexInfo.code == nullptr) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shaders' formats";
         }
         vertexShader_ = device_.createShader(vertexInfo);
-        fragmentShader_ = device_.createShader(shaderInfo(formats, SDL_GPU_SHADERSTAGE_FRAGMENT));
+        fragmentShader_ = device_.createShader(shaderInfo(formats, Sdlx::GPUShader::Stage::FRAGMENT));
         ASSERT_TRUE(vertexShader_) << SDL_GetError();
         ASSERT_TRUE(fragmentShader_) << SDL_GetError();
 
@@ -239,8 +241,8 @@ TEST_F(GPUGraphicsPipelineWithDeviceTest, Draws) {
 
     auto map = download.map(false);
     ASSERT_TRUE(map) << SDL_GetError();
-    Uint8 const *pixels = static_cast<Uint8 const *>(map.data());
-    for (Uint32 i = 0; i < SIZE * SIZE; ++i) {
+    std::uint8_t const *pixels = static_cast<std::uint8_t const *>(map.data());
+    for (std::uint32_t i = 0; i < SIZE * SIZE; ++i) {
         EXPECT_EQ(pixels[i * 4 + 0], 255) << "pixel " << i;
         EXPECT_EQ(pixels[i * 4 + 1], 0) << "pixel " << i;
         EXPECT_EQ(pixels[i * 4 + 2], 0) << "pixel " << i;
@@ -359,13 +361,13 @@ class GPUResourceLifetime : public ::testing::Test {
         if (!device_) {
             GTEST_SKIP() << "The GPU device could not be created: " << SDL_GetError();
         }
-        SDL_GPUShaderFormat const formats = device_.getShaderFormats();
-        SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, SDL_GPU_SHADERSTAGE_VERTEX);
+        Sdlx::GPUDevice::ShaderFormat const formats = device_.getShaderFormats();
+        SDL_GPUShaderCreateInfo const vertexInfo = shaderInfo(formats, Sdlx::GPUShader::Stage::VERTEX);
         if (vertexInfo.code == nullptr) {
             GTEST_SKIP() << "The device (" << device_.getDriver() << ") accepts none of the test shaders' formats";
         }
         vertexShader_ = device_.createShader(vertexInfo);
-        fragmentShader_ = device_.createShader(shaderInfo(formats, SDL_GPU_SHADERSTAGE_FRAGMENT));
+        fragmentShader_ = device_.createShader(shaderInfo(formats, Sdlx::GPUShader::Stage::FRAGMENT));
         ASSERT_TRUE(vertexShader_) << SDL_GetError();
         ASSERT_TRUE(fragmentShader_) << SDL_GetError();
 

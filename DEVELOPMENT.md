@@ -37,8 +37,8 @@ asks for the same version. `SDL3::SDL3` is a public dependency, because the publ
   build that needs no windows, such as the tests, pass
   `-DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF`. The `*-linux` presets do this.
 - The fetched dependencies are added as `SYSTEM`, so Sdlx's warning flags don't report problems in their headers, and
-  as `EXCLUDE_FROM_ALL`, so only the parts that Sdlx and the tests use are built, and none of their install rules run. GoogleTest's install rules are also turned off
-  (`INSTALL_GTEST`).
+  as `EXCLUDE_FROM_ALL`, so only the parts that Sdlx and the tests use are built, and none of their install rules run.
+  GoogleTest's install rules are also turned off (`INSTALL_GTEST`).
 
 ## Class design
 
@@ -64,6 +64,20 @@ A class takes one of these forms, according to how its object is created, shared
 Functions on subsystem-wide state are static members of the most closely related class. Plain SDL structs
 (`SDL_Rect`, `SDL_Color`, `SDL_AudioSpec`, create-info structs) are used as they are. Sdlx has no class for stateless
 queries with nothing to own, or for anything the C++ standard library covers (threads, mutexes, atomics, time).
+
+Sdlx functions take and return scoped enumerations in place of SDL's enumerations. An enumeration that belongs to one
+class is nested in it, named without the words it shares with the class (`SDL_GamepadAxis` gives `Gamepad::Axis`,
+`SDL_EventType` gives `Event::Type`). One that several classes use, or that one class can't hold because of the include
+order, is in `Enums.h`, named without `SDL_` (`SDL_ScaleMode` gives `ScaleMode`). A value drops `SDL_` and its scope
+prefix (`SDL_SCALEMODE_LINEAR` gives `ScaleMode::LINEAR`) and follows the UPPER_SNAKE_CASE rule, with words separated
+(`SDL_GAMEPAD_AXIS_LEFTX` gives `Gamepad::Axis::LEFT_X`); a value that would start with a digit gets a letter prefix
+(`Keyboard::Scancode::N1`, `GPUDevice::SampleCount::X4`, `GPUTextureType::T2D`). Each enumeration has the underlying
+type of its SDL counterpart and the same values, so `static_cast` converts between them. The fields of plain SDL structs
+keep SDL's types, and so does `SDL_PixelFormat` (held by `PixelFormat`). Sets of bit flags follow the same rules
+(`SDL_WindowFlags` gives `Window::Flags`, `SDL_InitFlags` gives `InitFlags`), and a name that collides with a Windows
+macro gets a suffix (`DELETE_KEY`, `ERROR_ICON`, `TRANSPARENT_BACKGROUND`). A flag enumeration opts in to the operators
+`|`, `&`, `^`, `~` and their assignment forms, and to `hasAny` and `hasAll`, by specializing `IsBitmask` in `Enums.h`
+after its class; `BlendMode` is an enumeration of modes, not of bits, and doesn't.
 
 ### Standard members
 
@@ -132,8 +146,8 @@ The kernel follows these rules, and so does every class that uses it. Each comes
 4. Observation is installed only where something other than the owner can destroy the object. The sole owner of an
    object that SDL never destroys needs none.
 5. Sdlx makes exactly one `SDL_InitSubSystem` call per subsystem flag and shares it, because SDL's own count is a
-   non-atomic `Uint8` that wraps at 255. The matching quit call is skipped if the session changed, or it would take
-   down a later session.
+   non-atomic `std::uint8_t` that wraps at 255. The matching quit call is skipped if the session changed, or it would
+   take down a later session.
 6. A software renderer takes no video hold, so it keeps working with video uninitialized.
 7. Kernel statics are never destroyed, so handles with static storage duration can still use them at exit.
 8. Every member function reaches SDL through `get()`. An SDL call that crashes on `nullptr` gets a guard.
@@ -166,7 +180,9 @@ Their Doxygen comments describe how to use them.
 include/Sdlx/        Public headers (include as <Sdlx/Sdlx.h>)
 src/                 Implementation files and internal headers (not installed)
 test/                GoogleTest tests; each .cpp becomes its own executable
+examples/            Example programs, built with -DSdlx_BUILD_EXAMPLES=ON
 cmake/               Package config template (SdlxConfig.cmake.in)
+CMakePresets.json    Standard and CI build configurations
 Doxyfile.in          Doxygen configuration, filled in by CMake
 .clang-format        Formatting style (LLVM, 4-space indent, 120 columns)
 .clang-tidy          Lint checks
@@ -181,11 +197,12 @@ include path, `include/Sdlx`, and, for the internal headers, because they sit ne
 ### Internal headers
 
 The internal headers are in `src/` and in the `PRIVATE_HEADERS` list of `CMakeLists.txt`: `Lifetime.h` (the lifetime
-kernel), `Callbacks.h` and `Take.h` (the memory and callback helpers), `GPUCommandBufferState.h` and
-`GPURenderStateRegistry.h` (bookkeeping shared between GPU classes), `GPUShaderLoad.h` (shader format selection)
-and `HapticState.h` (bookkeeping shared by a `Haptic` and its effects). They are not installed, and no public header
-includes them. The tests that check internals include them by bare name too, since `test/CMakeLists.txt` puts `src/`
-on their include path.
+kernel), `Callbacks.h` and `Take.h` (the memory and callback helpers), `Durations.h` (conversions from `std::chrono`
+durations to the counts SDL takes), `GPUCommandBufferState.h` and
+`GPURenderStateRegistry.h` (bookkeeping shared between GPU classes), `GPUShaderLoad.h` (shader format selection),
+`HapticState.h` (bookkeeping shared by a `Haptic` and its effects) and `StdStreamIO.h` (SDL I/O streams over standard
+streams). They are not installed, and no public header includes them. The tests that check internals include them by
+bare name too, since `test/CMakeLists.txt` puts `src/` on their include path.
 
 A public header refers to an internal type only through a forward declaration in a `namespace detail { ... }` block,
 and stores it behind a pointer whose type needs no definition:
@@ -215,8 +232,8 @@ are guarded with `CMAKE_VERSION` checks. The first configure downloads SDL3 and 
 Windows, keep the build directory path short, since a long path can break the SDL3_image clone. On Linux, see the
 note about X11 and Wayland under [Dependencies](#dependencies).
 
-The option `Sdlx_WARNINGS_AS_ERRORS` (off by default) treats compiler warnings in the library and the tests as errors.
-It sets the `COMPILE_WARNING_AS_ERROR` property on those targets only, rather than using
+The option `Sdlx_WARNINGS_AS_ERRORS` (off by default) treats compiler warnings in the library, the tests and the
+examples as errors. It sets the `COMPILE_WARNING_AS_ERROR` property on those targets only, rather than using
 `CMAKE_COMPILE_WARNING_AS_ERROR`, which would also apply to the dependencies built from source.
 
 ### Presets
@@ -250,6 +267,10 @@ DLL exports every symbol (`WINDOWS_EXPORT_ALL_SYMBOLS`). Debug builds use the po
 The public headers are listed in `PUBLIC_HEADERS` in `CMakeLists.txt`. That list is the target's header file set,
 which is what `cmake --install` copies, so a new public header must be added to it.
 
+The example programs in `examples/` are built only with `-DSdlx_BUILD_EXAMPLES=ON`. Each is its own executable, listed
+with `sdlx_add_example` in `examples/CMakeLists.txt`, and its data files are copied next to it. They use the public API
+only, so a change to the API must keep them building.
+
 ## Testing
 
 Tests use GoogleTest, which CMake fetches. They are off unless you enable them, and can be enabled only when Sdlx
@@ -264,32 +285,31 @@ ctest --test-dir build -C Release --output-on-failure
 Every `*.cpp` file in `test/` is built as its own executable named `Sdlx_<filename>`, and its tests are discovered
 automatically. The one exception is `test/ApplicationMain/`, which holds a program whose `main` comes from SDL; it is
 built without `gtest_main` and registered with `add_test`, and the glob does not recurse into it. The tests run
-headless, using in-memory surfaces and the event queue, so keep real windows out of them. The texture and
-renderer tests (`TextureTest.cpp`, `RendererTest.cpp`) use a software renderer that draws to
-an in-memory surface. The tests that need a window or the mouse (`WindowTest.cpp`, `CursorTest.cpp`, and the window
-tests in `RendererTest.cpp`) use SDL's `dummy` video driver, which creates windows without a display. It accepts a
-parent at creation (`SDL_PROP_WINDOW_CREATE_PARENT_POINTER`; the child is destroyed with its parent), but
-`SDL_SetWindowParent` fails on it, and it doesn't support icons, popups or system cursors, so those can't be tested
-this way. The GPU tests (`GPU*Test.cpp`) also initialize the dummy video driver, because SDL
-needs video for any GPU device, and they are skipped on a machine with no usable GPU driver, which may include CI
-runners. The shader and pipeline tests embed small shaders as DXBC (compiled with the Windows SDK's `fxc`), DXIL
-(`dxc`) and MSL source (the HLSL and commands are in the files), so their tests that create shaders also skip on a
-device that accepts none of them, such as a Vulkan device. The load tests (`GPUShaderLoadTest.cpp`) write them to a
-temporary directory and load them back; there is no SPIR-V test shader. `GPUGraphicsPipelineTest.cpp` draws a
-full-screen triangle into a texture
-and checks the pixels. The full-screen and red shaders are shared through
-`test/GPUTestShaders.h`, which the pass tests also use.
-`GPURenderStateTest.cpp` draws with an offscreen GPU renderer and a custom shader, which must link with the
-renderer's own DXIL shaders, so it carries its own shader as DXIL (compiled with the Windows SDK's `dxc`) and skips on
-other devices.
+headless, using in-memory surfaces and the event queue, so keep real windows out of them. The texture and renderer
+tests (`TextureTest.cpp`, `RendererTest.cpp`) use a software renderer that draws to an in-memory surface. The tests
+that need a window or the mouse (`WindowTest.cpp`, `CursorTest.cpp`, and the window tests in `RendererTest.cpp`) use
+SDL's `dummy` video driver, which creates windows without a display. It accepts a parent at creation
+(`SDL_PROP_WINDOW_CREATE_PARENT_POINTER`; the child is destroyed with its parent), but `SDL_SetWindowParent` fails on
+it, and it doesn't support icons, popups or system cursors, so those can't be tested this way.
 
-`LifetimeTest.cpp` asserts the SDL behavior that the lifetime kernel (`Lifetime.h`) relies on, so run it after
-moving the SDL pin.
+The GPU tests (`GPU*Test.cpp`) also initialize the dummy video driver, because SDL needs video for any GPU device, and
+they are skipped on a machine with no usable GPU driver, which may include CI runners. The shader and pipeline tests
+embed small shaders as DXBC (compiled with the Windows SDK's `fxc`), DXIL (`dxc`) and MSL source (the HLSL and commands
+are in the files), so their tests that create shaders also skip on a device that accepts none of them, such as a Vulkan
+device. The load tests (`GPUShaderLoadTest.cpp`) write them to a temporary directory and load them back; there is no
+SPIR-V test shader. `GPUGraphicsPipelineTest.cpp` draws a full-screen triangle into a texture and checks the pixels.
+The full-screen and red shaders are shared through `test/GPUTestShaders.h`, which the pass tests also use.
+`GPURenderStateTest.cpp` draws with an offscreen GPU renderer and a custom shader, which must link with the renderer's
+own DXIL shaders, so it carries its own shader as DXIL (compiled with the Windows SDK's `dxc`) and skips on other
+devices.
+
+`LifetimeTest.cpp` asserts the SDL behavior that the lifetime kernel (`Lifetime.h`) relies on, and the other suites
+whose names contain `SdlBehavior` assert the SDL behavior their classes rely on, so run them after moving the SDL pin.
 
 The GPU tests run on Direct3D 12 on Windows. In WSL no GPU driver works with the dummy video driver, so they skip
-there, but the same variable selects the `offscreen` driver, with which they run on Vulkan. The dummy driver can't
-give a GPU device a swapchain, so the tests in `GPUDeviceTest.cpp` that claim a window skip unless a real driver is
-set:
+there. The environment variable `SDL_VIDEO_DRIVER` overrides the tests' choice of video driver: with the `offscreen`
+driver the GPU tests run on Vulkan in WSL. The dummy driver can't give a GPU device a swapchain, so the tests in
+`GPUDeviceTest.cpp` that claim a window skip unless the variable selects a real driver:
 
 ```sh
 SDL_VIDEO_DRIVER=windows build/test/Release/Sdlx_GPUDeviceTest.exe
@@ -436,7 +456,9 @@ To add a class `X` built on a family of SDL functions:
 
 ## Documentation
 
-Doxygen must be installed. Graphviz (`dot`) is optional: CMake finds it and passes its location to Doxygen (so it needn't be on `PATH`), and without it the docs are built without graphs. Setting the output directory turns on the `docs` target:
+Doxygen must be installed. Graphviz (`dot`) is optional: CMake finds it and passes its location to Doxygen (so it
+needn't be on `PATH`), and without it the docs are built without graphs. Setting the output directory turns on the
+`docs` target:
 
 ```sh
 cmake -S . -B build -DSdlx_DOXYGEN_OUTPUT_DIRECTORY=docs
@@ -471,9 +493,10 @@ familiar with this one.
    what the Sdlx symbol does, not which SDL symbols it calls.
 7. A symbol whose behavior depends on the surrounding context, such as scope, call order or the current state, has a
    short `@code` example.
-8. A constructor declared `= delete` or `= default` has no Doxygen comment. The exception is a defaulted copy or move
-   constructor that Doxygen reports as undocumented: it gets a brief description only. A type that can't be copied,
-   or can't be moved, says so in its own description.
+8. A constructor that is `= delete` or `= default` has no Doxygen comment, whether it is declared that way or
+   defined that way in the source file. What a caller needs to know about a default-constructed object goes in the
+   type's own description. The exception is a defaulted copy or move constructor that Doxygen reports as undocumented:
+   it gets a brief description only. A type that can't be copied, or can't be moved, says so in its own description.
 
 ## CI/CD
 
@@ -481,14 +504,14 @@ Branches are `master`, `develop` and `release/**`.
 
 | Job | Runs | What it does |
 |---|---|---|
-| Build & test | every push and pull request | The `ci-linux` and `ci` workflow presets on Ubuntu and Windows |
+| Build & test | pushes to those branches and every pull request | The `ci-linux` and `ci` workflow presets on Ubuntu and Windows |
 | Lint and format | pull requests only | `clang-format --dry-run --Werror` and `clang-tidy` |
 | Docs | `master` only, after build and test | Builds Doxygen and deploys to GitHub Pages |
 | Coverage | `develop` only, after build and test | Builds with `--coverage`, uploads to Codecov |
 
-Formatting uses `clang-format` with the LLVM style (4-space indent, no tabs, 120 columns, braces on the same
-line as the statement), which is set in `.clang-format` at the repository root. Run `clang-format -i` on the files you change before
-opening a pull request. The lint checks are set in `.clang-tidy`: the compiler's diagnostics and the Clang static
+Formatting uses `clang-format` with the LLVM style (4-space indent, no tabs, 120 columns, braces on the same line as
+the statement), which is set in `.clang-format` at the repository root. Run `clang-format -i` on the files you change
+before opening a pull request. The lint checks are set in `.clang-tidy`: the compiler's diagnostics and the Clang static
 analyzer, with every finding treated as an error. The workflows run the [presets](#presets) in `CMakePresets.json`,
 so change a CI build's settings there. The test steps fail if no tests are found, and compiler warnings in Sdlx or
 its tests fail the build and test job. Coverage upload needs a `CODECOV_TOKEN` repository secret.

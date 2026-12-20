@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -20,7 +21,7 @@
 namespace {
 
 struct Pixel {
-    Uint8 r, g, b;
+    std::uint8_t r, g, b;
     bool operator==(Pixel const &o) const { return r == o.r && g == o.g && b == o.b; }
 };
 
@@ -48,7 +49,7 @@ void fill(SDL_Surface *s, SDL_Rect rect, Pixel p) {
 
 Pixel at(SDL_Surface *s, int x, int y) {
     Pixel p = {0, 0, 0};
-    Uint8 a;
+    std::uint8_t a;
     EXPECT_TRUE(SDL_ReadSurfacePixel(s, x, y, &p.r, &p.g, &p.b, &a)) << SDL_GetError();
     return p;
 }
@@ -98,9 +99,9 @@ bool savePalettedBmp(std::string const &path, std::vector<SDL_Color> const &pale
         return false;
     }
 
-    Uint8 *pixels = static_cast<Uint8 *>(surface.get()->pixels);
+    std::uint8_t *pixels = static_cast<std::uint8_t *>(surface.get()->pixels);
     for (size_t i = 0; i < palette.size(); ++i) {
-        pixels[i] = Uint8(i);
+        pixels[i] = std::uint8_t(i);
     }
 
     return SDL_SaveBMP(surface.get(), path.c_str());
@@ -173,7 +174,7 @@ TEST(LoadColorKeyedSurfaceTest, SetsColorKey) {
     ASSERT_NE(image.get(), nullptr) << SDL_GetError();
     EXPECT_TRUE(SDL_SurfaceHasColorKey(image.get()));
 
-    Uint32 key = 0;
+    std::uint32_t key = 0;
     ASSERT_TRUE(SDL_GetSurfaceColorKey(image.get(), &key));
     EXPECT_EQ(key, SDL_MapSurfaceRGB(image.get(), 255, 0, 255));
 }
@@ -418,7 +419,7 @@ int g_idleCalls;
 int g_stopAfter; // handler returns false after this many events (0 = until
                  // quit)
 
-void pushEvent(Uint32 type) {
+void pushEvent(std::uint32_t type) {
     SDL_Event e;
     SDL_zero(e);
     e.type = type;
@@ -430,7 +431,7 @@ bool countingHandler(Sdlx::Event const &event) {
     if (g_stopAfter > 0 && g_events >= g_stopAfter) {
         return false;
     }
-    return event.type() != SDL_EVENT_QUIT;
+    return event.type() != Sdlx::Event::Type::QUIT;
 }
 
 bool idleThenQuit() {
@@ -557,7 +558,7 @@ TEST_F(EventLoopTest, HandlerCanBeACapturingLambda) {
 
     EXPECT_TRUE(Sdlx::eventLoop([&handled](Sdlx::Event const &event) {
         ++handled;
-        return event.type() != SDL_EVENT_QUIT;
+        return event.type() != Sdlx::Event::Type::QUIT;
     }));
 
     EXPECT_EQ(handled, 3);

@@ -37,7 +37,7 @@ char const *const physicalMessage =
 //! The audio subsystem is initialized if it isn't already, and stays initialized while the AudioDevice owns the device.
 //! On failure, the AudioDevice is empty; call SDL_GetError for the reason.
 //!
-//! @param device A physical device ID, SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, SDL_AUDIO_DEVICE_DEFAULT_RECORDING or a
+//! @param device A physical device ID, AudioDevice::DEFAULT_PLAYBACK, AudioDevice::DEFAULT_RECORDING or a
 //!                 logical device ID
 //! @param spec The requested format, or nullptr for the device's own format
 //! @return The open device, or an empty AudioDevice on failure.
@@ -49,7 +49,7 @@ char const *const physicalMessage =
 //! want.channels = 2;
 //! want.freq = 48000;
 //!
-//! AudioDevice device = AudioDevice::open(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want);
+//! AudioDevice device = AudioDevice::open(AudioDevice::DEFAULT_PLAYBACK, &want);
 //! if (!device)
 //! {
 //!     SDL_Log("Failed to open audio: %s", SDL_GetError());
@@ -398,7 +398,7 @@ void AudioDevice::unbind(std::vector<std::reference_wrapper<AudioStream>> const 
     SDL_UnbindAudioStreams(raw.data(), static_cast<int>(raw.size()));
 }
 
-//! @details Pass an ID to open to play through that device, or use SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK to follow the
+//! @details Pass an ID to open to play through that device, or use AudioDevice::DEFAULT_PLAYBACK to follow the
 //! system's default. It needs the audio subsystem to be initialized.
 //!
 //! @return The IDs; empty if there are none, or on failure.
@@ -407,7 +407,7 @@ std::vector<SDL_AudioDeviceID> AudioDevice::getPlaybackDevices() noexcept {
     return detail::takeArray(SDL_GetAudioPlaybackDevices(&count), count);
 }
 
-//! @details Pass an ID to open to record from that device, or use SDL_AUDIO_DEVICE_DEFAULT_RECORDING to follow the
+//! @details Pass an ID to open to record from that device, or use AudioDevice::DEFAULT_RECORDING to follow the
 //! system's default. It needs the audio subsystem to be initialized.
 //!
 //! @return The IDs; empty if there are none, or on failure.
@@ -460,8 +460,8 @@ std::vector<int> AudioDevice::getChannelMap(SDL_AudioDeviceID device) noexcept {
 //! subsystem, and the device need not exist.
 //!
 //! @param device The device ID
-//! @return true if the ID is that of a physical device; also true for SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK and
-//!         SDL_AUDIO_DEVICE_DEFAULT_RECORDING.
+//! @return true if the ID is that of a physical device; also true for AudioDevice::DEFAULT_PLAYBACK and
+//!         AudioDevice::DEFAULT_RECORDING.
 bool AudioDevice::isPhysical(SDL_AudioDeviceID device) noexcept { return SDL_IsAudioDevicePhysical(device); }
 
 //! @details It reads the answer from the ID, so it needs no audio subsystem, and the device need not exist.

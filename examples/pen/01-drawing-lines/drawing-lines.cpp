@@ -25,13 +25,14 @@ class DrawingLinesApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Pen Drawing Lines", "1.0", "com.example.pen-drawing-lines");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/pen/drawing-lines", 640, 480, 0, window_, renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/pen/drawing-lines", 640, 480, Sdlx::Window::Flags{}, window_,
+                                              renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -43,7 +44,7 @@ class DrawingLinesApp : public Sdlx::Application {
            position on a tablet display. */
         int w, h;
         renderer_.getOutputSize(w, h);
-        renderTarget_ = Sdlx::Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, w, h);
+        renderTarget_ = Sdlx::Texture(renderer_, SDL_PIXELFORMAT_RGBA8888, Sdlx::Texture::Access::TARGET, w, h);
         if (!renderTarget_) {
             SDL_Log("Couldn't create render target: %s", SDL_GetError());
             return Result::FAILURE;
@@ -54,20 +55,20 @@ class DrawingLinesApp : public Sdlx::Application {
             renderer_.setDrawColor(100, 100, 100, SDL_ALPHA_OPAQUE);
             renderer_.clear();
         }
-        renderer_.setDrawBlendMode(SDL_BLENDMODE_BLEND);
+        renderer_.setDrawBlendMode(Sdlx::BlendMode::BLEND);
 
         return Result::CONTINUE; /* carry on with the program! */
     }
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
     Result event(Sdlx::Event const &event) override {
-        if (event.type() == SDL_EVENT_QUIT) {
+        if (event.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
         }
 
         /* There are several events that track the specific stages of pen activity, but we're only going to look for
            motion and pressure, for simplicity. */
-        if (event.type() == SDL_EVENT_PEN_MOTION) {
+        if (event.type() == Sdlx::Event::Type::PEN_MOTION) {
             /* you can check for when the pen is touching, but if pressure > 0.0f, it's definitely touching! */
             if (pressure_ > 0.0f) {
                 if (previousTouchX_ >= 0.0f) { /* only draw if we're moving while touching */
@@ -82,7 +83,7 @@ class DrawingLinesApp : public Sdlx::Application {
             } else {
                 previousTouchX_ = previousTouchY_ = -1.0f;
             }
-        } else if (event.type() == SDL_EVENT_PEN_AXIS) {
+        } else if (event.type() == Sdlx::Event::Type::PEN_AXIS) {
             if (event->paxis.axis == SDL_PEN_AXIS_PRESSURE) {
                 pressure_ = event->paxis.value; /* remember new pressure for later draws. */
             } else if (event->paxis.axis == SDL_PEN_AXIS_XTILT) {

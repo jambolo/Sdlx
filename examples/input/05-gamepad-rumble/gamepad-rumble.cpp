@@ -12,6 +12,7 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -32,14 +33,14 @@ class GamepadRumbleApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Input Gamepad Rumble", "1.0", "com.example.input-gamepad-rumble");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::GAMEPAD);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/input/gamepad-rumble", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/input/gamepad-rumble", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
@@ -51,9 +52,9 @@ class GamepadRumbleApp : public Sdlx::Application {
     Result event(Sdlx::Event const &event) override {
         GamepadInfo *info;
 
-        if (event.type() == SDL_EVENT_QUIT) {
+        if (event.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
-        } else if (event.type() == SDL_EVENT_GAMEPAD_ADDED) {
+        } else if (event.type() == Sdlx::Event::Type::GAMEPAD_ADDED) {
             /* this event is sent for each hotplugged stick, but also each already-connected gamepad when the gamepad
                subsystem starts. */
             info = findGamepadInfo(0); /* find an empty space */
@@ -64,23 +65,23 @@ class GamepadRumbleApp : public Sdlx::Application {
                     info->action = "idle";
                 }
             }
-        } else if (event.type() == SDL_EVENT_GAMEPAD_REMOVED) {
+        } else if (event.type() == Sdlx::Event::Type::GAMEPAD_REMOVED) {
             info = findGamepadInfo(event->gdevice.which);
             if (info) {
                 info->gamepad.reset(); /* closes the gamepad. */
                 info->gamepadId = 0;
             }
-        } else if (event.type() == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        } else if (event.type() == Sdlx::Event::Type::GAMEPAD_BUTTON_DOWN) {
             info = findGamepadInfo(event->gbutton.which);
             if (info) {
                 switch (event->gbutton.button) {
                 case SDL_GAMEPAD_BUTTON_SOUTH:
-                    info->gamepad.rumble(0xFFFF, 0x0000, 5000);
+                    info->gamepad.rumble(0xFFFF, 0x0000, std::chrono::seconds{5});
                     info->action = "rumble high frequency";
                     break;
 
                 case SDL_GAMEPAD_BUTTON_EAST:
-                    info->gamepad.rumble(0x0000, 0xFFFF, 5000);
+                    info->gamepad.rumble(0x0000, 0xFFFF, std::chrono::seconds{5});
                     info->action = "rumble low frequency";
                     break;
 
@@ -88,10 +89,10 @@ class GamepadRumbleApp : public Sdlx::Application {
                     break;
                 }
             }
-        } else if (event.type() == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+        } else if (event.type() == Sdlx::Event::Type::GAMEPAD_BUTTON_UP) {
             info = findGamepadInfo(event->gbutton.which);
             if (info) {
-                info->gamepad.rumble(0x0000, 0x0000, 0);
+                info->gamepad.rumble(0x0000, 0x0000, std::chrono::milliseconds{0});
                 info->action = "idle";
             }
         }

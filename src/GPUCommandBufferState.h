@@ -13,6 +13,11 @@
 namespace Sdlx::detail {
 
 //! Bookkeeping that a GPUCommandBuffer shares with the passes it begins and the swapchain textures it acquires.
+//!
+//! The command buffer creates it on first use, and each GPURenderPass, GPUCopyPass and swapchain GPUTexture made
+//! through the buffer keeps a share of it. Through it a pass learns that the buffer has ended it (its token is no
+//! longer the open one), and a swapchain texture learns that the buffer is no longer pending. It is not for
+//! application use.
 struct GPUCommandBufferState {
     GPUDevice device; //!< A copy of the command buffer's GPUDevice.
     //! False once the buffer is submitted, cancelled, released or destroyed.

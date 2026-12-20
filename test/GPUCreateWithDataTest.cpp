@@ -12,6 +12,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <vector>
 
@@ -23,18 +24,19 @@ using Sdlx::Surface;
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 } // namespace
 
 // These need no device.
 
 TEST(GPUCreateWithDataTest, CreateWithDataNeedsADevice) {
-    Uint8 const bytes[16] = {};
+    std::uint8_t const bytes[16] = {};
     SDL_ClearError();
-    GPUBuffer buffer = GPUBuffer::createWithData(GPUDevice{}, SDL_GPU_BUFFERUSAGE_VERTEX, bytes, 16);
+    GPUBuffer buffer = GPUBuffer::createWithData(GPUDevice{}, Sdlx::GPUBuffer::UsageFlags::VERTEX, bytes, 16);
     EXPECT_FALSE(buffer);
     EXPECT_STREQ(SDL_GetError(), "Invalid GPU device");
 }
@@ -74,8 +76,8 @@ class GPUCreateWithDataWithDeviceTest : public ::testing::Test {
     }
 
     // Downloads a whole buffer
-    std::vector<Uint8> downloadBuffer(GPUBuffer const &buffer, Uint32 size) {
-        std::vector<Uint8> bytes;
+    std::vector<std::uint8_t> downloadBuffer(GPUBuffer const &buffer, std::uint32_t size) {
+        std::vector<std::uint8_t> bytes;
         GPUTransferBuffer transfer(device_,
                                    SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size, 0});
         Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
@@ -94,9 +96,10 @@ class GPUCreateWithDataWithDeviceTest : public ::testing::Test {
     }
 
     // Downloads one mip level of a texture, tightly packed (4 bytes per texel)
-    std::vector<Uint8> downloadTexture(GPUTexture const &texture, Uint32 level, Uint32 w, Uint32 h) {
-        std::vector<Uint8> bytes;
-        Uint32 const size = w * h * 4;
+    std::vector<std::uint8_t> downloadTexture(GPUTexture const &texture, std::uint32_t level, std::uint32_t w,
+                                              std::uint32_t h) {
+        std::vector<std::uint8_t> bytes;
+        std::uint32_t const size = w * h * 4;
         GPUTransferBuffer transfer(device_,
                                    SDL_GPUTransferBufferCreateInfo{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, size, 0});
         Sdlx::GPUCommandBuffer commands = device_.acquireCommandBuffer();
@@ -116,8 +119,9 @@ class GPUCreateWithDataWithDeviceTest : public ::testing::Test {
         return finish(commands, transfer, size);
     }
 
-    static std::vector<Uint8> finish(Sdlx::GPUCommandBuffer &commands, GPUTransferBuffer &transfer, Uint32 size) {
-        std::vector<Uint8> bytes;
+    static std::vector<std::uint8_t> finish(Sdlx::GPUCommandBuffer &commands, GPUTransferBuffer &transfer,
+                                            std::uint32_t size) {
+        std::vector<std::uint8_t> bytes;
         Sdlx::GPUFence fence = commands.submitAndAcquireFence();
         if (!fence) {
             ADD_FAILURE() << SDL_GetError();
@@ -129,19 +133,19 @@ class GPUCreateWithDataWithDeviceTest : public ::testing::Test {
             ADD_FAILURE() << SDL_GetError();
             return bytes;
         }
-        Uint8 const *data = static_cast<Uint8 const *>(map.data());
+        std::uint8_t const *data = static_cast<std::uint8_t const *>(map.data());
         bytes.assign(data, data + size);
         return bytes;
     }
 
     // Returns the packed rows of a 4-byte-per-pixel surface
-    static std::vector<Uint8> packedRows(Surface const &surface) {
+    static std::vector<std::uint8_t> packedRows(Surface const &surface) {
         int const w = surface.get()->w;
         int const h = surface.get()->h;
-        std::vector<Uint8> rows;
+        std::vector<std::uint8_t> rows;
         for (int y = 0; y < h; ++y) {
-            Uint8 const *row = static_cast<Uint8 const *>(surface.get()->pixels) +
-                               static_cast<size_t>(y) * static_cast<size_t>(surface.get()->pitch);
+            std::uint8_t const *row = static_cast<std::uint8_t const *>(surface.get()->pixels) +
+                                      static_cast<size_t>(y) * static_cast<size_t>(surface.get()->pitch);
             rows.insert(rows.end(), row, row + w * 4);
         }
         return rows;
@@ -152,10 +156,10 @@ class GPUCreateWithDataWithDeviceTest : public ::testing::Test {
         int const w = surface.get()->w;
         int const h = surface.get()->h;
         for (int y = 0; y < h; ++y) {
-            Uint8 *row = static_cast<Uint8 *>(surface.get()->pixels) +
-                         static_cast<size_t>(y) * static_cast<size_t>(surface.get()->pitch);
+            std::uint8_t *row = static_cast<std::uint8_t *>(surface.get()->pixels) +
+                                static_cast<size_t>(y) * static_cast<size_t>(surface.get()->pitch);
             for (int i = 0; i < w * 4; ++i) {
-                row[i] = static_cast<Uint8>((y * w * 4 + i) * 7 + 1);
+                row[i] = static_cast<std::uint8_t>((y * w * 4 + i) * 7 + 1);
             }
         }
     }
@@ -169,11 +173,11 @@ class GPUCreateWithDataWithDeviceTest : public ::testing::Test {
 } // namespace
 
 TEST_F(GPUCreateWithDataWithDeviceTest, CreatesABufferWithData) {
-    std::vector<Uint8> data(256);
+    std::vector<std::uint8_t> data(256);
     for (size_t i = 0; i < data.size(); ++i) {
-        data[i] = static_cast<Uint8>(i * 3 + 5);
+        data[i] = static_cast<std::uint8_t>(i * 3 + 5);
     }
-    buffer_ = GPUBuffer::createWithData(device_, SDL_GPU_BUFFERUSAGE_VERTEX, data.data(), 256);
+    buffer_ = GPUBuffer::createWithData(device_, Sdlx::GPUBuffer::UsageFlags::VERTEX, data.data(), 256);
     ASSERT_TRUE(buffer_) << SDL_GetError();
     EXPECT_EQ(buffer_.getInfo().size, 256u);
     EXPECT_EQ(buffer_.getInfo().usage, SDL_GPU_BUFFERUSAGE_VERTEX);
@@ -182,15 +186,15 @@ TEST_F(GPUCreateWithDataWithDeviceTest, CreatesABufferWithData) {
 
 TEST_F(GPUCreateWithDataWithDeviceTest, CreateWithDataRefusesNullData) {
     SDL_ClearError();
-    buffer_ = GPUBuffer::createWithData(device_, SDL_GPU_BUFFERUSAGE_VERTEX, nullptr, 16);
+    buffer_ = GPUBuffer::createWithData(device_, Sdlx::GPUBuffer::UsageFlags::VERTEX, nullptr, 16);
     EXPECT_FALSE(buffer_);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'data' is invalid");
 }
 
 TEST_F(GPUCreateWithDataWithDeviceTest, CreateWithDataRefusesSizeZero) {
-    Uint8 const bytes[16] = {};
+    std::uint8_t const bytes[16] = {};
     SDL_ClearError();
-    buffer_ = GPUBuffer::createWithData(device_, SDL_GPU_BUFFERUSAGE_VERTEX, bytes, 0);
+    buffer_ = GPUBuffer::createWithData(device_, Sdlx::GPUBuffer::UsageFlags::VERTEX, bytes, 0);
     EXPECT_FALSE(buffer_);
     EXPECT_STREQ(SDL_GetError(), "Parameter 'size' is invalid");
 }
@@ -218,8 +222,8 @@ TEST_F(GPUCreateWithDataWithDeviceTest, DefaultFormatOfABGRA32Surface) {
     fillPattern(surface);
     texture_ = GPUTexture::createFromSurface(device_, surface);
     ASSERT_TRUE(texture_) << SDL_GetError();
-    bool const supported = device_.textureSupportsFormat(SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM, SDL_GPU_TEXTURETYPE_2D,
-                                                         SDL_GPU_TEXTUREUSAGE_SAMPLER);
+    bool const supported = device_.textureSupportsFormat(
+        Sdlx::GPUTextureFormat::B8G8R8A8_UNORM, Sdlx::GPUTextureType::T2D, Sdlx::GPUTextureUsageFlags::SAMPLER);
     EXPECT_EQ(texture_.getInfo().format,
               supported ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
 }
@@ -227,12 +231,12 @@ TEST_F(GPUCreateWithDataWithDeviceTest, DefaultFormatOfABGRA32Surface) {
 TEST_F(GPUCreateWithDataWithDeviceTest, ConvertsToAnExplicitFormat) {
     Surface surface(4, 4, SDL_PIXELFORMAT_ARGB8888);
     ASSERT_TRUE(surface) << SDL_GetError();
-    Uint32 const color = SDL_MapSurfaceRGBA(surface.get(), 10, 20, 30, 255);
+    std::uint32_t const color = SDL_MapSurfaceRGBA(surface.get(), 10, 20, 30, 255);
     ASSERT_TRUE(surface.fillRect(nullptr, color)) << SDL_GetError();
-    texture_ = GPUTexture::createFromSurface(device_, surface, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    texture_ = GPUTexture::createFromSurface(device_, surface, Sdlx::GPUTextureFormat::R8G8B8A8_UNORM);
     ASSERT_TRUE(texture_) << SDL_GetError();
     EXPECT_EQ(texture_.getInfo().format, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
-    std::vector<Uint8> const bytes = downloadTexture(texture_, 0, 4, 4);
+    std::vector<std::uint8_t> const bytes = downloadTexture(texture_, 0, 4, 4);
     ASSERT_EQ(bytes.size(), 64u);
     for (size_t i = 0; i < bytes.size(); i += 4) {
         EXPECT_EQ(bytes[i], 10);
@@ -244,11 +248,11 @@ TEST_F(GPUCreateWithDataWithDeviceTest, ConvertsToAnExplicitFormat) {
 
 TEST_F(GPUCreateWithDataWithDeviceTest, PaddedPitchUploadsOnlyRowBytes) {
     int const pitch = 4 * 4 + 8;
-    std::vector<Uint8> buffer(static_cast<size_t>(pitch) * 4, 0xEE);
-    std::vector<Uint8> packed;
+    std::vector<std::uint8_t> buffer(static_cast<size_t>(pitch) * 4, 0xEE);
+    std::vector<std::uint8_t> packed;
     for (int y = 0; y < 4; ++y) {
         for (int i = 0; i < 16; ++i) {
-            Uint8 const value = static_cast<Uint8>(y * 16 + i + 1);
+            std::uint8_t const value = static_cast<std::uint8_t>(y * 16 + i + 1);
             buffer[static_cast<size_t>(y * pitch + i)] = value;
             packed.push_back(value);
         }
@@ -264,15 +268,15 @@ TEST_F(GPUCreateWithDataWithDeviceTest, GeneratesMipmaps) {
     Surface surface(8, 8, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(surface) << SDL_GetError();
     ASSERT_TRUE(surface.fillRect(nullptr, SDL_MapSurfaceRGBA(surface.get(), 200, 100, 50, 255))) << SDL_GetError();
-    texture_ = GPUTexture::createFromSurface(device_, surface, SDL_GPU_TEXTUREFORMAT_INVALID,
-                                             SDL_GPU_TEXTUREUSAGE_SAMPLER, true);
+    texture_ = GPUTexture::createFromSurface(device_, surface, Sdlx::GPUTextureFormat::INVALID,
+                                             Sdlx::GPUTextureUsageFlags::SAMPLER, true);
     ASSERT_TRUE(texture_) << SDL_GetError();
     EXPECT_EQ(texture_.getInfo().num_levels, 4u);
     EXPECT_NE(texture_.getInfo().usage & SDL_GPU_TEXTUREUSAGE_SAMPLER, 0u);
     EXPECT_NE(texture_.getInfo().usage & SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, 0u);
-    Uint32 const sizes[2][2] = {{3, 1}, {1, 4}};
+    std::uint32_t const sizes[2][2] = {{3, 1}, {1, 4}};
     for (auto const &s : sizes) {
-        std::vector<Uint8> const bytes = downloadTexture(texture_, s[0], s[1], s[1]);
+        std::vector<std::uint8_t> const bytes = downloadTexture(texture_, s[0], s[1], s[1]);
         ASSERT_EQ(bytes.size(), static_cast<size_t>(s[1] * s[1] * 4));
         for (size_t i = 0; i < bytes.size(); i += 4) {
             EXPECT_EQ(bytes[i], 200);
@@ -287,7 +291,7 @@ TEST_F(GPUCreateWithDataWithDeviceTest, RefusesAFormatWithoutAPixelFormat) {
     Surface surface(4, 4, SDL_PIXELFORMAT_RGBA32);
     ASSERT_TRUE(surface) << SDL_GetError();
     SDL_ClearError();
-    texture_ = GPUTexture::createFromSurface(device_, surface, SDL_GPU_TEXTUREFORMAT_D16_UNORM);
+    texture_ = GPUTexture::createFromSurface(device_, surface, Sdlx::GPUTextureFormat::D16_UNORM);
     EXPECT_FALSE(texture_);
     EXPECT_STREQ(SDL_GetError(), "The texture format has no matching pixel format");
 }

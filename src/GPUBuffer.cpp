@@ -2,6 +2,7 @@
 
 #include "GPUUploader.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace {
@@ -21,13 +22,13 @@ namespace Sdlx {
 //! data.
 //!
 //! @param device The device that creates the buffer
-//! @param usage The usage flags of the buffer (SDL_GPU_BUFFERUSAGE_* flags, combined with |)
+//! @param usage The usage flags of the buffer, combined with |
 //! @param data The data to copy into the buffer; it must not be nullptr
 //! @param size The size of the buffer and of the data, in bytes; it must not be 0
 //! @return The buffer, or an empty GPUBuffer on failure; call SDL_GetError for the reason.
 //! @see SDL_CreateGPUBuffer, SDL_UploadToGPUBuffer
-GPUBuffer GPUBuffer::createWithData(GPUDevice const &device, SDL_GPUBufferUsageFlags usage, void const *data,
-                                    Uint32 size) {
+GPUBuffer GPUBuffer::createWithData(GPUDevice const &device, GPUBuffer::UsageFlags usage, void const *data,
+                                    std::uint32_t size) {
     if (!device) {
         SDL_SetError("Invalid GPU device");
         return GPUBuffer();
@@ -40,7 +41,7 @@ GPUBuffer GPUBuffer::createWithData(GPUDevice const &device, SDL_GPUBufferUsageF
         SDL_InvalidParamError("data");
         return GPUBuffer();
     }
-    GPUBuffer buffer(device, SDL_GPUBufferCreateInfo{usage, size, 0});
+    GPUBuffer buffer(device, SDL_GPUBufferCreateInfo{static_cast<SDL_GPUBufferUsageFlags>(usage), size, 0});
     if (!buffer) {
         return GPUBuffer();
     }
@@ -152,6 +153,7 @@ void GPUBuffer::reset() noexcept {
 //! @param info The description the buffer was created with, returned by getInfo; leave it out if it isn't known
 //! @warning   Do not call SDL_ReleaseGPUBuffer on the buffer afterward.
 //! @warning   The device must be the one that created the buffer.
+//! @see SDL_ReleaseGPUBuffer
 void GPUBuffer::reset(GPUDevice const &device, SDL_GPUBuffer *buffer, SDL_GPUBufferCreateInfo const &info) noexcept {
     if (buffer != buffer_) {
         GPUBuffer adopted(device, buffer, info);

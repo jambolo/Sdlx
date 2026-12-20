@@ -1,11 +1,14 @@
 #pragma once
 
+#include "Enums.h"
 #include "Properties.h"
 #include "Window.h"
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <memory>
+#include <type_traits>
 
 namespace Sdlx {
 
@@ -60,8 +63,68 @@ class GPUTransferBuffer;
 
 class GPUDevice {
   public:
+    //! A set of shader formats.
+    //!
+    //! @see SDL_GPUShaderFormat
+    enum class ShaderFormat : SDL_GPUShaderFormat {
+        //! No format.
+        INVALID = SDL_GPU_SHADERFORMAT_INVALID,
+        //! Shaders for platforms under a non-disclosure agreement.
+        PRIVATE = SDL_GPU_SHADERFORMAT_PRIVATE,
+        //! SPIR-V shaders, for Vulkan.
+        SPIRV = SDL_GPU_SHADERFORMAT_SPIRV,
+        //! DXBC SM5_1 shaders, for Direct3D 12.
+        DXBC = SDL_GPU_SHADERFORMAT_DXBC,
+        //! DXIL SM6_0 shaders, for Direct3D 12.
+        DXIL = SDL_GPU_SHADERFORMAT_DXIL,
+        //! MSL shaders, for Metal.
+        MSL = SDL_GPU_SHADERFORMAT_MSL,
+        //! Precompiled metallib shaders, for Metal.
+        METALLIB = SDL_GPU_SHADERFORMAT_METALLIB,
+    };
+
+    //! How a swapchain presents frames.
+    //!
+    //! @see SDL_GPUPresentMode
+    enum class PresentMode : std::underlying_type_t<SDL_GPUPresentMode> {
+        //! Waits for vertical sync; frames are never dropped.
+        VSYNC = SDL_GPU_PRESENTMODE_VSYNC,
+        //! Presents at once, which can tear.
+        IMMEDIATE = SDL_GPU_PRESENTMODE_IMMEDIATE,
+        //! Waits for vertical sync and replaces a waiting frame with a newer one.
+        MAILBOX = SDL_GPU_PRESENTMODE_MAILBOX,
+    };
+
+    //! The number of samples per pixel of a GPU texture.
+    //!
+    //! @see SDL_GPUSampleCount
+    enum class SampleCount : std::underlying_type_t<SDL_GPUSampleCount> {
+        //! No multisampling.
+        X1 = SDL_GPU_SAMPLECOUNT_1,
+        //! MSAA 2x.
+        X2 = SDL_GPU_SAMPLECOUNT_2,
+        //! MSAA 4x.
+        X4 = SDL_GPU_SAMPLECOUNT_4,
+        //! MSAA 8x.
+        X8 = SDL_GPU_SAMPLECOUNT_8,
+    };
+
+    //! How a swapchain composes its colors.
+    //!
+    //! @see SDL_GPUSwapchainComposition
+    enum class SwapchainComposition : std::underlying_type_t<SDL_GPUSwapchainComposition> {
+        //! Standard dynamic range in sRGB.
+        SDR = SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
+        //! Standard dynamic range with linear values that the GPU converts to sRGB.
+        SDR_LINEAR = SDL_GPU_SWAPCHAINCOMPOSITION_SDR_LINEAR,
+        //! High dynamic range in extended linear sRGB.
+        HDR_EXTENDED_LINEAR = SDL_GPU_SWAPCHAINCOMPOSITION_HDR_EXTENDED_LINEAR,
+        //! High dynamic range in HDR10 with the ST 2084 curve.
+        HDR10_ST2084 = SDL_GPU_SWAPCHAINCOMPOSITION_HDR10_ST2084,
+    };
+
     //! Creates a GPU device.
-    GPUDevice(SDL_GPUShaderFormat formats, bool debugMode, char const *name = nullptr);
+    GPUDevice(ShaderFormat formats, bool debugMode, char const *name = nullptr);
 
     //! Creates a GPU device from a set of properties.
     explicit GPUDevice(Properties const &props);
@@ -150,12 +213,12 @@ class GPUDevice {
     //!
     //! If it returns true, a device can be created with the same shader formats and driver name.
     //!
-    //! @param formats The shader formats (SDL_GPU_SHADERFORMAT_* flags, combined with |)
+    //! @param formats The shader formats, combined with |
     //! @param name The name of the driver to check, or nullptr to check them all
     //! @return true if such a driver works on this system.
     //! @see SDL_GPUSupportsShaderFormats
-    static bool supportsShaderFormats(SDL_GPUShaderFormat formats, char const *name = nullptr) {
-        return SDL_GPUSupportsShaderFormats(formats, name);
+    static bool supportsShaderFormats(ShaderFormat formats, char const *name = nullptr) {
+        return SDL_GPUSupportsShaderFormats(static_cast<SDL_GPUShaderFormat>(formats), name);
     }
 
     //! Tests whether a device could be created from a set of properties.
@@ -186,9 +249,9 @@ class GPUDevice {
     //!
     //! A shader created on the device must be in one of these formats.
     //!
-    //! @return The shader formats (SDL_GPU_SHADERFORMAT_* flags), or 0 on failure.
+    //! @return The shader formats, or no formats on failure.
     //! @see SDL_GetGPUShaderFormats
-    SDL_GPUShaderFormat getShaderFormats() const { return SDL_GetGPUShaderFormats(get()); }
+    ShaderFormat getShaderFormats() const { return static_cast<ShaderFormat>(SDL_GetGPUShaderFormats(get())); }
 
     //! Returns the device's properties.
     //!
@@ -207,12 +270,13 @@ class GPUDevice {
     //!
     //! @param format The texture format
     //! @param type The texture type
-    //! @param usage The texture usage (SDL_GPU_TEXTUREUSAGE_* flags, combined with |)
+    //! @param usage The texture usage flags, combined with |
     //! @return true if the textures are supported.
     //! @see SDL_GPUTextureSupportsFormat
-    bool textureSupportsFormat(SDL_GPUTextureFormat format, SDL_GPUTextureType type,
-                               SDL_GPUTextureUsageFlags usage) const {
-        return SDL_GPUTextureSupportsFormat(get(), format, type, usage);
+    bool textureSupportsFormat(GPUTextureFormat format, GPUTextureType type, GPUTextureUsageFlags usage) const {
+        return SDL_GPUTextureSupportsFormat(get(), static_cast<SDL_GPUTextureFormat>(format),
+                                            static_cast<SDL_GPUTextureType>(type),
+                                            static_cast<SDL_GPUTextureUsageFlags>(usage));
     }
 
     //! Tests whether the device can create multisampled textures of a format with a sample count.
@@ -223,8 +287,9 @@ class GPUDevice {
     //! @param sampleCount The sample count
     //! @return true if the textures are supported.
     //! @see SDL_GPUTextureSupportsSampleCount
-    bool textureSupportsSampleCount(SDL_GPUTextureFormat format, SDL_GPUSampleCount sampleCount) const {
-        return SDL_GPUTextureSupportsSampleCount(get(), format, sampleCount);
+    bool textureSupportsSampleCount(GPUTextureFormat format, SampleCount sampleCount) const {
+        return SDL_GPUTextureSupportsSampleCount(get(), static_cast<SDL_GPUTextureFormat>(format),
+                                                 static_cast<SDL_GPUSampleCount>(sampleCount));
     }
 
     //! @}
@@ -251,8 +316,9 @@ class GPUDevice {
     //! @param composition The swapchain composition
     //! @return true if the composition is supported.
     //! @see SDL_WindowSupportsGPUSwapchainComposition
-    bool windowSupportsSwapchainComposition(Window const &window, SDL_GPUSwapchainComposition composition) const {
-        return SDL_WindowSupportsGPUSwapchainComposition(get(), window.get(), composition);
+    bool windowSupportsSwapchainComposition(Window const &window, SwapchainComposition composition) const {
+        return SDL_WindowSupportsGPUSwapchainComposition(get(), window.get(),
+                                                         static_cast<SDL_GPUSwapchainComposition>(composition));
     }
 
     //! Tests whether a claimed window supports a present mode.
@@ -264,24 +330,25 @@ class GPUDevice {
     //! @param presentMode The present mode
     //! @return true if the present mode is supported.
     //! @see SDL_WindowSupportsGPUPresentMode
-    bool windowSupportsPresentMode(Window const &window, SDL_GPUPresentMode presentMode) const {
-        return SDL_WindowSupportsGPUPresentMode(get(), window.get(), presentMode);
+    bool windowSupportsPresentMode(Window const &window, PresentMode presentMode) const {
+        return SDL_WindowSupportsGPUPresentMode(get(), window.get(), static_cast<SDL_GPUPresentMode>(presentMode));
     }
 
     //! Changes the swapchain composition and present mode of a claimed window.
     //!
-    //! A claimed window starts with SDL_GPU_SWAPCHAINCOMPOSITION_SDR and SDL_GPU_PRESENTMODE_VSYNC, a combination that
-    //! is always supported. The call fails if the window doesn't support the composition or the present mode. A change
-    //! of composition can change the format of the swapchain's textures (see getSwapchainTextureFormat).
+    //! A claimed window starts with GPUDevice::SwapchainComposition::SDR and GPUDevice::PresentMode::VSYNC, a
+    //! combination that is always supported. The call fails if the window doesn't support the composition or the
+    //! present mode. A change of composition can change the format of the swapchain's textures (see
+    //! getSwapchainTextureFormat).
     //!
     //! @param window The window, claimed by the device
     //! @param composition The swapchain composition. It must be supported (see windowSupportsSwapchainComposition).
     //! @param presentMode The present mode. It must be supported (see windowSupportsPresentMode).
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetGPUSwapchainParameters
-    bool setSwapchainParameters(Window const &window, SDL_GPUSwapchainComposition composition,
-                                SDL_GPUPresentMode presentMode) {
-        return SDL_SetGPUSwapchainParameters(get(), window.get(), composition, presentMode);
+    bool setSwapchainParameters(Window const &window, SwapchainComposition composition, PresentMode presentMode) {
+        return SDL_SetGPUSwapchainParameters(get(), window.get(), static_cast<SDL_GPUSwapchainComposition>(composition),
+                                             static_cast<SDL_GPUPresentMode>(presentMode));
     }
 
     //! Returns the texture format of a claimed window's swapchain.
@@ -290,10 +357,10 @@ class GPUDevice {
     //! The format can change when setSwapchainParameters changes the composition.
     //!
     //! @param window The window, claimed by the device
-    //! @return The texture format, or SDL_GPU_TEXTUREFORMAT_INVALID on failure.
+    //! @return The texture format, or GPUTextureFormat::INVALID on failure.
     //! @see SDL_GetGPUSwapchainTextureFormat
-    SDL_GPUTextureFormat getSwapchainTextureFormat(Window const &window) const {
-        return SDL_GetGPUSwapchainTextureFormat(get(), window.get());
+    GPUTextureFormat getSwapchainTextureFormat(Window const &window) const {
+        return static_cast<GPUTextureFormat>(SDL_GetGPUSwapchainTextureFormat(get(), window.get()));
     }
 
     //! Waits until a swapchain texture of a claimed window is available.
@@ -315,10 +382,10 @@ class GPUDevice {
     //! may lower the frame rate.
     //!
     //! @param count The number of frames, from 1 to 3. A value outside 1 to 3 is clamped, but on a device created in
-    //! debug mode it fails an SDL assertion first.
+    //!              debug mode it fails an SDL assertion first.
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetGPUAllowedFramesInFlight
-    bool setAllowedFramesInFlight(Uint32 count) { return SDL_SetGPUAllowedFramesInFlight(get(), count); }
+    bool setAllowedFramesInFlight(std::uint32_t count) { return SDL_SetGPUAllowedFramesInFlight(get(), count); }
 
     //! @}
 
@@ -367,7 +434,7 @@ class GPUDevice {
     bool waitForIdle() { return SDL_WaitForGPUIdle(get()); }
 
     //! Waits until all, or any, of a set of fences are signaled.
-    bool waitForFences(bool waitAll, GPUFence const *fences, Uint32 count);
+    bool waitForFences(bool waitAll, GPUFence const *fences, std::uint32_t count);
 
     //! Tests whether a fence is signaled.
     bool queryFence(GPUFence const &fence) const;
@@ -383,5 +450,8 @@ class GPUDevice {
     SDL_GPUDevice *borrowed_ = nullptr;                          // Borrowed: the observed device.
     std::shared_ptr<detail::ObjectState> state_; // Borrowed: the device's state block, through its properties.
 };
+
+//! Lets GPUDevice::ShaderFormat values be combined with the bitwise operators.
+template <> struct IsBitmask<GPUDevice::ShaderFormat> : std::true_type {};
 
 } // namespace Sdlx

@@ -11,6 +11,7 @@
 #include <Sdlx/Subsystem.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -24,25 +25,26 @@ class ClearApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Renderer Clear", "1.0", "com.example.renderer-clear");
 
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
         if (!video_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
-        if (!Sdlx::Renderer::createWithWindow("examples/renderer/clear", 640, 480, SDL_WINDOW_RESIZABLE, window_,
-                                              renderer_)) {
+        if (!Sdlx::Renderer::createWithWindow("examples/renderer/clear", 640, 480, Sdlx::Window::Flags::RESIZABLE,
+                                              window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        renderer_.setLogicalPresentation(640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        renderer_.setLogicalPresentation(640, 480, Sdlx::Renderer::LogicalPresentation::LETTERBOX);
 
         return Result::CONTINUE; /* carry on with the program! */
     }
 
     /* This function runs once per frame, and is the heart of the program. */
     Result iterate() override {
-        const double now = static_cast<double>(SDL_GetTicks()) / 1000.0; /* convert from milliseconds to seconds. */
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_)
+                               .count(); /* seconds since the program started. */
         /* choose the color for the frame we will draw. The sine wave trick makes it fade between colors smoothly. */
         const float red = static_cast<float>(0.5 + 0.5 * std::sin(now));
         const float green = static_cast<float>(0.5 + 0.5 * std::sin(now + SDL_PI_D * 2 / 3));
@@ -62,6 +64,7 @@ class ClearApp : public Sdlx::Application {
     Sdlx::Subsystem video_;
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
+    std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now(); /* when the program started. */
 };
 
 SDLX_APPLICATION_MAIN(ClearApp)

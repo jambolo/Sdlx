@@ -21,10 +21,10 @@ char const *Video::getDriverName(int index) noexcept { return SDL_GetVideoDriver
 char const *Video::getCurrentDriver() noexcept { return SDL_GetCurrentVideoDriver(); }
 
 //! @details The theme tells whether the user prefers light or dark user interfaces.
-//! @return The system theme, or SDL_SYSTEM_THEME_UNKNOWN if the video subsystem isn't initialized or the driver can't
-//!         tell.
+//! @return The system theme, or Video::SystemTheme::UNKNOWN if the video subsystem isn't initialized or the driver
+//!         can't tell.
 //! @see SDL_GetSystemTheme
-SDL_SystemTheme Video::getSystemTheme() noexcept { return SDL_GetSystemTheme(); }
+Video::SystemTheme Video::getSystemTheme() noexcept { return static_cast<Video::SystemTheme>(SDL_GetSystemTheme()); }
 
 //! @details The screen saver is prevented from starting when the video subsystem starts, unless
 //! SDL_HINT_VIDEO_ALLOW_SCREENSAVER is set.

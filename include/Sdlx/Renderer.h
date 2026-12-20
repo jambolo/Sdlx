@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Enums.h"
 #include "Event.h"
 #include "GPUDevice.h"
 #include "GPURenderState.h"
@@ -10,7 +11,9 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <memory>
+#include <type_traits>
 
 namespace Sdlx {
 
@@ -58,6 +61,48 @@ struct SubsystemHoldState;
 
 class Renderer {
   public:
+    //! The vertical sync value with which present doesn't wait for the display's vertical refresh.
+    //!
+    //! @see SDL_RENDERER_VSYNC_DISABLED
+    static constexpr int VSYNC_DISABLED = SDL_RENDERER_VSYNC_DISABLED;
+
+    //! The vertical sync value with which present waits for the vertical refresh unless a frame is late.
+    //!
+    //! @see SDL_RENDERER_VSYNC_ADAPTIVE
+    static constexpr int VSYNC_ADAPTIVE = SDL_RENDERER_VSYNC_ADAPTIVE;
+
+    //! How a logical size is fitted to the output.
+    //!
+    //! @see SDL_RendererLogicalPresentation
+    enum class LogicalPresentation : std::underlying_type_t<SDL_RendererLogicalPresentation> {
+        //! There is no logical size in effect.
+        DISABLED = SDL_LOGICAL_PRESENTATION_DISABLED,
+        //! The rendered content is stretched to the output resolution.
+        STRETCH = SDL_LOGICAL_PRESENTATION_STRETCH,
+        //! The rendered content is fit to the largest dimension and the other dimension is letterboxed with the clear
+        //! color.
+        LETTERBOX = SDL_LOGICAL_PRESENTATION_LETTERBOX,
+        //! The rendered content is fit to the smallest dimension and the other dimension extends beyond the output
+        //! bounds.
+        OVERSCAN = SDL_LOGICAL_PRESENTATION_OVERSCAN,
+        //! The rendered content is scaled up by integer multiples to fit the output resolution.
+        INTEGER_SCALE = SDL_LOGICAL_PRESENTATION_INTEGER_SCALE,
+    };
+
+    //! How texture coordinates outside the texture are handled.
+    //!
+    //! @see SDL_TextureAddressMode
+    enum class TextureAddressMode : std::underlying_type_t<SDL_TextureAddressMode> {
+        //! An invalid mode.
+        INVALID = SDL_TEXTURE_ADDRESS_INVALID,
+        //! Wrapping is enabled if texture coordinates are outside [0, 1], this is the default.
+        AUTO = SDL_TEXTURE_ADDRESS_AUTO,
+        //! Texture coordinates are clamped to the [0, 1] range.
+        CLAMP = SDL_TEXTURE_ADDRESS_CLAMP,
+        //! The texture is repeated (tiled).
+        WRAP = SDL_TEXTURE_ADDRESS_WRAP,
+    };
+
     //! Creates a renderer that draws to a window.
     //!
     //! @see SDL_CreateRenderer
@@ -148,7 +193,7 @@ class Renderer {
     //! Creates a window and a renderer for it.
     //!
     //! @see SDL_CreateWindowAndRenderer
-    static bool createWithWindow(char const *title, int width, int height, SDL_WindowFlags flags, Window &window,
+    static bool createWithWindow(char const *title, int width, int height, Window::Flags flags, Window &window,
                                  Renderer &renderer);
 
     //! @name Drivers
@@ -185,10 +230,11 @@ class Renderer {
     //! This is the same as the matching Texture constructor. The pixels are undefined until they are written.
     //!
     //! @param format The pixel format
-    //! @param access How the pixels will be changed (an SDL_TextureAccess value; see the Texture constructor)
+    //! @param access How the pixels will be changed (a Texture::Access value; see the Texture constructor)
     //! @param width,height The size of the texture, in pixels
     //! @return The new Texture.
-    [[nodiscard]] Texture createTexture(SDL_PixelFormat format, SDL_TextureAccess access, int width, int height) const {
+    //! @see SDL_CreateTexture
+    [[nodiscard]] Texture createTexture(SDL_PixelFormat format, Texture::Access access, int width, int height) const {
         return Texture(*this, format, access, width, height);
     }
 
@@ -199,6 +245,7 @@ class Renderer {
     //!
     //! @param surface The surface to copy
     //! @return The new Texture.
+    //! @see SDL_CreateTextureFromSurface
     [[nodiscard]] Texture createTexture(Surface const &surface) const { return Texture(*this, surface); }
 
     //! Creates a texture from a set of properties.
@@ -230,6 +277,7 @@ class Renderer {
     //!
     //! @param info The description of the state
     //! @return The new GPURenderState, or an empty GPURenderState on failure; call SDL_GetError for the reason.
+    //! @see SDL_CreateGPURenderState
     [[nodiscard]] GPURenderState createGPURenderState(SDL_GPURenderStateCreateInfo const &info) const {
         return GPURenderState(*this, info);
     }
@@ -308,8 +356,8 @@ class Renderer {
     //! Set the output as the target again before calling present (see present). To change the target for a block of
     //! code, use a TargetGuard.
     //!
-    //! @param target A texture created by this renderer with SDL_TEXTUREACCESS_TARGET, or an empty Texture to draw to
-    //! the output again
+    //! @param target A texture created by this renderer with Texture::Access::TARGET, or an empty Texture to draw to
+    //!               the output again
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @note   If the texture is destroyed while it is the target, drawing goes to the output again. Keep the texture
     //!         alive while it is the target.
@@ -333,12 +381,13 @@ class Renderer {
     //! Use convertEventToRenderCoordinates to turn the positions in events into logical coordinates.
     //!
     //! @param width,height The logical size
-    //! @param mode How to fit the logical size to the target, or SDL_LOGICAL_PRESENTATION_DISABLED to draw at the
+    //! @param mode How to fit the logical size to the target, or Renderer::LogicalPresentation::DISABLED to draw at the
     //!             target's real size
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetRenderLogicalPresentation
-    bool setLogicalPresentation(int width, int height, SDL_RendererLogicalPresentation mode) {
-        return SDL_SetRenderLogicalPresentation(get(), width, height, mode);
+    bool setLogicalPresentation(int width, int height, LogicalPresentation mode) {
+        return SDL_SetRenderLogicalPresentation(get(), width, height,
+                                                static_cast<SDL_RendererLogicalPresentation>(mode));
     }
 
     //! Gets the logical size and how it is fitted to the target.
@@ -349,8 +398,11 @@ class Renderer {
     //! @param mode Receives how the logical size is fitted to the target
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetRenderLogicalPresentation
-    bool getLogicalPresentation(int &width, int &height, SDL_RendererLogicalPresentation &mode) const {
-        return SDL_GetRenderLogicalPresentation(get(), &width, &height, &mode);
+    bool getLogicalPresentation(int &width, int &height, LogicalPresentation &mode) const {
+        auto sdlMode = static_cast<SDL_RendererLogicalPresentation>(mode);
+        bool const result = SDL_GetRenderLogicalPresentation(get(), &width, &height, &sdlMode);
+        mode = static_cast<LogicalPresentation>(sdlMode);
+        return result;
     }
 
     //! Gets the area of the target that the logical size is fitted to.
@@ -513,7 +565,9 @@ class Renderer {
     //! @param r,g,b,a The color components, from 0 to 255
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetRenderDrawColor
-    bool setDrawColor(Uint8 r, Uint8 g, Uint8 b, Uint8 a) { return SDL_SetRenderDrawColor(get(), r, g, b, a); }
+    bool setDrawColor(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a) {
+        return SDL_SetRenderDrawColor(get(), r, g, b, a);
+    }
 
     //! Sets the draw color, as components from 0 to 1.
     //!
@@ -533,7 +587,7 @@ class Renderer {
     //! @param r,g,b,a Receive the color components
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetRenderDrawColor
-    bool getDrawColor(Uint8 &r, Uint8 &g, Uint8 &b, Uint8 &a) const {
+    bool getDrawColor(std::uint8_t &r, std::uint8_t &g, std::uint8_t &b, std::uint8_t &a) const {
         return SDL_GetRenderDrawColor(get(), &r, &g, &b, &a);
     }
 
@@ -571,13 +625,16 @@ class Renderer {
     //! Sets the blend mode used to draw points, lines and rectangles.
     //!
     //! The draw blend mode applies to drawing that uses no texture; a texture has its own (Texture::setBlendMode). If
-    //! the mode isn't supported, the closest supported one is used. The draw blend mode belongs to the renderer, not
-    //! to a render target. To change it for a block of code, use a DrawBlendModeGuard.
+    //! the renderer doesn't support the mode, or the mode is BlendMode::INVALID, this returns false and the draw blend
+    //! mode is unchanged. The draw blend mode belongs to the renderer, not to a render target. To change it for a block
+    //! of code, use a DrawBlendModeGuard.
     //!
     //! @param blendMode The blend mode
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetRenderDrawBlendMode
-    bool setDrawBlendMode(SDL_BlendMode blendMode) { return SDL_SetRenderDrawBlendMode(get(), blendMode); }
+    bool setDrawBlendMode(BlendMode blendMode) {
+        return SDL_SetRenderDrawBlendMode(get(), static_cast<SDL_BlendMode>(blendMode));
+    }
 
     //! Gets the blend mode used to draw points, lines and rectangles.
     //!
@@ -586,19 +643,25 @@ class Renderer {
     //! @param blendMode Receives the blend mode
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetRenderDrawBlendMode
-    bool getDrawBlendMode(SDL_BlendMode &blendMode) const { return SDL_GetRenderDrawBlendMode(get(), &blendMode); }
+    bool getDrawBlendMode(BlendMode &blendMode) const {
+        auto sdlMode = static_cast<SDL_BlendMode>(blendMode);
+        bool const result = SDL_GetRenderDrawBlendMode(get(), &sdlMode);
+        blendMode = static_cast<BlendMode>(sdlMode);
+        return result;
+    }
 
     //! Sets how drawGeometry handles texture coordinates outside 0 to 1.
     //!
-    //! The modes apply to drawGeometry and drawGeometryRaw. SDL_TEXTURE_ADDRESS_AUTO, the default, repeats the texture
-    //! when coordinates go outside 0 to 1; SDL_TEXTURE_ADDRESS_CLAMP clamps the coordinates to 0 to 1, and
-    //! SDL_TEXTURE_ADDRESS_WRAP repeats the texture.
+    //! The modes apply to drawGeometry and drawGeometryRaw. Renderer::TextureAddressMode::AUTO, the default, repeats
+    //! the texture when coordinates go outside 0 to 1; Renderer::TextureAddressMode::CLAMP clamps the coordinates to 0
+    //! to 1, and Renderer::TextureAddressMode::WRAP repeats the texture.
     //!
     //! @param uMode,vMode The horizontal and vertical address modes
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetRenderTextureAddressMode
-    bool setTextureAddressMode(SDL_TextureAddressMode uMode, SDL_TextureAddressMode vMode) {
-        return SDL_SetRenderTextureAddressMode(get(), uMode, vMode);
+    bool setTextureAddressMode(TextureAddressMode uMode, TextureAddressMode vMode) {
+        return SDL_SetRenderTextureAddressMode(get(), static_cast<SDL_TextureAddressMode>(uMode),
+                                               static_cast<SDL_TextureAddressMode>(vMode));
     }
 
     //! Gets how drawGeometry handles texture coordinates outside 0 to 1.
@@ -608,20 +671,25 @@ class Renderer {
     //! @param uMode,vMode Receive the horizontal and vertical address modes
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetRenderTextureAddressMode
-    bool getTextureAddressMode(SDL_TextureAddressMode &uMode, SDL_TextureAddressMode &vMode) const {
-        return SDL_GetRenderTextureAddressMode(get(), &uMode, &vMode);
+    bool getTextureAddressMode(TextureAddressMode &uMode, TextureAddressMode &vMode) const {
+        auto sdlUMode = static_cast<SDL_TextureAddressMode>(uMode);
+        auto sdlVMode = static_cast<SDL_TextureAddressMode>(vMode);
+        bool const result = SDL_GetRenderTextureAddressMode(get(), &sdlUMode, &sdlVMode);
+        uMode = static_cast<TextureAddressMode>(sdlUMode);
+        vMode = static_cast<TextureAddressMode>(sdlVMode);
+        return result;
     }
 
     //! Sets the scale mode of the textures created after this call.
     //!
-    //! A new renderer uses SDL_SCALEMODE_LINEAR. Textures that already exist keep their scale mode; change one with
+    //! A new renderer uses ScaleMode::LINEAR. Textures that already exist keep their scale mode; change one with
     //! Texture::setScaleMode.
     //!
     //! @param scaleMode The scale mode
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetDefaultTextureScaleMode
-    bool setDefaultTextureScaleMode(SDL_ScaleMode scaleMode) {
-        return SDL_SetDefaultTextureScaleMode(get(), scaleMode);
+    bool setDefaultTextureScaleMode(ScaleMode scaleMode) {
+        return SDL_SetDefaultTextureScaleMode(get(), static_cast<SDL_ScaleMode>(scaleMode));
     }
 
     //! Gets the scale mode of new textures.
@@ -631,8 +699,11 @@ class Renderer {
     //! @param scaleMode Receives the scale mode
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_GetDefaultTextureScaleMode
-    bool getDefaultTextureScaleMode(SDL_ScaleMode &scaleMode) const {
-        return SDL_GetDefaultTextureScaleMode(get(), &scaleMode);
+    bool getDefaultTextureScaleMode(ScaleMode &scaleMode) const {
+        auto sdlMode = static_cast<SDL_ScaleMode>(scaleMode);
+        bool const result = SDL_GetDefaultTextureScaleMode(get(), &sdlMode);
+        scaleMode = static_cast<ScaleMode>(sdlMode);
+        return result;
     }
 
     //! Sets how present waits for the display's vertical refresh.
@@ -640,7 +711,7 @@ class Renderer {
     //! A new renderer has vertical sync disabled. Not every driver supports every value, so check the result.
     //!
     //! @param vsync The number of vertical refreshes per present (1 to sync with every refresh),
-    //! SDL_RENDERER_VSYNC_DISABLED, or SDL_RENDERER_VSYNC_ADAPTIVE
+    //!              VSYNC_DISABLED, or VSYNC_ADAPTIVE
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_SetRenderVSync
     bool setVSync(int vsync) { return SDL_SetRenderVSync(get(), vsync); }
@@ -683,12 +754,12 @@ class Renderer {
     //! number needed. It fails if this isn't a Vulkan renderer.
     //!
     //! @param waitStageMask The VkPipelineStageFlags of the wait
-    //! @param waitSemaphore A VkSemaphore (as Sint64) to wait on before rendering, or 0 for none
-    //! @param signalSemaphore A VkSemaphore (as Sint64) to signal after rendering, or 0 for none
+    //! @param waitSemaphore A VkSemaphore (as std::int64_t) to wait on before rendering, or 0 for none
+    //! @param signalSemaphore A VkSemaphore (as std::int64_t) to signal after rendering, or 0 for none
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @warning    This is not safe to call from two threads at once.
     //! @see SDL_AddVulkanRenderSemaphores
-    bool addVulkanSemaphores(Uint32 waitStageMask, Sint64 waitSemaphore, Sint64 signalSemaphore) {
+    bool addVulkanSemaphores(std::uint32_t waitStageMask, std::int64_t waitSemaphore, std::int64_t signalSemaphore) {
         return SDL_AddVulkanRenderSemaphores(get(), waitStageMask, waitSemaphore, signalSemaphore);
     }
 
@@ -813,8 +884,9 @@ class Renderer {
     //! @return true on success, false on failure; call SDL_GetError for the reason.
     //! @see SDL_RenderTextureRotated
     bool drawTextureRotated(Texture const &texture, SDL_FRect const *srcRect, SDL_FRect const *dstRect, double angle,
-                            SDL_FPoint const *center, SDL_FlipMode flip) {
-        return SDL_RenderTextureRotated(get(), texture.get(), srcRect, dstRect, angle, center, flip);
+                            SDL_FPoint const *center, FlipMode flip) {
+        return SDL_RenderTextureRotated(get(), texture.get(), srcRect, dstRect, angle, center,
+                                        static_cast<SDL_FlipMode>(flip));
     }
 
     //! Draws part of a texture into a parallelogram of the target.
@@ -922,7 +994,7 @@ class Renderer {
     //!     Result iterate() override
     //!     {
     //!         SDL_Vertex const vertices[3] = {
-    //!             {{400, 150}, {1.0f, 0.0f, 0.0f, 1.0f}, {0, 0}}, // center
+    //!             {{400, 150}, {1.0f, 0.0f, 0.0f, 1.0f}, {0, 0}}, // top
     //!             {{200, 450}, {0.0f, 0.0f, 1.0f, 1.0f}, {0, 0}}, // left
     //!             {{600, 450}, {0.0f, 1.0f, 0.0f, 1.0f}, {0, 0}}, // right
     //!         };
@@ -1090,8 +1162,8 @@ class Renderer {
 //!
 //! If the constructor fails, the guard is empty (it tests false) and restores nothing; call SDL_GetError for the
 //! reason. A guard whose renderer has been destroyed does nothing when it ends. The Renderer may be moved while a
-//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied, and a
-//! moved-from guard is empty.
+//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied. A moved-from or
+//! default-constructed guard is empty; move-assign a guard to it to make it active.
 //!
 //! @warning    Nested guards of one kind must end in the reverse of the order they were made.
 //! @warning    Use the guard on the main thread.
@@ -1099,7 +1171,6 @@ class Renderer {
 //! @see SDL_GetRenderTarget, SDL_SetRenderTarget
 class Renderer::TargetGuard {
   public:
-    //! Creates an empty guard.
     TargetGuard() noexcept;
 
     //! Sets a new render target and saves the previous one.
@@ -1151,8 +1222,8 @@ class Renderer::TargetGuard {
 //!
 //! If the constructor fails, the guard is empty (it tests false) and restores nothing; call SDL_GetError for the
 //! reason. A guard whose renderer has been destroyed does nothing when it ends. The Renderer may be moved while a
-//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied, and a
-//! moved-from guard is empty.
+//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied. A moved-from or
+//! default-constructed guard is empty; move-assign a guard to it to make it active.
 //!
 //! @warning    Nested guards of one kind must end in the reverse of the order they were made.
 //! @warning    Use the guard on the main thread.
@@ -1160,11 +1231,10 @@ class Renderer::TargetGuard {
 //! @see SDL_GetRenderDrawColorFloat, SDL_SetRenderDrawColorFloat
 class Renderer::DrawColorGuard {
   public:
-    //! Creates an empty guard.
     DrawColorGuard() noexcept;
 
     //! Sets a new draw color from components from 0 to 255, and saves the previous one.
-    DrawColorGuard(Renderer &renderer, Uint8 r, Uint8 g, Uint8 b, Uint8 a) noexcept;
+    DrawColorGuard(Renderer &renderer, std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a) noexcept;
 
     //! Sets a new draw color from components from 0 to 1, and saves the previous one.
     DrawColorGuard(Renderer &renderer, SDL_FColor const &color) noexcept;
@@ -1205,7 +1275,7 @@ class Renderer::DrawColorGuard {
 //!
 //! @code{.cpp}
 //! {
-//!     Renderer::DrawBlendModeGuard guard(renderer, SDL_BLENDMODE_BLEND);
+//!     Renderer::DrawBlendModeGuard guard(renderer, BlendMode::BLEND);
 //!     renderer.fillRect(&shadeRect);
 //! } // the previous draw blend mode is back
 //! @endcode
@@ -1215,8 +1285,8 @@ class Renderer::DrawColorGuard {
 //!
 //! If the constructor fails, the guard is empty (it tests false) and restores nothing; call SDL_GetError for the
 //! reason. A guard whose renderer has been destroyed does nothing when it ends. The Renderer may be moved while a
-//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied, and a
-//! moved-from guard is empty.
+//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied. A moved-from or
+//! default-constructed guard is empty; move-assign a guard to it to make it active.
 //!
 //! @warning    Nested guards of one kind must end in the reverse of the order they were made.
 //! @warning    Use the guard on the main thread.
@@ -1224,11 +1294,10 @@ class Renderer::DrawColorGuard {
 //! @see SDL_GetRenderDrawBlendMode, SDL_SetRenderDrawBlendMode
 class Renderer::DrawBlendModeGuard {
   public:
-    //! Creates an empty guard.
     DrawBlendModeGuard() noexcept;
 
     //! Sets a new draw blend mode and saves the previous one.
-    DrawBlendModeGuard(Renderer &renderer, SDL_BlendMode blendMode) noexcept;
+    DrawBlendModeGuard(Renderer &renderer, BlendMode blendMode) noexcept;
 
     //! Ends the guard, putting the previous draw blend mode back.
     ~DrawBlendModeGuard();
@@ -1254,9 +1323,9 @@ class Renderer::DrawBlendModeGuard {
     // Restores the saved value if the guard is active and its renderer still exists; SDL_GetError() is kept.
     void restore() noexcept;
 
-    Renderer renderer_;                        // A borrowed copy of the Renderer; empty if not active.
-    SDL_BlendMode saved_ = SDL_BLENDMODE_NONE; // The draw blend mode to restore.
-    bool active_ = false;                      // True if the constructor saved the state and set a new value.
+    Renderer renderer_;                 // A borrowed copy of the Renderer; empty if not active.
+    BlendMode saved_ = BlendMode::NONE; // The draw blend mode to restore.
+    bool active_ = false;               // True if the constructor saved the state and set a new value.
 };
 
 //! A scoped change of a renderer's viewport.
@@ -1273,8 +1342,8 @@ class Renderer::DrawBlendModeGuard {
 //!
 //! If the constructor fails, the guard is empty (it tests false) and restores nothing; call SDL_GetError for the
 //! reason. A guard whose renderer has been destroyed does nothing when it ends. The Renderer may be moved while a
-//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied, and a
-//! moved-from guard is empty.
+//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied. A moved-from or
+//! default-constructed guard is empty; move-assign a guard to it to make it active.
 //!
 //! @warning    Nested guards of one kind must end in the reverse of the order they were made.
 //! @warning    Each render target has its own viewport, so the guard must end while the target that was current when
@@ -1284,7 +1353,6 @@ class Renderer::DrawBlendModeGuard {
 //! @see SDL_GetRenderViewport, SDL_SetRenderViewport
 class Renderer::ViewportGuard {
   public:
-    //! Creates an empty guard.
     ViewportGuard() noexcept;
 
     //! Sets a new viewport and saves the previous one.
@@ -1336,8 +1404,8 @@ class Renderer::ViewportGuard {
 //!
 //! If the constructor fails, the guard is empty (it tests false) and restores nothing; call SDL_GetError for the
 //! reason. A guard whose renderer has been destroyed does nothing when it ends. The Renderer may be moved while a
-//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied, and a
-//! moved-from guard is empty.
+//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied. A moved-from or
+//! default-constructed guard is empty; move-assign a guard to it to make it active.
 //!
 //! @warning    Nested guards of one kind must end in the reverse of the order they were made.
 //! @warning    Each render target has its own clip rectangle, so the guard must end while the target that was current
@@ -1347,7 +1415,6 @@ class Renderer::ViewportGuard {
 //! @see SDL_GetRenderClipRect, SDL_SetRenderClipRect
 class Renderer::ClipRectGuard {
   public:
-    //! Creates an empty guard.
     ClipRectGuard() noexcept;
 
     //! Sets a new clip rectangle and saves the previous one.
@@ -1397,8 +1464,8 @@ class Renderer::ClipRectGuard {
 //!
 //! If the constructor fails, the guard is empty (it tests false) and restores nothing; call SDL_GetError for the
 //! reason. A guard whose renderer has been destroyed does nothing when it ends. The Renderer may be moved while a
-//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied, and a
-//! moved-from guard is empty.
+//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied. A moved-from or
+//! default-constructed guard is empty; move-assign a guard to it to make it active.
 //!
 //! @warning    Nested guards of one kind must end in the reverse of the order they were made.
 //! @warning    Each render target has its own scale, so the guard must end while the target that was current when it
@@ -1408,7 +1475,6 @@ class Renderer::ClipRectGuard {
 //! @see SDL_GetRenderScale, SDL_SetRenderScale
 class Renderer::ScaleGuard {
   public:
-    //! Creates an empty guard.
     ScaleGuard() noexcept;
 
     //! Sets a new scale and saves the previous one.
@@ -1460,8 +1526,8 @@ class Renderer::ScaleGuard {
 //!
 //! If the constructor fails, the guard is empty (it tests false) and restores nothing; call SDL_GetError for the
 //! reason. A guard whose renderer has been destroyed does nothing when it ends. The Renderer may be moved while a
-//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied, and a
-//! moved-from guard is empty.
+//! guard exists. Ending a guard leaves SDL_GetError unchanged. A guard can be moved but not copied. A moved-from or
+//! default-constructed guard is empty; move-assign a guard to it to make it active.
 //!
 //! @warning    Nested guards of one kind must end in the reverse of the order they were made.
 //! @warning    Use the guard on the main thread.
@@ -1469,7 +1535,6 @@ class Renderer::ScaleGuard {
 //! @see SDL_GetRenderColorScale, SDL_SetRenderColorScale
 class Renderer::ColorScaleGuard {
   public:
-    //! Creates an empty guard.
     ColorScaleGuard() noexcept;
 
     //! Sets a new color scale and saves the previous one.

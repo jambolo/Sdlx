@@ -32,7 +32,7 @@ include(FetchContent)
 FetchContent_Declare(
     Sdlx
     GIT_REPOSITORY https://github.com/jambolo/Sdlx.git
-    GIT_TAG        master   # or a release tag, e.g. v0.0.3
+    GIT_TAG        master   # or a release tag, e.g. v0.0.4
 )
 FetchContent_MakeAvailable(Sdlx)
 
@@ -85,29 +85,32 @@ destroyed before everything quits, so they free their resources in time.
 #include <Sdlx/TextureAtlas.h>
 #include <Sdlx/Window.h>
 
+#include <chrono>
+
 class Game : public Sdlx::Application
 {
   public:
     Result init(std::vector<std::string> const &) override
     {
-        video_ = Sdlx::Subsystem(SDL_INIT_VIDEO);
-        if (!video_ || !Sdlx::Renderer::createWithWindow("Game", 640, 480, 0, window_, renderer_))
+        video_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO);
+        if (!video_ || !Sdlx::Renderer::createWithWindow("Game", 640, 480, Sdlx::Window::Flags{}, window_, renderer_))
         {
             return Result::FAILURE;
         }
 
         Sdlx::TextureAtlas atlas(Sdlx::loadColorKeyedTexture(renderer_, "sprites.png", SDL_Color{255, 0, 255, 255}));
         std::size_t const first = atlas.addGrid("walk", Sdlx::TextureAtlas::Grid{4, 1, 32.0f, 32.0f, 0.0f, 0.0f, 0.0f, 0.0f, SDL_FPoint{16.0f, 32.0f}});
-        hero_ = Sdlx::AnimatedSprite(Sdlx::SpriteAnimation::create(atlas, {{first, 0.1}, {first + 1, 0.1}, {first + 2, 0.1}, {first + 3, 0.1}}));
+        std::chrono::milliseconds const step{100};
+        hero_ = Sdlx::AnimatedSprite(Sdlx::SpriteAnimation::create(atlas, {{first, step}, {first + 1, step}, {first + 2, step}, {first + 3, step}}));
         hero_.setPosition(100.0f, 100.0f);
-        last_ = SDL_GetTicksNS();
+        last_ = std::chrono::steady_clock::now();
         return Result::CONTINUE;
     }
 
     Result iterate() override
     {
-        Uint64 const now = SDL_GetTicksNS();
-        hero_.advance(static_cast<double>(now - last_) / SDL_NS_PER_SECOND);
+        std::chrono::steady_clock::time_point const now = std::chrono::steady_clock::now();
+        hero_.advance(now - last_);
         last_ = now;
 
         renderer_.clear();
@@ -121,7 +124,7 @@ class Game : public Sdlx::Application
     Sdlx::Window window_;
     Sdlx::Renderer renderer_;
     Sdlx::AnimatedSprite hero_;
-    Uint64 last_ = 0;
+    std::chrono::steady_clock::time_point last_;
 };
 
 int main(int argc, char *argv[])
@@ -164,5 +167,6 @@ cmake -S . -B build -DSdlx_BUILD_EXAMPLES=ON
 cmake --build build
 ```
 
-Each example is its own executable (`renderer-clear`, `audio-load-wav`, ...) in `build/examples/`, next to the data files it loads.
-Each one is an `Application` started with `SDLX_APPLICATION_MAIN`.
+Each example is its own executable (`renderer-clear`, `audio-load-wav`, ...) in `build/examples/` (in a subdirectory
+named for the configuration, such as `Release/`, with Visual Studio and other multi-config generators), next to the
+data files it loads. Each one is an `Application` started with `SDLX_APPLICATION_MAIN`.

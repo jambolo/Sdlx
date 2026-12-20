@@ -3,6 +3,7 @@
 #include "Callbacks.h"
 #include "Take.h"
 
+#include <cstdint>
 #include <memory>
 #include <new>
 #include <string>
@@ -15,7 +16,7 @@ namespace {
 
 struct ProviderRecord {
     Clipboard::DataProvider provider;
-    std::vector<Uint8> last;
+    std::vector<std::uint8_t> last;
 };
 
 const void *SDLCALL s_provide(void *userdata, char const *mime_type, size_t *size) noexcept {
@@ -87,7 +88,7 @@ bool Clipboard::hasPrimarySelectionText() noexcept { return SDL_HasPrimarySelect
 //! @param provider The function that produces the data; must not be empty
 //! @param mimeTypes The MIME types offered; must not be empty
 //! @return true on success, false on failure; call SDL_GetError for the reason.
-//! @warning   The provider must not set or clear the clipboard while it runs.
+//! @warning The provider must not set or clear the clipboard while it runs.
 // The provider lives in a record in the callback registry and SDL gets its key; SDL's cleanup callback unregisters
 // it. Past the pre-checks, SDL keeps the key even when the call fails.
 bool Clipboard::setData(DataProvider provider, std::vector<std::string> const &mimeTypes) noexcept {
@@ -120,20 +121,19 @@ bool Clipboard::setData(DataProvider provider, std::vector<std::string> const &m
 //! @return true on success, false on failure; call SDL_GetError for the reason.
 bool Clipboard::clear() noexcept { return SDL_ClearClipboardData(); }
 
-//! @details If the data was offered by this application with setData, the provider may be called to produce it. The
-//! data is followed by four zero bytes that size does not count, so text data can be read as a NUL-terminated
-//! string.
+//! @details If the data was offered by this application with setData, the provider may be called to produce it. Text
+//! data is followed by a NUL that size does not count, so it can be read as a NUL-terminated string.
 //!
 //! @param mimeType The MIME type; must not be nullptr
 //! @param size Receives the size of the data, in bytes; 0 on failure
 //! @return The data; empty on failure or if the type is not offered.
-SdlPtr<Uint8[]> Clipboard::getData(char const *mimeType, std::size_t &size) noexcept {
+SdlPtr<std::uint8_t[]> Clipboard::getData(char const *mimeType, std::size_t &size) noexcept {
     size = 0;
     if (mimeType == nullptr) {
         SDL_InvalidParamError("mime_type");
-        return SdlPtr<Uint8[]>();
+        return SdlPtr<std::uint8_t[]>();
     }
-    return SdlPtr<Uint8[]>(static_cast<Uint8 *>(SDL_GetClipboardData(mimeType, &size)));
+    return SdlPtr<std::uint8_t[]>(static_cast<std::uint8_t *>(SDL_GetClipboardData(mimeType, &size)));
 }
 
 //! @details Use it before getData to choose a type the clipboard can provide.

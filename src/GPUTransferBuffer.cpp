@@ -1,5 +1,6 @@
 #include "GPUTransferBuffer.h"
 
+#include <cstdint>
 #include <new>
 #include <utility>
 
@@ -211,6 +212,6 @@ void *GPUTransferBuffer::Map::data() const noexcept { return live() ? data_ : nu
 //! @details The size is the one in the transfer buffer's description (see GPUTransferBuffer::getInfo), so it is 0 for
 //! a transfer buffer that the GPUTransferBuffer was given without its description.
 //! @return The size in bytes, or 0 if it isn't known or the Map is empty.
-Uint32 GPUTransferBuffer::Map::size() const noexcept { return live() ? size_ : 0; }
+std::uint32_t GPUTransferBuffer::Map::size() const noexcept { return live() ? size_ : 0; }
 
 } // namespace Sdlx

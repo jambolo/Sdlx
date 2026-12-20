@@ -225,8 +225,10 @@ std::string Sensor::getNameForID(SDL_SensorID id) noexcept { return toString(SDL
 //! initialized, and does not initialize it.
 //!
 //! @param id The ID of the sensor
-//! @return The type, or SDL_SENSOR_INVALID on failure.
-SDL_SensorType Sensor::getTypeForID(SDL_SensorID id) noexcept { return SDL_GetSensorTypeForID(id); }
+//! @return The type, or Sensor::Type::INVALID on failure.
+Sensor::Type Sensor::getTypeForID(SDL_SensorID id) noexcept {
+    return static_cast<Sensor::Type>(SDL_GetSensorTypeForID(id));
+}
 
 //! @details The value is the platform's own code for the sensor's type, and its meaning depends on the platform. It
 //! needs the sensor subsystem to be initialized, and does not initialize it.
@@ -268,14 +270,14 @@ std::string Sensor::getName() const noexcept {
 
 //! @details The type tells what the sensor measures, and so what the values from getData mean.
 //!
-//! @return The type, or SDL_SENSOR_INVALID on failure.
-SDL_SensorType Sensor::getType() const noexcept {
+//! @return The type, or Sensor::Type::INVALID on failure.
+Sensor::Type Sensor::getType() const noexcept {
     SDL_Sensor *s = get();
     if (s == nullptr) {
         SDL_InvalidParamError("sensor");
-        return SDL_SENSOR_INVALID;
+        return Sensor::Type::INVALID;
     }
-    return SDL_GetSensorType(s);
+    return static_cast<Sensor::Type>(SDL_GetSensorType(s));
 }
 
 //! @details The value is the platform's own code for the sensor's type, and its meaning depends on the platform.

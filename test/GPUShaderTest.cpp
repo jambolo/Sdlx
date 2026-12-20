@@ -13,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <utility>
@@ -37,9 +38,10 @@ static_assert(!std::is_constructible_v<GPUShader, SDL_GPUDevice *, SDL_GPUShader
 
 namespace {
 
-constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_GPU_SHADERFORMAT_SPIRV |
-                                            SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
-                                            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB;
+constexpr Sdlx::GPUDevice::ShaderFormat ALL_FORMATS =
+    Sdlx::GPUDevice::ShaderFormat::PRIVATE | Sdlx::GPUDevice::ShaderFormat::SPIRV |
+    Sdlx::GPUDevice::ShaderFormat::DXBC | Sdlx::GPUDevice::ShaderFormat::DXIL | Sdlx::GPUDevice::ShaderFormat::MSL |
+    Sdlx::GPUDevice::ShaderFormat::METALLIB;
 
 // The test vertex shader, in HLSL:
 //
@@ -49,7 +51,7 @@ constexpr SDL_GPUShaderFormat ALL_FORMATS = SDL_GPU_SHADERFORMAT_PRIVATE | SDL_G
 //     }
 //
 // compiled with the Windows SDK's fxc: fxc -nologo -T vs_5_1 -E main -Fo test.dxbc test.hlsl
-Uint8 const VERTEX_DXBC[] = {
+std::uint8_t const VERTEX_DXBC[] = {
     0x44, 0x58, 0x42, 0x43, 0xf4, 0x8e, 0xa8, 0xc5, 0x1a, 0x34, 0x20, 0xeb, 0xa5, 0x97, 0xed, 0x9f, 0xa5, 0xaa, 0x38,
     0xd5, 0x01, 0x00, 0x00, 0x00, 0x64, 0x02, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x34, 0x00, 0x00, 0x00, 0xa0, 0x00,
     0x00, 0x00, 0xd4, 0x00, 0x00, 0x00, 0x08, 0x01, 0x00, 0x00, 0xc8, 0x01, 0x00, 0x00, 0x52, 0x44, 0x45, 0x46, 0x64,
@@ -95,17 +97,17 @@ char const VERTEX_MSL[] = "#include <metal_stdlib>\n"
 
 // Returns the description of the test vertex shader in a format the device accepts, or one with a null code pointer
 // if the device accepts neither format
-SDL_GPUShaderCreateInfo vertexShaderInfo(SDL_GPUShaderFormat formats) {
+SDL_GPUShaderCreateInfo vertexShaderInfo(Sdlx::GPUDevice::ShaderFormat formats) {
     SDL_GPUShaderCreateInfo info{};
     info.stage = SDL_GPU_SHADERSTAGE_VERTEX;
-    if (formats & SDL_GPU_SHADERFORMAT_DXBC) {
+    if (Sdlx::hasAny(formats, Sdlx::GPUDevice::ShaderFormat::DXBC)) {
         info.format = SDL_GPU_SHADERFORMAT_DXBC;
         info.code = VERTEX_DXBC;
         info.code_size = sizeof(VERTEX_DXBC);
         info.entrypoint = "main";
-    } else if (formats & SDL_GPU_SHADERFORMAT_MSL) {
+    } else if (Sdlx::hasAny(formats, Sdlx::GPUDevice::ShaderFormat::MSL)) {
         info.format = SDL_GPU_SHADERFORMAT_MSL;
-        info.code = reinterpret_cast<Uint8 const *>(VERTEX_MSL);
+        info.code = reinterpret_cast<std::uint8_t const *>(VERTEX_MSL);
         info.code_size = std::strlen(VERTEX_MSL);
         info.entrypoint = "main0";
     }
@@ -127,7 +129,7 @@ TEST(GPUShaderTest, DefaultOwnsNothing) {
 
 TEST(GPUShaderTest, CreatingWithoutADeviceFails) {
     GPUDevice none;
-    GPUShader s(none, vertexShaderInfo(SDL_GPU_SHADERFORMAT_DXBC));
+    GPUShader s(none, vertexShaderInfo(Sdlx::GPUDevice::ShaderFormat::DXBC));
     EXPECT_FALSE(s);
     EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().code_size, 0u);
@@ -135,7 +137,7 @@ TEST(GPUShaderTest, CreatingWithoutADeviceFails) {
 
 TEST(GPUShaderTest, TakingNothingOwnsNothing) {
     GPUDevice none;
-    GPUShader s(none, nullptr, vertexShaderInfo(SDL_GPU_SHADERFORMAT_DXBC));
+    GPUShader s(none, nullptr, vertexShaderInfo(Sdlx::GPUDevice::ShaderFormat::DXBC));
     EXPECT_FALSE(s);
     EXPECT_FALSE(s.getDevice());
     EXPECT_EQ(s.getInfo().code_size, 0u);
@@ -217,7 +219,7 @@ TEST_F(GPUShaderWithDeviceTest, DeviceCreatesAShader) {
 }
 
 TEST_F(GPUShaderWithDeviceTest, CodeCanBeFreedAfterCreation) {
-    Uint8 *code = static_cast<Uint8 *>(SDL_malloc(info_.code_size));
+    std::uint8_t *code = static_cast<std::uint8_t *>(SDL_malloc(info_.code_size));
     ASSERT_NE(code, nullptr);
     std::memcpy(code, info_.code, info_.code_size);
     SDL_GPUShaderCreateInfo info = info_;

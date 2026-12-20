@@ -24,6 +24,8 @@
 #include <Sdlx/Window.h>
 
 #include <array>
+#include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -41,18 +43,19 @@ class GamepadPollingApp : public Sdlx::Application {
     Result init(std::vector<std::string> const &) override {
         Sdlx::Session::setAppMetadata("Example Input Gamepad Polling", "1.0", "com.example.input-gamepad-polling");
 
-        subsystems_ = Sdlx::Subsystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
+        subsystems_ = Sdlx::Subsystem(Sdlx::InitFlags::VIDEO | Sdlx::InitFlags::GAMEPAD);
         if (!subsystems_) {
             SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
             return Result::FAILURE;
         }
 
         if (!Sdlx::Renderer::createWithWindow("examples/input/gamepad-polling", WINDOW_WIDTH, WINDOW_HEIGHT,
-                                              SDL_WINDOW_RESIZABLE, window_, renderer_)) {
+                                              Sdlx::Window::Flags::RESIZABLE, window_, renderer_)) {
             SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
             return Result::FAILURE;
         }
-        if (!renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT, SDL_LOGICAL_PRESENTATION_STRETCH)) {
+        if (!renderer_.setLogicalPresentation(WINDOW_WIDTH, WINDOW_HEIGHT,
+                                              Sdlx::Renderer::LogicalPresentation::STRETCH)) {
             return Result::FAILURE;
         }
 
@@ -70,9 +73,9 @@ class GamepadPollingApp : public Sdlx::Application {
 
     /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
     Result event(Sdlx::Event const &event) override {
-        if (event.type() == SDL_EVENT_QUIT) {
+        if (event.type() == Sdlx::Event::Type::QUIT) {
             return Result::SUCCESS; /* end the program, reporting success to the OS. */
-        } else if (event.type() == SDL_EVENT_GAMEPAD_ADDED) {
+        } else if (event.type() == Sdlx::Event::Type::GAMEPAD_ADDED) {
             /* this event is sent for each hotplugged gamepad, but also each already-connected gamepad when the gamepad
                subsystem starts. */
             if (!gamepad_) { /* we don't have a stick yet and one was added, open it! */
@@ -82,7 +85,7 @@ class GamepadPollingApp : public Sdlx::Application {
                             SDL_GetError());
                 }
             }
-        } else if (event.type() == SDL_EVENT_GAMEPAD_REMOVED) {
+        } else if (event.type() == Sdlx::Event::Type::GAMEPAD_REMOVED) {
             if (gamepad_ && (gamepad_.getID() == event->gdevice.which)) {
                 gamepad_.reset(); /* our controller was unplugged. */
             }
@@ -95,7 +98,7 @@ class GamepadPollingApp : public Sdlx::Application {
         auto &renderer = renderer_;
         auto &gamepad = gamepad_;
         std::string text = "Plug in a gamepad, please.";
-        const Uint64 now = SDL_GetTicks();
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
 
         if (gamepad) { /* we have a stick opened? */
             text = gamepad.getName();
@@ -137,7 +140,7 @@ class GamepadPollingApp : public Sdlx::Application {
             /* draw green boxes over buttons that are currently pressed. */
             renderer.setDrawColor(0x00, 0xFF, 0x00, 0xFF); /* green */
             for (size_t i = 0; i < buttons.size(); i++) {
-                if (gamepad.getButton(static_cast<SDL_GamepadButton>(i))) {
+                if (gamepad.getButton(static_cast<Sdlx::Gamepad::Button>(i))) {
                     renderer.fillRect(&buttons[i]);
                 }
             }
@@ -146,31 +149,33 @@ class GamepadPollingApp : public Sdlx::Application {
             renderer.setDrawColor(0x00, 0x00, 0xFF, 0xFF); /* blue */
 
             /* left thumb axis. */
-            Sint16 axisX = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFTX);
-            Sint16 axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFTY);
+            std::int16_t axisX = gamepad.getAxis(Sdlx::Gamepad::Axis::LEFT_X);
+            std::int16_t axisY = gamepad.getAxis(Sdlx::Gamepad::Axis::LEFT_Y);
             if ((std::abs(axisX) > 1000) ||
                 (std::abs(axisY) > 1000)) { /* zero means centered, but it might be a little off zero... */
                 leftThumbLast_ = now;       /* keep drawing, we're still moving. */
             }
-            if ((now - leftThumbLast_) < 500) { /* draw if there was movement in the last half-second. */
+            if ((now - leftThumbLast_) <
+                std::chrono::milliseconds{500}) { /* draw if there was movement in the last half-second. */
                 const SDL_FRect box = {107 + ((axisX / 32767.0f) * 30.0f), 252 + ((axisY / 32767.0f) * 30.0f), 30, 30};
                 renderer.fillRect(&box);
             }
 
             /* right thumb axis. */
-            axisX = gamepad.getAxis(SDL_GAMEPAD_AXIS_RIGHTX);
-            axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_RIGHTY);
+            axisX = gamepad.getAxis(Sdlx::Gamepad::Axis::RIGHT_X);
+            axisY = gamepad.getAxis(Sdlx::Gamepad::Axis::RIGHT_Y);
             if ((std::abs(axisX) > 1000) ||
                 (std::abs(axisY) > 1000)) { /* zero means centered, but it might be a little off zero... */
                 rightThumbLast_ = now;      /* keep drawing, we're still moving. */
             }
-            if ((now - rightThumbLast_) < 500) { /* draw if there was movement in the last half-second. */
+            if ((now - rightThumbLast_) <
+                std::chrono::milliseconds{500}) { /* draw if there was movement in the last half-second. */
                 const SDL_FRect box = {397 + ((axisX / 32767.0f) * 30.0f), 370 + ((axisY / 32767.0f) * 30.0f), 30, 30};
                 renderer.fillRect(&box);
             }
 
             /* left trigger. */
-            axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+            axisY = gamepad.getAxis(Sdlx::Gamepad::Axis::LEFT_TRIGGER);
             if (axisY > 1000) { /* zero means unpressed, but it might be a little off zero... */
                 const float height = ((axisY / 32767.0f) * 65.0f);
                 const SDL_FRect box = {127, 1 + (65.0f - height), 37, height};
@@ -178,7 +183,7 @@ class GamepadPollingApp : public Sdlx::Application {
             }
 
             /* right trigger. */
-            axisY = gamepad.getAxis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+            axisY = gamepad.getAxis(Sdlx::Gamepad::Axis::RIGHT_TRIGGER);
             if (axisY > 1000) { /* zero means unpressed, but it might be a little off zero... */
                 const float height = ((axisY / 32767.0f) * 65.0f);
                 const SDL_FRect box = {481, 1 + (65.0f - height), 37, height};
@@ -206,8 +211,8 @@ class GamepadPollingApp : public Sdlx::Application {
     Sdlx::Renderer renderer_;
     Sdlx::Texture texture_;
     Sdlx::Gamepad gamepad_;
-    Uint64 leftThumbLast_ = 0xFFFFFFFF;
-    Uint64 rightThumbLast_ = 0xFFFFFFFF;
+    std::chrono::steady_clock::time_point leftThumbLast_;
+    std::chrono::steady_clock::time_point rightThumbLast_;
 };
 
 SDLX_APPLICATION_MAIN(GamepadPollingApp)
